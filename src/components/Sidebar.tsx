@@ -133,7 +133,8 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
           aria-current={open || undefined}
           aria-keyshortcuts={numbered ? goAriaKeys(position) : undefined}
           // The focus line is inside, so nothing cuts it off.
-          className={`group mb-[3px] flex w-full cursor-default gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
+          data-heavy
+          className={`pressable group mb-[3px] flex w-full cursor-default gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
           onClick={() => pigeon.dispatch({ type: "select", number: thread.number, place: "question" })}
         >
           <Thumbnail thread={thread} open={open} />

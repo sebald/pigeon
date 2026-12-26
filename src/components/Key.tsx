@@ -8,11 +8,13 @@ type Props = {
   where?: Where[];
   /** These were not pressed, and should have been. */
   lit?: string[];
+  /** These are held down right now. */
+  held?: string[];
   className?: string;
 };
 
 /** A key as it is printed on a button. Screen readers get it from aria-keyshortcuts instead. */
-export function Key({ caps, where, lit = [], className }: Props) {
+export function Key({ caps, where, lit = [], held, className }: Props) {
   if (caps.length === 0) return null;
   return (
     <kbd
@@ -24,7 +26,7 @@ export function Key({ caps, where, lit = [], className }: Props) {
       )}
     >
       {caps.map((cap) => (
-        <span key={cap} className={lit.includes(cap) ? "rounded-[4px] bg-primary-foreground px-1 py-px text-primary" : ""}>
+        <span key={cap} data-down={held?.includes(cap) || undefined} className={`key-cap ${lit.includes(cap) ? "rounded-[4px] bg-primary-foreground px-1 py-px text-primary" : ""}`}>
           {cap}
         </span>
       ))}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { arrive, list, open, sent, title, update, withdraw } from "./helpers";
+import { arrive, list, open, sent, still, title, update, withdraw } from "./helpers";
 
 test("a key right after a question was withdrawn doesn't answer the next one", async ({ page }) => {
   await open(page, "wide");
@@ -65,9 +65,9 @@ for (const [width, height] of [[700, 560], [480, 480], [1440, 480]] as const) {
   test(`${width} x ${height}: the pigeon stays below the words`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, "empty");
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await still(page);
     const words = (await page.getByText("New questions land here.").boundingBox())!;
-    const pigeon = (await page.locator(".leans-in").boundingBox())!;
+    const pigeon = (await page.locator(".neck").boundingBox())!;
     expect(pigeon.y).toBeGreaterThan(words.y + words.height);
   });
 }

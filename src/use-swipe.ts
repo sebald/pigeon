@@ -58,7 +58,8 @@ export function useSwipe(pigeon: Pigeon, onSwipe: Bridge["onSwipe"]) {
       if (!drag && swipe.kind === "move" && pigeon.get().view.kind === "question") drag = start();
       if (!drag) return;
       const { from, width } = drag;
-      const position = followed(from, swipe.x, width || innerWidth);
+      const followedTo = followed(from, swipe.x, width || innerWidth);
+      const position = matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(1, followedTo) : followedTo;
       if (swipe.kind === "move") {
         if (width > 0) show(drag, position);
         return;

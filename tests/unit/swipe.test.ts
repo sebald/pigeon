@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
 import { followed, opens, settleTime } from "../../src/swipe";
 
-test("the list follows the fingers and stops at both ends", () => {
+test("the list follows the fingers, and gives less and less at the end", () => {
   expect(followed(1, -100, 400)).toBe(0.75);
   expect(followed(0, 100, 400)).toBe(0.25);
-  expect(followed(1, 100, 400)).toBe(1);
+  expect(followed(1, 60, 400) - 1).toBeCloseTo(14.5 / 400, 2);
+  expect(followed(1, 4000, 400)).toBeLessThan(2);
   expect(followed(0, -100, 400)).toBe(0);
 });
 

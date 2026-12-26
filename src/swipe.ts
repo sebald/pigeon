@@ -6,8 +6,12 @@ const FLICK = 0.25;
 /** How steep the curve in app.css (--ease) begins. */
 const STEEP = 0.61 / 0.215;
 
-/** How far the list is open, 0 to 1. */
-export const followed = (from: number, x: number, width: number) => Math.min(1, Math.max(0, from + x / width));
+/** How far the list is open, 0 to 1. Pulled further it gives less and less, that is how one feels the end. */
+export function followed(from: number, x: number, width: number): number {
+  const position = Math.max(0, from + x / width);
+  const over = Math.max(0, position - 1);
+  return Math.min(1, position) + (over * 0.25) / (1 + over * 0.25);
+}
 
 /** Where it goes when the fingers lift. */
 export const opens = (position: number, speed: number) => (Math.abs(speed) > FLICK ? speed > 0 : position > 0.5);

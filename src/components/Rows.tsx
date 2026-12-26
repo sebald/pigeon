@@ -31,7 +31,8 @@ export function Rows({ options, recommended, meant, ticked, label }: Props) {
               data-stop={id}
               aria-keyshortcuts={optionAriaKeys(id, !ticked && id === meant, settings)}
               // The glow goes around the ring of the recommended one, so that both are seen.
-              className={`flex w-full cursor-default items-start gap-3 rounded-field bg-muted px-4 py-3 text-left hover:bg-secondary ${best ? "outline-offset-6" : ""}`}
+              data-heavy
+              className={`pressable flex w-full cursor-default items-start gap-3 rounded-field bg-muted px-4 py-3 text-left hover:bg-secondary ${best ? "outline-offset-6" : ""}`}
               onClick={() => pigeon.choose(id)}
             >
               {ticked ? <Box on={on ?? false} /> : letter}
@@ -60,7 +61,9 @@ function Box({ on }: { on: boolean }) {
       aria-hidden
       className={`mt-px grid size-[1.1875rem] shrink-0 place-items-center rounded-[7px] border-[1.5px] ${on ? "border-answered bg-answered text-background" : "border-muted-foreground text-transparent"}`}
     >
-      <Check className="size-[13px]" />
+      <span className="stamped" data-on={on || undefined}>
+        <Check className="size-[13px]" />
+      </span>
     </span>
   );
 }

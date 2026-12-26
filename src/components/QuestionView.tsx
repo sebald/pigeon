@@ -118,7 +118,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
             <Button
               data-part-now={hasParts || undefined}
               variant="default"
-              className="pr-2.5"
+              className={`pr-2.5 ${hasParts ? "now-ready" : ""}`}
               aria-keyshortcuts={ariaKeys("take", settings)}
               onClick={() => pigeon.send(null)}
             >

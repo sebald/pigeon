@@ -11,6 +11,7 @@
 /* How long things take and how they move. Nothing else contains a time or a curve. */
 :root {
   --ease: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1); /* goes a bit too far and comes back */
   --ease-travel: cubic-bezier(0.3, 0, 0.1, 1); /* for what goes from one place to another: starts softly, so the eye can follow */
   --time-leave: 180ms; /* the gap of an answered row closes, and opens again */
   --time-arrive: 250ms; /* a new row */
@@ -23,10 +24,9 @@
   --time-dialog: 200ms;
   --time-dialog-out: 130ms;
   --time-fold: 240ms; /* an answered part becomes a line */
-  --time-shake: 300ms;
   --time-numbers: 100ms;
-  --time-press: 120ms;
-  --time-pigeon: 600ms;
+  --time-press: 160ms;
+  --time-stamp: 160ms;
   --time-fade: 120ms; /* instead of all that with "Reduce motion" */
 
   --list-width: 19.75rem;
@@ -171,10 +171,46 @@
   transition: translate var(--time-press) var(--ease);
 }
 .pressable {
-  transition: scale var(--time-press) var(--ease);
+  /* Down at once, a finger is stronger. Up again on a spring. */
+  transition: translate var(--time-press) var(--ease-spring);
 }
-.pressable:active:not(:disabled) {
-  scale: 0.96;
+.pressable kbd,
+.key-cap {
+  transition: translate var(--time-press) var(--ease-spring);
+}
+.pressable:is(:active, [data-down]):not(:disabled) {
+  translate: 0 2px;
+}
+.pressable[data-heavy]:is(:active, [data-down]) {
+  translate: 0 1px;
+}
+.pressable:is(:active, [data-down]) kbd,
+.key-cap[data-down] {
+  translate: 0 1px;
+}
+.pressable:is(:active, [data-down]),
+.pressable:is(:active, [data-down]) kbd,
+.key-cap[data-down] {
+  transition-duration: 40ms;
+  transition-timing-function: var(--ease);
+}
+/* A tick is stamped on. */
+.stamped {
+  transition: scale var(--time-stamp) var(--ease-spring);
+}
+.stamped:not([data-on]) {
+  scale: 0.5;
+  transition: none;
+}
+/* The last part is answered: now it can go out. */
+.now-ready {
+  transition: opacity var(--time-press) var(--ease), translate var(--time-fold) var(--ease-spring);
+}
+@starting-style {
+  .now-ready {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }
 
 /* Rows: the gap opens and closes while the content moves. */
@@ -211,6 +247,16 @@
 .row[data-leaving] {
   --time: var(--time-leave);
 }
+/* A new one drops in and lands. */
+.row[data-arrived="new"] > * {
+  transition: opacity 80ms var(--ease), translate 320ms var(--ease-spring);
+}
+@starting-style {
+  .row[data-arrived="new"] > * {
+    translate: 0 -14px;
+  }
+}
+
 /* The toast is the one to look at. Here it only fades and the others close up. */
 .row[data-leaving] > * {
   transition-duration: var(--time-gone);
@@ -293,6 +339,8 @@
     inset-block: 0;
     left: 0;
     width: var(--list-width);
+    /* It can be pulled a bit too far. */
+    box-shadow: -4rem 0 0 var(--surface-side);
     transition: translate var(--time-list) var(--ease);
   }
   .list:not([data-open]) {
@@ -329,20 +377,20 @@
   }
 }
 
-.leans-in {
-  transform-origin: bottom left;
-  animation: leans-in var(--time-pigeon) var(--ease);
+/* See Neck.tsx */
+.neck {
+  transform-origin: 10% 95%;
 }
-@keyframes leans-in {
-  from {
-    opacity: 0;
-    transform: translateX(-60%) rotate(-8deg);
-  }
+.ducks {
+  position: fixed;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .dim,
 .dialog {
-  transition: opacity var(--time-dialog) var(--ease), scale var(--time-dialog) var(--ease);
+  transition: opacity var(--time-dialog) var(--ease), scale var(--time-dialog) var(--ease), translate var(--time-dialog) var(--ease);
 }
 /* Not Base UI's data-starting-style: it isn't set when a dialog is opened for the first time. */
 @starting-style {
@@ -351,7 +399,8 @@
     opacity: 0;
   }
   .dialog {
-    scale: 0.98;
+    scale: 0.96;
+    translate: 0 12px;
   }
 }
 .dim[data-ending-style],
@@ -398,7 +447,6 @@
     --time-shrink: var(--time-fade);
     --time-dialog: var(--time-fade);
     --time-dialog-out: var(--time-fade);
-    --time-pigeon: var(--time-fade);
   }
   .folds {
     transition: none;
@@ -419,12 +467,17 @@
     opacity: 0;
   }
   .dialog,
-  .pressable {
+  .stamped {
     scale: none !important;
   }
-  @keyframes leans-in {
-    from {
-      opacity: 0;
-    }
+  .stamped:not([data-on]) {
+    opacity: 0;
+  }
+  .dialog,
+  .pressable,
+  .key-cap,
+  .now-ready,
+  .pressable kbd {
+    translate: none !important;
   }
 }

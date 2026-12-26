@@ -45,6 +45,11 @@ function travel(list: HTMLElement, before: Map<string, { left: number; top: numb
     ways.push([part, own.x, own.y]);
     const given = part.querySelector("[data-given]");
     if (!given || !before.has(given.textContent!)) continue;
+    // Stamped on when the line has landed.
+    part.querySelector("svg")?.animate(
+      { scale: [0.5, 1], opacity: [0, 1] },
+      { duration: time("--time-stamp"), delay: how.duration * 0.6, easing: setting("--ease-spring"), fill: "backwards" },
+    );
     // It is carried along by its part.
     const { x, y } = way(given.textContent!, given);
     ways.push([given, x - own.x, y - own.y]);

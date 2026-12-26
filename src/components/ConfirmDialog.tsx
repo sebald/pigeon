@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -11,7 +11,8 @@ import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
 import { ariaKeys, caps } from "../keys";
 import { QUESTION, openThread } from "../state";
-import { lessMotion, time } from "../motion";
+import { lessMotion } from "../motion";
+import { run, Spring } from "../spring";
 import { useLast } from "../use-last";
 import { Key } from "./Key";
 
@@ -24,15 +25,22 @@ export function ConfirmDialog() {
   const view = state.view.kind === "confirm" ? state.view : null;
   const cancel = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const push = useRef(new Spring(0, 900, 0.3));
+  const shake = useCallback((seconds: number) => {
+    const moves = push.current.step(seconds);
+    if (popup.current) popup.current.style.transform = moves ? `translateX(${push.current.x}px)` : "";
+    return moves;
+  }, []);
+  const held = useHeld(view !== null);
   const refused = view?.refused;
   const count = refused?.count ?? 0;
   // The shake says no, the lit key and the sentence say why. Those two stay.
   useLayoutEffect(() => {
     if (count === 0 || lessMotion()) return;
-    const how = { duration: time("--time-shake"), easing: "ease-out" };
-    popup.current?.animate({ transform: [0, -7, 6, -4, 2, 0].map((x) => `translateX(${x}px)`) }, how);
-    popup.current?.querySelector("[data-confirm]")?.animate({ scale: ["1", "1.05", "1"] }, how);
-  }, [count]);
+    // One push. A second one adds to the speed it still has.
+    push.current.v -= 420;
+    run(shake);
+  }, [count, shake]);
   const thread = useLast(view && openThread(state));
   const id = useLast(view)?.option;
   useFocusBack(view !== null, (opener) => (state.selected === thread?.number ? opener : null));
@@ -63,7 +71,7 @@ export function ConfirmDialog() {
             onClick={() => pigeon.send(option.id)}
           >
             {option.button}
-            <Key caps={caps("confirm", settings)} lit={missing} />
+            <Key caps={caps("confirm", settings)} lit={missing} held={held} />
           </Button>
         </AlertDialogFooter>
         <div role="alert" className="text-right text-small">
@@ -76,4 +84,21 @@ export function ConfirmDialog() {
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+/** The keys of the lock go down one by one, so one sees what is still missing before anything goes wrong. */
+function useHeld(open: boolean): string[] {
+  const [held, setHeld] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    const stop = new AbortController();
+    const look = (event: KeyboardEvent) => setHeld([event.metaKey && "⌘", event.shiftKey && "⇧"].filter((cap) => cap !== false));
+    for (const type of ["keydown", "keyup"] as const) window.addEventListener(type, look, { capture: true, signal: stop.signal });
+    window.addEventListener("blur", () => setHeld([]), { signal: stop.signal });
+    return () => {
+      stop.abort();
+      setHeld([]);
+    };
+  }, [open]);
+  return held;
 }

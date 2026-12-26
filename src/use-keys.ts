@@ -8,6 +8,18 @@ import type { Pigeon } from "./pigeon";
 import { firstShot, fullSizeShots } from "./pictures";
 import { choices, inPart, isWaiting, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
 
+/** The button for a key goes down with it, like under a finger. */
+function sink(option: string) {
+  rise();
+  const button = [...document.querySelectorAll<HTMLElement>("main [data-option] .pressable")].findLast(
+    (element) => element.closest<HTMLElement>("[data-option]")!.dataset.option === option,
+  );
+  button?.setAttribute("data-down", "");
+}
+function rise() {
+  for (const element of document.querySelectorAll(".pressable[data-down]")) element.removeAttribute("data-down");
+}
+
 /** How far one press moves an enlarged picture. */
 const MOVE = 80;
 
@@ -73,7 +85,10 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
             view.kind === "full"
               ? fullSizeShots(thread.question)[view.shot]?.option?.id
               : (optionAt(target) ?? choices(state, thread).recommended);
-          if (meant) pigeon.choose(meant);
+          if (meant) {
+            sink(meant);
+            pigeon.choose(meant);
+          }
           return true;
         }
         case "full": {
@@ -149,6 +164,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       if (typeof asked === "string") {
         if (!run(asked, where, target)) return false;
       } else if ("option" in asked) {
+        sink(asked.option);
         pigeon.choose(asked.option);
       } else if ("missing" in asked) {
         const { view } = state;
@@ -199,7 +215,10 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const { key, metaKey, ctrlKey, altKey, shiftKey } = event;
       onHold({ type: "down", key, ours, metaKey, ctrlKey, altKey, shiftKey });
     }
-    const onLost = () => onHold({ type: "lost" });
+    const onLost = () => {
+      rise();
+      onHold({ type: "lost" });
+    };
     function onPointer(event: PointerEvent) {
       if (event.type === "pointerdown") {
         root.toggleAttribute("data-keys", false);
@@ -213,7 +232,10 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
     const stop = new AbortController();
     const options = { capture: true, signal: stop.signal };
     window.addEventListener("keydown", onKeyDown, options);
-    window.addEventListener("keyup", (event) => onHold({ type: "up", key: event.key }), options);
+    window.addEventListener("keyup", (event) => {
+      rise();
+      onHold({ type: "up", key: event.key });
+    }, options);
     window.addEventListener("pointerdown", onPointer, options);
     window.addEventListener("pointermove", onPointer, options);
     window.addEventListener("contextmenu", onLost, options);
