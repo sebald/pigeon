@@ -1,0 +1,78 @@
+/* Pigeon's colours. The only place where colour values are written down.
+   The app uses only the names in the second part (--ink, --recommend ...), never a step of a scale. What each one is for: ../DESIGN.md
+   Made and checked (WCAG 2.2 and APCA) by ../sketches/palette/make.mjs */
+:root {
+  /* gray, with a hint of violet */
+  --gray-50: #f9f9fd;
+  --gray-100: #f3f3f7;
+  --gray-200: #e3e3e7;
+  --gray-300: #d0d0d7;
+  --gray-400: #a5a5ac;
+  --gray-500: #838288;
+  --gray-600: #5f5f65;
+  --gray-700: #3a3a40;
+  --gray-800: #29292e;
+  --gray-900: #1c1c21;
+  --gray-950: #101014;
+  /* violet: 600 is exactly the ink of the pigeon */
+  --violet-50: #f4f5ff;
+  --violet-100: #dcdffb;
+  --violet-200: #c5c9f5;
+  --violet-300: #adb1ec;
+  --violet-400: #9498e2;
+  --violet-500: #7a7cd3;
+  --violet-600: #5956ba;
+  --violet-700: #474498;
+  --violet-800: #363476;
+  --violet-900: #252457;
+  --violet-950: #161539;
+  /* orange: 500 is exactly the ink of its collar */
+  --orange-50: #fef4f1;
+  --orange-100: #ffe3da;
+  --orange-200: #ffd0c1;
+  --orange-300: #ffbaa3;
+  --orange-400: #ff9c7c;
+  --orange-500: #eb6c41;
+  --orange-600: #c35631;
+  --orange-700: #9d4121;
+  --orange-800: #792d12;
+  --orange-900: #561a04;
+  --orange-950: #360800;
+  /* teal */
+  --teal-50: #f0f8f6;
+  --teal-100: #d4e7e3;
+  --teal-200: #b7d5cf;
+  --teal-300: #98c2ba;
+  --teal-400: #78aea4;
+  --teal-500: #55978c;
+  --teal-600: #1f776b;
+  --teal-700: #145e54;
+  --teal-800: #09473f;
+  --teal-900: #02302a;
+  --teal-950: #001b17;
+}
+:root {
+  --ink: var(--gray-900); /* text, icons, selected switch */
+  --ink-soft: var(--gray-600); /* sender, time, hints */
+  --surface: #ffffff; /* the open mail */
+  --surface-side: var(--gray-100); /* the list, picture backgrounds, the note field */
+  --surface-press: var(--gray-200); /* selected row, plain buttons, count */
+  --recommend: var(--violet-600); /* the recommendation, nothing else */
+  --on-recommend: #ffffff;
+  --blocked: var(--orange-400); /* blocked, nothing else */
+  --on-blocked: var(--orange-950);
+  --answered: var(--teal-600); /* what the user answered, nothing else */
+  --dim: #0f0f1266; /* behind a dialog */
+}
+:root.dark {
+  --ink: var(--gray-100);
+  --ink-soft: var(--gray-300);
+  --surface: var(--gray-900);
+  --surface-side: var(--gray-800);
+  --surface-press: var(--gray-700);
+  --recommend: var(--violet-300);
+  --on-recommend: var(--gray-950);
+  --blocked: var(--orange-400);
+  --on-blocked: var(--orange-950);
+  --answered: var(--teal-300);
+}

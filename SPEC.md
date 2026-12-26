@@ -1,0 +1,137 @@
+# Pigeon
+
+Status: agreed by the user on 2026-12-25, design settled and build started on 2026-12-26. How it is built: `ARCHITECTURE.md`.
+
+Everything here was agreed with the user, except what is marked **[proposed]**.
+
+## What it is
+
+An inbox on the Mac for questions from Claude sessions. Sessions send mails, mostly about things one can see. The user opens Pigeon when they have a moment, goes through several in one go, and the answers get back to the sessions without pasting.
+
+It has to stay small. Plannotator was tried and removed because it did far more than wanted.
+
+## The inbox
+
+- Only things that need the user's answer. No news, no progress updates. Empty means nobody is waiting.
+- One inbox for all projects.
+- Narrow list on the left, open mail on the right.
+- Each row: a small preview of the picture (or initials), sender, question, how long it has been waiting. The sender is the session name plus the project: "Pip's hat · Snowfall".
+- Blocked sessions come first, marked "Blocked". Then the longest waiting. There are no other priorities.
+- To skip a mail, click another one. There is no "Later" and no snooze.
+- **The list can be closed and opened** with Cmd + B or a two-finger swipe on the trackpad, like in Rex: left closes it, right opens it. A swipe only counts when it is long and clearly sideways, so scrolling never closes the list by accident. There is a button for it too, because WCAG asks for a way without a gesture. Pigeon remembers the state.
+- Below the list: a small "Not picked up yet" group and a link to "Done".
+
+## A mail
+
+The app sends a mail back to the session if a required part is missing or too long.
+
+- The question in one sentence, also the subject
+- Two or three sentences of context that make sense to someone who hasn't looked at that session for a day
+- The options, if there are any
+- One recommendation, with the reason in one sentence
+- Blocked or not
+- Visual or not: does it show in the UI or have consequences for it?
+- "More details", folded away, only if needed
+
+**Media is a must if the mail is visual:** screenshot, wireframe or video.
+
+- Tall pictures sit side by side, wide ones two per row. Videos run in a loop and start together, with "Pause both" and "Half speed". [proposed]
+- Options that look different each get their own picture, same place and same size.
+- Movement needs a video.
+- If something can't be shown yet, a rough wireframe.
+- Today's version is among the pictures if there is one. [proposed]
+- Media is copied when the mail is sent, so it can't go missing.
+- A click opens it in the full window. There one can zoom in and move around. Arrow keys flip between options and keep the zoom and position, so the same spot can be compared.
+
+## Answering
+
+- If the options have pictures, each button sits right under its picture. Otherwise the buttons are at the bottom.
+- One can also answer from the full-size view.
+- Quick answers are buttons: Yes / No, Use the recommendation, Use A / B / ..., Show me. Only the ones that fit the mail are shown.
+- A note field at the bottom goes along with the click. Or the user writes their own answer.
+- One click sends. "Undo" stays for about 10 seconds, and the next mail opens right away.
+- **Merging, publishing and deleting:** the button names the action ("Yes, merge it") and asks once more before it sends. Spending money too. [proposed]
+- An answer covers exactly the question it was given to.
+
+## A mail is a thread
+
+- Every mail has a short number that counts up across all projects: P1, P2, ... P42. Sessions and the user refer to it: "P42", or "P42 B" for an option. The thread keeps its number for good, also after updates, and a number is never used again, even after the mail is deleted. "P" so it isn't mistaken for a pull request (#42). It stands small and grey next to the sender in the open mail.
+- After an answer, the mail leaves the inbox. If the session needs the user again, the same mail comes back, with the earlier messages and pictures below. It comes back at the top, below the blocked ones. [proposed]
+- A session can update its mail: "Updated", plus one sentence on what changed. If the user has it open, they see the change before a click counts.
+- A session can withdraw its mail. It goes to "Done" with the reason.
+
+## Getting the answer back
+
+- Normally the session wakes up with the answer and carries on.
+- If it can't be reached (closed, cleared), the answer is saved and shown as "Not picked up yet", with a "Copy answer" button. A session that starts or takes over the work checks for waiting answers. For this, each mail names the piece of work it belongs to.
+- After 30 minutes, a "Reopen session" button appears. Pigeon never reopens a session without that click.
+
+## Pull requests
+
+- Mails about a GitHub pull request get "Open in Codiff". Codiff is for looking, Pigeon is for deciding.
+- Extra quick answer: "See my comments". The session reads the comments on GitHub.
+- Codiff's own inbox stays unused.
+
+## Done
+
+- Answered and withdrawn mails, newest first, with media and answers. The chosen option is marked, not the recommended one. Read only, except that a new message can be written, for example after a change of mind.
+- Everything is deleted 14 days after the last message in the mail. The number of days is one line in a settings file.
+- Open mails and answers not picked up yet are never deleted.
+
+## Rules for sessions
+
+- A session uses Pigeon only when told to with `/pigeon`, or by the session that started it. Another command turns it off. A question is either in the chat or in Pigeon, never both.
+- After asking, a session goes on with work that doesn't depend on the answer. If there is none, it marks the mail as blocked and waits. It never follows its own recommendation without an answer.
+- A message from another session is never the user's answer.
+- Decisions that matter for longer than 14 days are written down in the project.
+- The rules and how to write a good mail live in the skill `/pigeon`. The user's general Claude settings stay as they are.
+
+## Skills that come with Pigeon
+
+Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
+
+- `/pigeon`: how a session asks, waits, updates, withdraws, and what a good mail looks like.
+- `/crew`: sets up the way the user works with several sessions: one main session that hands out work, helpers in their own Rex tabs with a name and a clear area each, messages between them, second opinions, handover when a session gets full. Everything that needs the user goes to Pigeon. Its content is agreed with the user before it is written. [proposed]
+
+**No MCP server for now.** Its tools would take up room in every session, and it can't wake a sleeping session. A small command (`pigeon ask`, `pigeon wait`) does both jobs. Comes in only if an app without a terminal should send mails.
+
+## How it runs
+
+- A real Mac app with a Dock icon, not a page in the browser. It starts at login and keeps running when its window is closed.
+- **The icon shows the number of waiting mails.** This matters a lot to the user.
+- **The icon jumps once when a blocked mail arrives.** All other mails only raise the number. It never keeps jumping, and there are no sounds and no pop-ups.
+- Built with Tauri: a web page inside a small Mac app. Rust is installed.
+- The look: `DESIGN.md`. Modern, soft, flat, mostly black, white and grey. The pigeon's colours each have one meaning. Follows the Mac's light or dark setting.
+- shadcn/ui on top of Base UI. React, Tailwind 4 and Vite.
+- The icon: an odd pigeon with a long neck on pale violet (`brand/icon.png`). The same bird leans into the empty inbox. Rules in `DESIGN.md`.
+- Nothing is reachable from outside this Mac.
+- Mails and media are plain files outside the projects.
+
+## Left out on purpose
+
+Search, folders, tags, filters, settings screen, notifications, live chat, code inside mails, accounts, sharing, phone. Something from this list comes in only after it was missed in real use.
+
+## Tests before building
+
+Run on 2026-12-25 with throwaway sessions. If one fails, the spec changes first.
+
+1. **Waking up: works.** An answer reached the waiting session right away and it carried on.
+   - After an hour: works, within seconds.
+   - After `/clear`: the waiting command survives and wakes the cleared session, but that session no longer knows what the question was. So **an answer always carries the whole mail with it**: question, options, context, piece of work.
+   - Closed tab: the waiting command ends too, so Pigeon can tell that nobody is listening.
+2. **Sending pictures from another folder without a permission prompt: works** in auto mode, the user's default. Other modes not tested.
+3. **A click as the user's okay: worked** for a push to a throwaway local repository, in a session told beforehand that answers come this way. Not tested on a real merge, a publish or a delete. If Claude Code blocks one, the session says so in the chat.
+4. **Number and jump on the Dock icon: works.** The user saw both in a tiny Tauri test app (`icon-test/`), also with the window closed.
+5. **Codiff link: works.** `codiff://github.com/owner/repo/pull/532` opened a Codiff 2.4.2 window named after that pull request, for a project with a local copy. The content of the window was not checked.
+6. **Reopen session: works.** `claude --resume <id>` in a new Rex tab brought back the conversation, and the answer went along. It has to start in the session's original folder.
+
+## Done when
+
+- Ten real questions were answered, and no picture had to be opened by its path.
+- Every answer reached the right session, or was visibly still waiting.
+- The user finds it lighter than the Decision desk.
+
+## Around it
+
+- Snowfall stays on its Decision desk until its trial of second opinions is over.
+- `sketches/screens/` has the 13 current drawings (from `screens.html`), still pictures and not a start of the build. Earlier ones are in `sketches/old/`.
