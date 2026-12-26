@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { caps, commandFor, KEYS, optionCaps, sheet, whereOf, type Context, type Press, type Where } from "../../src/keys";
+import { caps, commandFor, KEYS, optionCaps, optionWhere, sheet, whereOf, type Context, type KeySettings, type Press, type Where } from "../../src/keys";
 import { option } from "./fixtures";
 
 const press = (key: string, more: Partial<Press> = {}): Press => ({
@@ -7,9 +7,12 @@ const press = (key: string, more: Partial<Press> = {}): Press => ({
 });
 const cmd = (key: string, more: Partial<Press> = {}) => press(key, { metaKey: true, ...more });
 const context = (more: Partial<Context> = {}): Context => ({
-  where: "mail", letterKeys: true, focused: null, options: ["today", "A", "yes", "no", "comments", "show"].map((id) => option(id)), ...more,
+  where: "mail", settings: ON, focused: null, options: ["today", "A", "yes", "no", "comments", "show"].map((id) => option(id)), ...more,
 });
-const everywhere: Where[] = ["list", "mail", "note", "full", "confirm", "keys"];
+const ON: KeySettings = { letterKeys: true, acceptWith: "commandReturn" };
+const NO_LETTERS: KeySettings = { ...ON, letterKeys: false };
+const RETURN: KeySettings = { ...ON, acceptWith: "return" };
+const everywhere: Where[] = ["list", "mail", "note", "full", "confirm", "keys", "settings"];
 
 test("every option has its letter, also with caps lock, from the list and the mail", () => {
   const letters = { t: "today", a: "A", y: "yes", x: "no", c: "comments", s: "show", A: "A" };
@@ -27,9 +30,9 @@ describe("letters do nothing", () => {
     ["with Cmd", cmd("a"), context()],
     ["with Ctrl", press("n", { ctrlKey: true }), context()],
     ["with Shift", press("Z", { shiftKey: true }), context()],
-    ["when turned off", press("a"), context({ letterKeys: false })],
-    ["when turned off (note)", press("n"), context({ letterKeys: false })],
-    ["when turned off (?)", press("?", { shiftKey: true }), context({ letterKeys: false })],
+    ["when turned off", press("a"), context({ settings: NO_LETTERS })],
+    ["when turned off (note)", press("n"), context({ settings: NO_LETTERS })],
+    ["when turned off (?)", press("?", { shiftKey: true }), context({ settings: NO_LETTERS })],
     ["in the second question", press("a"), context({ where: "confirm" })],
     ["on the key sheet", press("a"), context({ where: "keys" })],
   ])("%s", (_, key, where) => expect(commandFor(key, where)).toBeNull());
@@ -143,12 +146,12 @@ test("Cmd + B works while typing", () => {
 
 describe("what is printed", () => {
   test("one cap per key, letters go away when they are turned off", () => {
-    expect(caps("take", false)).toEqual(["⌘", "↵"]);
-    expect(caps("confirm", true)).toEqual(["⌘", "⇧", "↵"]);
-    expect(caps("undo", false)).toEqual([]);
-    expect(optionCaps("today", false, true)).toEqual(["T"]);
-    expect(optionCaps("today", false, false)).toEqual([]);
-    expect(optionCaps("today", true, false)).toEqual(["⌘", "↵"]);
+    expect(caps("take", NO_LETTERS)).toEqual(["⌘", "↵"]);
+    expect(caps("confirm", ON)).toEqual(["⌘", "⇧", "↵"]);
+    expect(caps("undo", NO_LETTERS)).toEqual([]);
+    expect(optionCaps("today", false, ON)).toEqual(["T"]);
+    expect(optionCaps("today", false, NO_LETTERS)).toEqual([]);
+    expect(optionCaps("today", true, NO_LETTERS)).toEqual(["⌘", "↵"]);
   });
   test("says where a key works, so it is only shown there", () => {
     expect(whereOf("take")).not.toContain("note");
@@ -156,12 +159,41 @@ describe("what is printed", () => {
     expect(whereOf("sidebar")).toContain("note");
   });
   test("the sheet has every key once, without letters only the others", () => {
-    const rows = (letterKeys: boolean) => sheet(letterKeys).flatMap((part) => part.rows);
-    const printed = rows(true).flatMap((row) => row.keys.map((key) => key.join(" ")));
-    for (const { caps: key } of KEYS) if (key) expect(printed).toContain(key.join(" "));
-    expect(rows(true).map((row) => row.does)).toContain("Takes back the last answer");
-    expect(rows(false).map((row) => row.does)).not.toContain("Takes back the last answer");
-    expect(rows(false).flatMap((row) => row.keys)).not.toContainEqual(["?"]);
-    expect(rows(false).flatMap((row) => row.keys)).toContainEqual(["⌘", "/"]);
+    const rows = (settings: KeySettings) => sheet(settings).flatMap((part) => part.rows);
+    const printed = rows(ON).flatMap((row) => row.keys.map((key) => key.join(" ")));
+    for (const { caps: key, chosen } of KEYS) if (key && !chosen) expect(printed).toContain(key.join(" "));
+    expect(rows(ON).map((row) => row.does)).toContain("Takes back the last answer");
+    expect(rows(NO_LETTERS).map((row) => row.does)).not.toContain("Takes back the last answer");
+    expect(rows(NO_LETTERS).flatMap((row) => row.keys)).not.toContainEqual(["?"]);
+    expect(rows(NO_LETTERS).flatMap((row) => row.keys)).toContainEqual(["⌘", "/"]);
   });
+});
+
+describe("Return alone, for those who chose it", () => {
+  const mine = (more: Partial<Context> = {}) => context({ settings: RETURN, ...more });
+  test("takes the recommendation, the focused option, or the picture in full size", () => {
+    expect(commandFor(press("Enter"), mine())).toBe("take");
+    expect(commandFor(press("Enter"), mine({ focused: "option" }))).toBe("take");
+    expect(commandFor(press("Enter"), mine({ where: "full" }))).toBe("take");
+    expect(commandFor(cmd("Enter"), mine())).toBe("take");
+    expect(commandFor(press("Enter", { repeat: true }), mine())).toBe("nothing");
+  });
+  test("still belongs to other buttons, the list and the note field, and never answers a second question", () => {
+    expect(commandFor(press("Enter"), mine({ focused: "control" }))).toBeNull();
+    expect(commandFor(press("Enter"), mine({ where: "list", focused: "control" }))).toBeNull();
+    expect(commandFor(press("Enter"), mine({ where: "note" }))).toBeNull();
+    expect(commandFor(press("Enter"), mine({ where: "confirm", focused: "confirm" }))).toBe("nothing");
+  });
+  test("is printed, but not while the focus is in the list", () => {
+    expect(optionCaps("A", true, RETURN)).toEqual(["↵"]);
+    expect(optionWhere(true, RETURN)).not.toContain("list");
+    expect(optionWhere(true, ON)).toContain("list");
+  });
+});
+
+test("the settings open with Cmd + comma, also while typing, and close with Esc", () => {
+  for (const where of ["list", "mail", "note"] as const) expect(commandFor(cmd(","), context({ where }))).toBe("settings");
+  expect(commandFor(press("Escape"), context({ where: "settings" }))).toBe("close");
+  expect(commandFor(press("a"), context({ where: "settings" }))).toBeNull();
+  expect(commandFor(press("ArrowRight"), context({ where: "settings" }))).toBeNull();
 });

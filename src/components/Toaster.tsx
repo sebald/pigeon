@@ -32,7 +32,7 @@ export function Toaster() {
 
 function Row({ shown, newest, onGone }: { shown: Shown<Toast>; newest: boolean; onGone: (key: number) => void }) {
   const { pigeon, state } = usePigeon();
-  const { letterKeys } = state.settings;
+  const { settings } = state;
   const { item: toast, leaving } = shown;
   const ref = useLeaving<HTMLLIElement>(shown.key, leaving, onGone);
   const text = `toast-${toast.id}`;
@@ -70,11 +70,11 @@ function Row({ shown, newest, onGone }: { shown: Shown<Toast>; newest: boolean; 
             <Button
               className="bg-background"
               aria-describedby={text}
-              aria-keyshortcuts={newest ? ariaKeys("undo", letterKeys) : undefined}
+              aria-keyshortcuts={newest ? ariaKeys("undo", settings) : undefined}
               onClick={() => pigeon.undo(toast.thread.number)}
             >
               Undo
-              {newest && <Key caps={caps("undo", letterKeys)} where={whereOf("undo")} />}
+              {newest && <Key caps={caps("undo", settings)} where={whereOf("undo")} />}
             </Button>
           )}
         </div>

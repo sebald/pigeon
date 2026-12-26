@@ -45,7 +45,8 @@ export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
 }
 
 function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: Thread; view: Full; open: boolean }) {
-  const { pigeon, picture } = usePigeon();
+  const { pigeon, picture, state } = usePigeon();
+  const { settings } = state;
   const { mail } = thread;
   const shots = fullSizeShots(mail);
   const shown = shots[view.shot];
@@ -100,22 +101,22 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
       <Button
         // The focus line stays on the button, because the picture can have any colour.
         className="fades absolute top-3.5 right-3.5 -outline-offset-4"
-        aria-keyshortcuts={ariaKeys("close", true)}
+        aria-keyshortcuts={ariaKeys("close", settings)}
         onClick={() => pigeon.dispatch({ type: "show", view: MAIL })}
       >
         Close
-        <Key caps={caps("close", true)} />
+        <Key caps={caps("close", settings)} />
       </Button>
       <div className="fades relative flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 bg-background px-4 py-2">
         {shots.length > 1 && (
           <Group label="Pictures">
-            <Key caps={caps("left", true)} className="mx-1.5" />
+            <Key caps={caps("left", settings)} className="mx-1.5" />
             {shots.map(({ label }, i) => (
               <Button key={i} variant="ghost" aria-pressed={i === view.shot} onClick={() => show(i)}>
                 {label}
               </Button>
             ))}
-            <Key caps={caps("right", true)} className="mx-1.5" />
+            <Key caps={caps("right", settings)} className="mx-1.5" />
           </Group>
         )}
         <Group label="Zoom">
@@ -159,9 +160,10 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function Mover({ label, of, onClick }: { label: string; of: Command; onClick: () => void }) {
+  const { settings } = usePigeon().state;
   return (
-    <Button variant="ghost" className="px-1.5" aria-label={`Move ${label}`} aria-keyshortcuts={ariaKeys(of, true)} onClick={onClick}>
-      <Key caps={caps(of, true)} />
+    <Button variant="ghost" className="px-1.5" aria-label={`Move ${label}`} aria-keyshortcuts={ariaKeys(of, settings)} onClick={onClick}>
+      <Key caps={caps(of, settings)} />
     </Button>
   );
 }

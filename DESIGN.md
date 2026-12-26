@@ -112,9 +112,11 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 
 - One page without a side menu, 600 px wide, three small groups: Look, Answering, Cleaning up. A side menu comes only when one page no longer fits.
 - One row per setting: name and one short line on the left, the control on the right.
-- All choices are visible at once, as a segmented control (a radio group: arrows move, Tab goes to the next row). On and off is a switch. No dropdowns.
+- All choices are visible at once, as a segmented control (a radio group: arrows move, Tab goes to the next row). On and off is a switch: on is filled violet, off only an outline, so it never looks switched on in dark. No dropdowns.
 - What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).
 - Each group lies on a quiet grey area with a fine line between its rows, so the eye finds the way from the name to its control. In dark, dialogs are `--surface-side` and the areas `--surface`.
+- It opens with the focus on the first setting.
+- With Return chosen, Return in the list still goes to the mail and on other buttons still presses them. The printed key is hidden while it would do something else.
 - Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 

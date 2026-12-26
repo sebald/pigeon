@@ -405,7 +405,7 @@ test("Tab reaches everything in the mail, in reading order", async ({ page }) =>
   const names: string[] = [];
   for (let i = 0; i < 9; i++) {
     await page.keyboard.press("Tab");
-    names.push(await page.evaluate(() => document.activeElement!.id || document.activeElement!.querySelector("img")?.alt || document.activeElement!.firstChild!.textContent!.trim()));
+    names.push(await page.evaluate(() => document.activeElement!.id || document.activeElement!.querySelector("img")?.alt || document.createTreeWalker(document.activeElement!, NodeFilter.SHOW_TEXT).nextNode()!.textContent!.trim()));
   }
   expect(names).toEqual([
     expect.stringContaining("small red cap"), "Keep today's",

@@ -49,9 +49,12 @@
   --muted: var(--surface-side);
   --muted-foreground: var(--ink-soft);
   --overlay: var(--dim);
+  --group: var(--surface-side); /* the areas in the settings */
   color-scheme: light;
 }
 :root.dark {
+  --popover: var(--surface-side);
+  --group: var(--surface);
   color-scheme: dark;
 }
 
@@ -70,6 +73,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-overlay: var(--overlay);
+  --color-group: var(--group);
   --color-recommend: var(--recommend);
   --color-blocked: var(--blocked);
   --color-on-blocked: var(--on-blocked);
@@ -137,7 +141,8 @@
 }
 
 /* A key is only shown where it works right now. */
-:root:has([data-note]:focus-within) [data-where]:not([data-where~="note"]) {
+:root:has([data-note]:focus-within) [data-where]:not([data-where~="note"]),
+:root:has(#list:focus-within) [data-where]:not([data-where~="list"]) {
   visibility: hidden;
 }
 
@@ -151,6 +156,9 @@
   opacity: 0;
 }
 
+.switch-thumb {
+  transition: translate var(--time-press) var(--ease);
+}
 .pressable {
   transition: scale var(--time-press) var(--ease);
 }
@@ -350,7 +358,8 @@
   .folds > * {
     translate: none !important;
   }
-  .toasts {
+  .toasts,
+  .switch-thumb {
     transition: none;
   }
   .list {

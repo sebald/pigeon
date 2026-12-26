@@ -6,12 +6,16 @@ import { createPigeon } from "./pigeon";
 import "./app.css";
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
-const followMac = () => document.documentElement.classList.toggle("dark", dark.matches);
-dark.addEventListener("change", followMac);
-followMac();
-
 const bridge = await connect();
 const pigeon = createPigeon(bridge, await bridge.settings());
+
+function applyTheme() {
+  const { theme } = pigeon.get().settings;
+  document.documentElement.classList.toggle("dark", theme === "system" ? dark.matches : theme === "dark");
+}
+dark.addEventListener("change", applyTheme);
+pigeon.subscribe(applyTheme);
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -17,7 +17,7 @@ import { Key } from "./Key";
 /** Asks once more before something that can't be taken back. Needs Cmd + Shift + Return, see keys.ts. */
 export function ConfirmDialog() {
   const { pigeon, state } = usePigeon();
-  const { letterKeys } = state.settings;
+  const { settings } = state;
   const view = state.view.kind === "confirm" ? state.view : null;
   const cancel = useRef<HTMLButtonElement>(null);
   const thread = useLast(view && openThread(state));
@@ -36,20 +36,20 @@ export function ConfirmDialog() {
         <AlertDialogFooter>
           <Button
             ref={cancel}
-            aria-keyshortcuts={ariaKeys("close", letterKeys)}
+            aria-keyshortcuts={ariaKeys("close", settings)}
             onClick={() => pigeon.dispatch({ type: "show", view: MAIL })}
           >
             Cancel
-            <Key caps={caps("close", letterKeys)} />
+            <Key caps={caps("close", settings)} />
           </Button>
           <Button
             data-confirm
             variant={recommended ? "default" : "secondary"}
-            aria-keyshortcuts={ariaKeys("confirm", letterKeys)}
+            aria-keyshortcuts={ariaKeys("confirm", settings)}
             onClick={() => pigeon.send(option.id)}
           >
             {option.button}
-            <Key caps={caps("confirm", letterKeys)} />
+            <Key caps={caps("confirm", settings)} />
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,5 +1,5 @@
 import { reduce, start, type State } from "../../src/state";
-import type { Inbox, Mail, Option, Thread } from "../../src/types.gen";
+import type { Inbox, Mail, Option, Settings, Thread } from "../../src/types.gen";
 
 export const NOW = Date.parse("2026-12-26T12:00:00Z");
 
@@ -21,5 +21,10 @@ export function thread(number: number, more: Partial<Thread> = {}, mail: Partial
 
 export const inbox = (waiting: Thread[], notPickedUp: Thread[] = []): Inbox => ({ waiting, notPickedUp });
 
+export const settings: Settings = {
+  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true,
+};
+export const UNDO_MS = settings.undoSeconds * 1000;
+
 export const opened = (content: Inbox): State =>
-  reduce(start({ deleteAfterDays: 14, letterKeys: true, sidebarOpen: true }), { type: "loaded", inbox: content, now: NOW });
+  reduce(start(settings), { type: "loaded", inbox: content, now: NOW });

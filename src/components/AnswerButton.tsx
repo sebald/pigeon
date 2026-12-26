@@ -15,22 +15,21 @@ type Props = {
 
 export function AnswerButton({ option, recommended, meant, className }: Props) {
   const { pigeon, state } = usePigeon();
-  const { letterKeys } = state.settings;
+  const { settings } = state;
+  // As wide as with two caps, so the buttons beside it stay when Cmd + Return moves.
+  const oneCap = !meant && settings.letterKeys && settings.acceptWith === "commandReturn";
   return (
     <Button
       variant={recommended ? "default" : "secondary"}
-      className={cn("gap-1.5 pr-2.5 small:pr-2", className)}
+      className={cn((meant || settings.letterKeys) && "pr-2.5 small:pr-2", className)}
       data-stop={option.media?.kind === "image" ? undefined : option.id}
-      aria-keyshortcuts={optionAriaKeys(option.id, meant, letterKeys)}
+      aria-keyshortcuts={optionAriaKeys(option.id, meant, settings)}
       onClick={() => pigeon.choose(option.id)}
     >
-      {option.button}
-      <Key
-        caps={optionCaps(option.id, meant, letterKeys)}
-        where={optionWhere(meant)}
-        // Always room for two caps, so nothing shifts when Cmd + Return moves to another button.
-        className={letterKeys ? "min-w-[2.5rem]" : ""}
-      />
+      <span className={cn("inline-flex items-center gap-1.5", oneCap && "mx-[0.65625rem]")}>
+        {option.button}
+        <Key caps={optionCaps(option.id, meant, settings)} where={optionWhere(meant, settings)} />
+      </span>
     </Button>
   );
 }

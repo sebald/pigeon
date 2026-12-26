@@ -28,6 +28,7 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
     },
   },
   { name: "key sheet", scene: "inbox", act: (page) => page.keyboard.press("Meta+/") },
+  { name: "settings", scene: "inbox", act: (page) => page.keyboard.press("Meta+,") },
   {
     name: "focused option", scene: "wide",
     act: async (page) => {
@@ -81,7 +82,7 @@ function cutOff(page: Page) {
     const root = document.documentElement;
     if (root.scrollWidth > innerWidth) wrong.push(`page is ${root.scrollWidth} px wide`);
     const scope = document.querySelector('[role="dialog"], [role="alertdialog"]') ?? document.body;
-    for (const element of scope.querySelectorAll<HTMLElement>("button, p, h1, h2, dt, dd, li, textarea, output, figcaption, b, span")) {
+    for (const element of scope.querySelectorAll<HTMLElement>("button, [role=radio], [role=switch], p, h1, h2, dt, dd, li, textarea, output, figcaption, b, span")) {
       if (element.closest(".sr-only") || element.offsetWidth === 0) continue;
       const box = element.getBoundingClientRect();
       const about = `${element.tagName} "${(element.textContent ?? "").slice(0, 40)}"`;
@@ -89,7 +90,7 @@ function cutOff(page: Page) {
       if (element.scrollWidth > element.clientWidth + 1 && element.clientWidth > 0 && getComputedStyle(element).overflowX !== "visible") {
         wrong.push(`${about} is clipped`);
       }
-      if (element.tagName === "BUTTON" && (box.width < 24 || box.height < 24)) wrong.push(`${about} is ${box.width} by ${box.height}`);
+      if (element.matches("button, [role=radio], [role=switch]") && (box.width < 24 || box.height < 24)) wrong.push(`${about} is ${box.width} by ${box.height}`);
 
       // Whatever is outside of the window has to be in something that scrolls.
       if (box.bottom > innerHeight + 1 || box.top < -1) {

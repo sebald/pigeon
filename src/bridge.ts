@@ -9,13 +9,13 @@ export type Bridge = {
   answer(input: AnswerInput): Promise<unknown>;
   undo(number: number): Promise<unknown>;
   settings(): Promise<Settings>;
-  setSidebar(open: boolean): Promise<unknown>;
-  toggleLetterKeys(): Promise<unknown>;
+  saveSettings(settings: Settings): Promise<unknown>;
   /** The address of a picture, from the path in a mail. */
   picture(path: string): string;
   copy(text: string): Promise<void>;
   onChanged(run: () => void): void;
-  onSettingsChanged(run: () => void): void;
+  /** "Settings…" in the Mac's menu. */
+  onOpenSettings(run: () => void): void;
   /** The mail to open first. Only the made-up mails use it. */
   first: number | null;
 };
@@ -25,12 +25,11 @@ const app: Bridge = {
   answer: (input) => invoke("answer", { input }),
   undo: (number) => invoke("undo", { number }),
   settings: () => invoke<Settings>("settings"),
-  setSidebar: (open) => invoke("set_sidebar", { open }),
-  toggleLetterKeys: () => invoke("toggle_letter_keys"),
+  saveSettings: (settings) => invoke("save_settings", { settings }),
   picture: (path) => convertFileSrc(path),
   copy: (text) => navigator.clipboard.writeText(text),
   onChanged: (run) => void listen("changed", run),
-  onSettingsChanged: (run) => void listen("settings-changed", run),
+  onOpenSettings: (run) => void listen("open-settings", run),
   first: null,
 };
 

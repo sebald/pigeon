@@ -75,7 +75,7 @@ The app sends a mail back to the session if a required part is missing or too lo
 ## Done
 
 - Answered and withdrawn mails, newest first, with media and answers. The chosen option is marked, not the recommended one. Read only, except that a new message can be written, for example after a change of mind.
-- Everything is deleted 14 days after the last message in the mail. The number of days is one line in a settings file.
+- Everything is deleted 14 days after the last message in the mail. The number of days is in the settings.
 - Open mails and answers not picked up yet are never deleted.
 
 ## Rules for sessions

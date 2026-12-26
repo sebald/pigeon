@@ -54,8 +54,21 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
     load();
   }
 
+  function changeSettings(change: Partial<Settings>) {
+    const next = { ...state.settings, ...change };
+    dispatch({ type: "settings", settings: next });
+    // In the queue, so that the next answer already waits as long as was chosen.
+    queue = queue.then(async () => {
+      try {
+        await bridge.saveSettings(next);
+      } catch (error) {
+        dispatch({ type: "tell", text: `Couldn't save the settings: ${words(error)}`, now: Date.now() });
+      }
+    });
+  }
+
   bridge.onChanged(load);
-  bridge.onSettingsChanged(() => void bridge.settings().then((next) => dispatch({ type: "settings", settings: next })));
+  bridge.onOpenSettings(() => dispatch({ type: "show", view: { kind: "settings" } }));
   load();
 
   return {
@@ -93,10 +106,9 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
       load();
     },
 
+    changeSettings,
     setSidebar(open: boolean) {
-      if (open === state.settings.sidebarOpen) return;
-      dispatch({ type: "sidebar", open });
-      bridge.setSidebar(open).catch(() => {}); // Only the memory of it is lost.
+      if (open !== state.settings.sidebarOpen) changeSettings({ sidebarOpen: open });
     },
 
     async copyAnswer() {

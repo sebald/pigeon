@@ -1,12 +1,15 @@
-import type { Option } from "./types.gen";
+import type { Option, Settings } from "./types.gen";
 
 /** What has the keyboard: the list, the open mail, its note field, or something that lies on top. */
-export type Where = "list" | "mail" | "note" | "full" | "confirm" | "keys";
+export type Where = "list" | "mail" | "note" | "full" | "confirm" | "keys" | "settings";
+
+/** What the user decided about the keys. */
+export type KeySettings = Pick<Settings, "letterKeys" | "acceptWith">;
 
 export type Command =
   | "next" | "previous" | "first" | "last" | "toList" | "toMail"
   | "optionLeft" | "optionRight" | "optionUp" | "optionDown"
-  | "take" | "full" | "note" | "undo" | "sidebar" | "keys" | "close"
+  | "take" | "full" | "note" | "undo" | "sidebar" | "keys" | "settings" | "close"
   | "send" | "leave" | "confirm" | "nothing"
   | "right" | "left" | "moveUp" | "moveDown" | "moveLeft" | "moveRight";
 
@@ -30,10 +33,12 @@ type Key = {
   repeats?: true;
   /** Belongs to the focused button or link, if there is one. */
   yields?: true;
+  /** Return alone takes an option only for those who chose that. */
+  chosen?: true;
 };
 
 const PLACES: Where[] = ["list", "mail"];
-const EVERYWHERE: Where[] = ["list", "mail", "note", "full", "confirm", "keys"];
+const EVERYWHERE: Where[] = ["list", "mail", "note", "full", "confirm", "keys", "settings"];
 export const NUMBERED = 9;
 
 /** Every key of the app except the options' own letters. The first match wins. */
@@ -52,6 +57,7 @@ export const KEYS: Key[] = [
   { command: "optionUp", key: "ArrowUp", where: ["mail"], caps: ["↑"], does: "In the mail: through the options", repeats: true },
   { command: "optionDown", key: "ArrowDown", where: ["mail"], caps: ["↓"], does: "In the mail: through the options", repeats: true },
   { command: "optionRight", key: "ArrowRight", where: ["mail"], caps: ["→"], does: "In the mail: through the options", repeats: true },
+  { command: "take", key: "Enter", where: ["mail", "full"], caps: ["↵"], aria: "Enter", does: "Takes the option with the focus, or else the recommendation", chosen: true },
   { command: "take", key: "Enter", with: "Mod", where: [...PLACES, "full"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Takes the option with the focus, or else the recommendation" },
   // In the list it looks at the picture like in the Finder, there Return goes to the mail.
   { command: "full", key: " ", where: ["list"] },
@@ -61,6 +67,8 @@ export const KEYS: Key[] = [
   { command: "sidebar", key: "b", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "B"], aria: "Meta+B", does: "Closes and opens the list" },
   { command: "keys", key: "?", where: PLACES, caps: ["?"], does: "All keys", letter: true },
   { command: "keys", key: "/", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "/"], aria: "Meta+/", does: "All keys" },
+
+  { command: "settings", key: ",", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", ","], aria: "Meta+,", does: "Settings" },
 
   { command: "send", key: "Enter", with: "Mod", where: ["note"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Sends what is written" },
   { command: "leave", key: "Escape", where: ["note"], caps: ["Esc"], does: "Back to the mail" },
@@ -73,7 +81,7 @@ export const KEYS: Key[] = [
   { command: "moveRight", key: "ArrowRight", with: "Shift", where: ["full"], caps: ["⇧", "→"], aria: "Shift+ArrowRight", does: "Move an enlarged picture", repeats: true },
   { command: "moveUp", key: "ArrowUp", with: "Shift", where: ["full"], repeats: true },
   { command: "moveDown", key: "ArrowDown", with: "Shift", where: ["full"], repeats: true },
-  { command: "close", key: "Escape", where: ["full", "confirm", "keys"], caps: ["Esc"], aria: "Escape", does: "Back to the mail" },
+  { command: "close", key: "Escape", where: ["full", "confirm", "keys", "settings"], caps: ["Esc"], aria: "Escape", does: "Back to the mail" },
   { command: "close", key: " ", where: ["full"], yields: true },
   { command: "close", key: "?", where: ["keys"], letter: true },
   { command: "close", key: "/", with: "Mod", where: ["keys"] },
@@ -100,9 +108,12 @@ export type Press = {
 
 export type Context = {
   where: Where;
-  letterKeys: boolean;
-  /** What has the focus, if one can press it: "confirm" is the button that merges, publishes and so on. */
-  focused: "control" | "confirm" | "video" | null;
+  settings: KeySettings;
+  /**
+   * What has the focus, if one can press it: "option" is a picture or button that stands for an option,
+   * "confirm" the button that merges, publishes and so on.
+   */
+  focused: "control" | "option" | "confirm" | "video" | null;
   options: Option[];
 };
 
@@ -110,7 +121,7 @@ export type Context = {
 export type Asked = Command | { option: string } | { go: number };
 
 export function commandFor(press: Press, context: Context): Asked | null {
-  const { where, focused } = context;
+  const { where, focused, settings } = context;
   if (press.isComposing || (press.metaKey && press.ctrlKey)) return null;
   const mod = press.metaKey || press.ctrlKey;
   // Some keyboards need Shift for these two. It says nothing there.
@@ -128,13 +139,14 @@ export function commandFor(press: Press, context: Context): Asked | null {
 
   const found = KEYS.find((k) => [k.key].flat().includes(key) && (k.with ?? "") === pressedWith && k.where.includes(where));
   if (found) {
-    if (found.letter && !context.letterKeys) return null;
+    if (!isOn(found, settings)) return null;
+    if (found.chosen && focused && focused !== "option") return null;
     if (found.yields && focused) return null;
     if (press.repeat && !found.repeats) return "nothing";
     return found.command === "go" ? { go: Number(key) } : found.command;
   }
 
-  if (OPTIONS.includes(where) && context.letterKeys && pressedWith === "") {
+  if (OPTIONS.includes(where) && settings.letterKeys && pressedWith === "") {
     const option = context.options.find((o) => optionLetter(o.id).toLowerCase() === key);
     if (option) return press.repeat ? "nothing" : { option: option.id };
   }
@@ -148,44 +160,44 @@ function keyOf(press: Press, pressedWith: string): string {
   return press.key.length === 1 ? press.key.toLowerCase() : press.key;
 }
 
-const first = (command: Command) => KEYS.find((k) => k.command === command && k.caps);
+const isOn = (key: Key, { letterKeys, acceptWith }: KeySettings) =>
+  (letterKeys || !key.letter) && (acceptWith === "return" || !key.chosen);
+
+const first = (command: Command, settings: KeySettings) =>
+  KEYS.find((k) => k.command === command && k.caps && isOn(k, settings));
 
 /** What is printed for it, one cap per key. Empty if the key is turned off. */
-export function caps(command: Command, letterKeys: boolean): string[] {
-  const key = first(command);
-  return key?.caps && (letterKeys || !key.letter) ? key.caps : [];
-}
+export const caps = (command: Command, settings: KeySettings): string[] => first(command, settings)?.caps ?? [];
 
 /** Where it works. A key is only shown there. */
 export const whereOf = (command: Command): Where[] => [
   ...new Set(KEYS.filter((k) => k.command === command).flatMap((k) => k.where)),
 ];
 
-export function ariaKeys(command: Command, letterKeys: boolean): string | undefined {
-  const key = first(command);
-  return key && (letterKeys || !key.letter) ? key.aria : undefined;
-}
+export const ariaKeys = (command: Command, settings: KeySettings): string | undefined => first(command, settings)?.aria;
 
 export const goCaps = (position: number) => ["⌘", String(position)];
 export const goAriaKeys = (position: number) => `Meta+${position}`;
 
 /** The option that Cmd + Return would take shows that, the others their letter. */
-export function optionCaps(id: string, meant: boolean, letterKeys: boolean): string[] {
-  if (meant) return caps("take", letterKeys);
-  return letterKeys ? [optionLetter(id)] : [];
+export function optionCaps(id: string, meant: boolean, settings: KeySettings): string[] {
+  if (meant) return caps("take", settings);
+  return settings.letterKeys ? [optionLetter(id)] : [];
 }
 
-export const optionWhere = (meant: boolean) => (meant ? whereOf("take") : OPTIONS);
+/** Where the printed one works: in the list, Return alone goes to the mail. */
+export const optionWhere = (meant: boolean, settings: KeySettings) =>
+  (meant && first("take", settings)?.where) || OPTIONS;
 
-export function optionAriaKeys(id: string, meant: boolean, letterKeys: boolean): string | undefined {
-  const keys = [meant && ariaKeys("take", letterKeys), letterKeys && optionLetter(id)].filter(Boolean);
+export function optionAriaKeys(id: string, meant: boolean, settings: KeySettings): string | undefined {
+  const keys = [meant && ariaKeys("take", settings), settings.letterKeys && optionLetter(id)].filter(Boolean);
   return keys.join(" ") || undefined;
 }
 
 export type SheetPart = { title: string; rows: { keys: string[][]; does: string }[] };
 
 /** Everything for the key sheet, sorted by where it works. */
-export function sheet(letterKeys: boolean): SheetPart[] {
+export function sheet(settings: KeySettings): SheetPart[] {
   const parts: [string, Where[]][] = [
     ["List and mail", PLACES],
     ["Note field", ["note"]],
@@ -194,13 +206,14 @@ export function sheet(letterKeys: boolean): SheetPart[] {
   ];
   return parts.map(([title, places]) => {
     const rows: SheetPart["rows"] = [];
-    for (const { caps, does, where, letter } of KEYS) {
-      if (!caps || !does || !places.includes(where[0]!) || (letter && !letterKeys)) continue;
+    for (const key of KEYS) {
+      const { caps, does, where } = key;
+      if (!caps || !does || !places.includes(where[0]!) || !isOn(key, settings)) continue;
       const row = rows.find((r) => r.does === does);
       if (row) row.keys.push(caps);
       else rows.push({ keys: [caps], does });
     }
-    if (places === PLACES && letterKeys) {
+    if (places === PLACES && settings.letterKeys) {
       const after = rows.findIndex((r) => r.does.startsWith("Takes the option")) + 1;
       rows.splice(
         after,

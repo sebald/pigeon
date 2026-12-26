@@ -8,7 +8,7 @@
 ~/.pigeon/           PIGEON_HOME overrides it, tests always do
   counter            last number given out
   lock               held while anything is written
-  settings.json      { "deleteAfterDays": 14, "letterKeys": true, "sidebarOpen": true }
+  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true }
   mails/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the mail is sent, r1 = revision
@@ -95,7 +95,7 @@ Every text is plain text. Nothing from a mail is ever put into the page as HTML.
 
 ## The page and the app
 
-The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `setSidebar()`, and the event `changed`. In a normal browser the bridge uses made-up mails (`src/demo.ts`), so every screen can be looked at and tested without the app.
+The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), and the events `changed` and `open-settings` (from the Mac menu). In a normal browser the bridge uses made-up mails (`src/demo.ts`), so every screen can be looked at and tested without the app.
 
 Types are written once in Rust and generated for TypeScript into `src/types.gen.ts`. Never edit that file.
 

@@ -7,7 +7,7 @@ import { Key } from "./Key";
 
 export function NoteField({ thread, withPictures }: { thread: Thread; withPictures: boolean }) {
   const { pigeon, state } = usePigeon();
-  const { letterKeys } = state.settings;
+  const { settings } = state;
   const note = state.notes[thread.number] ?? "";
   const placeholder =
     thread.mail.options.length === 0
@@ -25,16 +25,16 @@ export function NoteField({ thread, withPictures }: { thread: Thread; withPictur
         id={NOTE}
         rows={1}
         aria-label={thread.mail.options.length === 0 ? "Your answer" : "Your note or own answer"}
-        aria-keyshortcuts={ariaKeys("note", letterKeys)}
+        aria-keyshortcuts={ariaKeys("note", settings)}
         placeholder={placeholder}
         value={note}
         onChange={(event) => pigeon.dispatch({ type: "write", number: thread.number, note: event.target.value })}
         className="my-2.5 field-sizing-content max-h-40 min-w-0 flex-1 resize-none outline-none placeholder:text-muted-foreground placeholder:opacity-100"
       />
       {note.trim() ? (
-        <Button className="my-[5px]" aria-keyshortcuts={ariaKeys("send", letterKeys)} onClick={() => pigeon.send(null)}>
+        <Button className="my-[5px]" aria-keyshortcuts={ariaKeys("send", settings)} onClick={() => pigeon.send(null)}>
           Send
-          <Key caps={caps("send", letterKeys)} className="hidden group-focus-within:inline-flex" />
+          <Key caps={caps("send", settings)} className="hidden group-focus-within:inline-flex" />
         </Button>
       ) : (
         <span aria-hidden className="flex shrink-0 gap-4 text-small text-muted-foreground @max-[46rem]:hidden">
@@ -49,8 +49,8 @@ export function NoteField({ thread, withPictures }: { thread: Thread; withPictur
 }
 
 function Hint({ of, does }: { of: Command; does: string }) {
-  const { letterKeys } = usePigeon().state.settings;
-  const keys = caps(of, letterKeys);
+  const { settings } = usePigeon().state;
+  const keys = caps(of, settings);
   if (keys.length === 0) return null;
   return (
     <span data-where={whereOf(of).join(" ")} className="flex items-center gap-1.5">

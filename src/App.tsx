@@ -5,6 +5,7 @@ import { FullSize, type FullSizeHandle } from "./components/FullSize";
 import { KeySheet } from "./components/KeySheet";
 import { MailView } from "./components/MailView";
 import { NotPickedUp } from "./components/NotPickedUp";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar, SidebarButton } from "./components/Sidebar";
 import { StatusLine } from "./components/StatusLine";
 import { Toaster } from "./components/Toaster";
@@ -73,6 +74,7 @@ export function App({ pigeon, picture }: { pigeon: Pigeon; picture: (path: strin
       <FullSize ref={fullSize} />
       <ConfirmDialog />
       <KeySheet />
+      <SettingsDialog />
       <Announcer said={state.said} />
     </PigeonContext>
   );

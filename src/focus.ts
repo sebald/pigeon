@@ -60,7 +60,9 @@ export function useFocusBack(open: boolean, back: (opener: HTMLElement | null) =
 
   useLayoutEffect(() => {
     if (wasOpen.current && !open) {
-      const there = opener instanceof HTMLElement && opener !== document.body && opener.isConnected;
+      const there = opener instanceof HTMLElement && opener !== document.body && opener.isConnected &&
+        // Something that lay on top itself is only still fading.
+        !opener.closest("[role=dialog], [role=alertdialog]");
       (latest.current(there ? opener : null) ?? questionElement())?.focus();
     }
     wasOpen.current = open;

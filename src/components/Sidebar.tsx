@@ -19,7 +19,7 @@ export function SidebarButton() {
       aria-label="Mail list"
       aria-expanded={open}
       aria-controls={open ? LIST : undefined}
-      aria-keyshortcuts={ariaKeys("sidebar", true)}
+      aria-keyshortcuts={ariaKeys("sidebar", state.settings)}
       title={`${open ? "Close" : "Open"} the list (⌘B)`}
       className="absolute top-[19px] left-[84px] z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
       onClick={() => pigeon.setSidebar(!open)}
@@ -28,7 +28,7 @@ export function SidebarButton() {
         <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.5" />
         <path d="M6.25 3v10" />
       </svg>
-      <Key caps={caps("sidebar", true)} className="with-cmd absolute -left-2" />
+      <Key caps={caps("sidebar", state.settings)} className="with-cmd absolute -left-2" />
     </button>
   );
 }

@@ -1,7 +1,8 @@
 import { sender } from "./text";
 import type { AnswerError, AnswerInput, Inbox, Settings, Thread } from "./types.gen";
 
-export const UNDO_MS = 10_000;
+/** How long something stays that can't be undone. */
+export const TELL_MS = 10_000;
 /** A click this soon after the open mail changed was meant for the old version. */
 export const TOO_SOON_MS = 700;
 
@@ -12,7 +13,8 @@ export type View =
   /** The second question before merging, publishing and so on. */
   | { kind: "confirm"; option: string }
   /** All keys on one sheet. */
-  | { kind: "keys" };
+  | { kind: "keys" }
+  | { kind: "settings" };
 
 /** The list and the open mail. One of them has the focus. */
 export type Place = "list" | "mail";
@@ -47,7 +49,6 @@ export type State = {
 export type Action =
   | { type: "loaded"; inbox: Inbox; now: number }
   | { type: "settings"; settings: Settings }
-  | { type: "sidebar"; open: boolean }
   | { type: "select"; number: number; place: Place }
   | { type: "step"; by: 1 | -1; place: Place }
   | { type: "focus"; place: Place }
@@ -108,7 +109,7 @@ const say = (state: State, text: string): State => ({ ...state, said: { text, co
 function inform(state: State, text: string, now: number): State {
   const next = say(state, text);
   const toasts = state.toasts.filter((toast) => toast.kind !== "info");
-  return { ...next, toasts: [...toasts, { id: next.said.count, kind: "info", text, until: now + UNDO_MS }] };
+  return { ...next, toasts: [...toasts, { id: next.said.count, kind: "info", text, until: now + TELL_MS }] };
 }
 
 const withoutSent = (toasts: Toast[], number: number) =>
@@ -221,9 +222,6 @@ export function reduce(state: State, action: Action): State {
     case "settings":
       return { ...state, settings: action.settings };
 
-    case "sidebar":
-      return { ...state, settings: { ...state.settings, sidebarOpen: action.open } };
-
     case "select":
       return { ...state, selected: action.number, view: MAIL, focus: focusOn(state, action.place), entrance: "none" };
 
@@ -260,7 +258,7 @@ export function reduce(state: State, action: Action): State {
         thread,
         note: input.note ?? "",
         text,
-        until: action.now + UNDO_MS,
+        until: action.now + state.settings.undoSeconds * 1000,
       };
       return {
         ...said,

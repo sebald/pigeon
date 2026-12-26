@@ -17,6 +17,12 @@ function whereIs(target: Element | null, state: State): Where {
   return target?.closest("[data-note]") ? "note" : "mail";
 }
 
+function kindOf(control: Element) {
+  if (control.matches("video")) return "video";
+  if (control.matches("[data-confirm]")) return "confirm";
+  return control.matches("[data-stop]") ? "option" : "control";
+}
+
 export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | null>) {
   // Before anything is painted: what one sees already has its keys.
   useLayoutEffect(() => {
@@ -105,6 +111,9 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         case "keys":
           pigeon.dispatch({ type: "show", view: { kind: "keys" } });
           return true;
+        case "settings":
+          pigeon.dispatch({ type: "show", view: { kind: "settings" } });
+          return true;
         case "close":
           pigeon.dispatch({ type: "show", view: MAIL });
           return true;
@@ -122,11 +131,11 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const thread = openThread(state);
       const target = event.target instanceof Element ? event.target : null;
       const where = whereIs(target, state);
-      const control = target?.closest("button, a, summary, video");
+      const control = target?.closest("button, a, summary, video, [role=switch]");
       const asked = commandFor(event, {
         where,
-        letterKeys: state.settings.letterKeys,
-        focused: !control ? null : control.matches("video") ? "video" : control.matches("[data-confirm]") ? "confirm" : "control",
+        settings: state.settings,
+        focused: control ? kindOf(control) : null,
         options: thread && isWaiting(state, thread.number) ? thread.mail.options : [],
       });
       if (asked === null) return false;

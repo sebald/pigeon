@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { answerInput, openThread, reduce, rowsOf, TOO_SOON_MS, UNDO_MS, type State } from "../../src/state";
-import { inbox, NOW, opened, thread } from "./fixtures";
+import { answerInput, openThread, reduce, rowsOf, TOO_SOON_MS, type State } from "../../src/state";
+import { inbox, NOW, opened, thread, UNDO_MS } from "./fixtures";
 
 const three = () => opened(inbox([thread(1), thread(2), thread(3)]));
 

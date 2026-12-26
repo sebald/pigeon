@@ -19,7 +19,7 @@ export function KeySheet() {
   const open = state.view.kind === "keys";
   useFocusBack(open, (opener) => opener);
   const close = useRef<HTMLButtonElement>(null);
-  const { letterKeys } = state.settings;
+  const { settings } = state;
   const back = () => pigeon.dispatch({ type: "show", view: MAIL });
 
   return (
@@ -28,13 +28,13 @@ export function KeySheet() {
       <DialogSheet initialFocus={close} finalFocus={false}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <DialogTitle className="font-heading text-dialog font-bold">Keys</DialogTitle>
-          <Button ref={close} aria-keyshortcuts={ariaKeys("close", letterKeys)} onClick={back}>
+          <Button ref={close} aria-keyshortcuts={ariaKeys("close", settings)} onClick={back}>
             Close
-            <Key caps={caps("close", letterKeys)} />
+            <Key caps={caps("close", settings)} />
           </Button>
         </div>
         <div className="columns-2 gap-x-9 small:columns-1">
-          {sheet(letterKeys).map(({ title, rows }) => (
+          {sheet(settings).map(({ title, rows }) => (
             <section key={title} aria-label={title} className="mb-4">
               <h3 className="text-small font-bold text-muted-foreground">{title}</h3>
               <dl>
@@ -56,9 +56,9 @@ export function KeySheet() {
             </section>
           ))}
         </div>
-        {letterKeys && (
-          <p className="mt-2 text-small text-muted-foreground">Letters can be turned off in the menu, under View.</p>
-        )}
+        <p className="mt-2 text-small text-muted-foreground">
+          Single letters, and what takes the recommendation, can be changed in the settings.
+        </p>
       </DialogSheet>
     </Dialog>
   );

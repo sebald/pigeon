@@ -167,6 +167,8 @@ export type Demo = {
   withdraw(number: number): void;
   /** As if the 10 seconds were over: the answer can't be taken back any more. */
   deliver(number: number): void;
+  /** As if chosen in the Mac's menu. */
+  openSettings(): void;
   sent: unknown[];
 };
 
@@ -175,15 +177,18 @@ export function demo(query: URLSearchParams): Bridge {
   const scene = wanted && SCENES.includes(wanted) ? wanted : "inbox";
   const { inbox, first } = inboxOf(scene);
   const settings: Settings = {
-    deleteAfterDays: 14,
+    theme: "system",
+    acceptWith: query.get("accept") === "return" ? "return" : "commandReturn",
     letterKeys: query.get("letters") !== "off",
+    undoSeconds: 10,
+    deleteAfterDays: 14,
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
   const answered = new Map<number, Thread>();
   // Like in the store, a mail that comes back is where it was.
   const order = inbox.waiting.map((t) => t.number);
   let changed = () => {};
-  let settingsChanged = () => {};
+  let openSettings = () => {};
 
   const hooks: Demo = {
     /** `quiet` keeps it from the page, so that the next answer is too late. */
@@ -202,6 +207,7 @@ export function demo(query: URLSearchParams): Bridge {
       changed();
     },
     deliver: (number) => void answered.delete(number),
+    openSettings: () => openSettings(),
     sent: [],
   };
   Object.assign(window, { pigeon: hooks });
@@ -228,13 +234,9 @@ export function demo(query: URLSearchParams): Bridge {
       changed();
     },
     settings: async () => ({ ...settings }),
-    async setSidebar(open) {
-      settings.sidebarOpen = open;
-      localStorage.setItem("sidebar", open ? "open" : "closed");
-    },
-    async toggleLetterKeys() {
-      settings.letterKeys = !settings.letterKeys;
-      settingsChanged();
+    async saveSettings(next) {
+      Object.assign(settings, next);
+      localStorage.setItem("sidebar", next.sidebarOpen ? "open" : "closed");
     },
     picture: (path) => path,
     copy: (text) => navigator.clipboard.writeText(text),
@@ -244,8 +246,8 @@ export function demo(query: URLSearchParams): Bridge {
         setTimeout(() => hooks.update(42, "B is a bit shorter, because it covered his cup when he drinks."), 60);
       }
     },
-    onSettingsChanged(run) {
-      settingsChanged = run;
+    onOpenSettings(run) {
+      openSettings = run;
     },
   };
 }
