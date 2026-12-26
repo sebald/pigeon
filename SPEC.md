@@ -105,7 +105,7 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 - shadcn/ui on top of Base UI. React, Tailwind 4 and Vite.
 - The icon: an odd pigeon with a long neck on pale violet (`brand/icon.png`). The same bird leans into the empty inbox. Rules in `DESIGN.md`.
 - Nothing is reachable from outside this Mac.
-- **Settings (⌘ ,)** in a small native Mac window. Only these: appearance (**system**, light, dark), take the recommendation with (**⌘ Return**, Return), answer with single letters (**on**, off), time to undo (5, **10**, 20, 30 seconds), delete finished mails after (7, **14**, 30 days, never). Bold is the default. Merging, publishing, deleting and spending always need ⌘ ⇧ Return.
+- **Settings (⌘ ,)** in a dialog in the main window, also in the Mac menu. Only these: appearance (**system**, light, dark), take the recommendation with (**⌘ Return**, Return), answer with single letters (**on**, off), time to undo (5, **10**, 20, 30 seconds), delete finished mails after (7, **14**, 30 days, never). Bold is the default. Merging, publishing, deleting and spending always need ⌘ ⇧ Return.
 - Mails, media, settings and the notes of the crews are plain files in one place: `~/.pigeon`.
 
 ## Left out on purpose

@@ -92,6 +92,7 @@ There are two places: the **list** and the **mail**. One of them has the focus, 
 | N | Into the note field. Return there makes a new line |
 | Z | Takes back the last answer |
 | ⌘ B | Closes and opens the list |
+| ⌘ , | Settings |
 | ? or ⌘ / | All keys on one sheet |
 | Esc | One step back |
 
@@ -104,6 +105,17 @@ There are two places: the **list** and the **mail**. One of them has the focus, 
 ### How a key looks
 
 Every key on the screen is a `<kbd>` that looks like a key: simple 1 px border, 6 px corners, no shadow, Figtree 11.5 semibold, one cap per key (⌘ and ↵ are two). On a coloured button it takes the button's text colour. Everything that has a key shows it.
+
+## Settings
+
+A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Settings…". Drawing: `sketches/screens/15-settings.png`.
+
+- One page without a side menu, 560 px wide, three small groups: Look, Answering, Cleaning up. A side menu comes only when one page no longer fits.
+- One row per setting: name and one short line on the left, the control on the right.
+- All choices are visible at once, as a segmented control (a radio group: arrows move, Tab goes to the next row). On and off is a switch. No dropdowns.
+- The chosen one is `--ink` with `--surface` text, so it stands out by more than 3 to 1 (WCAG 1.4.11). Violet stays for recommendations.
+- Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
+- A new setting needs a real reason. Most wishes are better solved by a good default.
 
 ## Toast
 
