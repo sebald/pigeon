@@ -19,7 +19,7 @@ export function NoteField({ thread, withPictures }: { thread: Thread; withPictur
   return (
     <div
       data-note
-      className="group @container flex min-h-[42px] items-center gap-3 rounded-field bg-muted px-4 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-foreground"
+      className="group @container flex min-h-[42px] items-center gap-3 rounded-field bg-muted px-4 has-[textarea:focus-visible]:outline-4 has-[textarea:focus-visible]:outline-focus"
     >
       <textarea
         id={NOTE}

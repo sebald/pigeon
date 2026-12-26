@@ -57,8 +57,8 @@ export function Pictures({ question, shots, plan, meant, ref }: Props) {
                     type="button"
                     data-stop={option?.id}
                     data-shot={full.findIndex((shot) => shot.media === media)}
-                    // Outside of the violet ring, with a gap, so that both are seen.
-                    className={`grid w-full cursor-zoom-in place-items-center overflow-hidden rounded-picture ${recommended ? "outline-offset-8" : "outline-offset-3"}`}
+                    // The glow goes around the ring of the recommended one, so that both are seen.
+                    className={`grid w-full cursor-zoom-in place-items-center overflow-hidden rounded-picture ${recommended ? "outline-offset-6" : ""}`}
                     onClick={(event) =>
                       pigeon.dispatch({
                         type: "show",

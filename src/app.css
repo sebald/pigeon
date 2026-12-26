@@ -74,6 +74,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-overlay: var(--overlay);
   --color-group: var(--group);
+  --color-focus: var(--focus);
   --color-recommend: var(--recommend);
   --color-blocked: var(--blocked);
   --color-on-blocked: var(--on-blocked);
@@ -122,8 +123,8 @@
   /* [data-keys]: the last thing used was the keyboard. Browsers differ in what they show after a script moved the focus. */
   :focus-visible,
   [data-keys] :focus {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
+    outline: 4px solid var(--focus);
+    outline-offset: 0;
   }
   /* The title stands for the open question. A line beside it says "you are here" without looking like a button. */
   #title:focus {
@@ -133,10 +134,10 @@
     content: "";
     position: absolute;
     inset-block: 0.3rem;
-    left: -0.875rem;
-    width: 2px;
-    border-radius: 1px;
-    background: var(--ink);
+    left: -1rem;
+    width: 4px;
+    border-radius: 2px;
+    background: var(--focus);
   }
 }
 

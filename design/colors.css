@@ -62,6 +62,7 @@
   --blocked: var(--orange-400); /* blocked, nothing else */
   --on-blocked: var(--orange-950);
   --answered: var(--teal-600); /* what the user answered, nothing else */
+  --focus: #474498a6; /* violet-700, 65 %: the glow around what has the focus */
   --dim: #0f0f1266; /* behind a dialog */
 }
 :root.dark {
@@ -75,4 +76,5 @@
   --blocked: var(--orange-400);
   --on-blocked: var(--orange-950);
   --answered: var(--teal-300);
+  --focus: #adb1ec99; /* violet-300, 60 % */
 }

@@ -29,7 +29,7 @@ Almost everything is black, white and grey. The colours are the **two inks of th
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
-| Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The ring around the recommended option, the word "Recommended", "I'd take B.", the button for it | Links, focus, updates, selection, decoration |
+| Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The ring around the recommended option, the word "Recommended", "I'd take B.", the button for it | Links, updates, selection, decoration |
 | Orange, ink 2 | `--blocked` | "A session can't go on without you" | The "Blocked" tag, with dark text on it | Errors, warnings, deleting, text on white |
 | Teal | `--answered` | "This is what you answered" | The check at "Sent", the ring and "You chose this" in "Done" | Recommendations, "checks passed", success in general |
 
@@ -52,7 +52,7 @@ Rules:
 - A colour never stands alone. There is always a word with it.
 - Every text has a contrast of at least 4.5 to 1 (WCAG 2.2), in light and dark. For APCA the target is 75 for main text and 60 for the rest (`sketches/palette/make.mjs` checks the new palettes). Checked for all pairs on 2026-12-26. Check again after changing a value.
 - A new meaning gets a grey first. A new colour only with the user's okay.
-- Keyboard focus is a 2 px line in `--ink`.
+- Keyboard focus is a glow: a flat band, 4 px thick, violet and see-through (`--focus`), right around the element (in the list just inside of the row), no gradient, no blur. Around the recommended picture it goes outside of the ring. Violet is allowed here because the glow is lighter and thicker than the ring (the user, 2026-12-26). It keeps 3 to 1 against every surface.
 
 The red number on the Dock icon comes from macOS.
 

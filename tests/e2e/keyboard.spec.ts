@@ -312,7 +312,7 @@ test.describe("moving through the options", () => {
       ["ArrowLeft", "A", "A"],
       ["ArrowDown", "C", "C"],
     ]);
-    await expect(page.getByRole("button", { name: /only the lamp/ })).toHaveCSS("outline-width", "2px");
+    await expect(page.getByRole("button", { name: /only the lamp/ })).toHaveCSS("outline-width", "4px");
     await page.keyboard.press("Space");
     const full = page.getByRole("dialog", { name: "Which title screen?" });
     await expect(full.getByRole("button", { name: "C", exact: true })).toHaveAttribute("aria-pressed", "true");
