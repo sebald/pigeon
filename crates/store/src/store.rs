@@ -13,7 +13,7 @@ use crate::error::Error;
 use crate::log::{self, Event, What};
 use crate::media;
 use crate::thread::{apply, replay};
-use crate::types::{AnswerError, AnswerInput, Choice, Inbox, Media, Question, Settings, State, Thread};
+use crate::types::{AnswerError, AnswerInput, Choice, Damaged, Inbox, Media, Question, Settings, State, Thread};
 
 /// An answer the session takes within this time never shows up as "Not picked up yet".
 const PICK_UP_GRACE: SignedDuration = SignedDuration::from_secs(5);
@@ -209,19 +209,30 @@ impl Store {
         self.load(number, now)
     }
 
-    /// All threads by number. Leaves out folders that can't be read;
-    /// [`Store::thread`] says what is wrong with one.
+    /// All threads by number. Leaves out what can't be read, [`Store::inbox`] names it.
     pub fn threads(&self, now: Timestamp) -> Result<Vec<Thread>, Error> {
-        let numbers = self.numbers()?;
-        Ok(numbers
-            .into_iter()
-            .filter_map(|number| self.load(number, now).ok())
-            .collect())
+        Ok(self.read_all(now)?.0)
+    }
+
+    fn read_all(&self, now: Timestamp) -> Result<(Vec<Thread>, Vec<Damaged>), Error> {
+        let (mut threads, mut damaged) = (Vec::new(), Vec::new());
+        for number in self.numbers()? {
+            match self.load(number, now) {
+                Ok(thread) => threads.push(thread),
+                // Never completely sent.
+                Err(Error::NoSuchQuestion(_)) => {}
+                Err(error) => damaged.push(Damaged {
+                    number,
+                    problem: error.to_string(),
+                }),
+            }
+        }
+        Ok((threads, damaged))
     }
 
     pub fn inbox(&self, now: Timestamp) -> Result<Inbox, Error> {
-        let (mut waiting, mut rest): (Vec<_>, Vec<_>) = self
-            .threads(now)?
+        let (threads, damaged) = self.read_all(now)?;
+        let (mut waiting, mut rest): (Vec<_>, Vec<_>) = threads
             .into_iter()
             .partition(|thread| thread.state == State::Waiting);
         waiting.sort_by_key(|thread| {
@@ -233,6 +244,7 @@ impl Store {
         Ok(Inbox {
             waiting,
             not_picked_up: rest,
+            damaged,
         })
     }
 
@@ -406,7 +418,7 @@ impl Store {
 
     fn load(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
         let events = log::read(&self.log(number)).map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound => Error::NoSuchQuestion(number),
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => Error::NoSuchQuestion(number),
             io::ErrorKind::InvalidData => {
                 Error::Broken(format!("The log of P{number} is damaged: {error}."))
             }

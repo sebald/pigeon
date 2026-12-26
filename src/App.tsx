@@ -55,7 +55,15 @@ export function App({ pigeon, picture, onSwipe }: Props) {
     return () => clearTimeout(timer);
   }, [until, pigeon]);
 
-  if (!state.inbox) return <Announcer said={state.said} />;
+  if (!state.inbox) {
+    // Usually for a moment. If the questions can't be read, this says why.
+    return (
+      <PigeonContext value={{ pigeon, state, picture, now }}>
+        <Toaster />
+        <Announcer said={state.said} />
+      </PigeonContext>
+    );
+  }
 
   return (
     <PigeonContext value={{ pigeon, state, picture, now }}>

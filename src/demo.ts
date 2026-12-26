@@ -202,7 +202,7 @@ const everything = question({
 function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
   const rest = [thread(41, 12, datePicker), thread(40, 180, titleScreen), thread(39, 120, shadow), thread(43, 25, menu)];
   const hat = (more: Partial<Thread> = {}, content = pip()) => thread(42, 40, content, more);
-  const inbox = (waiting: Thread[]): Inbox => ({ waiting, notPickedUp: [corners] });
+  const inbox = (waiting: Thread[]): Inbox => ({ waiting, notPickedUp: [corners], damaged: [] });
   switch (scene) {
     case "inbox":
       return { inbox: inbox([hat({ history: pipHistory }), ...rest]), first: null };
@@ -222,9 +222,9 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
     case "not-picked-up":
       return { inbox: inbox([hat(), ...rest]), first: 37 };
     case "empty":
-      return { inbox: { waiting: [], notPickedUp: [] }, first: null };
+      return { inbox: { waiting: [], notPickedUp: [], damaged: [] }, first: null };
     case "kinds":
-      return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [] }, first: null };
+      return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [], damaged: [] }, first: null };
     case "many":
       return { inbox: inbox([thread(1042, 60 * 24 * 3, everything, { history: pipHistory }), ...rest, ...crowd()]), first: null };
   }

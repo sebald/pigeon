@@ -67,9 +67,13 @@ change: string | null, answer: Answer | null, history: Array<Message>,
  */
 listening: boolean, };
 /**
+ * A question whose files can't be read. `problem` says why.
+ */
+export type Damaged = { number: number, problem: string, };
+/**
  * `waiting` is sorted: blocked first, then came back, then longest waiting.
  */
-export type Inbox = { waiting: Array<Thread>, notPickedUp: Array<Thread>, };
+export type Inbox = { waiting: Array<Thread>, notPickedUp: Array<Thread>, damaged: Array<Damaged>, };
 export type Theme = "system" | "light" | "dark";
 export type AcceptWith = "commandReturn" | "return";
 export type Settings = { theme: Theme, 

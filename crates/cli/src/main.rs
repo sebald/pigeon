@@ -160,6 +160,10 @@ fn answers(store: &Store, work: &str) -> Result<(), Error> {
             Err(error) => problem = Some(error),
         }
     }
+    // One of them may be an answer for this piece of work.
+    for damaged in store.inbox(Timestamp::now())?.damaged {
+        eprintln!("P{} can't be read. {}", damaged.number, damaged.problem);
+    }
     if let Some(problem) = problem {
         return Err(problem);
     }

@@ -32,10 +32,11 @@ pub fn start(app: AppHandle) {
 }
 
 pub fn refresh(app: &AppHandle) {
+    // First, so that the page says it if the questions can't be read.
+    let _ = app.emit("changed", ());
     let Ok(inbox) = app.state::<Store>().inbox(Timestamp::now()) else {
         return;
     };
-    let _ = app.emit("changed", ());
     let Some(window) = app.get_webview_window("main") else {
         return;
     };

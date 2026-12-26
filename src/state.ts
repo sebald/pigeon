@@ -248,6 +248,7 @@ function keepOrder(state: State, waiting: Thread[]): number[] {
 function loaded(state: State, action: Extract<Action, { type: "loaded" }>): State {
   const { inbox, now } = action;
   const before = new Map(all(state.inbox).map((t) => [t.number, t]));
+  const damaged = inbox.damaged.filter((d) => !state.inbox?.damaged.some((known) => known.number === d.number));
   let next: State = { ...state, inbox, order: keepOrder(state, inbox.waiting) };
 
   const changed = inbox.waiting.filter((t) => t.revision > (before.get(t.number)?.revision ?? Infinity));
@@ -270,7 +271,8 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
       view: QUESTION,
       selected: at(inbox.waiting, Math.max(0, position))?.number ?? null,
     };
-    if (gone) {
+    if (gone && inbox.damaged.some((d) => d.number === gone.number)) next.focus = focusOn(next, "question");
+    else if (gone) {
       const text =
         position < 0
           ? `${gone.question.session} picked up your answer`
@@ -290,6 +292,7 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
       next = say(next, `${arrived.length} new questions`);
     }
   }
+  if (damaged.length > 0) next = inform(next, damaged.map((d) => `P${d.number} can't be shown. ${d.problem}`).join(" "), now);
   return next;
 }
 

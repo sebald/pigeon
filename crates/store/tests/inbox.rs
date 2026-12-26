@@ -99,7 +99,14 @@ fn a_damaged_question_does_not_hide_the_others() {
     fs::write(questions.join(".DS_Store"), "x").unwrap();
     fs::create_dir(questions.join("007")).unwrap();
 
-    assert_eq!(numbers(&world.store.inbox(at(3)).unwrap().waiting), [good]);
+    fs::write(questions.join("12"), "a file, not a folder").unwrap();
+
+    let inbox = world.store.inbox(at(3)).unwrap();
+    assert_eq!(numbers(&inbox.waiting), [good]);
+    // Only what was a question once is reported.
+    let reported: Vec<_> = inbox.damaged.iter().map(|damaged| damaged.number).collect();
+    assert_eq!(reported, [damaged, impossible]);
+    assert!(inbox.damaged[0].problem.contains("line 2"));
     let error = world.store.thread(damaged, at(3)).unwrap_err();
     assert!(error.to_string().contains("line 2"), "{error}");
     assert!(matches!(

@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { Bridge } from "../../src/bridge";
 import type { Stage } from "../../src/departure";
 import { createPigeon, openPigeon } from "../../src/pigeon";
-import { SETTINGS } from "../../src/state";
-import type { AnswerInput } from "../../src/types.gen";
-import { inbox, settings, thread } from "./fixtures";
+import { reduce, SETTINGS } from "../../src/state";
+import type { AnswerInput, Inbox } from "../../src/types.gen";
+import { inbox, NOW, opened, settings, thread } from "./fixtures";
 
 const stage: Stage = { away: () => () => {}, back() {}, covered: () => false };
 const settle = () => new Promise((done) => setTimeout(done, 5));
@@ -105,4 +105,14 @@ test("an answer the store refuses comes back, and the next ones still go out", a
   expect(calls).toEqual(["answer 2 A"]);
   expect(waiting(pigeon)).toEqual([1, 3]);
   expect(pigeon.get().toasts.map((toast) => toast.text)).toContain("Not sent: disk full");
+});
+
+test("a question that got damaged is named, not said to be taken back", () => {
+  const before = opened(inbox([thread(1), thread(2)]));
+  const broken: Inbox = { ...inbox([thread(2)]), damaged: [{ number: 1, problem: "Line 2 is nonsense." }] };
+  const state = reduce(before, { type: "loaded", inbox: broken, now: NOW });
+  expect(state.selected).toBe(2);
+  expect(state.toasts).toMatchObject([{ text: "P1 can't be shown. Line 2 is nonsense." }]);
+  const again = reduce({ ...state, toasts: [] }, { type: "loaded", inbox: broken, now: NOW });
+  expect(again.toasts).toEqual([]);
 });

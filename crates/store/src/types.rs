@@ -196,6 +196,15 @@ pub struct Thread {
     pub listening: bool,
 }
 
+/// A question whose files can't be read. `problem` says why.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Damaged {
+    pub number: u32,
+    pub problem: String,
+}
+
 /// `waiting` is sorted: blocked first, then came back, then longest waiting.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -203,6 +212,7 @@ pub struct Thread {
 pub struct Inbox {
     pub waiting: Vec<Thread>,
     pub not_picked_up: Vec<Thread>,
+    pub damaged: Vec<Damaged>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -303,6 +313,7 @@ mod tests {
         declare::<Message>(&config, &mut wanted);
         declare::<State>(&config, &mut wanted);
         declare::<Thread>(&config, &mut wanted);
+        declare::<Damaged>(&config, &mut wanted);
         declare::<Inbox>(&config, &mut wanted);
         declare::<Theme>(&config, &mut wanted);
         declare::<AcceptWith>(&config, &mut wanted);
