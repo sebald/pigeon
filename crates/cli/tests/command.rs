@@ -411,3 +411,30 @@ fn an_answer_that_can_not_be_marked_is_not_printed_and_does_not_stop_the_others(
     mode(0o600);
     assert!(out(&world.run(&["answers", "--work", "pip-hat"])).contains("first"));
 }
+
+#[test]
+fn a_clock_that_was_set_back_does_not_keep_the_answer_away() {
+    let world = World::new();
+    let p = world.ask();
+    let mut waiting = world.wait(&p);
+    let in_an_hour = Timestamp::from_second(Timestamp::now().as_second() + 3600).unwrap();
+    let input = AnswerInput {
+        number: number(&p),
+        revision: 1,
+        option: Some("A".into()),
+        options: None,
+        parts: Vec::new(),
+        note: None,
+    };
+    world.store.answer(input, in_an_hour, 1).unwrap();
+    sleep(Duration::from_millis(700));
+    assert!(waiting.try_wait().unwrap().is_none(), "it can still be undone");
+
+    let start = Instant::now();
+    while waiting.try_wait().unwrap().is_none() && start.elapsed() < Duration::from_secs(5) {
+        sleep(Duration::from_millis(20));
+    }
+    let _ = waiting.kill();
+    assert!(out(&waiting.wait_with_output().unwrap()).contains("Chosen: Use A"));
+    assert_eq!(world.thread(&p).state, State::Done);
+}

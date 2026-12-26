@@ -4,7 +4,7 @@
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand};
 use pigeon_store::{
@@ -110,11 +110,23 @@ fn run(command: Command) -> Result<(), Error> {
 
 fn wait(store: &Store, number: u32) -> Result<(), Error> {
     let _listening = store.listen(number, Timestamp::now())?;
+    // The answer that can still be undone, and when it was first seen here.
+    let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
-        let thread = store.thread(number, Timestamp::now())?;
+        let mut now = Timestamp::now();
+        let mut thread = store.thread(number, now)?;
+        if let (State::Answered, Some(answer)) = (thread.state, &thread.answer) {
+            let first = seen.filter(|(at, _)| *at == answer.at).map_or_else(Instant::now, |(_, first)| first);
+            seen = Some((answer.at, first));
+            // After the clock was set back, `deliver_at` may be hours away.
+            if first.elapsed() >= answer.deliver_at.duration_since(answer.at).unsigned_abs() {
+                now = answer.deliver_at;
+                thread = store.thread(number, now)?;
+            }
+        }
         match thread.state {
             State::Waiting | State::Answered => std::thread::sleep(POLL),
-            State::Delivered => match pick_up(store, number, "") {
+            State::Delivered => match pick_up(store, number, now, "") {
                 // Another session was faster. A later round says so.
                 Err(Error::NotNow(_)) => std::thread::sleep(POLL),
                 result => return result,
@@ -141,7 +153,7 @@ fn answers(store: &Store, work: &str) -> Result<(), Error> {
     let mut problem = None;
     for thread in threads.iter().filter(ready) {
         let before = if found { "\n==========\n\n" } else { "" };
-        match pick_up(store, thread.number, before) {
+        match pick_up(store, thread.number, Timestamp::now(), before) {
             Ok(()) => found = true,
             Err(Error::NotNow(_)) => {}
             // The others still go out.
@@ -157,8 +169,8 @@ fn answers(store: &Store, work: &str) -> Result<(), Error> {
     Ok(())
 }
 
-fn pick_up(store: &Store, number: u32, before: &str) -> Result<(), Error> {
-    store.mark_picked_up(number, session_id(), Timestamp::now(), |thread| {
+fn pick_up(store: &Store, number: u32, now: Timestamp, before: &str) -> Result<(), Error> {
+    store.mark_picked_up(number, session_id(), now, |thread| {
         print(&format!("{before}{}", answer_text(thread)))
     })?;
     Ok(())
