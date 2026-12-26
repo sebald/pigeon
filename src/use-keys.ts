@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
 import { focusNote, focusQuestion, LIST, moveToOption, optionAt } from "./focus";
 import type { Direction } from "./grid";
@@ -18,7 +18,8 @@ function whereIs(target: Element | null, state: State): Where {
 }
 
 export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | null>) {
-  useEffect(() => {
+  // Before anything is painted: what one sees already has its keys.
+  useLayoutEffect(() => {
     /** false: nothing to do here, the browser may have the key. */
     function run(command: Command, where: Where, target: Element | null): boolean {
       const state = pigeon.get();

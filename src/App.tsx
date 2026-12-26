@@ -31,9 +31,11 @@ export function App({ pigeon, picture }: { pigeon: Pigeon; picture: (path: strin
   );
 
   const { focus } = state;
-  // At once, so that the next key already finds the new place.
+  const focused = useRef(0);
+  // At once, so that the next key already finds the new place. And only once each.
   useLayoutEffect(() => {
-    if (focus.count === 0) return;
+    if (focus.count === focused.current) return;
+    focused.current = focus.count;
     if (focus.place === "list") rowElement()?.focus();
     else focusQuestion();
   }, [focus]);

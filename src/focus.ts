@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { neighbour, type Direction } from "./grid";
 
 export const QUESTION = "question";
@@ -45,15 +45,24 @@ export function moveToOption(direction: Direction, target: Element | null, recom
   return direction === "up";
 }
 
-/** What had the focus when something was opened on top. */
-export function useOpener(open: boolean): Element | null {
+/**
+ * Gives the focus back as soon as something on top is closed, so that the next
+ * key already works while it still fades. Base UI would wait until it is gone.
+ * `back` gets what had the focus before, if that is still there.
+ */
+export function useFocusBack(open: boolean, back: (opener: HTMLElement | null) => HTMLElement | null) {
   const [now, setNow] = useState<{ open: boolean; opener: Element | null }>({ open: false, opener: null });
   if (now.open !== open) setNow({ open, opener: open ? document.activeElement : now.opener });
-  return now.opener;
-}
+  const { opener } = now;
+  const latest = useRef(back);
+  latest.current = back;
+  const wasOpen = useRef(false);
 
-/** Where the focus goes after closing it: back, if that is still there. */
-export function backTo(opener: Element | null): HTMLElement | null {
-  const there = opener instanceof HTMLElement && opener !== document.body && opener.isConnected;
-  return there ? opener : questionElement();
+  useLayoutEffect(() => {
+    if (wasOpen.current && !open) {
+      const there = opener instanceof HTMLElement && opener !== document.body && opener.isConnected;
+      (latest.current(there ? opener : null) ?? questionElement())?.focus();
+    }
+    wasOpen.current = open;
+  }, [open, opener]);
 }

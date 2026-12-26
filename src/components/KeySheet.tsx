@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogSheet, DialogTitle } from "@/components/ui/dialog";
 import { usePigeon } from "../context";
-import { backTo, useOpener } from "../focus";
+import { useFocusBack } from "../focus";
 import { ariaKeys, caps, sheet } from "../keys";
 import { MAIL } from "../state";
 import { Key } from "./Key";
@@ -17,7 +17,7 @@ const spoken = (keys: string[][]) => keys.map((key) => key.map((cap) => SPOKEN[c
 export function KeySheet() {
   const { pigeon, state } = usePigeon();
   const open = state.view.kind === "keys";
-  const opener = useOpener(open);
+  useFocusBack(open, (opener) => opener);
   const close = useRef<HTMLButtonElement>(null);
   const { letterKeys } = state.settings;
   const back = () => pigeon.dispatch({ type: "show", view: MAIL });
@@ -25,7 +25,7 @@ export function KeySheet() {
   return (
     // onOpenChange is only for a click beside it. Esc is in the key table.
     <Dialog open={open} onOpenChange={(next) => !next && back()}>
-      <DialogSheet initialFocus={close} finalFocus={() => backTo(opener)}>
+      <DialogSheet initialFocus={close} finalFocus={false}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <DialogTitle className="font-heading text-dialog font-bold">Keys</DialogTitle>
           <Button ref={close} aria-keyshortcuts={ariaKeys("close", letterKeys)} onClick={back}>

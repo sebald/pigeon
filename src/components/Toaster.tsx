@@ -15,7 +15,7 @@ export function Toaster() {
   const { state } = usePigeon();
   const [shown, onGone] = usePresence(state.toasts, idOf);
   const list = useRef<HTMLUListElement>(null);
-  usePlace(list, shown.length > 0);
+  usePlace(list, shown.some((toast) => !toast.leaving));
   return (
     <ul
       ref={list}
@@ -89,7 +89,11 @@ function usePlace(list: RefObject<HTMLUListElement | null>, any: boolean) {
 
   useLayoutEffect(() => {
     const ul = list.current;
-    if (!ul) return;
+    // The last one leaves from where it is.
+    if (!ul || !any) {
+      before.current = false;
+      return;
+    }
     const place = () => {
       const { activeElement } = document;
       const focused = activeElement?.closest("[data-note]") ?? activeElement;
@@ -104,9 +108,8 @@ function usePlace(list: RefObject<HTMLUListElement | null>, any: boolean) {
     };
     // The first one appears at its place, only later ones move there.
     ul.toggleAttribute("data-still", !before.current);
-    before.current = any;
+    before.current = true;
     place();
-    if (!any) return;
 
     const stop = new AbortController();
     const options = { capture: true, passive: true, signal: stop.signal };

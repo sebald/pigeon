@@ -10,7 +10,7 @@
 
 /* How long things take and how they move. Nothing else contains a time or a curve. */
 :root {
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: cubic-bezier(0.215, 0.61, 0.355, 1);
   --time-leave: 200ms; /* an answered row, and the way back */
   --time-next: 180ms; /* the mail after it */
   --time-arrive: 250ms; /* a new row */
@@ -207,20 +207,17 @@
 .toasts[data-still] {
   transition: none;
 }
+/* Comes up from below and pushes the older ones along, so they never lie on each other. */
 .toast {
   --time: var(--time-toast);
-  align-items: end;
+  align-items: start;
 }
 .toast[data-leaving] {
   --time: var(--time-toast-out);
 }
-.toast[data-leaving] > * {
-  translate: 0 0.5rem;
-}
-@starting-style {
-  .toast[data-arrived] > * {
-    translate: 0 1.5rem;
-  }
+/* The oldest goes where it is, the ones below don't move. */
+.toast[data-leaving]:first-child:not(:last-child) {
+  align-items: end;
 }
 
 /* The list slides. The mail gets its new width at once and moves along, so its pictures are laid out only one time. */
@@ -286,13 +283,20 @@
 .dialog {
   transition: opacity var(--time-dialog) var(--ease), scale var(--time-dialog) var(--ease);
 }
-.dim[data-starting-style],
+/* Not Base UI's data-starting-style: it isn't set when a dialog is opened for the first time. */
+@starting-style {
+  .dim,
+  .dialog {
+    opacity: 0;
+  }
+  .dialog {
+    scale: 0.98;
+  }
+}
 .dim[data-ending-style],
-.dialog[data-starting-style],
 .dialog[data-ending-style] {
   opacity: 0;
 }
-.dialog[data-starting-style],
 .dialog[data-ending-style] {
   scale: 0.98;
 }
@@ -311,9 +315,13 @@
 .full .fades {
   transition: opacity var(--time-dialog) var(--ease);
 }
-.full[data-starting-style] .fades:not([data-flies]),
-.full[data-ending-style] .fades:not([data-flies]) {
+.full[data-ending-style] .fades {
   opacity: 0;
+}
+@starting-style {
+  .full .fades {
+    opacity: 0;
+  }
 }
 [data-ending-style] {
   pointer-events: none;

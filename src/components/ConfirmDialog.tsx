@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
-import { backTo, questionElement, useOpener } from "../focus";
+import { useFocusBack } from "../focus";
 import { ariaKeys, caps } from "../keys";
 import { MAIL, openThread } from "../state";
 import { useLast } from "../use-last";
@@ -19,10 +19,10 @@ export function ConfirmDialog() {
   const { pigeon, state } = usePigeon();
   const { letterKeys } = state.settings;
   const view = state.view.kind === "confirm" ? state.view : null;
-  const opener = useOpener(view !== null);
   const cancel = useRef<HTMLButtonElement>(null);
   const thread = useLast(view && openThread(state));
   const id = useLast(view)?.option;
+  useFocusBack(view !== null, (opener) => (state.selected === thread?.number ? opener : null));
   const option = thread?.mail.options.find((o) => o.id === id);
   if (!thread || !option?.confirm) return null;
   const recommended = option.id === thread.mail.recommend?.option;
@@ -30,10 +30,7 @@ export function ConfirmDialog() {
   return (
     // Without onOpenChange: Esc is in the key table, and nothing else closes it.
     <AlertDialog open={view !== null}>
-      <AlertDialogContent
-        initialFocus={cancel}
-        finalFocus={() => (pigeon.get().selected === thread.number ? backTo(opener) : questionElement())}
-      >
+      <AlertDialogContent initialFocus={cancel} finalFocus={false}>
         <AlertDialogTitle>{option.confirm.title}</AlertDialogTitle>
         <AlertDialogDescription>{option.confirm.text}</AlertDialogDescription>
         <AlertDialogFooter>

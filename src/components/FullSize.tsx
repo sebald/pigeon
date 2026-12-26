@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePigeon } from "../context";
-import { questionElement, rowElement } from "../focus";
+import { rowElement, useFocusBack } from "../focus";
 import { ariaKeys, caps, type Command } from "../keys";
 import { fullSizeShots, type Size } from "../pictures";
 import { MAIL, openThread, type View } from "../state";
@@ -18,11 +18,16 @@ export type FullSizeHandle = { move(dx: number, dy: number): void };
 type Full = Extract<View, { kind: "full" }>;
 
 export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
-  const { pigeon, state } = usePigeon();
+  const { state } = usePigeon();
   const open = state.view.kind === "full" ? state.view : null;
   const thread = useLast(open && openThread(state));
   const view = useLast<Full>(open);
   const popup = useRef<HTMLDivElement>(null);
+  useFocusBack(open !== null, () => {
+    if (state.selected !== thread?.number) return null;
+    if (view?.from === "list") return rowElement();
+    return view?.from === "picture" ? document.querySelector<HTMLElement>(`[data-shot="${view.shot}"]`) : null;
+  });
   if (!thread || !view) return null;
 
   return (
@@ -30,11 +35,7 @@ export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
       <DialogContent
         ref={popup}
         initialFocus={popup}
-        finalFocus={() => {
-          if (pigeon.get().selected !== thread.number) return questionElement();
-          const back = view.from === "list" ? rowElement() : view.from === "picture" && document.querySelector<HTMLElement>(`[data-shot="${view.shot}"]`);
-          return back || questionElement();
-        }}
+        finalFocus={false}
         className="full grid grid-rows-[minmax(0,1fr)_auto]"
       >
         <Stage ref={ref} thread={thread} view={view} open={open !== null} />
@@ -93,7 +94,7 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
           alt={media.alt}
           draggable={false}
           style={{ left: at.left, top: at.top, width: at.width, height: at.height }}
-          className={`fades absolute max-w-none origin-top-left select-none ${at.scale > 1 ? "[image-rendering:pixelated]" : ""}`}
+          className={`absolute max-w-none origin-top-left select-none ${at.scale > 1 ? "[image-rendering:pixelated]" : ""}`}
         />
       </div>
       <Button

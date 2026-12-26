@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { arrive, capsOf, deliver, list, open, question, row, rows, sent, status, still, toasts, update } from "./helpers";
 
 test("Cmd + Return takes the recommendation, the next mail is there, Z brings it back", async ({ page }) => {
@@ -104,6 +104,45 @@ test("full size, opened from a picture, gives the focus back to it", async ({ pa
   await expect(page.getByRole("dialog").getByText("700%")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(picture).toBeFocused();
+});
+
+/** What the picture in full size is doing: the properties that move, and where it is. */
+const flight = (page: Page) =>
+  page.getByRole("dialog").getByRole("img").evaluate((image) => ({
+    moves: image.getAnimations().flatMap((animation) => Object.keys((animation.effect as KeyframeEffect).getKeyframes()[0]!)).filter((name) => ["transform", "opacity"].includes(name)),
+    left: image.getBoundingClientRect().left,
+    width: image.getBoundingClientRect().width,
+  }));
+const slowly = (page: Page) => page.addStyleTag({ content: ":root { --time-grow: 5s !important; --time-shrink: 5s !important }" });
+
+test("the picture grows out of its place in the mail, the next key works while it goes back", async ({ page }) => {
+  await open(page, "wide");
+  await slowly(page);
+  const place = (await page.getByRole("button", { name: /fills the whole window/ }).boundingBox())!;
+  await page.keyboard.press("Space");
+  const start = await flight(page);
+  expect(start.moves).toEqual(["transform"]);
+  expect(Math.abs(start.left - place.x)).toBeLessThan(place.width / 2);
+  expect(start.width).toBeLessThan(place.width * 1.5);
+
+  await page.keyboard.press("Escape");
+  await expect(question(page)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("button", { name: /once by day/ })).toBeFocused();
+  await page.addStyleTag({ content: ":root { --time-shrink: 0s !important }" });
+  await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()));
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("button", { name: /once by day/ })).toBeFocused();
+});
+
+test("a picture that is scrolled away only fades", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 420 });
+  await open(page, "wide");
+  await slowly(page);
+  await page.locator("[data-page]").evaluate((mail) => mail.scrollTo(0, mail.scrollHeight));
+  await page.keyboard.press("Space");
+  expect((await flight(page)).moves).toEqual(["opacity"]);
 });
 
 test("the list closes with Cmd + B, the button and a swipe, and stays closed", async ({ page }) => {
@@ -249,7 +288,7 @@ test.describe("holding Cmd", () => {
 
 test.describe("moving through the options", () => {
   /** The option with the focus, by its button, and what Cmd + Return would take. They are always the same. */
-  const meant = (page: Parameters<typeof open>[0]) =>
+  const meant = (page: Page) =>
     page.evaluate(() => {
       const focused = document.activeElement?.closest<HTMLElement>("[data-option]")?.dataset.option ?? document.activeElement?.id;
       const shown = [...document.querySelectorAll("main [data-option]")]
@@ -257,7 +296,7 @@ test.describe("moving through the options", () => {
         .map((option) => (option as HTMLElement).dataset.option);
       return [focused, ...shown];
     });
-  async function walk(page: Parameters<typeof open>[0], path: [key: string, focused: string, takes: string][]) {
+  async function walk(page: Page, path: [key: string, focused: string, takes: string][]) {
     for (const [key, focused, takes] of path) {
       await page.keyboard.press(key);
       expect(await meant(page), key).toEqual([focused, takes]);

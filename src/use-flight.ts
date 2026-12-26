@@ -1,9 +1,14 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
-export const lessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const lessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** A time or curve from app.css, so they are only written down there. */
 const setting = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function time(name: string): number {
+  const value = setting(name);
+  // The build turns 280ms into .28s.
+  return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000);
+}
 
 type Place = { element: HTMLElement; box: DOMRect; round: number };
 
@@ -21,7 +26,7 @@ function placeInMail(shot: number, src: string | null): Place | null {
   return { element, box, round: frame.width - box.width < 2 && frame.height - box.height < 2 ? 18 : 0 };
 }
 
-/** The picture grows out of its place in the mail and goes back into it. If that can't be seen, it only fades (app.css). */
+/** The picture grows out of its place in the mail and goes back into it. If that can't be seen, it only fades. */
 export function useFlight(picture: RefObject<HTMLImageElement | null>, { open, shot, ready }: { open: boolean; shot: number; ready: boolean }) {
   const flight = useRef<Animation>(null);
   const end = useRef(() => {});
@@ -32,8 +37,12 @@ export function useFlight(picture: RefObject<HTMLImageElement | null>, { open, s
     const from = flight.current?.playState === "running" ? image.getBoundingClientRect() : null;
     end.current();
     const mail = lessMotion() ? null : placeInMail(shot, image.getAttribute("src"));
-    image.toggleAttribute("data-flies", mail !== null);
-    if (!mail) return;
+    const easing = setting("--ease");
+    if (!mail) {
+      const fade = image.animate({ opacity: open ? [0, 1] : [1, 0] }, { duration: time(open ? "--time-dialog" : "--time-shrink"), easing, fill: "both" });
+      end.current = () => fade.cancel();
+      return;
+    }
 
     const own = image.getBoundingClientRect();
     const at = (box: DOMRect, round: number): Keyframe => ({
@@ -42,8 +51,8 @@ export function useFlight(picture: RefObject<HTMLImageElement | null>, { open, s
     });
     const start = from ?? (open ? mail.box : own);
     const animation = image.animate([at(start, open ? mail.round : 0), open ? at(own, 0) : at(mail.box, mail.round)], {
-      duration: parseFloat(setting(open ? "--time-grow" : "--time-shrink")),
-      easing: setting("--ease"),
+      duration: time(open ? "--time-grow" : "--time-shrink"),
+      easing,
       fill: "both",
     });
     const stage = image.parentElement;
