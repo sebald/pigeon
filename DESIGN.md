@@ -64,9 +64,15 @@ The red number on the Dock icon comes from macOS.
 
 There are two places: the **list** and the **mail**. One of them has the focus, and it shows.
 
-- **←** goes to the list (and opens it if it is closed), **→** or Return goes to the mail. The same direction as on the screen.
-- The list is one stop for Tab. ↑ ↓, Home and End move inside it and open the mail at once.
-- In the mail, Tab goes through it in reading order: pictures, their buttons, note field, other buttons.
+**Plain arrows move inside the place one is in. ⌘ + arrows move between places and mails.**
+
+- **⌘ ←** goes to the list (and opens it if it is closed), **⌘ →** to the mail. The same direction as on the screen.
+- **⌘ ↑ ↓** goes to the previous or next mail, from both places. The focus stays in its place.
+- In the list, ↑ ↓, Home and End move and open the mail at once. The list is one stop for Tab.
+- **In the mail, the arrows move through the options the way they lie on the screen:** left and right in a row, all four directions in a 2 × 2 grid, left and right through buttons without pictures. From the question, an arrow goes to the recommended option. ↓ from the last row goes on to the note field, ↑ from the first row back to the question. Where there is nothing to move to, the arrows scroll.
+- Tab goes through everything in the mail in reading order: every picture, every button, earlier messages, details, note field. Nothing can only be reached with the mouse.
+- **The option with the focus is the one meant:** Space shows it in full size, ⌘ Return takes it. The ⌘ Return key moves onto its button, so one sees before pressing what will be sent. Without a focused option it is the recommended one. Violet stays on the recommended one.
+- In the note field ⌘ + arrows belong to the text, as everywhere on the Mac. Esc leaves it first.
 - Esc always goes one step back: second question or full size → mail, note field → mail.
 - After an answer the focus is on the next question. After closing something it is back where it was.
 
@@ -74,11 +80,12 @@ There are two places: the **list** and the **mail**. One of them has the focus, 
 
 | Key | Does |
 |---|---|
-| ↑ ↓ | Previous, next mail, from both places |
-| ← → | List, mail. In full size: other option |
+| Arrows | Move inside the list or through the options. In full size ← → : other option |
+| **⌘ ← →** | List, mail |
+| **⌘ ↑ ↓** | Previous, next mail |
 | **⌘ 1 to ⌘ 9** | That mail in the list, from anywhere, also while typing |
 | **Hold ⌘** | After a third of a second the numbers appear on the rows, and the ⌘ keys on their buttons. Gone when released |
-| **⌘ Return** | Takes the recommendation. In the note field: sends what is written |
+| **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written |
 | A, B, C ... | Takes that option |
 | T, Y, X, C, S | Today's version, yes, no, my comments, show me |
 | Space | Full size, and back |
@@ -108,7 +115,7 @@ What was just sent appears at the bottom right, above the note field: a teal che
 
 | What | Moves how | Time |
 |---|---|---|
-| Going through mails with ↑ ↓ or ⌘ 1 | Not at all. It happens too often | 0 |
+| Going through mails or options with the keys | Not at all. It happens too often | 0 |
 | A mail is answered | Its row leaves to the side of the list and fades, the others close the gap at the same time | 200 ms |
 | Next mail after an answer | Comes up 8 px and fades in | 180 ms |
 | Undo | The row opens its gap again and comes back the way it left | 200 ms |

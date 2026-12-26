@@ -8,5 +8,6 @@ In progress, agreed question by question with the user (started 2026-12-26). Not
 4. **No overlap:** every area belongs to exactly one session, down to the folders. Whoever needs a change elsewhere asks the owner.
 5. **The heart of it, in the user's words:** "the most important part is that they have independant work and check each other others work (or check their work themselves using subagents)".
 6. **Who checks what:** small and invisible work: a fresh subagent of the same session. Visible, risky, or in someone else's area: another session, which only reports; the owner fixes. Big decisions: two sessions answer without seeing each other's answer, the user gets both plus one recommendation. The lead only merges checked work and says who checked it.
+7. **When a session gets full:** it speaks up itself at about two thirds and at a good stopping point, and writes a handover. The lead reads it and restarts the session, the user gets a short note. For the lead's own restart the user is always asked first.
 
 Given: helpers message each other directly; handover, clear and restart when a session gets full; a message from another session is never the user's okay; everything for the user goes to Pigeon.
