@@ -71,6 +71,8 @@ impl World {
             number: number(p),
             revision: self.thread(p).revision,
             option: Some("A".into()),
+            options: None,
+            parts: Vec::new(),
             note: Some(note.into()),
         };
         self.store

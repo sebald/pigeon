@@ -8,7 +8,7 @@ use std::path::Path;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::types::Question;
+use crate::types::{PartAnswer, Question};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Event {
@@ -40,6 +40,10 @@ pub(crate) enum What {
         revision: u32,
         #[serde(skip_serializing_if = "Option::is_none")]
         option: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        parts: Vec<PartAnswer>,
         #[serde(skip_serializing_if = "Option::is_none")]
         note: Option<String>,
         deliver_at: Timestamp,

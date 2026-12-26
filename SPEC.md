@@ -139,7 +139,7 @@ Run on 2026-12-25 with throwaway sessions. If one fails, the spec changes first.
 
 ## Kinds of questions
 
-Settled with the user on 2026-12-26 after going through 197 real questions. To click through: `sketches/kinds.html`. The app doesn't have all of them yet.
+Settled with the user on 2026-12-26 after going through 197 real questions. To click through: `sketches/kinds.html`. What a session has to write for each: `ARCHITECTURE.md`.
 
 1. Pictures to choose from
 2. Words to choose from, each with an explanation
@@ -149,6 +149,6 @@ Settled with the user on 2026-12-26 after going through 197 real questions. To c
 6. Is this text okay?
 7. Your own words
 8. Something only the user can do
-9. A few that belong together (how these are answered: proposed, not decided)
+9. A few that belong together. All stand on one page, one is open. An answer folds into a line and the next one opens. Nothing is sent before all have an answer, and the session gets them together. Until then every answer can be changed, and ⌘ Z goes back one step. For now only with words, not with pictures
 
-**Tests cover every kind.** Each one has a made-up question in `src/demo.ts`, and the end-to-end tests answer it by keyboard, take it back, and check it for accessibility in light and dark. A new kind comes with the same.
+**Tests cover every kind.** Each one has a made-up question in `src/demo.ts`. `tests/e2e/kinds.spec.ts` answers it by keyboard and takes it back, `wcag.spec.ts` checks it for accessibility in light, dark, narrow and with large text. A new kind comes with the same.

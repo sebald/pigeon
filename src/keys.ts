@@ -63,7 +63,8 @@ export const KEYS: Key[] = [
   { command: "full", key: " ", where: ["list"] },
   { command: "full", key: " ", where: ["question"], caps: ["Space"], aria: "Space", does: "Full size, and back", yields: true },
   { command: "note", key: "n", where: PLACES, caps: ["N"], aria: "N", does: "Into the note field", letter: true },
-  { command: "undo", key: "z", where: PLACES, caps: ["Z"], aria: "Z", does: "Takes back the last answer", letter: true },
+  // In the note field it belongs to what was typed there, see use-keys.ts.
+  { command: "undo", key: "z", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "Z"], aria: "Meta+Z", does: "Takes back the last answer" },
   { command: "sidebar", key: "b", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "B"], aria: "Meta+B", does: "Closes and opens the list" },
   { command: "keys", key: "?", where: PLACES, caps: ["?"], does: "All keys", letter: true },
   { command: "keys", key: "/", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "/"], aria: "Meta+/", does: "All keys" },
@@ -89,7 +90,7 @@ export const KEYS: Key[] = [
   { command: "confirm", key: "Enter", with: "Mod+Shift", where: ["confirm"], caps: ["⌘", "⇧", "↵"], aria: "Meta+Shift+Enter", does: "Yes, do it" },
 ];
 
-const LETTERS: Record<string, string> = { today: "T", yes: "Y", no: "X", comments: "C", show: "S" };
+const LETTERS: Record<string, string> = { today: "T", yes: "Y", no: "X", comments: "C", change: "C", show: "S", done: "D" };
 const OPTIONS: Where[] = [...PLACES, "full"];
 
 export const optionLetter = (id: string) => LETTERS[id] ?? id.toUpperCase();
@@ -117,8 +118,8 @@ export type Context = {
   options: Option[];
 };
 
-/** `go` counts the rows of the list from 1. */
-export type Asked = Command | { option: string } | { go: number };
+/** `go` counts the rows of the list from 1. `missing`: right idea, but these have to be held too. */
+export type Asked = Command | { option: string } | { go: number } | { missing: string[] };
 
 export function commandFor(press: Press, context: Context): Asked | null {
   const { where, focused, settings } = context;
@@ -130,10 +131,12 @@ export function commandFor(press: Press, context: Context): Asked | null {
   const key = keyOf(press, pressedWith);
 
   if (key === "Enter") {
-    // Pressing the same keys twice must never merge anything, not even with the focus on "Yes, merge it".
-    if (where === "confirm" && pressedWith !== "Mod+Shift" && (focused === "confirm" || pressedWith !== "")) return "nothing";
     // Held down it would press a focused button over and over.
     if (press.repeat && where !== "note") return "nothing";
+    // Pressing the same keys twice must never merge anything, not even with the focus on "Yes, merge it".
+    if (where === "confirm" && pressedWith !== "Mod+Shift" && (focused === "confirm" || pressedWith !== "")) {
+      return { missing: [!mod && "⌘", !press.shiftKey && "⇧"].filter((cap) => cap !== false) };
+    }
   }
   if (focused === "video" && pressedWith === "" && (key === " " || key.startsWith("Arrow"))) return null;
 
@@ -219,7 +222,7 @@ export function sheet(settings: KeySettings): SheetPart[] {
         after,
         0,
         { keys: [["A"], ["B"], ["C"]], does: "Takes that option" },
-        { keys: Object.values(LETTERS).map((letter) => [letter]), does: "Today's version, yes, no, my comments, show me" },
+        { keys: [...new Set(Object.values(LETTERS))].map((letter) => [letter]), does: "Today's version, yes, no, my comments or a change, show me, done" },
       );
     }
     return { title, rows };

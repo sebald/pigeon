@@ -64,6 +64,15 @@
   --answered: var(--teal-600); /* what the user answered, nothing else */
   --focus: #474498a6; /* violet-700, 65 %: the glow around what has the focus */
   --dim: #0f0f1266; /* behind a dialog */
+  --scrim: #0f0f1224; /* over the next question, while the answered one leaves */
+  --toast: #ffffff;
+  --toast-button: var(--surface-press);
+  /* Light from straight above. Every layer is twice as far away and twice as soft as the one before,
+     and the colour is a dark violet like the greys, not black. */
+  --shadow-toast:
+    0 0 0 0.5px #2322501f, 0 1px 1px #23225012, 0 2px 2px #23225012, 0 4px 4px #2322500f, 0 8px 8px #2322500d,
+    0 16px 16px #2322500a;
+  --shadow-card: 0 5px 14px #23225047; /* the same thing while it is still large */
 }
 :root.dark {
   --ink: var(--gray-100);
@@ -77,4 +86,12 @@
   --on-blocked: var(--orange-950);
   --answered: var(--teal-300);
   --focus: #adb1ec99; /* violet-300, 60 % */
+  --scrim: #0f0f1273;
+  /* On dark a shadow alone is hardly seen: the toast is lighter than the page, and its upper edge catches the light. */
+  --toast: var(--surface-press);
+  --toast-button: color-mix(in srgb, var(--surface-press), #ffffff 12%);
+  --shadow-toast:
+    inset 0 1px 0 #ffffff1c, 0 1px 1px #05050a47, 0 2px 2px #05050a42, 0 4px 4px #05050a3d, 0 8px 8px #05050a33,
+    0 16px 16px #05050a29;
+  --shadow-card: 0 6px 20px #05050a8c;
 }

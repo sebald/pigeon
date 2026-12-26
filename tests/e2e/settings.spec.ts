@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { capsOf, open, title, sent, toasts } from "./helpers";
+import { still, capsOf, open, title, sent, toasts } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 const answer = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -51,6 +51,7 @@ test("with Return chosen, Return takes the recommendation, but never merges", as
   expect(await sent(page)).toMatchObject([{ number: 42, option: "B" }]);
 
   await expect(title(page)).toHaveText("Merge the date picker fix?");
+  await still(page);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.keyboard.press("Enter"); // Cancel has the focus

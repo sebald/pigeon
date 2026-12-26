@@ -2,8 +2,8 @@
 
 use std::fmt::Write;
 
-use crate::thread::answer_in_words;
-use crate::types::{Author, Media, State, Thread};
+use crate::thread::{answer_in_words, button};
+use crate::types::{Author, Choice, Media, Recommend, State, Thread};
 
 /// The answer first, then the whole question it belongs to. `pigeon wait` prints
 /// this and "Copy answer" copies it. Empty if there is no answer.
@@ -15,11 +15,28 @@ pub fn answer_text(thread: &Thread) -> String {
     let question = &thread.question;
     let mut out = format!("The user answered {p}: {}\n\n", question.title);
     if let Some(id) = &answer.option {
-        let button = question.choice(id).map_or("", |choice| &choice.button);
-        line(&mut out, "Chosen", &format!("{button} (option {id})"));
+        chosen(&mut out, "Chosen", &question.options, id);
+    }
+    if let Some(ids) = &answer.options {
+        if ids.is_empty() {
+            line(&mut out, "Chosen", "none of them");
+        }
+        for id in ids {
+            chosen(&mut out, "Chosen", &question.options, id);
+        }
+    }
+    for (part, answer) in question.parts.iter().zip(&answer.parts) {
+        line(&mut out, "Part", &part.title);
+        if let Some(id) = &answer.option {
+            chosen(&mut out, "- Chosen", &part.options, id);
+        }
+        if let Some(note) = &answer.note {
+            line(&mut out, "- In the user's own words", note);
+        }
     }
     if let Some(note) = &answer.note {
-        let label = if answer.option.is_some() {
+        let own_words = answer.option.is_none() && answer.options.is_none() && answer.parts.is_empty();
+        let label = if !own_words {
             "Note from the user"
         } else {
             "In the user's own words"
@@ -88,29 +105,23 @@ fn describe(out: &mut String, thread: &Thread) {
     if let Some(link) = &question.pull_request {
         line(out, "Pull request", link);
     }
-    if !question.options.is_empty() {
-        out.push_str("Options:\n");
+    if let Some(text) = &question.text {
+        line(out, "Text to check", text);
     }
-    for choice in &question.options {
-        let caption = choice.caption.as_ref().map(|text| format!(", {text}"));
-        let _ = writeln!(
-            out,
-            "- {}: {}{}",
-            choice.id,
-            choice.button,
-            caption.unwrap_or_default()
-        );
-        choice
-            .media
-            .iter()
-            .for_each(|media| picture(out, "  ", media));
+    if question.several {
+        out.push_str("Any number of these can be chosen.\n");
     }
+    options(out, &question.options);
     if let Some(recommend) = &question.recommend {
-        let text = format!(
-            "{}. {} {}",
-            recommend.option, recommend.short, recommend.reason
-        );
-        line(out, "Recommended by the session", &text);
+        recommended(out, recommend);
+    }
+    for (index, part) in question.parts.iter().enumerate() {
+        line(out, &format!("Part {}", index + 1), &part.title);
+        if let Some(context) = &part.context {
+            line(out, "Context", context);
+        }
+        options(out, &part.options);
+        recommended(out, &part.recommend);
     }
     if !question.media.is_empty() {
         out.push_str("Pictures:\n");
@@ -141,6 +152,41 @@ fn describe(out: &mut String, thread: &Thread) {
             .iter()
             .for_each(|media| picture(out, "  ", media));
     }
+}
+
+fn chosen(out: &mut String, label: &str, options: &[Choice], id: &str) {
+    line(out, label, &format!("{} (option {id})", button(options, id)));
+}
+
+fn options(out: &mut String, options: &[Choice]) {
+    if !options.is_empty() {
+        out.push_str("Options:\n");
+    }
+    for choice in options {
+        let more = choice.caption.iter().chain(&choice.explanation);
+        let more: String = more.map(|text| format!(", {}", indented(text))).collect();
+        let _ = writeln!(out, "- {}: {}{more}", choice.id, choice.button);
+        choice
+            .media
+            .iter()
+            .for_each(|media| picture(out, "  ", media));
+    }
+}
+
+fn recommended(out: &mut String, recommend: &Recommend) {
+    let ids: Vec<&str> = recommend
+        .option
+        .iter()
+        .chain(&recommend.options)
+        .map(String::as_str)
+        .collect();
+    let ids = if ids.is_empty() {
+        "none".to_string()
+    } else {
+        ids.join(", ")
+    };
+    let text = format!("{ids}. {} {}", recommend.short, recommend.reason);
+    line(out, "Recommended by the session", &text);
 }
 
 fn line(out: &mut String, label: &str, text: &str) {

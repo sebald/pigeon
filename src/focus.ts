@@ -15,6 +15,13 @@ export function focusTitle() {
   titleElement()?.focus();
 }
 
+/** The open part of a question, or what sends all of them. */
+export function focusPart() {
+  const part = document.querySelector<HTMLElement>("main [data-part-now]");
+  part?.focus();
+  part?.scrollIntoView({ block: "nearest" });
+}
+
 export function focusNote(): boolean {
   const note = document.getElementById(NOTE);
   note?.focus();
@@ -26,7 +33,7 @@ export const optionAt = (target: Element | null): string | null =>
   target?.closest<HTMLElement>("[data-option]")?.dataset.option ?? null;
 
 /** Goes on to the next option. false: there is nothing, the arrow may scroll. */
-export function moveToOption(direction: Direction, target: Element | null, recommended: string | undefined): boolean {
+export function moveToOption(direction: Direction, target: Element | null, recommended: string | null | undefined): boolean {
   // One per option: its picture if there is one, otherwise its button.
   const stops = [...document.querySelectorAll<HTMLElement>("main [data-stop]")];
   const from = stops.findIndex((stop) => stop.dataset.stop === optionAt(target));

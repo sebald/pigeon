@@ -21,7 +21,7 @@ export function SidebarButton() {
       aria-controls={open ? LIST : undefined}
       aria-keyshortcuts={ariaKeys("sidebar", state.settings)}
       title={`${open ? "Close" : "Open"} the list (⌘B)`}
-      className="absolute top-[19px] left-[84px] z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+      className="absolute top-[9px] left-[84px] z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
       onClick={() => pigeon.setSidebar(!open)}
     >
       <svg aria-hidden className="not-with-cmd" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -54,7 +54,7 @@ export function Sidebar() {
       id={LIST}
       aria-label="Inbox"
       data-open={open || undefined}
-      className="list flex min-h-0 min-w-0 flex-col bg-muted px-3 pt-5 pb-3"
+      className="list flex min-h-0 min-w-0 flex-col bg-muted px-3 pt-2.5 pb-3"
     >
       <div data-tauri-drag-region className="flex items-center pr-2.5 pb-3.5 pl-[112px]">
         <h2 data-tauri-drag-region className="font-heading text-name font-bold">

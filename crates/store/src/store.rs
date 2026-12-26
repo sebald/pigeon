@@ -12,7 +12,7 @@ use crate::error::Error;
 use crate::log::{self, Event, What};
 use crate::media;
 use crate::thread::{apply, replay};
-use crate::types::{AnswerError, AnswerInput, Inbox, Question, Media, Settings, State, Thread};
+use crate::types::{AnswerError, AnswerInput, Choice, Inbox, Media, Question, Settings, State, Thread};
 
 /// An answer the session takes within this time never shows up as "Not picked up yet".
 const PICK_UP_GRACE: SignedDuration = SignedDuration::from_secs(5);
@@ -126,17 +126,12 @@ impl Store {
         let before = self.load(input.number, now)?;
         let note = input
             .note
+            .as_deref()
             .map(|note| note.trim().to_string())
             .filter(|note| !note.is_empty());
         // An older version may have had other options, then "stale" is the better answer.
         if before.state == State::Waiting && before.revision == input.revision {
-            let unknown = |id: &String| before.question.choice(id).is_none();
-            if input.option.as_ref().is_some_and(unknown) {
-                return Err(invalid("This question has no such option."));
-            }
-            if input.option.is_none() && note.is_none() {
-                return Err(invalid("An answer needs an option or a note."));
-            }
+            fits(&before.question, &input, note.is_some())?;
         }
         let deliver_at = whole_milliseconds(now)
             .checked_add(SignedDuration::from_secs(undo_seconds.into()))
@@ -144,6 +139,8 @@ impl Store {
         let answered = What::Answered {
             revision: input.revision,
             option: input.option,
+            options: input.options,
+            parts: input.parts,
             note,
             deliver_at,
         };
@@ -455,4 +452,42 @@ fn needed(text: &str, otherwise: &str) -> Result<String, Error> {
 
 fn invalid(text: &str) -> Error {
     Error::Broken(text.to_string())
+}
+
+/// Is this an answer to that question at all?
+fn fits(question: &Question, input: &AnswerInput, has_note: bool) -> Result<(), Error> {
+    let known = |options: &[Choice], id: &String| options.iter().any(|choice| &choice.id == id);
+    let no_such = || Err(invalid("This question has no such option."));
+
+    if input.parts.len() != question.parts.len() {
+        return Err(invalid("An answer needs one answer for each part, no more and no less."));
+    }
+    for (part, answer) in question.parts.iter().zip(&input.parts) {
+        match &answer.option {
+            Some(id) if !known(&part.options, id) => return no_such(),
+            None if answer.note.as_ref().is_none_or(|note| note.trim().is_empty()) => {
+                return Err(invalid("Every part needs an option or a note."));
+            }
+            _ => {}
+        }
+    }
+    if let Some(ids) = &input.options {
+        if !question.several {
+            return Err(invalid("Only one option can be chosen here."));
+        }
+        if ids.iter().any(|id| !known(&question.options, id)) {
+            return no_such();
+        }
+    }
+    match &input.option {
+        Some(_) if question.several => Err(invalid("Several can be chosen here, send a list.")),
+        Some(id) if !known(&question.options, id) => no_such(),
+        Some(id) if id == "change" && !has_note => {
+            Err(invalid("Say in the note what should change."))
+        }
+        None if input.options.is_none() && input.parts.is_empty() && !has_note => {
+            Err(invalid("An answer needs an option or a note."))
+        }
+        _ => Ok(()),
+    }
 }

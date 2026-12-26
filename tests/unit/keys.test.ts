@@ -29,7 +29,8 @@ describe("letters do nothing", () => {
     ["while typing (?)", press("?", { shiftKey: true }), context({ where: "note" })],
     ["with Cmd", cmd("a"), context()],
     ["with Ctrl", press("n", { ctrlKey: true }), context()],
-    ["with Shift", press("Z", { shiftKey: true }), context()],
+    ["Z without Cmd", press("z"), context()],
+    ["with Shift", press("N", { shiftKey: true }), context()],
     ["when turned off", press("a"), context({ settings: NO_LETTERS })],
     ["when turned off (note)", press("n"), context({ settings: NO_LETTERS })],
     ["when turned off (?)", press("?", { shiftKey: true }), context({ settings: NO_LETTERS })],
@@ -62,12 +63,14 @@ describe("Return", () => {
   test("answers the confirmation only with Cmd and Shift", () => {
     for (const focused of ["confirm", "control", null] as const) {
       const asking = context({ where: "confirm", focused });
-      expect(commandFor(cmd("Enter"), asking)).toBe("nothing");
-      expect(commandFor(press("Enter", { shiftKey: true }), asking)).toBe("nothing");
+      // Says what else has to be held.
+      expect(commandFor(cmd("Enter"), asking)).toEqual({ missing: ["⇧"] });
+      expect(commandFor(press("Enter", { shiftKey: true }), asking)).toEqual({ missing: ["⌘"] });
+      expect(commandFor(cmd("Enter", { repeat: true }), asking)).toBe("nothing");
       expect(commandFor(cmd("Enter", { shiftKey: true }), asking)).toBe("confirm");
       expect(commandFor(cmd("Enter", { shiftKey: true, repeat: true }), asking)).toBe("nothing");
     }
-    expect(commandFor(press("Enter"), context({ where: "confirm", focused: "confirm" }))).toBe("nothing");
+    expect(commandFor(press("Enter"), context({ where: "confirm", focused: "confirm" }))).toEqual({ missing: ["⌘", "⇧"] });
     expect(commandFor(press("Enter"), context({ where: "confirm", focused: "control" }))).toBeNull(); // Cancel
   });
 });
@@ -140,6 +143,12 @@ test("the key sheet opens with ? and Cmd + /, also on a German keyboard, and clo
   expect(commandFor(press("Escape"), context({ where: "keys" }))).toBe("close");
 });
 
+test("Cmd + Z takes back an answer, from the note field too, but not from what lies on top", () => {
+  for (const where of ["list", "question", "note"] as const) expect(commandFor(cmd("z"), context({ where }))).toBe("undo");
+  for (const where of ["full", "confirm", "settings"] as const) expect(commandFor(cmd("z"), context({ where }))).toBeNull();
+  expect(commandFor(cmd("z", { shiftKey: true }), context())).toBeNull();
+});
+
 test("Cmd + B works while typing", () => {
   expect(commandFor(cmd("b"), context({ where: "note" }))).toBe("sidebar");
 });
@@ -148,7 +157,8 @@ describe("what is printed", () => {
   test("letters go away when they are turned off", () => {
     expect(caps("take", NO_LETTERS)).toEqual(["⌘", "↵"]);
     expect(caps("confirm", ON)).toEqual(["⌘", "⇧", "↵"]);
-    expect(caps("undo", NO_LETTERS)).toEqual([]);
+    expect(caps("note", NO_LETTERS)).toEqual([]);
+    expect(caps("undo", NO_LETTERS)).toEqual(["⌘", "Z"]);
     expect(optionCaps("today", false, ON)).toEqual(["T"]);
     expect(optionCaps("today", false, NO_LETTERS)).toEqual([]);
     expect(optionCaps("today", true, NO_LETTERS)).toEqual(["⌘", "↵"]);
@@ -162,8 +172,8 @@ describe("what is printed", () => {
     const rows = (settings: KeySettings) => sheet(settings).flatMap((part) => part.rows);
     const printed = rows(ON).flatMap((row) => row.keys.map((key) => key.join(" ")));
     for (const { caps: key, chosen } of KEYS) if (key && !chosen) expect(printed).toContain(key.join(" "));
-    expect(rows(ON).map((row) => row.does)).toContain("Takes back the last answer");
-    expect(rows(NO_LETTERS).map((row) => row.does)).not.toContain("Takes back the last answer");
+    expect(rows(ON).map((row) => row.does)).toContain("Into the note field");
+    expect(rows(NO_LETTERS).map((row) => row.does)).not.toContain("Into the note field");
     expect(rows(NO_LETTERS).flatMap((row) => row.keys)).not.toContainEqual(["?"]);
     expect(rows(NO_LETTERS).flatMap((row) => row.keys)).toContainEqual(["⌘", "/"]);
   });
@@ -182,7 +192,7 @@ describe("Return alone, for those who chose it", () => {
     expect(commandFor(press("Enter"), mine({ focused: "control" }))).toBeNull();
     expect(commandFor(press("Enter"), mine({ where: "list", focused: "control" }))).toBeNull();
     expect(commandFor(press("Enter"), mine({ where: "note" }))).toBeNull();
-    expect(commandFor(press("Enter"), mine({ where: "confirm", focused: "confirm" }))).toBe("nothing");
+    expect(commandFor(press("Enter"), mine({ where: "confirm", focused: "confirm" }))).toEqual({ missing: ["⌘", "⇧"] });
   });
   test("is printed, but not while the focus is in the list", () => {
     expect(optionCaps("A", true, RETURN)).toEqual(["↵"]);

@@ -11,16 +11,23 @@
 /* How long things take and how they move. Nothing else contains a time or a curve. */
 :root {
   --ease: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --ease-travel: cubic-bezier(0.3, 0, 0.1, 1); /* for what goes from one place to another: starts softly, so the eye can follow */
+  --ease-travel-back: cubic-bezier(0.9, 0, 0.7, 1);
   --time-leave: 200ms; /* an answered row, and the way back */
   --time-next: 180ms; /* the question after it */
   --time-arrive: 250ms; /* a new row */
-  --time-toast: 250ms;
+  --time-mark: 120ms; /* one sees what was chosen */
+  --time-mark-calm: 430ms;
+  --time-travel: 420ms; /* the answered question becomes its toast */
+  --time-toast: 300ms;
   --time-toast-out: 150ms;
   --time-list: 250ms;
   --time-grow: 280ms; /* full size */
   --time-shrink: 200ms;
   --time-dialog: 200ms;
   --time-dialog-out: 130ms;
+  --time-fold: 240ms; /* an answered part becomes a line */
+  --time-shake: 300ms;
   --time-numbers: 100ms;
   --time-press: 120ms;
   --time-pigeon: 600ms;
@@ -100,6 +107,8 @@
   --text-name: 1.0625rem;
   --text-name--line-height: 1.5;
 
+  --color-toast-button: var(--toast-button);
+
   --radius-picture: 18px;
   --radius-field: 16px;
   --radius-button: 13px;
@@ -127,10 +136,12 @@
     outline-offset: 0;
   }
   /* The title stands for the open question. A line beside it says "you are here" without looking like a button. */
-  #title:focus {
+  #title:focus,
+  .here:focus {
     outline: none;
   }
-  [data-keys] #title:focus::before {
+  [data-keys] #title:focus::before,
+  [data-keys] .here:focus::before {
     content: "";
     position: absolute;
     inset-block: 0.3rem;
@@ -167,7 +178,7 @@
   scale: 0.96;
 }
 
-/* Rows and toasts: the gap opens and closes while the content moves. */
+/* Rows: the gap opens and closes while the content moves. */
 .folds {
   display: grid;
   grid-template-rows: 1fr;
@@ -216,17 +227,106 @@
 .toasts[data-still] {
   transition: none;
 }
-/* Comes up from below and pushes the older ones along, so they never lie on each other. */
+/* The newest is in front, the older ones are tucked in behind it. With the pointer or the focus on them they fan out.
+   --i counts from the front, --above is the room that the ones below it need then. See Toaster.tsx. */
 .toast {
-  --time: var(--time-toast);
-  align-items: start;
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: calc(10 - var(--i));
+  height: var(--front);
+  overflow: hidden;
+  background: var(--toast);
+  box-shadow: var(--shadow-toast);
+  transform: translateY(calc(var(--i) * -0.75rem)) scale(calc(1 - var(--i) * 0.05));
+  transform-origin: 50% 0;
+  transition: transform var(--time-toast) var(--ease-travel), opacity var(--time-toast-out) var(--ease);
+}
+.toast > * {
+  transition: opacity var(--time-toast-out) var(--ease);
+}
+.toast[data-behind] > * {
+  opacity: 0;
+}
+.toast[data-hidden] {
+  opacity: 0;
+}
+.toasts[data-open] .toast {
+  height: auto;
+  transform: translateY(calc(var(--above) * -1));
+}
+.toasts[data-open] .toast,
+.toasts[data-open] .toast > * {
+  opacity: 1;
 }
 .toast[data-leaving] {
-  --time: var(--time-toast-out);
+  opacity: 0 !important;
+  pointer-events: none;
 }
-/* The oldest goes where it is, the ones below don't move. */
-.toast[data-leaving]:first-child:not(:last-child) {
-  align-items: end;
+@starting-style {
+  .toast[data-arrived] {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+/* Its question is still on its way here, see departure.ts. */
+.toast[data-coming] {
+  visibility: hidden;
+  transition: none;
+}
+
+/* The answered question on its way. */
+.card,
+.card-scrim,
+.card-words {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+}
+.card {
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  filter: drop-shadow(var(--shadow-card));
+}
+.card-scrim {
+  z-index: 25;
+  background: var(--scrim);
+}
+.card-below {
+  z-index: 20;
+  filter: none;
+}
+.card-crop,
+.card-page {
+  overflow: hidden;
+  will-change: transform;
+}
+.card-page {
+  position: relative;
+  background: var(--surface);
+}
+.card-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.card-words {
+  display: flex;
+}
+.card [data-mark="quiet"] {
+  opacity: 0.3;
+}
+.card [data-mark="chosen"] [data-slot="button"] {
+  background: var(--answered);
+  color: var(--surface);
+}
+.card [data-mark="chosen"]:is(li):not(:has(figure)),
+.card [data-mark="chosen"]:not(:has([data-slot="button"])),
+.card [data-mark="chosen"] figure > div {
+  border-radius: var(--radius-field);
+  outline: 3px solid var(--answered);
+  outline-offset: 3px;
 }
 
 /* The list slides. The question gets its new width at once and moves along, so its pictures are laid out only one time. */
@@ -366,6 +466,14 @@
   .toasts,
   .switch-thumb {
     transition: none;
+  }
+  .toast {
+    transition: opacity var(--time-fade) var(--ease);
+  }
+  @starting-style {
+    .toast[data-arrived] {
+      transform: none;
+    }
   }
   .list {
     transition: opacity var(--time-fade) var(--ease);

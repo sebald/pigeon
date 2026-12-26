@@ -1,5 +1,5 @@
-import { sender } from "./text";
-import type { AnswerError, AnswerInput, Inbox, Settings, Thread } from "./types.gen";
+import { partWords, sender } from "./text";
+import type { AnswerError, AnswerInput, Inbox, Media, Option, PartAnswer, Question, Settings, Thread } from "./types.gen";
 
 /** How long something stays that can't be undone. */
 export const TELL_MS = 10_000;
@@ -11,7 +11,7 @@ export type View =
   /** Full size. `shot` is the position in fullSizeShots(question), `from` is where the focus goes back to. */
   | { kind: "full"; shot: number; from: Place | "picture" }
   /** The confirmation before merging, publishing and so on. */
-  | { kind: "confirm"; option: string }
+  | { kind: "confirm"; option: string; refused?: { missing: string[]; count: number } }
   /** All keys on one sheet. */
   | { kind: "keys" }
   | { kind: "settings" };
@@ -19,9 +19,17 @@ export type View =
 /** The list and the open question. One of them has the focus. */
 export type Place = "list" | "question";
 
+/** What the user has chosen but not sent yet, in a question with more than one choice. */
+export type Draft = {
+  ticked: string[];
+  parts: (PartAnswer | null)[];
+  /** The part that can be answered right now. Behind the last one: all have an answer. */
+  open: number;
+};
+
 /** At the bottom right: what was just sent, or something the user should know. */
 export type Toast =
-  | { id: number; kind: "sent"; thread: Thread; note: string; text: string; until: number }
+  | { id: number; kind: "sent"; thread: Thread; note: string; draft: Draft; picture: Media | null; text: string; until: number }
   | { id: number; kind: "info"; text: string; until: number };
 export type Sent = Extract<Toast, { kind: "sent" }>;
 
@@ -32,6 +40,7 @@ export type State = {
   view: View;
   /** What the user has typed, per question. */
   notes: Record<number, string>;
+  drafts: Record<number, Draft>;
   /** Oldest first. */
   toasts: Toast[];
   /** The waiting questions, and between them the ones whose answer can still be taken back. */
@@ -41,7 +50,7 @@ export type State = {
   /** For screen readers. The count makes the same words count as new. */
   said: { text: string; count: number };
   /** Counts up when the open question, or its row in the list, should get the focus. */
-  focus: { place: Place; count: number };
+  focus: { place: Place | "part" | "note"; count: number };
   /** How the open question came: only the next one after an answer moves. */
   entrance: "none" | "after-answer";
 };
@@ -51,17 +60,24 @@ export type Action =
   | { type: "settings"; settings: Settings }
   | { type: "select"; number: number; place: Place }
   | { type: "step"; by: 1 | -1; place: Place }
-  | { type: "focus"; place: Place }
+  | { type: "focus"; place: Place | "note" }
+  | { type: "toggle"; option: string }
+  /** Answers the open part, null: with what is in the note field. */
+  | { type: "answerPart"; option: string | null }
+  | { type: "openPart"; part: number }
+  | { type: "undoPart" }
   | { type: "write"; number: number; note: string }
   | { type: "show"; view: View }
   | { type: "answer"; option: string | null; now: number }
-  | { type: "refused"; thread: Thread; note: string; error: AnswerError; now: number }
+  | { type: "refused"; thread: Thread; note: string; draft?: Draft; error: AnswerError; now: number }
   | { type: "undo"; number: number }
   | { type: "tooLate"; number: number; now: number }
   | { type: "tell"; text: string; now: number }
   | { type: "tick"; now: number };
 
 export const QUESTION: View = { kind: "question" };
+/** This option needs a note that says what. */
+export const CHANGE = "change";
 
 export function start(settings: Settings, selected: number | null = null): State {
   return {
@@ -70,6 +86,7 @@ export function start(settings: Settings, selected: number | null = null): State
     selected,
     view: QUESTION,
     notes: {},
+    drafts: {},
     toasts: [],
     order: [],
     changedAt: {},
@@ -90,14 +107,67 @@ export const openThread = (state: State): Thread | null =>
 export const isWaiting = (state: State, number: number) =>
   state.inbox?.waiting.some((t) => t.number === number) ?? false;
 
+const newDraft = ({ options, recommend, parts }: Question): Draft => ({
+  ticked: options.filter((o) => recommend?.options.includes(o.id)).map((o) => o.id),
+  parts: parts.map(() => null),
+  open: 0,
+});
+
+export const draftOf = (state: State, thread: Thread): Draft => state.drafts[thread.number] ?? newDraft(thread.question);
+
+/** What can be chosen right now, and which one is recommended: in the question itself, or in its open part. */
+export function choices(state: State, thread: Thread): { options: Option[]; recommended: string | null } {
+  const { question } = thread;
+  const part = question.parts[draftOf(state, thread).open];
+  const { options, recommend } = part ?? question;
+  return { options, recommended: recommend?.option ?? null };
+}
+
+export const inPart = (state: State, thread: Thread) => draftOf(state, thread).open < thread.question.parts.length;
+
+/** The part whose answer Cmd + Z takes back, as long as nothing of that question is sent. */
+export function lastPart(state: State): number | null {
+  const thread = openThread(state);
+  if (!thread || !isWaiting(state, thread.number)) return null;
+  const { parts, open } = draftOf(state, thread);
+  const before = parts.findLastIndex((answer, i) => answer !== null && i < open);
+  const last = before >= 0 ? before : parts.findLastIndex((answer) => answer !== null);
+  return last >= 0 ? last : null;
+}
+
 /** The answer as it would be sent now, or null if there is nothing to send. */
 export function answerInput(state: State, option: string | null, now: number): AnswerInput | null {
   const thread = openThread(state);
   if (!thread || !isWaiting(state, thread.number)) return null;
   if (now - (state.changedAt[thread.number] ?? -Infinity) < TOO_SOON_MS) return null;
   const note = (state.notes[thread.number] ?? "").trim() || null;
-  if (option === null && note === null) return null;
-  return { number: thread.number, revision: thread.revision, option, note };
+  const { question } = thread;
+  const input: AnswerInput = { number: thread.number, revision: thread.revision, option, options: null, parts: [], note };
+  const { ticked, parts } = draftOf(state, thread);
+  if (question.several) return { ...input, option: null, options: ticked };
+  if (question.parts.length > 0) {
+    const given = parts.filter((answer) => answer !== null);
+    return given.length === question.parts.length ? { ...input, option: null, parts: given } : null;
+  }
+  // Under a text to check, words alone say what should change.
+  if (option === null && question.options.some((o) => o.id === CHANGE)) input.option = CHANGE;
+  if (note === null && (option === null || option === CHANGE)) return null;
+  return input;
+}
+
+/** What is said and shown after sending. */
+function sentText({ question }: Thread, input: AnswerInput): string {
+  const button = question.options.find((o) => o.id === input.option)?.button;
+  const what = input.options
+    ? input.options.length > 0
+      ? `${input.options.length} of ${question.options.length}`
+      : '"None of them"'
+    : input.parts.length > 0
+      ? `${input.parts.length} answers`
+      : button
+        ? `"${button}"`
+        : "your answer";
+  return `Sent ${what} to ${question.session}`;
 }
 
 /** The newest answer that can still be taken back. */
@@ -115,17 +185,17 @@ function inform(state: State, text: string, now: number): State {
 const withoutSent = (toasts: Toast[], number: number) =>
   toasts.filter((toast) => toast.kind !== "sent" || toast.thread.number !== number);
 
-const focusOn = (state: State, place: Place): State["focus"] => ({ place, count: state.focus.count + 1 });
+const focusOn = (state: State, place: State["focus"]["place"]): State["focus"] => ({ place, count: state.focus.count + 1 });
 
 const at = <T>(list: T[], position: number): T | undefined => list[Math.min(position, list.length - 1)];
 
-function without(record: Record<number, string>, number: number): Record<number, string> {
+function without<T>(record: Record<number, T>, number: number): Record<number, T> {
   const { [number]: _, ...rest } = record;
   return rest;
 }
 
 /** Opens a question again whose answer didn't go out. */
-function putBack(state: State, thread: Thread, note: string): State {
+function putBack(state: State, thread: Thread, note: string, draft?: Draft): State {
   const { inbox, order } = state;
   const missing = inbox && !inbox.waiting.some((t) => t.number === thread.number);
   const waiting = missing
@@ -137,6 +207,7 @@ function putBack(state: State, thread: Thread, note: string): State {
     selected: thread.number,
     view: QUESTION,
     notes: { ...state.notes, [thread.number]: note },
+    drafts: draft ? { ...state.drafts, [thread.number]: draft } : state.drafts,
     toasts: withoutSent(state.toasts, thread.number),
     focus: focusOn(state, "question"),
     entrance: "none",
@@ -164,6 +235,8 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
 
   const changed = inbox.waiting.filter((t) => t.revision > (before.get(t.number)?.revision ?? Infinity));
   if (changed.length > 0) {
+    // It may have other options now.
+    next.drafts = Object.fromEntries(Object.entries(state.drafts).filter(([number]) => !changed.some((t) => t.number === Number(number))));
     next.changedAt = { ...state.changedAt, ...Object.fromEntries(changed.map((t) => [t.number, now])) };
   }
   const open = changed.find((t) => t.number === state.selected);
@@ -203,6 +276,13 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
   return next;
 }
 
+/** For what only makes sense while a question is open that still waits. */
+function withDraft(state: State, change: (draft: Draft, question: Question, number: number) => State): State {
+  const thread = openThread(state);
+  if (!thread || !isWaiting(state, thread.number)) return state;
+  return change(draftOf(state, thread), thread.question, thread.number);
+}
+
 function whyRefused(error: AnswerError): string {
   switch (error.kind) {
     case "stale":
@@ -239,6 +319,50 @@ export function reduce(state: State, action: Action): State {
     case "write":
       return { ...state, notes: { ...state.notes, [action.number]: action.note } };
 
+    case "toggle":
+      return withDraft(state, (draft, { options }) => {
+        const on = draft.ticked.includes(action.option);
+        const ticked = options.map((o) => o.id).filter((id) => (id === action.option ? !on : draft.ticked.includes(id)));
+        return { ...state, drafts: { ...state.drafts, [state.selected!]: { ...draft, ticked } } };
+      });
+
+    case "answerPart":
+      return withDraft(state, (draft, { parts: asked }, number) => {
+        const part = asked[draft.open];
+        const note = (state.notes[number] ?? "").trim() || null;
+        if (!part || (action.option === null && note === null)) return state;
+        const answer = { option: action.option, note };
+        const parts = draft.parts.with(draft.open, answer);
+        const next = parts.indexOf(null);
+        const open = next < 0 ? parts.length : next;
+        const then = asked[open] ? `Next: ${asked[open].title}` : "All answered, but not sent yet.";
+        return {
+          ...say(state, `${part.title} ${partWords(part, answer)}. ${then}`),
+          notes: without(state.notes, number),
+          drafts: { ...state.drafts, [number]: { ...draft, parts, open } },
+          focus: focusOn(state, "part"),
+        };
+      });
+
+    case "openPart":
+      return withDraft(state, (draft, _, number) => ({
+        ...state,
+        // Own words can be changed, not only written again.
+        notes: { ...state.notes, [number]: draft.parts[action.part]?.note ?? "" },
+        drafts: { ...state.drafts, [number]: { ...draft, open: action.part } },
+        focus: focusOn(state, "part"),
+      }));
+
+    case "undoPart": {
+      const part = lastPart(state);
+      if (part === null) return state;
+      const opened = say(reduce(state, { type: "openPart", part }), "Undone");
+      return withDraft(opened, (draft, _, number) => ({
+        ...opened,
+        drafts: { ...opened.drafts, [number]: { ...draft, parts: draft.parts.with(part, null) } },
+      }));
+    }
+
     case "show":
       return { ...state, view: action.view };
 
@@ -248,8 +372,8 @@ export function reduce(state: State, action: Action): State {
       if (!input || !thread || !state.inbox) return state;
       const position = state.inbox.waiting.indexOf(thread);
       const waiting = state.inbox.waiting.toSpliced(position, 1);
-      const button = thread.question.options.find((o) => o.id === action.option)?.button;
-      const text = `Sent ${button ? `"${button}"` : "your answer"} to ${thread.question.session}`;
+      const text = sentText(thread, input);
+      const media = thread.question.options.find((o) => o.id === input.option)?.media;
       const next = at(waiting, position);
       const said = say(state, `${text}.${next ? "" : " Nobody is waiting."}`);
       const sent: Sent = {
@@ -257,6 +381,8 @@ export function reduce(state: State, action: Action): State {
         kind: "sent",
         thread,
         note: input.note ?? "",
+        draft: draftOf(state, thread),
+        picture: media?.kind === "image" ? media : null,
         text,
         until: action.now + state.settings.undoSeconds * 1000,
       };
@@ -266,6 +392,7 @@ export function reduce(state: State, action: Action): State {
         selected: next?.number ?? null,
         view: QUESTION,
         notes: without(state.notes, thread.number),
+        drafts: without(state.drafts, thread.number),
         toasts: [...withoutSent(state.toasts, thread.number), sent],
         focus: focusOn(state, "question"),
         entrance: "after-answer",
@@ -273,12 +400,12 @@ export function reduce(state: State, action: Action): State {
     }
 
     case "refused":
-      return inform(putBack(state, action.thread, action.note), whyRefused(action.error), action.now);
+      return inform(putBack(state, action.thread, action.note, action.draft), whyRefused(action.error), action.now);
 
     case "undo": {
       const sent = state.toasts.find((toast) => toast.kind === "sent" && toast.thread.number === action.number);
       if (sent?.kind !== "sent") return state;
-      return say(putBack(state, sent.thread, sent.note), "Undone");
+      return say(putBack(state, sent.thread, sent.note, sent.draft), "Undone");
     }
 
     case "tooLate": {

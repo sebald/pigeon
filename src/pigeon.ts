@@ -1,12 +1,13 @@
 import type { Bridge } from "./bridge";
-import { answerInput, lastSent, openThread, reduce, start, type Action } from "./state";
+import type { Stage } from "./departure";
+import { answerInput, CHANGE, inPart, lastPart, lastSent, openThread, reduce, start, type Action } from "./state";
 import { answerToCopy } from "./text";
 import type { AnswerError, Settings } from "./types.gen";
 
 export type Pigeon = ReturnType<typeof createPigeon>;
 
 /** Ties the pure state to the bridge. Everything that talks to the store is here. */
-export function createPigeon(bridge: Bridge, settings: Settings) {
+export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
   let state = start(settings, bridge.first);
   const listeners = new Set<() => void>();
   // One thing at a time, in the order it was done.
@@ -34,12 +35,14 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
 
   function send(option: string | null) {
     const now = Date.now();
-    const input = answerInput(state, option, now);
+    const input = stage.covered() ? null : answerInput(state, option, now);
     if (!input) return;
+    const go = stage.away(input);
     dispatch({ type: "answer", option, now });
+    go();
     const sent = lastSent(state);
     if (!sent) return;
-    const { thread, note } = sent;
+    const { thread, note, draft } = sent;
     deeds++;
     queue = queue.then(async () => {
       refused.delete(thread.number);
@@ -48,7 +51,7 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
       } catch (error) {
         deeds++;
         refused.add(thread.number);
-        dispatch({ type: "refused", thread, note, error: asAnswerError(error), now: Date.now() });
+        dispatch({ type: "refused", thread, note, draft, error: asAnswerError(error), now: Date.now() });
       }
     });
     load();
@@ -82,16 +85,37 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
 
     /** Takes an option. One with a confirmation opens that first. */
     choose(id: string) {
-      const option = openThread(state)?.question.options.find((o) => o.id === id);
+      const thread = openThread(state);
+      if (!thread || stage.covered()) return;
+      if (inPart(state, thread)) return dispatch({ type: "answerPart", option: id });
+      if (thread.question.several) return dispatch({ type: "toggle", option: id });
+      const option = thread.question.options.find((o) => o.id === id);
       if (!option) return;
-      if (option.confirm) dispatch({ type: "show", view: { kind: "confirm", option: id } });
+      if (id === CHANGE && !state.notes[thread.number]?.trim()) dispatch({ type: "focus", place: "note" });
+      else if (option.confirm) dispatch({ type: "show", view: { kind: "confirm", option: id } });
       else send(id);
+    },
+
+    /** What is written, as the answer to the open part or to the whole question. */
+    sendWritten() {
+      const thread = openThread(state);
+      if (thread && inPart(state, thread)) dispatch({ type: "answerPart", option: null });
+      else send(null);
+    },
+
+    /** The last thing the user did: the answer to a part, or else what was sent last. */
+    undoLast() {
+      if (lastPart(state) !== null) dispatch({ type: "undoPart" });
+      else this.undo();
     },
 
     /** Takes back the answer to that question, or else the last one. */
     undo(number = lastSent(state)?.thread.number) {
       const before = state;
+      const toast = state.toasts.some((t) => t.kind === "sent" && t.thread.number === number);
+      const go = number !== undefined && toast ? stage.back(number) : () => {};
       if (number !== undefined) dispatch({ type: "undo", number });
+      go();
       if (number === undefined || state === before) return;
       deeds++;
       queue = queue.then(async () => {

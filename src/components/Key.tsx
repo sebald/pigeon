@@ -6,11 +6,13 @@ type Props = {
   caps: string[];
   /** Where it works. It is hidden while the focus is somewhere else, see app.css. */
   where?: Where[];
+  /** These were not pressed, and should have been. */
+  lit?: string[];
   className?: string;
 };
 
 /** A key as it is printed on a button. Screen readers get it from aria-keyshortcuts instead. */
-export function Key({ caps, where, className }: Props) {
+export function Key({ caps, where, lit = [], className }: Props) {
   if (caps.length === 0) return null;
   return (
     <kbd
@@ -22,7 +24,9 @@ export function Key({ caps, where, className }: Props) {
       )}
     >
       {caps.map((cap) => (
-        <span key={cap}>{cap}</span>
+        <span key={cap} className={lit.includes(cap) ? "rounded-[4px] bg-primary-foreground px-1 py-px text-primary" : ""}>
+          {cap}
+        </span>
       ))}
     </kbd>
   );

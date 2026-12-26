@@ -8,19 +8,20 @@ import title2 from "../design/examples/harbor-b.png";
 import title3 from "../design/examples/harbor-c.png";
 import type { Bridge } from "./bridge";
 import type { Swipe } from "./swipe";
-import type { AnswerError, Inbox, Question, Media, Option, Settings, Thread } from "./types.gen";
+import type { AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "empty", "many"] as const;
+export const SCENES = ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "empty", "many", "kinds"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const picture = (path: string, width: number, height: number, alt: string): Media => ({ path, alt, kind: "image", width, height });
 const option = (id: string, button: string, more: Partial<Option> = {}): Option => ({
-  id, button, caption: null, media: null, confirm: null, ...more,
+  id, button, caption: null, explanation: null, media: null, confirm: null, ...more,
 });
+const advise = (option: string, short: string, reason: string): Recommend => ({ option, options: [], short, reason });
 const question = (more: Partial<Question> & Pick<Question, "session" | "project" | "title" | "context">): Question => ({
   work: more.session.toLowerCase().replaceAll(/\W+/g, "-"),
-  options: [], recommend: null, blocked: false, visual: false, media: [], facts: [], pullRequest: null, details: null,
+  text: null, options: [], several: false, recommend: null, parts: [], blocked: false, visual: false, media: [], facts: [], pullRequest: null, details: null,
   ...more,
 });
 const thread = (number: number, minutes: number, content: Question, more: Partial<Thread> = {}): Thread => ({
@@ -43,7 +44,7 @@ const pip = (more: Partial<Question> = {}): Question =>
       option("A", "Use A", { caption: "Tall top hat", media: hats.a }),
       option("B", "Use B", { media: hats.b }),
     ],
-    recommend: { option: "B", short: "I'd take B.", reason: "He looks happier, and his face still reads well when he's small." },
+    recommend: advise("B", "I'd take B.", "He looks happier, and his face still reads well when he's small."),
     ...more,
   });
 const pipHistory: Thread["history"] = [
@@ -63,7 +64,7 @@ const datePicker = question({
     option("comments", "See my comments"),
     option("show", "Show me"),
   ],
-  recommend: { option: "yes", short: "I'd merge it.", reason: "It's small, tested, and the next task builds on it." },
+  recommend: advise("yes", "I'd merge it.", "It's small, tested, and the next task builds on it."),
   facts: [["Pull request", "#1234, 3 files changed"], ["Checks", "All passed"], ["Visible change", "None"]],
   pullRequest: "https://github.com/example/tulip/pull/1234",
 });
@@ -79,7 +80,7 @@ const titleScreen = question({
     option("B", "Use B", { caption: "The beam", media: wide(title2, "The light of the lighthouse falls across the sky") }),
     option("C", "Use C", { caption: "The dark night", media: wide(title3, "A dark night, only the lamp is lit") }),
   ],
-  recommend: { option: "A", short: "I'd take A.", reason: "It fills the picture, so the first look is the strongest." },
+  recommend: advise("A", "I'd take A.", "It fills the picture, so the first look is the strongest."),
 });
 const shadow = question({
   session: "Shell", project: "Snowfall", visual: true,
@@ -87,7 +88,7 @@ const shadow = question({
   context: "The water got some fog when I moved the lamp. It wasn't planned, but it makes the sea look deeper.",
   media: [wide(title2, "The lighthouse at night with fog on the water")],
   options: [option("yes", "Yes, keep it"), option("no", "No, remove it")],
-  recommend: { option: "no", short: "I'd remove it.", reason: "It pulls the eye away from the lighthouse." },
+  recommend: advise("no", "I'd remove it.", "It pulls the eye away from the lighthouse."),
 });
 const menu = question({
   session: "Front page", project: "sebald.me",
@@ -102,10 +103,75 @@ const corners = thread(
     title: "Rounder corners on windows?",
     context: "The windows have 4 px corners. I tried 10 px.",
     options: [option("A", "Use A"), option("today", "Keep today's")],
-    recommend: { option: "A", short: "I'd take A.", reason: "It fits the buttons." },
+    recommend: advise("A", "I'd take A.", "It fits the buttons."),
   }),
-  { state: "delivered", listening: false, answer: { revision: 1, option: "A", note: null, at: ago(45), deliverAt: ago(45) } },
+  { state: "delivered", listening: false, answer: { revision: 1, option: "A", options: null, parts: [], note: null, at: ago(45), deliverAt: ago(45) } },
 );
+
+const row = (id: string, button: string, explanation: string) => option(id, button, { explanation });
+const part = (title: string, context: string, options: Option[], recommend: Recommend): Part => ({ title, context, options, recommend });
+
+/** One of every kind that isn't in the other scenes, see "Kinds of questions" in SPEC.md. The tests answer each of them. */
+const kinds: [number, Question][] = [
+  [71, question({
+    session: "Forms", project: "Tulip",
+    title: "Where should the label of a field go?",
+    context: "Fields can stand outside of a window now. There the old rule no longer works.",
+    options: [
+      row("A", "Above the field", "Works at every width, and long labels have room. The form gets a bit taller."),
+      row("B", "Beside the field", "Saves height, but needs a second layout for the phone."),
+      row("C", "Inside, as a hint", "Looks tidy, but disappears as soon as someone types. Bad for accessibility."),
+    ],
+    recommend: advise("A", "I'd take A.", "It works on the phone too, so there is only one rule."),
+  })],
+  [72, question({
+    session: "Review", project: "Tulip",
+    title: "Which of these should I fix now?",
+    context: "The review found four things. What you leave out becomes a task for later.",
+    several: true,
+    options: [
+      row("A", "Contrast of the hints", "Too pale on violet. Ten minutes."),
+      row("B", "Focus gets lost", "After closing the settings from full size. Half an hour."),
+      row("C", "Toast covers a button", "Only with two answers in a row. About two hours."),
+      row("D", "Long names wrap badly", "Only in very narrow windows. About an hour."),
+    ],
+    recommend: { option: null, options: ["A", "B"], short: "I'd fix A and B.", reason: "Both are small and people run into them every day." },
+  })],
+  [73, question({
+    session: "Reply", project: "Tulip",
+    title: "May I send this reply to the reviewer?",
+    context: "They asked why the check runs twice.",
+    text: "Good catch! The first check only looks at the form, the second one at the saved data.\n\nI added a comment that says so, and a test for the case you mentioned.",
+    options: [option("yes", "Yes, send it"), option("change", "Change it"), option("no", "Don't send")],
+    recommend: advise("yes", "I'd send it.", "It answers the question and names the next step."),
+  })],
+  [74, question({
+    session: "Pictures", project: "Snowfall", blocked: false,
+    title: "Please sign in to the image generator",
+    context: "I can't draw the next poses without it, and I never enter passwords myself.",
+    facts: [["Where", "The Chrome window that is already open"], ["Then", "I continue on my own"]],
+    options: [option("done", "Done, I'm signed in"), option("no", "Can't right now")],
+  })],
+  [75, question({
+    session: "Tutorial", project: "Harbor",
+    title: "Three things about the tutorial video",
+    context: "I start as soon as I have all three answers.",
+    parts: [
+      part("What does the tutorial start with?", "This decides how people get into it.", [
+        row("A", "The problem", "Shows the old, slow way for ten seconds, then the shortcut. People see right away what they gain."),
+        row("B", "The result", "Shows the finished task first, then how to get there. Faster, but the benefit is less clear."),
+      ], advise("A", "I'd take A.", "It makes people want the rest.")),
+      part("How long should it be?", "All four steps fit into about 75 seconds.", [
+        row("A", "About 75 seconds", "Ten seconds of intro, four steps, a short recap at the end."),
+        row("B", "Under a minute", "No recap, and two of the steps get merged."),
+      ], advise("A", "I'd take A.", "Nothing has to be left out.")),
+      part("Which keys should it show?", "Most viewers use Windows.", [
+        row("A", "Both on screen", "Correct for everyone, but twice as much to read."),
+        row("B", "Windows, with a hint for the Mac", "Easy to read. The hint is shown once, at the first shortcut."),
+      ], advise("B", "I'd take B.", "Less to read, and nobody is lost.")),
+    ],
+  })],
+];
 
 const long = "Donaudampfschifffahrtsgesellschaftskapitänsmütze";
 const crowd = (): Thread[] =>
@@ -128,7 +194,7 @@ const everything = question({
     option("no", "None of them, please start over"),
     option("show", "Show me in the game"),
   ],
-  recommend: { option: "C", short: "I'd take C.", reason: "It is the calmest one, and it still reads well when he is small and far away." },
+  recommend: advise("C", "I'd take C.", "It is the calmest one, and it still reads well when he is small and far away."),
   facts: [["Pictures", "5"], ["Drawn at", "78 by 118"], [long, long], ["Poses left", "12"], ["Colours", "The same"], ["Time", "One day"]],
   details: `Line one.\nLine two, with an address: https://example.com/${"a-very-long-path/".repeat(8)}`,
 });
@@ -157,6 +223,8 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
       return { inbox: inbox([hat(), ...rest]), first: 37 };
     case "empty":
       return { inbox: { waiting: [], notPickedUp: [] }, first: null };
+    case "kinds":
+      return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [] }, first: null };
     case "many":
       return { inbox: inbox([thread(1042, 60 * 24 * 3, everything, { history: pipHistory }), ...rest, ...crowd()]), first: null };
   }

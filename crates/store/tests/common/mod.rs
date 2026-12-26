@@ -82,6 +82,8 @@ pub fn pick(number: u32, revision: u32, option: &str) -> AnswerInput {
         number,
         revision,
         option: Some(option.into()),
+        options: None,
+        parts: Vec::new(),
         note: None,
     }
 }

@@ -41,7 +41,10 @@ pub struct Confirm {
 pub struct Choice {
     pub id: String,
     pub button: String,
+    /// Under a picture.
     pub caption: Option<String>,
+    /// What it means to take this one. Only for options without a picture.
+    pub explanation: Option<String>,
     pub media: Option<Media>,
     pub confirm: Option<Confirm>,
 }
@@ -50,9 +53,23 @@ pub struct Choice {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Recommend {
-    pub option: String,
+    /// null if several can be chosen, then `options` has them.
+    pub option: Option<String>,
+    #[serde(default)]
+    pub options: Vec<String>,
     pub short: String,
     pub reason: String,
+}
+
+/// One of a few questions that belong together and are answered together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Part {
+    pub title: String,
+    pub context: Option<String>,
+    pub options: Vec<Choice>,
+    pub recommend: Recommend,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -64,8 +81,16 @@ pub struct Question {
     pub work: String,
     pub title: String,
     pub context: String,
+    /// A draft the user should read, like a reply that is to be sent.
+    pub text: Option<String>,
     pub options: Vec<Choice>,
+    /// Any number of the options can be chosen, also none.
+    #[serde(default)]
+    pub several: bool,
     pub recommend: Option<Recommend>,
+    /// Then the question itself has no options.
+    #[serde(default)]
+    pub parts: Vec<Part>,
     pub blocked: bool,
     pub visual: bool,
     pub media: Vec<Media>,
@@ -94,12 +119,25 @@ impl Question {
     }
 }
 
+/// The answer to one of the parts: an option, or the user's own words.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PartAnswer {
+    pub option: Option<String>,
+    pub note: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Answer {
     pub revision: u32,
     pub option: Option<String>,
+    /// Only if several could be chosen. Empty: none of them.
+    pub options: Option<Vec<String>>,
+    /// One for each part of the question.
+    pub parts: Vec<PartAnswer>,
     pub note: Option<String>,
     #[cfg_attr(test, ts(type = "string"))]
     pub at: Timestamp,
@@ -218,6 +256,10 @@ pub struct AnswerInput {
     pub number: u32,
     pub revision: u32,
     pub option: Option<String>,
+    #[serde(default)]
+    pub options: Option<Vec<String>>,
+    #[serde(default)]
+    pub parts: Vec<PartAnswer>,
     pub note: Option<String>,
 }
 
@@ -254,7 +296,9 @@ mod tests {
         declare::<Confirm>(&config, &mut wanted);
         declare::<Choice>(&config, &mut wanted);
         declare::<Recommend>(&config, &mut wanted);
+        declare::<Part>(&config, &mut wanted);
         declare::<Question>(&config, &mut wanted);
+        declare::<PartAnswer>(&config, &mut wanted);
         declare::<Answer>(&config, &mut wanted);
         declare::<Message>(&config, &mut wanted);
         declare::<State>(&config, &mut wanted);

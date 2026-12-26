@@ -25,7 +25,7 @@ export const row = (page: Page, name: string) => list(page).getByRole("button", 
 
 /** Nothing moves any more. */
 export const still = (page: Page) =>
-  page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+  page.waitForFunction(() => !document.querySelector(".card") && document.getAnimations().every((animation) => animation.playState !== "running"));
 
 /** The key caps on it, as one sees them. */
 export const capsOf = (button: Locator) =>

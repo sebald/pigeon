@@ -15,7 +15,7 @@ export function NotPickedUp({ thread }: { thread: Thread }) {
           ? "The session is still there but hasn't picked up your answer yet."
           : "The session that asked is closed, so your answer is waiting here. It gets the answer when it runs again."}
       </p>
-      {answer && <p className="mt-3.5 max-w-[76ch] font-bold">You: {answerLine(question, answer)}</p>}
+      {answer && <p className="mt-3.5 max-w-[76ch] font-bold whitespace-pre-line">You: {answerLine(question, answer)}</p>}
       <Button className="mt-2.5" onClick={() => void pigeon.copyAnswer()}>
         Copy answer
       </Button>

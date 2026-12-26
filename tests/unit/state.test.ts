@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { answerInput, openThread, reduce, rowsOf, TOO_SOON_MS, type State } from "../../src/state";
-import { inbox, NOW, opened, thread, UNDO_MS } from "./fixtures";
+import { answerInput, draftOf, lastPart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
+import { inbox, NOW, opened, option, thread, UNDO_MS } from "./fixtures";
 
 const three = () => opened(inbox([thread(1), thread(2), thread(3)]));
 
@@ -8,7 +8,7 @@ describe("answering", () => {
   test("sends option and note, opens the next question, and can be undone with the note", () => {
     let state = reduce(three(), { type: "select", number: 2, place: "question" });
     state = reduce(state, { type: "write", number: 2, note: "  but smaller " });
-    expect(answerInput(state, "A", NOW)).toEqual({ number: 2, revision: 1, option: "A", note: "but smaller" });
+    expect(answerInput(state, "A", NOW)).toEqual({ number: 2, revision: 1, option: "A", options: null, parts: [], note: "but smaller" });
 
     state = reduce(state, { type: "answer", option: "A", now: NOW });
     expect(state.inbox?.waiting.map((t) => t.number)).toEqual([1, 3]);
@@ -158,4 +158,65 @@ test("the arrows go through both groups and stop at the ends", () => {
   state = reduce(state, { type: "step", by: 1, place: "question" });
   expect(state.selected).toBe(9);
   expect(reduce(state, { type: "step", by: 1, place: "question" })).toBe(state);
+});
+
+describe("more than one choice", () => {
+  const act = (state: State, ...actions: Action[]) => actions.reduce(reduce, state);
+  const three = [option("A"), option("B"), option("C")];
+  const several = () => opened(inbox([
+    thread(1, {}, { several: true, options: three, recommend: { option: null, options: ["A", "B"], short: "", reason: "" } }), thread(2),
+  ]));
+  const parts = () => opened(inbox([
+    thread(1, {}, {
+      options: [], recommend: null,
+      parts: ["Start?", "Length?"].map((title) => ({ title, context: null, options: three, recommend: { option: "A", options: [], short: "", reason: "" } })),
+    }),
+    thread(2),
+  ]));
+
+  test("ticks begin with the recommendation, keep the order of the options, and come back with an undo", () => {
+    let state = act(several(), { type: "toggle", option: "C" }, { type: "toggle", option: "A" });
+    expect(answerInput(state, null, NOW)).toMatchObject({ option: null, options: ["B", "C"] });
+    state = reduce(state, { type: "answer", option: null, now: NOW });
+    expect(state.toasts).toMatchObject([{ text: "Sent 2 of 3 to Session 1" }]);
+    expect(answerInput(reduce(state, { type: "undo", number: 1 }), null, NOW)).toMatchObject({ options: ["B", "C"] });
+  });
+
+  test("ticking none of them is an answer too", () => {
+    const state = act(several(), { type: "toggle", option: "A" }, { type: "toggle", option: "B" }, { type: "answer", option: null, now: NOW });
+    expect(state.toasts).toMatchObject([{ text: 'Sent "None of them" to Session 1' }]);
+  });
+
+  test("parts go out only when all have an answer, each with an option or own words", () => {
+    let state = act(parts(), { type: "answerPart", option: "B" });
+    expect(answerInput(state, null, NOW)).toBeNull();
+    expect(reduce(state, { type: "answerPart", option: null })).toBe(state);
+    state = act(state, { type: "write", number: 1, note: " half " }, { type: "answerPart", option: null }, { type: "write", number: 1, note: "no hurry" });
+    expect(answerInput(state, null, NOW)).toEqual({
+      number: 1, revision: 1, option: null, options: null, note: "no hurry",
+      parts: [{ option: "B", note: null }, { option: null, note: "half" }],
+    });
+    state = reduce(state, { type: "answer", option: null, now: NOW });
+    expect(state.toasts).toMatchObject([{ text: "Sent 2 answers to Session 1" }]);
+    expect(lastPart(reduce(state, { type: "undo", number: 1 }))).toBe(1);
+  });
+
+  test("a part can be taken back or changed, the others stay", () => {
+    let state = act(parts(), { type: "answerPart", option: "B" }, { type: "answerPart", option: "C" }, { type: "undoPart" });
+    expect(draftOf(state, openThread(state)!)).toMatchObject({ open: 1, parts: [{ option: "B" }, null] });
+    state = act(state, { type: "answerPart", option: "A" }, { type: "openPart", part: 0 }, { type: "answerPart", option: "A" });
+    expect(draftOf(state, openThread(state)!)).toMatchObject({ open: 2, parts: [{ option: "A" }, { option: "A" }] });
+  });
+
+  test("an update may bring other options, so what was chosen is gone", () => {
+    const state = act(parts(), { type: "answerPart", option: "B" });
+    const updated = state.inbox!.waiting.map((t) => (t.number === 1 ? { ...t, revision: 2 } : t));
+    expect(lastPart(reduce(state, { type: "loaded", inbox: inbox(updated), now: NOW }))).toBeNull();
+  });
+
+  test("changing a text needs words, and words alone mean change it", () => {
+    const state = opened(inbox([thread(1, {}, { options: [option("yes"), option("change")] })]));
+    expect(answerInput(state, "change", NOW)).toBeNull();
+    expect(answerInput(reduce(state, { type: "write", number: 1, note: "nicer" }), null, NOW)).toMatchObject({ option: "change", note: "nicer" });
+  });
 });

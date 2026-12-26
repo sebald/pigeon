@@ -1,12 +1,12 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusNote, focusTitle, LIST, moveToOption, optionAt } from "./focus";
+import { focusNote, focusTitle, LIST, moveToOption, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, fullSizeShots } from "./pictures";
-import { isWaiting, QUESTION, openThread, rowsOf, type State } from "./state";
+import { choices, inPart, isWaiting, QUESTION, openThread, rowsOf, type State } from "./state";
 
 /** How far one press moves an enlarged picture. */
 const MOVE = 80;
@@ -32,7 +32,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const thread = openThread(state);
       const { view } = state;
       const place = where === "list" ? "list" : "question";
-      const move = (direction: Direction) => moveToOption(direction, target, thread?.question.recommend?.option);
+      const move = (direction: Direction) => moveToOption(direction, target, thread && choices(state, thread).recommended);
       switch (command) {
         case "next":
         case "previous":
@@ -63,11 +63,16 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           return move("down");
         case "take": {
           if (!thread || !isWaiting(state, thread.number)) return false;
+          const { several, parts } = thread.question;
+          if (several || (parts.length > 0 && !inPart(state, thread))) {
+            pigeon.send(null);
+            return true;
+          }
           // The same one that shows the key: in full size the picture one is looking at.
           const meant =
             view.kind === "full"
               ? fullSizeShots(thread.question)[view.shot]?.option?.id
-              : (optionAt(target) ?? thread.question.recommend?.option);
+              : (optionAt(target) ?? choices(state, thread).recommended);
           if (meant) pigeon.choose(meant);
           return true;
         }
@@ -100,10 +105,12 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           focusTitle();
           return true;
         case "send":
-          pigeon.send(null);
+          pigeon.sendWritten();
           return true;
         case "undo":
-          pigeon.undo();
+          // Also when all of it was deleted again: then the letters should come back.
+          if (target?.id === NOTE && (target as HTMLTextAreaElement).dataset.typed !== undefined) return false;
+          pigeon.undoLast();
           return true;
         case "sidebar":
           pigeon.setSidebar(!state.settings.sidebarOpen);
@@ -131,18 +138,24 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const thread = openThread(state);
       const target = event.target instanceof Element ? event.target : null;
       const where = whereIs(target, state);
-      const control = target?.closest("button, a, summary, video, [role=switch]");
+      const control = target?.closest("button, a, summary, video, [role=switch], [role=checkbox]");
       const asked = commandFor(event, {
         where,
         settings: state.settings,
         focused: control ? kindOf(control) : null,
-        options: thread && isWaiting(state, thread.number) ? thread.question.options : [],
+        options: thread && isWaiting(state, thread.number) ? choices(state, thread).options : [],
       });
       if (asked === null) return false;
       if (typeof asked === "string") {
         if (!run(asked, where, target)) return false;
       } else if ("option" in asked) {
         pigeon.choose(asked.option);
+      } else if ("missing" in asked) {
+        const { view } = state;
+        if (view.kind === "confirm") {
+          const refused = { missing: asked.missing, count: (view.refused?.count ?? 0) + 1 };
+          pigeon.dispatch({ type: "show", view: { ...view, refused } });
+        }
       } else {
         const row = rowsOf(state)[asked.go - 1];
         if (row) pigeon.dispatch({ type: "select", number: row.number, place: where === "list" ? "list" : "question" });

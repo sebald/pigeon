@@ -16,7 +16,7 @@ Binding for everything in the app. What the app does: `SPEC.md`. Drawings: `sket
 - Nothing is said twice. "Blocked" and the waiting time are only in the list.
 - Pixel art is only enlarged by whole numbers.
 
-- No shadows, no gradients, no shine. Areas are told apart by grey tones, not by lines or shadows.
+- No shadows, no gradients, no shine, except the shadow under toasts, because only they lie on top of something (the user, 2026-12-26). Areas are told apart by grey tones, not by lines or shadows.
 - A dialog lies on a dimmed background. That is enough to lift it.
 - Soft corners: 18 px pictures, 16 px rows and fields, 13 px buttons, full round tags.
 - The user's pictures are the most colourful thing on the screen.
@@ -87,17 +87,17 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **Hold ⌘** | After a third of a second the numbers appear on the rows, and the ⌘ keys on their buttons. Gone when released |
 | **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written |
 | A, B, C ... | Takes that option |
-| T, Y, X, C, S | Today's version, yes, no, my comments, show me |
+| T, Y, X, C, S, D | Today's version, yes, no, my comments or a change, show me, done |
 | Space | Full size, and back |
 | N | Into the note field. Return there makes a new line |
-| Z | Takes back the last answer |
+| **⌘ Z** | Takes back the last answer, or the last step in a question with several parts. In the note field it belongs to the text as soon as something was typed |
 | ⌘ B | Closes and opens the list |
 | ⌘ , | Settings |
 | ? or ⌘ / | All keys on one sheet |
 | Esc | One step back |
 
 - **Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
-- Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything.
+- Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes, the missing key lights up on the button, and a sentence says what to hold. Key and sentence stay. No ring around the button: that would look like the focus.
 - Ctrl works wherever ⌘ does.
 - Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return.
 - All keys live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there.
@@ -122,30 +122,38 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 
 ## Toast
 
-What was just sent appears at the bottom right, above the note field: a teal check, *Sent "Use B" to Pip's hat*, "You can take it back", and an **Undo** button with its key. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row stack up, each with its own Undo; Z takes back the newest. Other short messages ("Copied") use the same place. It never covers what has the focus.
+What was just sent appears at the bottom right, above the note field: a teal check, *Sent "Use B" to Pip's hat*, "You can take it back", and an **Undo** button with its key. After a picture its small version stands there instead of the check. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, so they never cover much; with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest.
+
+Its shadow is five thin layers, each twice as far away and twice as soft as the one before, with light from straight above and in a dark violet instead of black ([Josh Comeau](https://www.joshwcomeau.com/css/designing-shadows/)). In dark a shadow is hardly seen, so the toast is also lighter than the page and its upper edge catches the light. Other short messages ("Copied") use the same place. It never covers what has the focus.
 
 ## Motion
 
-**Motion shows where something came from and where it went.** Nothing moves just to look nice, and nobody ever waits for it: keys and clicks work while things move, and everything can be interrupted.
+**Motion shows where something came from and where it went.** Nothing moves just to look nice, and nobody ever waits for it: keys and clicks work while things move, and everything can be interrupted. One exception: in the first 120 ms after an answer a second one doesn't count, because the next question can't be seen yet.
 
 | What | Moves how | Time |
 |---|---|---|
 | Going through questions or options with the keys | Not at all. It happens too often | 0 |
 | A question is answered | Its row leaves to the side of the list and fades, the others close the gap at the same time | 200 ms |
+| The answered question | What was chosen is marked, then the whole question gets smaller and becomes its toast. The question can be seen until it is nearly as small as the toast, and keeps the colour of the page as long: an empty area that shrinks would only be a block (the user, 2026-12-26). Then the words of the toast take over. The next question is already there below it | 120, 420 ms |
+| Undo | The toast grows back into the question, the same way | 340 ms |
+| An answered part | Folds into a line, the others make room | 240 ms |
 | Next question after an answer | Comes up 8 px and fades in | 180 ms |
-| Undo | The row opens its gap again and comes back the way it left | 200 ms |
+| Undo, in the list | The row opens its gap again and comes back the way it left | 200 ms |
 | New question arrives | The row opens a gap and fades in. The open question doesn't move | 250 ms |
-| Toast | Comes up from the bottom right, leaves shorter | 250, 150 ms |
+| Other toasts | Come up a little and fade in, fade out shorter. The older ones step back or fan out | 300, 150 ms |
 | List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers, and the rest goes on at their speed | 250 ms, after a swipe 120 to 260 |
 | Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |
 | Confirmation, key sheet | Fades in, scale from 0.98 | 200, 130 ms |
 | Numbers when ⌘ is held | Fade | 100 ms |
+| A key that isn't enough | The dialog shakes, once | 300 ms |
 | Button pressed | Scale 0.96 | 120 ms |
 | Empty inbox | The pigeon leans in from the left, once | 600 ms |
 
 - One set of times and curves, as variables in `src/app.css`. Ease out, or a spring without bounce for things with weight.
 - Only `transform`, `opacity` and measured heights.
-- With "Reduce motion": short fades instead, nothing travels, no pigeon leaning.
+- What goes from one place to another starts softly (`--ease-travel`). If most of the way is over in the first frames, the eye loses it.
+- Nothing is stretched on the way: things are scaled evenly and cut off.
+- With "Reduce motion": short fades instead, nothing travels, no pigeon leaning, no shaking. What was chosen is marked for 430 ms, so it is still seen.
 - Every movement is watched at a tenth of its speed before it counts as finished.
 
 Built with the help of [transitions.dev](https://transitions.dev/skill.html), [jakubkrehel/skills](https://github.com/jakubkrehel/skills) and [emilkowalski/skills](https://github.com/emilkowalski/skills).

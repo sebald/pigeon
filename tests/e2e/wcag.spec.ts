@@ -16,8 +16,32 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
     name: "toasts", scene: "inbox",
     act: async (page) => {
       await page.keyboard.press("Meta+Enter");
+      await still(page);
       await page.keyboard.press("x");
       await toasts(page).nth(1).waitFor();
+    },
+  },
+  {
+    name: "toasts, fanned out", scene: "inbox",
+    act: async (page) => {
+      for (const key of ["b", "x", "a"]) {
+        await page.keyboard.press(key);
+        await still(page);
+      }
+      await toasts(page).first().getByRole("button").focus();
+    },
+  },
+  ...["words", "several", "text", "only you", "parts", "own words"].map((name, i) => ({
+    name: `kind: ${name}`, scene: "kinds" as const,
+    act: async (page: Page) => {
+      for (let n = 0; n < i; n++) await page.keyboard.press("Meta+ArrowDown");
+    },
+  })),
+  {
+    name: "parts, all answered", scene: "kinds",
+    act: async (page) => {
+      for (let n = 0; n < 4; n++) await page.keyboard.press("Meta+ArrowDown");
+      for (let n = 0; n < 3; n++) await page.keyboard.press("Meta+Enter");
     },
   },
   {
@@ -39,6 +63,13 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
     },
   },
   { name: "confirmation", scene: "pull-request", act: (page) => page.keyboard.press("Meta+Enter") },
+  {
+    name: "confirmation, refused", scene: "pull-request",
+    act: async (page) => {
+      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("Meta+Enter");
+    },
+  },
   {
     name: "full size", scene: "wide",
     act: async (page) => {
@@ -82,7 +113,7 @@ function cutOff(page: Page) {
     const root = document.documentElement;
     if (root.scrollWidth > innerWidth) wrong.push(`page is ${root.scrollWidth} px wide`);
     const scope = document.querySelector('[role="dialog"], [role="alertdialog"]') ?? document.body;
-    for (const element of scope.querySelectorAll<HTMLElement>("button, [role=radio], [role=switch], p, h1, h2, dt, dd, li, textarea, output, figcaption, b, span")) {
+    for (const element of scope.querySelectorAll<HTMLElement>("button, [role=radio], [role=switch], [role=checkbox], p, h1, h2, dt, dd, li, textarea, output, figcaption, b, span")) {
       if (element.closest(".sr-only") || element.offsetWidth === 0) continue;
       const box = element.getBoundingClientRect();
       const about = `${element.tagName} "${(element.textContent ?? "").slice(0, 40)}"`;

@@ -4,7 +4,7 @@ import type { Inbox, Question, Option, Settings, Thread } from "../../src/types.
 export const NOW = Date.parse("2026-12-26T12:00:00Z");
 
 export const option = (id: string, more: Partial<Option> = {}): Option => ({
-  id, button: `Use ${id}`, caption: null, media: null, confirm: null, ...more,
+  id, button: `Use ${id}`, caption: null, explanation: null, media: null, confirm: null, ...more,
 });
 
 export function thread(number: number, more: Partial<Thread> = {}, question: Partial<Question> = {}): Thread {
@@ -12,7 +12,8 @@ export function thread(number: number, more: Partial<Thread> = {}, question: Par
     number, revision: 1, state: "waiting", askedAt: new Date(NOW).toISOString(), change: null, answer: null, history: [], listening: true,
     question: {
       session: `Session ${number}`, project: "Test", work: "test", title: `Question ${number}?`, context: "",
-      options: [option("A"), option("B")], recommend: { option: "A", short: "I'd take A.", reason: "" },
+      text: null, several: false, parts: [],
+      options: [option("A"), option("B")], recommend: { option: "A", options: [], short: "I'd take A.", reason: "" },
       blocked: false, visual: false, media: [], facts: [], pullRequest: null, details: null, ...question,
     },
     ...more,

@@ -6,12 +6,16 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::media;
-use crate::types::{Choice, Confirm, Question, Media, Recommend};
+use crate::types::{Choice, Confirm, Media, Part, Question, Recommend};
 
 const TITLE_MAX: usize = 90;
 const CONTEXT_MAX: usize = 500;
 const OPTIONS_MAX: usize = 7;
 const FACTS_MAX: usize = 6;
+const EXPLANATION_MAX: usize = 300;
+const TEXT_MAX: usize = 4000;
+const PART_CONTEXT_MAX: usize = 300;
+const PARTS: std::ops::RangeInclusive<usize> = 2..=4;
 
 /// `folder` is where relative media paths start. In the result they are
 /// absolute and still point to the session's own files.
@@ -41,7 +45,8 @@ fn key(id: &str) -> Option<&str> {
         "today" => Some("T"),
         "yes" => Some("Y"),
         "no" => Some("X"),
-        "comments" => Some("C"),
+        "comments" | "change" => Some("C"),
+        "done" => Some("D"),
         "show" => Some("S"),
         "A" | "B" | "C" | "D" | "E" | "F" | "G" => Some(id),
         _ => None,
@@ -72,8 +77,11 @@ impl Check<'_> {
                 "work",
                 "title",
                 "context",
+                "text",
                 "options",
+                "several",
                 "recommend",
+                "parts",
                 "blocked",
                 "visual",
                 "media",
@@ -82,14 +90,28 @@ impl Check<'_> {
                 "details",
             ],
         );
+        let several = match fields.get("several") {
+            None | Some(Value::Null) => false,
+            _ => self.flag(fields, "several", "true if the user can choose any number of the options"),
+        };
+        let parts = self.parts(fields);
+        // With parts, everything about options is in them.
+        let recommend = if parts.is_empty() {
+            self.recommend(fields, "", several)
+        } else {
+            None
+        };
         let question = Question {
             session: self.line(fields, "", "session"),
             project: self.line(fields, "", "project"),
             work: self.line(fields, "", "work"),
             title: self.line(fields, "", "title"),
             context: self.text(fields, "", "context"),
-            options: self.options(fields),
-            recommend: self.recommend(fields),
+            text: self.optional_text(fields, "", "text"),
+            options: self.options(fields, "", !several),
+            several,
+            recommend,
+            parts,
             blocked: self.flag(
                 fields,
                 "blocked",
@@ -105,6 +127,12 @@ impl Check<'_> {
         };
         self.not_too_long("title", &question.title, TITLE_MAX);
         self.not_too_long("context", &question.context, CONTEXT_MAX);
+        if let Some(text) = &question.text {
+            self.not_too_long("text", text, TEXT_MAX);
+        }
+        if several && question.options.len() < 2 {
+            self.problem("`several` needs at least two options. Add some or remove it".to_string());
+        }
         // Media that was tried but is broken has its own problem already.
         if question.visual
             && !gives_media(fields)
@@ -179,14 +207,71 @@ impl Check<'_> {
         }
     }
 
-    fn is_list(&mut self, fields: &Fields, name: &str) {
+    fn is_list(&mut self, fields: &Fields, place: &str, name: &str) {
         if !matches!(fields.get(name), None | Some(Value::Null | Value::Array(_))) {
-            self.problem(format!("`{name}` must be a list. Put it in [ ]"));
+            self.problem(format!("`{place}{name}` must be a list. Put it in [ ]"));
         }
     }
 
-    fn options(&mut self, fields: &Fields) -> Vec<Choice> {
-        self.is_list(fields, "options");
+    /// A few questions that belong together.
+    fn parts(&mut self, fields: &Fields) -> Vec<Part> {
+        self.is_list(fields, "", "parts");
+        let given = list(fields, "parts");
+        if given.is_empty() {
+            return Vec::new();
+        }
+        if !PARTS.contains(&given.len()) {
+            self.problem(format!(
+                "There are {} parts, {} to {} are allowed. Send the others as their own question",
+                given.len(),
+                PARTS.start(),
+                PARTS.end()
+            ));
+        }
+        for name in ["options", "several", "recommend"] {
+            if fields.get(name).is_some_and(|value| !value.is_null()) {
+                self.problem(format!(
+                    "`{name}` can't stand beside `parts`. Move it into one of the parts, or remove it"
+                ));
+            }
+        }
+        let mut parts = Vec::new();
+        for (index, part) in given.iter().enumerate() {
+            let place = format!("parts[{index}].");
+            let Value::Object(part) = part else {
+                self.problem(format!(
+                    "`parts[{index}]` must be an object with `title`, `options` and `recommend`"
+                ));
+                continue;
+            };
+            self.known(part, &place, &["title", "context", "options", "recommend"]);
+            let title = self.line(part, &place, "title");
+            self.not_too_long(&format!("{place}title"), &title, TITLE_MAX);
+            let context = self.optional_text(part, &place, "context");
+            if let Some(context) = &context {
+                self.not_too_long(&format!("{place}context"), context, PART_CONTEXT_MAX);
+            }
+            let options = self.options(part, &place, false);
+            if options.is_empty() {
+                self.problem(format!("`{place}options` is missing or empty. Add some"));
+                continue;
+            }
+            if let Some(recommend) = self.recommend(part, &place, false) {
+                parts.push(Part {
+                    title,
+                    context,
+                    options,
+                    recommend,
+                });
+            }
+        }
+        parts
+    }
+
+    /// `outer` is where the list stands. `one` is false where several answers
+    /// go out together: there is no room for pictures and no confirmation then.
+    fn options(&mut self, fields: &Fields, outer: &str, one: bool) -> Vec<Choice> {
+        self.is_list(fields, outer, "options");
         let given = list(fields, "options");
         if given.len() > OPTIONS_MAX {
             self.problem(format!(
@@ -196,22 +281,22 @@ impl Check<'_> {
         }
         let mut options: Vec<Choice> = Vec::new();
         for (index, option) in given.iter().enumerate() {
-            let place = format!("options[{index}].");
+            let place = format!("{outer}options[{index}].");
             let Value::Object(option) = option else {
                 self.problem(format!(
-                    "`options[{index}]` must be an object with `id` and `button`"
+                    "`{outer}options[{index}]` must be an object with `id` and `button`"
                 ));
                 continue;
             };
             self.known(
                 option,
                 &place,
-                &["id", "button", "caption", "media", "confirm"],
+                &["id", "button", "caption", "explanation", "media", "confirm"],
             );
             let id = self.line(option, &place, "id");
             if !id.is_empty() && key(&id).is_none() {
                 self.problem(format!(
-                    "`{place}id` is \"{id}\". Use one of: today, yes, no, comments, show, A to G"
+                    "`{place}id` is \"{id}\". Use one of: today, yes, no, comments, change, show, done, A to G"
                 ));
             }
             if let Some(other) = options
@@ -232,8 +317,22 @@ impl Check<'_> {
                     .get("media")
                     .filter(|media| !media.is_null())
                     .and_then(|media| self.media(media, &format!("{place}media"))),
+                explanation: self.optional_text(option, &place, "explanation"),
                 confirm: self.confirm(option, &place),
             };
+            if let Some(text) = &choice.explanation {
+                self.not_too_long(&format!("{place}explanation"), text, EXPLANATION_MAX);
+                if choice.media.is_some() {
+                    self.problem(format!(
+                        "`{place}explanation` is for options without a picture. Use `caption` here"
+                    ));
+                }
+            }
+            if !one && (choice.media.is_some() || choice.confirm.is_some()) {
+                self.problem(format!(
+                    "`{place}`: options with a picture or a confirmation need a question of their own, not `several` or `parts`"
+                ));
+            }
             options.push(choice);
         }
         options
@@ -260,7 +359,7 @@ impl Check<'_> {
         }
     }
 
-    fn recommend(&mut self, fields: &Fields) -> Option<Recommend> {
+    fn recommend(&mut self, fields: &Fields, outer: &str, several: bool) -> Option<Recommend> {
         let ids: Vec<&str> = list(fields, "options")
             .iter()
             .filter_map(|option| option.get("id")?.as_str())
@@ -268,19 +367,19 @@ impl Check<'_> {
         let has_options = !list(fields, "options").is_empty();
         let recommend = match fields.get("recommend") {
             None | Some(Value::Null) => {
-                if has_options {
-                    self.problem(
-                        "`recommend` is missing. Name the option you would take, with `option`, `short` and `reason`"
-                            .to_string(),
-                    );
+                // Whether something is done isn't a matter of advice.
+                if has_options && !ids.contains(&"done") {
+                    self.problem(format!(
+                        "`{outer}recommend` is missing. Name the option you would take, with `option`, `short` and `reason`"
+                    ));
                 }
                 return None;
             }
             Some(Value::Object(recommend)) => recommend,
             Some(_) => {
-                self.problem(
-                    "`recommend` must be an object with `option`, `short` and `reason`".to_string(),
-                );
+                self.problem(format!(
+                    "`{outer}recommend` must be an object with `option`, `short` and `reason`"
+                ));
                 return None;
             }
         };
@@ -291,23 +390,41 @@ impl Check<'_> {
             );
             return None;
         }
-        self.known(recommend, "recommend.", &["option", "short", "reason"]);
-        let option = self.line(recommend, "recommend.", "option");
-        if !option.is_empty() && !ids.contains(&option.as_str()) {
-            self.problem(format!(
-                "`recommend.option` is \"{option}\", but there is no such option. Use one of: {}",
-                ids.join(", ")
-            ));
+        let place = format!("{outer}recommend.");
+        let (mut option, mut options) = (None, Vec::new());
+        if several {
+            self.known(recommend, &place, &["options", "short", "reason"]);
+            match recommend.get("options") {
+                Some(Value::Array(given)) if given.iter().all(Value::is_string) => {
+                    options = given.iter().filter_map(Value::as_str).map(str::to_string).collect();
+                }
+                _ => self.problem(format!(
+                    "`{place}options` must be a list with the ids you would choose, like [\"A\", \"C\"]. [] means none"
+                )),
+            }
+        } else {
+            self.known(recommend, &place, &["option", "short", "reason"]);
+            option = Some(self.line(recommend, &place, "option")).filter(|id| !id.is_empty());
+        }
+        for id in option.iter().chain(&options) {
+            if !ids.contains(&id.as_str()) {
+                self.problem(format!(
+                    "`{place}{}` has \"{id}\", but there is no such option. Use one of: {}",
+                    if several { "options" } else { "option" },
+                    ids.join(", ")
+                ));
+            }
         }
         Some(Recommend {
             option,
-            short: self.line(recommend, "recommend.", "short"),
-            reason: self.text(recommend, "recommend.", "reason"),
+            options,
+            short: self.line(recommend, &place, "short"),
+            reason: self.text(recommend, &place, "reason"),
         })
     }
 
     fn loose_media(&mut self, fields: &Fields) -> Vec<Media> {
-        self.is_list(fields, "media");
+        self.is_list(fields, "", "media");
         list(fields, "media")
             .iter()
             .enumerate()
@@ -344,7 +461,7 @@ impl Check<'_> {
     }
 
     fn facts(&mut self, fields: &Fields) -> Vec<(String, String)> {
-        self.is_list(fields, "facts");
+        self.is_list(fields, "", "facts");
         let given = list(fields, "facts");
         if given.len() > FACTS_MAX {
             self.problem(format!(

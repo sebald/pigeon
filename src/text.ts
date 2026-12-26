@@ -1,4 +1,4 @@
-import type { Answer, Question, Thread } from "./types.gen";
+import type { Answer, Option, Part, PartAnswer, Question, Recommend, Thread } from "./types.gen";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -35,23 +35,50 @@ export function day(at: string, now: number): string {
   return new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-/** What the user answered, in one line: `Use A, "but smaller"` */
-export function answerLine(question: Question, answer: Pick<Answer, "option" | "note">): string {
-  const option = question.options.find((o) => o.id === answer.option)?.button ?? answer.option;
-  if (option && answer.note) return `${option}, "${answer.note}"`;
-  return option ?? answer.note ?? "";
+const buttonOf = (options: Option[], id: string) => options.find((o) => o.id === id)?.button ?? id;
+const withNote = (button: string | null, note: string | null) =>
+  button && note ? `${button}, "${note}"` : (button ?? note ?? "");
+
+/** The answer to one of several parts: `The problem, "but shorter"` */
+export const partWords = (part: Part, { option, note }: PartAnswer): string =>
+  withNote(option && buttonOf(part.options, option), note);
+
+/** What the user answered: `Use A, "but smaller"`. One line for each part, if there are some. */
+export function answerLine(question: Question, { option, options, parts, note }: Omit<Answer, "revision" | "at" | "deliverAt">): string {
+  if (parts.length > 0) {
+    const lines = question.parts.flatMap((part, i) => (parts[i] ? [`${part.title} ${partWords(part, parts[i])}`] : []));
+    return [...lines, ...(note ? [`"${note}"`] : [])].join("\n");
+  }
+  if (options) return withNote(options.map((id) => buttonOf(question.options, id)).join(", ") || "None of them", note);
+  return withNote(option && buttonOf(question.options, option), note);
 }
+
+const listed = (options: Option[]) =>
+  options.map((o) => `- ${o.id}: ${o.button}${o.caption ? ` (${o.caption})` : ""}${o.explanation ? `, ${o.explanation}` : ""}`).join("\n");
+const advice = (recommend: Recommend | null) => recommend && `Recommended: ${recommend.short} ${recommend.reason}`;
 
 /** For pasting into a session: it may have forgotten the question, so everything goes along. */
 export function answerToCopy({ number, question, answer }: Thread): string {
-  const options = question.options.map((o) => `- ${o.id}: ${o.button}${o.caption ? ` (${o.caption})` : ""}`);
+  const { options, parts, text, recommend } = question;
   return [
     `Answer to Pigeon question P${number} (${sender(question)}, work: ${question.work})`,
     `Question: ${question.title}`,
     `Context: ${question.context}`,
-    options.length > 0 && `Options:\n${options.join("\n")}`,
-    answer?.option && `My answer: ${answer.option}, "${answerLine(question, { option: answer.option, note: null })}"`,
-    answer?.note && `${answer.option ? "My note" : "My answer"}: ${answer.note}`,
+    text && `Text to check:\n${text}`,
+    options.length > 0 && `Options:\n${listed(options)}`,
+    advice(recommend),
+    ...parts.map((part, i) => `Part ${i + 1}: ${part.title}\n${listed(part.options)}`),
+    answer?.option && `My answer: ${answer.option}, "${buttonOf(options, answer.option)}"`,
+    answer?.options && `My answer: ${answer.options.map((id) => `${id}, "${buttonOf(options, id)}"`).join("; ") || "none of them"}`,
+    ...(answer?.parts ?? []).map(({ option, note }, i) =>
+      [
+        `My answer to part ${i + 1}: `,
+        option && `${option}, "${buttonOf(parts[i]?.options ?? [], option)}"`,
+        option && note && ", ",
+        note && `in my own words: ${note}`,
+      ].filter(Boolean).join(""),
+    ),
+    answer?.note && `${answer.option || answer.options || answer.parts.length > 0 ? "My note" : "My answer"}: ${answer.note}`,
   ]
     .filter(Boolean)
     .join("\n");

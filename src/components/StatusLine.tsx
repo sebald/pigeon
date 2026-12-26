@@ -1,4 +1,5 @@
 import { usePigeon } from "../context";
+import { draftOf } from "../state";
 import { answeredAgo, sender } from "../text";
 import type { Thread } from "../types.gen";
 
@@ -9,7 +10,7 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
   return (
     <div
       data-tauri-drag-region
-      className={`flex min-h-[56px] shrink-0 items-center px-10 pt-[26px] text-muted-foreground small:min-h-[48px] small:px-5 small:pt-[18px] ${
+      className={`flex min-h-[46px] shrink-0 items-center px-10 pt-[16px] text-muted-foreground small:min-h-[38px] small:px-5 small:pt-[8px] ${
         sidebarOpen ? "" : "pr-[124px] small:pr-[124px]"
       }`}
     >
@@ -28,6 +29,11 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
             <span data-tauri-drag-region className="text-small">
               P{thread.number}
             </span>
+            {waiting && thread.question.parts.length > 0 && (
+              <span data-tauri-drag-region className="text-small font-semibold">
+                {draftOf(state, thread).parts.filter(Boolean).length} of {thread.question.parts.length} answered
+              </span>
+            )}
           </p>
         </div>
       )}

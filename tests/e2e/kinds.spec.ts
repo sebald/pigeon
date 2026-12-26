@@ -1,0 +1,146 @@
+/**
+ * Every kind of question in SPEC.md, answered by keyboard only and taken back.
+ * How they look in light, dark, narrow and with large text: wcag.spec.ts.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import type { Scene } from "../../src/demo";
+import { open, sent, still, title, toasts } from "./helpers";
+
+type Kind = {
+  name: string;
+  scene: Scene;
+  /** How often Cmd + down from the first question. */
+  at?: number;
+  title: string;
+  keys: string[];
+  sends: object;
+  says: string;
+};
+
+const kinds: Kind[] = [
+  { name: "pictures", scene: "inbox", title: "Which hat should Pip get?", keys: ["a"], sends: { option: "A" }, says: `Sent "Use A" to Pip's hat` },
+  { name: "words with an explanation", scene: "kinds", title: "Where should the label", keys: ["b"], sends: { option: "B", options: null }, says: `Sent "Beside the field" to Forms` },
+  { name: "several at once", scene: "kinds", at: 1, title: "Which of these should I fix", keys: ["c", "a", "Meta+Enter"], sends: { option: null, options: ["B", "C"] }, says: "Sent 2 of 4 to Review" },
+  { name: "yes or no about a picture", scene: "wide", at: 1, title: "Keep the fog", keys: ["Meta+Enter"], sends: { option: "no" }, says: `Sent "No, remove it" to Shell` },
+  { name: "may I do this", scene: "pull-request", title: "Merge the date picker fix?", keys: ["y", "Meta+Shift+Enter"], sends: { option: "yes" }, says: `Sent "Yes, merge it" to Date picker` },
+  { name: "is this text okay", scene: "kinds", at: 2, title: "May I send this reply", keys: ["Meta+Enter"], sends: { option: "yes" }, says: `Sent "Yes, send it" to Reply` },
+  { name: "your own words", scene: "kinds", at: 5, title: "Is the new menu clear", keys: ["n", "Y", "e", "s", "Meta+Enter"], sends: { option: null, note: "Yes" }, says: "Sent your answer to Front page" },
+  { name: "something only you can do", scene: "kinds", at: 3, title: "Please sign in", keys: ["d"], sends: { option: "done" }, says: `Sent "Done, I'm signed in" to Pictures` },
+  {
+    name: "a few that belong together", scene: "kinds", at: 4, title: "Three things about", keys: ["a", "b", "Meta+Enter", "Meta+Enter"],
+    sends: { option: null, parts: [{ option: "A", note: null }, { option: "B", note: null }, { option: "B", note: null }] }, says: "Sent 3 answers to Tutorial",
+  },
+];
+
+const goTo = async (page: Page, scene: Scene, at = 0) => {
+  await open(page, scene);
+  for (let i = 0; i < at; i++) await page.keyboard.press("Meta+ArrowDown");
+};
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  for (const kind of kinds) {
+    test(`${kind.name}${reducedMotion === "reduce" ? ", with less motion" : ""}: answered by keyboard and taken back`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await goTo(page, kind.scene, kind.at);
+      await expect(title(page)).toContainText(kind.title);
+      for (const key of kind.keys) await page.keyboard.press(key);
+      await expect(toasts(page)).toContainText(kind.says);
+      await expect.poll(() => sent(page)).toMatchObject([kind.sends]);
+      await still(page);
+      await expect(title(page)).not.toContainText(kind.title);
+
+      await page.keyboard.press("Meta+z");
+      await expect(title(page)).toContainText(kind.title);
+      await expect(toasts(page)).toHaveCount(0);
+      await expect.poll(() => sent(page)).toEqual([]);
+      await still(page);
+    });
+  }
+}
+
+test("several: the recommendation is ticked, Space on a row changes it, none is an answer too", async ({ page }) => {
+  await goTo(page, "kinds", 1);
+  const box = (name: string) => page.getByRole("checkbox", { name });
+  await expect(box("Contrast of the hints")).toBeChecked();
+  await expect(box("Toast covers a button")).not.toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  await expect(box("Contrast of the hints")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(box("Contrast of the hints")).not.toBeChecked();
+  await page.keyboard.press("b");
+  await expect(page.getByRole("button", { name: "None of them" })).toBeVisible();
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ options: [] }]);
+});
+
+test("a text: Change it goes to the note, and what is written there is sent as the change", async ({ page }) => {
+  await goTo(page, "kinds", 2);
+  await page.keyboard.press("c");
+  await expect(page.getByRole("textbox")).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.type("Friendlier");
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "change", note: "Friendlier" }]);
+});
+
+test("parts: one after the other, back and forth, own words too, and nothing is sent before the end", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  const part = (name: string) => page.getByRole("heading", { name });
+  await page.keyboard.press("a");
+  await expect(part("How long should it be?")).toBeFocused();
+  await expect(page.getByText("1 of 3 answered")).toBeVisible();
+  await page.keyboard.press("Meta+z");
+  await expect(part("What does the tutorial start with?")).toBeFocused();
+  await page.keyboard.press("b");
+  await page.keyboard.press("n");
+  await page.keyboard.type("90 seconds");
+  await page.keyboard.press("Meta+Enter");
+  await expect(part("Which keys should it show?")).toBeFocused();
+  await page.keyboard.press("Meta+Enter");
+  await expect(page.getByRole("button", { name: "Send all 3 answers" })).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+
+  // Changing the first one leads back to the end.
+  await page.getByRole("button", { name: /What does the tutorial start with.*Change/ }).click();
+  await page.keyboard.press("a");
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([
+    { parts: [{ option: "A" }, { option: null, note: "90 seconds" }, { option: "B" }] },
+  ]);
+});
+
+test("Cmd + Z in the note field: takes back the answer, but belongs to the text once something was typed", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("b");
+  await still(page);
+  await page.keyboard.press("n");
+  await page.keyboard.type("hm");
+  await page.keyboard.press("Meta+z");
+  await expect(toasts(page)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("n");
+  await page.keyboard.press("Meta+z");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+});
+
+test("toasts lie behind each other and fan out for the focus and the pointer", async ({ page }) => {
+  await open(page, "inbox");
+  for (const key of ["b", "x", "a"]) {
+    await page.keyboard.press(key);
+    await still(page);
+  }
+  const tops = async () => {
+    await still(page);
+    return toasts(page).evaluateAll((all) => all.map((toast) => Math.round(toast.getBoundingClientRect().top)));
+  };
+  const apart = (list: number[]) => list.slice(1).map((top, i) => top - list[i]!);
+  for (const gap of apart(await tops())) expect(gap).toBeLessThan(20);
+  await toasts(page).first().getByRole("button", { name: "Undo" }).focus();
+  for (const gap of apart(await tops())) expect(gap).toBeGreaterThan(50);
+  await page.keyboard.press("Escape");
+  await title(page).focus();
+  for (const gap of apart(await tops())) expect(gap).toBeLessThan(20);
+  await toasts(page).last().hover();
+  for (const gap of apart(await tops())) expect(gap).toBeGreaterThan(50);
+});

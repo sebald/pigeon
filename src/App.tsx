@@ -11,7 +11,7 @@ import { Sidebar, SidebarButton } from "./components/Sidebar";
 import { StatusLine } from "./components/StatusLine";
 import { Toaster } from "./components/Toaster";
 import { PigeonContext } from "./context";
-import { focusTitle, rowElement } from "./focus";
+import { focusNote, focusPart, focusTitle, rowElement } from "./focus";
 import type { Pigeon } from "./pigeon";
 import { isWaiting, openThread } from "./state";
 import { useKeys } from "./use-keys";
@@ -38,6 +38,8 @@ export function App({ pigeon, picture, onSwipe }: Props) {
     if (focus.count === focused.current) return;
     focused.current = focus.count;
     if (focus.place === "list") rowElement()?.focus();
+    else if (focus.place === "part") focusPart();
+    else if (focus.place === "note") focusNote();
     else focusTitle();
   }, [focus]);
 

@@ -41,7 +41,7 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 | `asked` | `question` (see below), `revision` | `ask`, `ask --reply-to` |
 | `updated` | `question`, `revision`, `change` (one sentence) | `update` |
 | `withdrawn` | `reason` | `withdraw` |
-| `answered` | `revision`, `option?`, `note?`, `deliverAt` | app |
+| `answered` | `revision`, `option?`, `options?` (several), `parts?`, `note?`, `deliverAt` | app |
 | `undone` | | app, only before `deliverAt` |
 | `pickedUp` | `sessionId?` | `wait`, `answers` |
 
@@ -67,6 +67,9 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
     { "id": "yes", "button": "Yes, merge it", "confirm": { "title": "Merge #12 into main?", "text": "You can't undo this from here." } }
   ],
   "recommend": { "option": "A", "short": "I'd take A.", "reason": "..." },  // or null only if there are no options
+  "text": "...",                             // optional, a draft to read, at most 4000 characters
+  "several": false,                          // optional. true: any number of the options, also none
+  "parts": [],                               // optional, see below
   "blocked": true,
   "visual": true,                            // then at least one media is a must
   "media": [],                               // pictures that belong to no option
@@ -76,7 +79,16 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 }
 ```
 
-`id` decides the key: `today` T, `yes` Y, `no` X, `comments` C, `show` S, `A` to `G` themselves. The recommended one also has ⌘ Return. Two options with the same key are refused. `sessionId` (from `CLAUDE_CODE_SESSION_ID`) and `cwd` are added by the command. Allowed media: png, jpg, gif, webp, mp4, mov, webm. No SVG, because it can carry scripts.
+All kinds of questions are in `SPEC.md`. What the less common ones need:
+
+- **Words with an explanation:** `"explanation"` in an option, at most 300 characters. Only for options without a picture, those have `caption`.
+- **Several:** `"several": true`, and `recommend` has `"options": ["A", "B"]` instead of `option`. `[]` means none.
+- **A text to check:** `text`, and an option `change`. That one can only be sent with a note.
+- **Something only the user can do:** an option `done`. Then `recommend` may be missing.
+- **A few that belong together:** `"parts": [{ "title", "context"?, "options", "recommend" }]`, 2 to 4 of them, and no `options` beside it. They are answered together or not at all.
+- Options with a picture or a `confirm` don't go into `several` or `parts`. They need a question of their own.
+
+`id` decides the key: `today` T, `yes` Y, `no` X, `comments` and `change` C, `show` S, `done` D, `A` to `G` themselves. The recommended one also has ⌘ Return. Two options with the same key are refused. `sessionId` (from `CLAUDE_CODE_SESSION_ID`) and `cwd` are added by the command. Allowed media: png, jpg, gif, webp, mp4, mov, webm. No SVG, because it can carry scripts.
 
 Every text is plain text. Nothing from a question is ever put into the page as HTML.
 
@@ -96,6 +108,8 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 ## The page and the app
 
 The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), and the events `changed`, `open-settings` (from the Mac menu) and `swipe` (from `src-tauri/src/swipe.rs`, because only macOS knows when the fingers touch and lift). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
+
+What moves after an answer (`src/departure.ts`) is only a copy of the question. The next one is already there below it and has the keyboard, so an animation can never hold up or break anything.
 
 Types are written once in Rust and generated for TypeScript into `src/types.gen.ts`. Never edit that file.
 

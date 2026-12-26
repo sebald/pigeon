@@ -5,7 +5,7 @@ use jiff::Timestamp;
 
 use crate::error::Error;
 use crate::log::{Event, What};
-use crate::types::{Answer, Author, Question, Message, State, Thread};
+use crate::types::{Answer, Author, Choice, Question, Message, State, Thread};
 
 /// `None` for a log without a complete event: the question was never sent.
 pub(crate) fn replay(
@@ -79,6 +79,8 @@ pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result
         What::Answered {
             revision,
             option,
+            options,
+            parts,
             note,
             deliver_at,
         } => {
@@ -90,6 +92,8 @@ pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result
             thread.answer = Some(Answer {
                 revision,
                 option,
+                options,
+                parts,
                 note,
                 at,
                 deliver_at,
@@ -163,14 +167,39 @@ fn remember(thread: &mut Thread) {
 
 /// `Use A`, `Use A, "a bit darker"` or `Neither, start over`, like the page does it.
 pub(crate) fn answer_in_words(question: &Question, answer: &Answer) -> String {
-    let button = answer
-        .option
-        .as_deref()
-        .map(|id| question.choice(id).map_or(id, |choice| &choice.button));
-    match (button, &answer.note) {
+    if !answer.parts.is_empty() {
+        let parts = question.parts.iter().zip(&answer.parts);
+        let mut lines: Vec<String> = parts
+            .map(|(part, answer)| {
+                let button = answer.option.as_deref().map(|id| button(&part.options, id));
+                let words = with_note(button, answer.note.as_deref());
+                format!("{} {words}", part.title)
+            })
+            .collect();
+        lines.extend(answer.note.as_ref().map(|note| format!("\"{note}\"")));
+        return lines.join("\n");
+    }
+    let chosen = match &answer.options {
+        Some(ids) if ids.is_empty() => Some("None of them".to_string()),
+        Some(ids) => {
+            let buttons: Vec<_> = ids.iter().map(|id| button(&question.options, id)).collect();
+            Some(buttons.join(", "))
+        }
+        None => answer.option.as_deref().map(|id| button(&question.options, id)),
+    };
+    with_note(chosen, answer.note.as_deref())
+}
+
+pub(crate) fn button(options: &[Choice], id: &str) -> String {
+    let choice = options.iter().find(|choice| choice.id == id);
+    choice.map_or(id, |choice| &choice.button).to_string()
+}
+
+fn with_note(button: Option<String>, note: Option<&str>) -> String {
+    match (button, note) {
         (Some(button), Some(note)) => format!("{button}, \"{note}\""),
-        (Some(button), None) => button.to_string(),
-        (None, note) => note.clone().unwrap_or_default(),
+        (Some(button), None) => button,
+        (None, note) => note.unwrap_or_default().to_string(),
     }
 }
 

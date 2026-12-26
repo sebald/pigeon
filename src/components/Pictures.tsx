@@ -9,7 +9,7 @@ type Props = {
   /** Sizes, once there is something to measure. */
   plan: Layout | undefined;
   /** The option that Cmd + Return would take. */
-  meant: string | undefined;
+  meant: string | null;
   ref: React.Ref<HTMLUListElement>;
 };
 

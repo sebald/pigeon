@@ -1,28 +1,42 @@
 import { useId, useState, type FocusEvent, type ReactNode } from "react";
 import { usePigeon } from "../context";
+import { Button } from "@/components/ui/button";
 import { optionAt } from "../focus";
+import { ariaKeys, caps, whereOf } from "../keys";
 import { shots } from "../pictures";
 import { day } from "../text";
 import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
 import { AnswerButton } from "./AnswerButton";
 import { NoteField } from "./NoteField";
+import { choices, draftOf, inPart } from "../state";
+import { Key } from "./Key";
+import { Parts } from "./Parts";
 import { Pictures } from "./Pictures";
+import { Rows } from "./Rows";
 import { Title } from "./Title";
 
 /** After this long an update isn't "just now" any more. */
 const JUST_NOW_MS = 5 * 60_000;
 
 export function QuestionView({ thread }: { thread: Thread }) {
-  const { state, now } = usePigeon();
+  const { pigeon, state, now } = usePigeon();
+  const { settings } = state;
   const { question } = thread;
   const pictures = shots(question);
   const withoutPicture = question.options.filter((option) => !option.media);
+  const { recommended } = choices(state, thread);
+  const { ticked } = draftOf(state, thread);
+  const hasParts = question.parts.length > 0;
+  const asRows = question.several || withoutPicture.some((option) => option.explanation);
+  const ownWords = question.options.length === 0 && !hasParts;
+  // Several answers go out together, with a button of their own.
+  const together = question.several || (hasParts && !inPart(state, thread));
   const changedNow = now - (state.changedAt[thread.number] ?? 0) < JUST_NOW_MS;
 
   // Follows the focus: this is the one Cmd + Return would take, see use-keys.ts.
   const [focused, setFocused] = useState<string | null>(null);
-  const meant = focused ?? question.recommend?.option;
+  const meant = focused ?? recommended;
   const following = {
     onFocus: (event: FocusEvent) => setFocused(optionAt(event.target)),
     onBlur: () => setFocused(null),
@@ -52,6 +66,22 @@ export function QuestionView({ thread }: { thread: Thread }) {
         </div>
         {pictures.length > 0 && <Pictures ref={list} question={question} shots={pictures} plan={plan} meant={meant} />}
         <div ref={below} className="flow-root">
+          {question.text && (
+            <section aria-label="Text to check" className="my-4 max-w-[47.5rem] rounded-field bg-muted px-4 py-3.5 whitespace-pre-line">
+              {question.text}
+            </section>
+          )}
+          {asRows && (
+            <Rows
+              label="Answers"
+              options={withoutPicture}
+              recommended={recommended}
+              meant={meant}
+              ticked={question.several ? ticked : undefined}
+            />
+          )}
+          {hasParts && <Parts thread={thread} meant={meant} />}
+          {ownWords && <NoteField thread={thread} withPictures={false} big />}
           {question.facts.length > 0 && (
             <dl className="mt-[15px] mb-[13px] grid max-w-[47.5rem] grid-cols-[10rem_minmax(0,1fr)] rounded-field bg-muted px-4 py-2 narrow:grid-cols-[minmax(0,1fr)]">
               {question.facts.map(([name, value], i) => (
@@ -80,12 +110,30 @@ export function QuestionView({ thread }: { thread: Thread }) {
         </div>
       </div>
       <div data-footer className="shrink-0 px-10 pt-3 pb-6 small:px-5 small:pb-3.5" {...following}>
-        <NoteField thread={thread} withPictures={pictures.length > 0} />
-        {withoutPicture.length > 0 && (
+        {!ownWords && <NoteField thread={thread} withPictures={pictures.length > 0} />}
+        {together && (
+          <div className={`mt-2.5 ${entrance}`}>
+            <Button
+              data-part-now={hasParts || undefined}
+              variant="default"
+              className="pr-2.5"
+              aria-keyshortcuts={ariaKeys("take", settings)}
+              onClick={() => pigeon.send(null)}
+            >
+              {hasParts
+                ? `Send all ${question.parts.length} answers`
+                : ticked.length > 0
+                  ? `Send ${ticked.length} of ${question.options.length}`
+                  : "None of them"}
+              <Key caps={caps("take", settings)} where={[...whereOf("take"), "note"]} />
+            </Button>
+          </div>
+        )}
+        {!asRows && withoutPicture.length > 0 && (
           <div role="group" aria-label="Answers" className={`mt-2.5 flex flex-wrap gap-2 ${entrance}`}>
             {withoutPicture.map((option) => (
               <div key={option.id} data-option={option.id}>
-                <AnswerButton option={option} recommended={option.id === question.recommend?.option} meant={option.id === meant} />
+                <AnswerButton option={option} recommended={option.id === recommended} meant={option.id === meant} />
               </div>
             ))}
           </div>

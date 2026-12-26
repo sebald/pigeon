@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { arrive, capsOf, deliver, list, open, title, row, rows, sent, status, still, toasts, update } from "./helpers";
 
-test("Cmd + Return takes the recommendation, the next question is there, Z brings it back", async ({ page }) => {
+test("Cmd + Return takes the recommendation, the next question is there, Cmd + Z brings it back", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("Enter");
   expect(await sent(page)).toEqual([]);
@@ -9,10 +9,10 @@ test("Cmd + Return takes the recommendation, the next question is there, Z bring
   await expect(title(page)).toHaveText("Merge the date picker fix?");
   await expect(title(page)).toBeFocused();
   await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
-  await expect(toasts(page)).toHaveText(/^Sent "Use B" to Pip's hatYou can take it backUndoZ$/);
-  expect(await sent(page)).toEqual([{ number: 42, revision: 1, option: "B", note: null }]);
+  await expect(toasts(page)).toHaveText(/^Sent "Use B" to Pip's hatYou can take it backUndo⌘Z$/);
+  expect(await sent(page)).toEqual([{ number: 42, revision: 1, option: "B", options: null, parts: [], note: null }]);
 
-  await page.keyboard.press("z");
+  await page.keyboard.press("Meta+z");
   await expect(title(page)).toHaveText("Which hat should Pip get?");
   await expect(toasts(page)).toHaveCount(0);
   await expect(rows(page).first()).toContainText("Which hat");
@@ -38,8 +38,8 @@ test("a note goes along with the letter, and Cmd + Return in the field sends onl
   await page.keyboard.press("Meta+Enter");
   await expect(title(page)).toHaveText("Keep the fog on the water?");
   expect(await sent(page)).toEqual([
-    { number: 42, revision: 1, option: "A", note: "bitte an der Nase" },
-    { number: 40, revision: 1, option: null, note: "None\nof them" },
+    { number: 42, revision: 1, option: "A", options: null, parts: [], note: "bitte an der Nase" },
+    { number: 40, revision: 1, option: null, options: null, parts: [], note: "None\nof them" },
   ]);
 });
 
@@ -49,6 +49,8 @@ test("merging needs Cmd + Shift + Return, the same keys twice never merge", asyn
   for (let i = 0; i < 6; i++) await page.keyboard.press("Meta+Enter");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  // It says what is missing.
+  await expect(dialog.getByRole("alert")).toHaveText("Almost! Hold Shift ⇧ as well.");
   await page.keyboard.press("Tab"); // on "Yes, merge it"
   await page.keyboard.press("Enter");
   await page.keyboard.press("Meta+Enter");
@@ -427,23 +429,38 @@ test("the key sheet opens with ? and Cmd + /, closes with Esc, and gives the foc
 test.describe("answering fast", () => {
   test("every answer has its own undo, everything ends at its place", async ({ page }) => {
     await open(page, "inbox");
-    await page.keyboard.press("a");
-    await page.keyboard.press("x");
-    await page.keyboard.press("a");
+    for (const key of ["a", "x", "a"]) {
+      await page.keyboard.press(key);
+      await still(page);
+    }
     await expect(rows(page)).toHaveCount(3);
     await expect(toasts(page)).toHaveCount(3);
     expect(await capsOf(toasts(page).nth(0).getByRole("button"))).toEqual([]);
-    expect(await capsOf(toasts(page).nth(2).getByRole("button"))).toEqual(["Z"]);
+    expect(await capsOf(toasts(page).nth(2).getByRole("button"))).toEqual(["⌘Z"]);
 
     await toasts(page).nth(1).getByRole("button", { name: "Undo" }).focus();
     await page.keyboard.press("Enter");
     await expect(title(page)).toHaveText("Merge the date picker fix?");
     await expect(title(page)).toBeFocused();
-    await page.keyboard.press("z");
+    await page.keyboard.press("Meta+z");
     await expect(title(page)).toHaveText("Which title screen?");
     await expect(rows(page)).toContainText(["Merge the date picker fix?", "Which title screen?", "Keep the fog", "Is the new menu", "Rounder"]);
     await expect(toasts(page)).toHaveCount(1);
     expect(await sent(page)).toMatchObject([{ number: 42 }]);
+  });
+
+  test("a second answer before the next question can be seen doesn't count", async ({ page }) => {
+    await open(page, "inbox");
+    await page.addStyleTag({ content: ":root { --time-mark: 1s !important }" });
+    await page.keyboard.press("a");
+    await page.keyboard.press("x");
+    await page.keyboard.press("Meta+Enter");
+    await expect(title(page)).toHaveText("Merge the date picker fix?");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await still(page);
+    expect(await sent(page)).toHaveLength(1);
+    await page.keyboard.press("x");
+    await expect(title(page)).toHaveText("Which title screen?");
   });
 
   test("undo while the row is still leaving, and a new question in the middle of it", async ({ page }) => {
@@ -455,7 +472,7 @@ test.describe("answering fast", () => {
     await arrive(page);
     await expect(list(page).getByText("Did this one just arrive?")).toBeVisible();
     await expect(list(page).locator("li[data-leaving]")).toHaveCount(1);
-    await page.keyboard.press("z");
+    await page.keyboard.press("Meta+z");
     await expect(list(page).locator("li[data-leaving]")).toHaveCount(0);
     await expect(rows(page).first()).toContainText("Which hat");
     await expect(rows(page)).toHaveCount(7);
@@ -467,7 +484,7 @@ test.describe("answering fast", () => {
     await page.keyboard.press("b");
     await expect.poll(() => sent(page)).toHaveLength(1);
     await deliver(page, 42);
-    await page.keyboard.press("z");
+    await page.keyboard.press("Meta+z");
     await expect(toasts(page)).toHaveText("Too late to undo, the answer is already on its way");
     await expect(status(page)).toHaveText("Too late to undo, the answer is already on its way");
     await expect(title(page)).toHaveText("Merge the date picker fix?");
@@ -479,10 +496,12 @@ test("a toast goes away after its 10 seconds, also while its button has the focu
   await page.clock.install();
   await open(page, "inbox");
   await page.keyboard.press("b");
+  await page.clock.runFor(300);
+  await still(page);
   await toasts(page).getByRole("button", { name: "Undo" }).focus();
-  await page.clock.runFor(9500);
+  await page.clock.runFor(8000);
   await expect(toasts(page)).toHaveCount(1);
-  await page.clock.runFor(1000);
+  await page.clock.runFor(2000);
   await expect(toasts(page)).toHaveCount(0);
   await expect(title(page)).toBeFocused();
 });
@@ -492,6 +511,7 @@ test("a toast never covers what has the focus", async ({ page }) => {
     await page.setViewportSize({ width: 1100, height });
     await open(page, "inbox");
     await page.keyboard.press("b");
+    await still(page);
     await page.keyboard.press("x");
     for (let i = 0; i < 11; i++) {
       await page.keyboard.press("Tab");
@@ -533,7 +553,7 @@ test("with less motion nothing travels, but everything still works", async ({ pa
   await page.keyboard.press("Meta+Enter");
   await expect(toasts(page)).toHaveCount(1);
   await expect(list(page).locator("li")).toHaveCount(5);
-  await page.keyboard.press("z");
+  await page.keyboard.press("Meta+z");
   await expect(rows(page)).toHaveCount(6);
   await page.keyboard.press("Meta+b");
   await expect(list(page)).toBeHidden();
