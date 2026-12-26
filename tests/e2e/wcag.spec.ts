@@ -1,0 +1,82 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import type { Scene } from "../../src/demo";
+import { open } from "./helpers";
+
+const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }[] = [
+  { name: "inbox", scene: "inbox" },
+  { name: "wide", scene: "wide" },
+  { name: "pull-request", scene: "pull-request" },
+  { name: "thread", scene: "thread", act: (page) => page.getByRole("button", { name: "2 earlier messages" }).click() },
+  { name: "updated", scene: "updated", act: (page) => page.getByText("Changed just now:").waitFor() },
+  { name: "not-picked-up", scene: "not-picked-up" },
+  { name: "empty", scene: "empty" },
+  { name: "many", scene: "many" },
+  { name: "sent", scene: "inbox", act: (page) => page.keyboard.press("Enter") },
+  { name: "second question", scene: "pull-request", act: (page) => page.keyboard.press("Enter") },
+  {
+    name: "full size", scene: "wide",
+    act: async (page) => {
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Zoom in" }).click();
+    },
+  },
+];
+
+for (const { name, scene, act } of looks) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`${name}, ${colorScheme}: axe finds nothing`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await open(page, scene);
+      await act?.(page);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join("\n")}`)).toEqual([]);
+    });
+  }
+
+  for (const [size, width, height, text] of [["320 px", 320, 640, 1], ["200 % text", 1440, 900, 2], ["200 % text, small window", 980, 720, 2]] as const) {
+    test(`${name}, ${size}: nothing is cut off, everything can be reached`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, scene);
+      await page.addStyleTag({ content: `html { font-size: ${text * 100}% }` });
+      await act?.(page);
+      expect(await cutOff(page)).toEqual([]);
+    });
+  }
+}
+
+/** Texts and buttons that stick out sideways, are clipped, or are smaller than 24 px. */
+function cutOff(page: Page) {
+  return page.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const wrong: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > innerWidth) wrong.push(`page is ${root.scrollWidth} px wide`);
+    const scope = document.querySelector('[role="dialog"], [role="alertdialog"]') ?? document.body;
+    for (const element of scope.querySelectorAll<HTMLElement>("button, p, h1, h2, dt, dd, li, textarea, output, figcaption, b, span")) {
+      if (element.closest(".sr-only") || element.offsetWidth === 0) continue;
+      const box = element.getBoundingClientRect();
+      const about = `${element.tagName} "${(element.textContent ?? "").slice(0, 40)}"`;
+      if (box.left < -1 || box.right > innerWidth + 1) wrong.push(`${about} sticks out: ${Math.round(box.left)} to ${Math.round(box.right)}`);
+      if (element.scrollWidth > element.clientWidth + 1 && element.clientWidth > 0 && getComputedStyle(element).overflowX !== "visible") {
+        wrong.push(`${about} is clipped`);
+      }
+      if (element.tagName === "BUTTON" && (box.width < 24 || box.height < 24)) wrong.push(`${about} is ${box.width} by ${box.height}`);
+
+      // Whatever is outside of the window has to be in something that scrolls.
+      if (box.bottom > innerHeight + 1 || box.top < -1) {
+        let parent: HTMLElement | null = element.parentElement;
+        while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
+        const scroller = parent ?? root;
+        if (scroller.scrollHeight <= scroller.clientHeight) wrong.push(`${about} can't be scrolled to`);
+      }
+    }
+    const parts = [...document.querySelectorAll("main > *")].map((part) => part.getBoundingClientRect());
+    parts.forEach((part, i) => {
+      if (i > 0 && part.top < parts[i - 1]!.bottom - 1) wrong.push(`part ${i + 1} of the mail lies on the one before`);
+    });
+    return wrong;
+  });
+}
