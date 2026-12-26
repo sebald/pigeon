@@ -77,7 +77,7 @@ export function Pictures({ mail, shots, plan, meant, ref }: Props) {
                 )}
               </div>
               {option && (
-                <figcaption className="flex min-h-[42px] flex-wrap items-center gap-x-[9px] gap-y-1 pt-2 pl-0.5 small:gap-x-1.5 small:pl-1.5">
+                <figcaption className="flex min-h-[46px] flex-wrap items-center gap-x-[9px] gap-y-1 pt-3 pl-0.5 small:gap-x-1.5 small:pl-1.5">
                   <b className="font-bold">
                     {label}
                     {recommended && option.caption && `, ${option.caption}`}

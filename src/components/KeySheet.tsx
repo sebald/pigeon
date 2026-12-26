@@ -57,7 +57,7 @@ export function KeySheet() {
           ))}
         </div>
         {letterKeys && (
-          <p className="text-small text-muted-foreground">Letters can be turned off in the menu, under View.</p>
+          <p className="mt-2 text-small text-muted-foreground">Letters can be turned off in the menu, under View.</p>
         )}
       </DialogSheet>
     </Dialog>
