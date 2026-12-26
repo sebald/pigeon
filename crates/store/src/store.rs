@@ -172,6 +172,8 @@ impl Store {
         let before = self.load_to_change(number, now)?;
         let event = event(What::PickedUp { session_id }, now);
         let after = apply(number, Some(before.clone()), event.clone())?;
+        // Can it be written down? If not, the same answer would go out again and again.
+        OpenOptions::new().append(true).open(self.log(number))?;
         let handover = self.lock_file(number, HANDOVER)?;
         handover.lock()?;
         drop(lock);

@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::io::{Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 use std::thread::sleep;
@@ -389,4 +390,24 @@ fn an_answer_nobody_reads_does_not_hold_up_the_others() {
     assert!(second.unwrap().contains("No answers are waiting"));
     assert_eq!(world.thread("P1").state, State::Delivered);
     assert!(out(&world.run(&["answers", "--work", "pip-hat"])).contains("ok"));
+}
+
+#[test]
+fn an_answer_that_can_not_be_marked_is_not_printed_and_does_not_stop_the_others() {
+    let world = World::new();
+    for note in ["first", "second"] {
+        let p = world.ask();
+        world.answer(&p, note, 0);
+    }
+    let log = world.temp.path().join("home/questions/1/log.jsonl");
+    let mode = |mode| fs::set_permissions(&log, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o400);
+    let output = world.run(&["answers", "--work", "pip-hat"]);
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(!text.contains("first") && text.contains("second"), "{text}");
+    assert!(problems(&output).contains("Permission denied"));
+    assert_eq!(output.status.code(), Some(1));
+
+    mode(0o600);
+    assert!(out(&world.run(&["answers", "--work", "pip-hat"])).contains("first"));
 }

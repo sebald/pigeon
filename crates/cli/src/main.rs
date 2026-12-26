@@ -138,13 +138,18 @@ fn answers(store: &Store, work: &str) -> Result<(), Error> {
     let threads = store.threads(Timestamp::now())?;
     let ready = |thread: &&Thread| thread.state == State::Delivered && thread.question.work == work;
     let mut found = false;
+    let mut problem = None;
     for thread in threads.iter().filter(ready) {
         let before = if found { "\n==========\n\n" } else { "" };
         match pick_up(store, thread.number, before) {
-            Err(Error::NotNow(_)) => continue,
-            result => result?,
+            Ok(()) => found = true,
+            Err(Error::NotNow(_)) => {}
+            // The others still go out.
+            Err(error) => problem = Some(error),
         }
-        found = true;
+    }
+    if let Some(problem) = problem {
+        return Err(problem);
     }
     if !found {
         print(&format!("No answers are waiting for \"{work}\".\n"))?;
