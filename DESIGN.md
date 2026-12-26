@@ -58,24 +58,75 @@ The red number on the Dock icon comes from macOS.
 
 ## Keyboard
 
-The whole inbox works without the mouse. Buttons show their key in small, quiet letters. They are 85 % opaque at least, so they stay readable on violet.
+**Everything works without the mouse.** The keyboard is the main way to use Pigeon, the mouse is the second.
+
+### Two places
+
+There are two places: the **list** and the **mail**. One of them has the focus, and it shows.
+
+- **←** goes to the list (and opens it if it is closed), **→** or Return goes to the mail. The same direction as on the screen.
+- The list is one stop for Tab. ↑ ↓, Home and End move inside it and open the mail at once.
+- In the mail, Tab goes through it in reading order: pictures, their buttons, note field, other buttons.
+- Esc always goes one step back: second question or full size → mail, note field → mail.
+- After an answer the focus is on the next question. After closing something it is back where it was.
+
+### Keys
 
 | Key | Does |
 |---|---|
-| ↑ ↓ | Previous, next mail |
-| Return | Takes the recommendation |
-| A, B, C | Takes that option |
-| T | Keeps today's version |
+| ↑ ↓ | Previous, next mail, from both places |
+| ← → | List, mail. In full size: other option |
+| **⌘ 1 to ⌘ 9** | That mail in the list, from anywhere, also while typing |
+| **Hold ⌘** | After a third of a second the numbers appear on the rows, and the ⌘ keys on their buttons. Gone when released |
+| **⌘ Return** | Takes the recommendation. In the note field: sends what is written |
+| A, B, C ... | Takes that option |
+| T, Y, X, C, S | Today's version, yes, no, my comments, show me |
 | Space | Full size, and back |
-| ← → | Other option, in full size |
-| N | Into the note field. There, Return sends only the text, Esc leaves it |
-| Z | Undo |
-| Cmd + B | Closes and opens the list |
-| Esc | Closes full size or a question |
+| N | Into the note field. Return there makes a new line |
+| Z | Takes back the last answer |
+| ⌘ B | Closes and opens the list |
+| ? or ⌘ / | All keys on one sheet |
+| Esc | One step back |
 
-- Merging, publishing, deleting and spending money: Return only opens the second question. That one needs **Cmd + Return**, so pressing Return twice never merges anything.
-- After an answer the next mail is there at once. Nothing waits for an animation.
-- Letters do nothing else while the note field is active.
+- **Return alone never answers anything.** It is too easy to press by accident (the user, 2026-12-26).
+- Merging, publishing, deleting and spending money: ⌘ Return opens the second question. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything.
+- Ctrl works wherever ⌘ does.
+- Letters do nothing while the note field is active. They can be turned off in the Mac menu. Everything with a letter also works without it: by Tab and Return.
+- All keys live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there.
+
+### How a key looks
+
+Every key on the screen is a `<kbd>` that looks like a key: simple 1 px border, 6 px corners, no shadow, Figtree 11.5 semibold, one cap per key (⌘ and ↵ are two). On a coloured button it takes the button's text colour. Everything that has a key shows it.
+
+## Toast
+
+What was just sent appears at the bottom right, above the note field: a teal check, *Sent "Use B" to Pip's hat*, "You can take it back", and an **Undo** button with its key. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row stack up, each with its own Undo; Z takes back the newest. Other short messages ("Copied") use the same place. It never covers what has the focus.
+
+## Motion
+
+**Motion shows where something came from and where it went.** Nothing moves just to look nice, and nobody ever waits for it: keys and clicks work while things move, and everything can be interrupted.
+
+| What | Moves how | Time |
+|---|---|---|
+| Going through mails with ↑ ↓ or ⌘ 1 | Not at all. It happens too often | 0 |
+| A mail is answered | Its row leaves to the side of the list and fades, the others close the gap at the same time | 200 ms |
+| Next mail after an answer | Comes up 8 px and fades in | 180 ms |
+| Undo | The row opens its gap again and comes back the way it left | 200 ms |
+| New mail arrives | The row opens a gap and fades in. The open mail doesn't move | 250 ms |
+| Toast | Comes up from the bottom right, leaves shorter | 250, 150 ms |
+| List opens and closes | Slides, the mail takes the room in the same movement. Follows the swipe direction | 250 ms |
+| Full size | The picture grows out of its place in the mail and goes back into it | 280, 200 ms |
+| Second question, key sheet | Fades in, scale from 0.98 | 200, 130 ms |
+| Numbers when ⌘ is held | Fade | 100 ms |
+| Button pressed | Scale 0.96 | 120 ms |
+| Empty inbox | The pigeon leans in from the left, once | 600 ms |
+
+- One set of times and curves, as variables in `src/app.css`. Ease out, or a spring without bounce for things with weight.
+- Only `transform`, `opacity` and measured heights.
+- With "Reduce motion": short fades instead, nothing travels, no pigeon leaning.
+- Every movement is watched at a tenth of its speed before it counts as finished.
+
+Built with the help of [transitions.dev](https://transitions.dev/skill.html), [jakubkrehel/skills](https://github.com/jakubkrehel/skills) and [emilkowalski/skills](https://github.com/emilkowalski/skills).
 
 ## Accessibility
 

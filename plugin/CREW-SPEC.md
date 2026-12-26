@@ -7,5 +7,6 @@ In progress, agreed question by question with the user (started 2026-12-26). Not
 3. **Roles:** Lead, Builder (one per area, can exist several times), Designer, Researcher (never builds), Checker (never fixes). Each comes with a small setup. The Builder gets the parts of pstack on shape first, clean architecture and proof, plus test first for features too. A project can add roles in a small file (Snowfall: Content).
 4. **No overlap:** every area belongs to exactly one session, down to the folders. Whoever needs a change elsewhere asks the owner.
 5. **The heart of it, in the user's words:** "the most important part is that they have independant work and check each other others work (or check their work themselves using subagents)".
+6. **Who checks what:** small and invisible work: a fresh subagent of the same session. Visible, risky, or in someone else's area: another session, which only reports; the owner fixes. Big decisions: two sessions answer without seeing each other's answer, the user gets both plus one recommendation. The lead only merges checked work and says who checked it.
 
 Given: helpers message each other directly; handover, clear and restart when a session gets full; a message from another session is never the user's okay; everything for the user goes to Pigeon.
