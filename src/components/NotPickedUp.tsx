@@ -8,7 +8,7 @@ export function NotPickedUp({ thread }: { thread: Thread }) {
   const { pigeon } = usePigeon();
   const { question, answer, listening } = thread;
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-10 pb-6 small:px-5 narrow:overflow-visible">
+    <div className="min-h-0 flex-1 overflow-y-auto px-10 pb-22 small:px-5 narrow:overflow-visible">
       <Title>{question.title}</Title>
       <p className="max-w-[76ch]">
         {listening

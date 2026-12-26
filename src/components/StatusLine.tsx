@@ -20,7 +20,7 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
           <p
             key={thread.number}
             data-tauri-drag-region
-            className={`flex flex-wrap items-center gap-x-2.5 ${state.entrance === "after-answer" ? "comes-up" : ""}`}
+            className="flex flex-wrap items-center gap-x-2.5"
           >
             <span data-tauri-drag-region>
               {sender(thread.question)}

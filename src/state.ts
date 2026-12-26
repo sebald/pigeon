@@ -55,8 +55,6 @@ export type State = {
   said: { text: string; count: number };
   /** Counts up when the open question, or its row in the list, should get the focus. */
   focus: { place: Place | "part" | "note"; count: number };
-  /** How the open question came: only the next one after an answer moves. */
-  entrance: "none" | "after-answer";
 };
 
 export type Action =
@@ -99,7 +97,6 @@ export function start(settings: Settings, selected: number | null = null): State
     numbers: null,
     said: { text: "", count: 0 },
     focus: { place: "question", count: 0 },
-    entrance: "none",
   };
 }
 
@@ -184,7 +181,7 @@ function sentText({ question }: Thread, input: AnswerInput): string {
       : button
         ? `"${button}"`
         : "your answer";
-  return `Sent ${what} to ${question.session}`;
+  return `Sent ${what}`;
 }
 
 /** The newest answer that can still be taken back. */
@@ -227,7 +224,6 @@ function putBack(state: State, thread: Thread, note: string, draft?: Draft): Sta
     drafts: draft ? { ...state.drafts, [thread.number]: draft } : state.drafts,
     toasts: withoutSent(state.toasts, thread.number),
     focus: focusOn(state, "question"),
-    entrance: "none",
   };
 }
 
@@ -275,7 +271,7 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
         position < 0
           ? `${gone.question.session} picked up your answer`
           : `${gone.question.session} took its question back`;
-      next = inform({ ...next, focus: focusOn(next, "question"), entrance: "none" }, text, now);
+      next = inform({ ...next, focus: focusOn(next, "question") }, text, now);
     }
   }
   if (next.selected === null) next.selected = inbox.waiting[0]?.number ?? null;
@@ -334,7 +330,7 @@ function change(state: State, action: Action): State {
       return { ...state, settings: action.settings };
 
     case "select":
-      return { ...state, selected: action.number, view: QUESTION, brought: null, focus: focusOn(state, action.place), entrance: "none" };
+      return { ...state, selected: action.number, view: QUESTION, brought: null, focus: focusOn(state, action.place) };
 
     case "step": {
       const list = all(state.inbox);
@@ -407,9 +403,10 @@ function change(state: State, action: Action): State {
       const position = state.inbox.waiting.indexOf(thread);
       const waiting = state.inbox.waiting.toSpliced(position, 1);
       const text = sentText(thread, input);
+      const to = thread.question.session;
       const media = thread.question.options.find((o) => o.id === input.option)?.media;
       const next = at(waiting, position);
-      const said = say(state, `${text}.${next ? "" : " Nobody is waiting."}`);
+      const said = say(state, `${text} to ${to}.${next ? "" : " Nobody is waiting."}`);
       const sent: Sent = {
         id: said.said.count,
         kind: "sent",
@@ -429,7 +426,6 @@ function change(state: State, action: Action): State {
         drafts: without(state.drafts, thread.number),
         toasts: [...withoutSent(state.toasts, thread.number), sent],
         focus: focusOn(state, "question"),
-        entrance: "after-answer",
       };
     }
 
@@ -450,7 +446,7 @@ function change(state: State, action: Action): State {
         next = { ...state, inbox: { ...state.inbox, waiting } };
         if (state.selected === action.number) {
           const selected = at(waiting, position)?.number ?? null;
-          next = { ...next, selected, view: QUESTION, focus: focusOn(state, "question"), entrance: "none" };
+          next = { ...next, selected, view: QUESTION, focus: focusOn(state, "question") };
         }
       }
       return inform(next, "Too late to undo, the answer is already on its way", action.now);

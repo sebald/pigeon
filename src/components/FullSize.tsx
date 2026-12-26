@@ -153,7 +153,7 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center rounded-[14px] bg-secondary p-[3px]">
+    <div role="group" aria-label={label} className="flex flex-wrap items-center rounded-button bg-secondary p-[3px]">
       {children}
     </div>
   );

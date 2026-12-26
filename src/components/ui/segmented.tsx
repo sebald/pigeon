@@ -31,7 +31,7 @@ export function Segmented<Value>({ value, choices, onChange, ...names }: Props<V
           key={String(choice.value)}
           value={choice.value}
           aria-label={choice.spoken}
-          className="inline-flex min-h-7 cursor-default items-center rounded-[10px] px-3 font-semibold select-none hover:bg-secondary-hover data-checked:bg-primary data-checked:text-primary-foreground"
+          className="inline-flex min-h-7 cursor-default items-center rounded-button px-3 font-semibold select-none hover:bg-secondary-hover data-checked:bg-primary data-checked:text-primary-foreground"
         >
           {choice.label}
         </Radio.Root>

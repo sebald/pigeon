@@ -12,15 +12,11 @@
 :root {
   --ease: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-travel: cubic-bezier(0.3, 0, 0.1, 1); /* for what goes from one place to another: starts softly, so the eye can follow */
-  --ease-travel-back: cubic-bezier(0.9, 0, 0.7, 1);
-  --time-leave: 200ms; /* an answered row, and the way back */
-  --time-next: 180ms; /* the question after it */
+  --time-leave: 180ms; /* the gap of an answered row closes, and opens again */
   --time-arrive: 250ms; /* a new row */
-  --time-mark: 120ms; /* one sees what was chosen */
+  --time-gone: 90ms; /* its words, out is quicker than in */
+  --time-mark: 100ms; /* the question is pressed in, one sees what was chosen */
   --time-mark-calm: 430ms;
-  --time-travel: 420ms; /* the answered question becomes its toast */
-  --time-toast: 300ms;
-  --time-toast-out: 150ms;
   --time-list: 250ms;
   --time-grow: 280ms; /* full size */
   --time-shrink: 200ms;
@@ -109,14 +105,17 @@
 
   --color-toast-button: var(--toast-button);
 
-  --radius-picture: 18px;
-  --radius-field: 16px;
-  --radius-button: 13px;
-  --radius-dialog: 22px;
+  --radius-picture: 1.5rem;
+  --radius-field: 1.25rem;
+  --radius-button: 999px;
+  --radius-key: 0.4375rem;
+  --radius-dialog: 1.75rem;
 }
 
 @layer base {
   html {
+    /* In one column the page scrolls, and nothing that gets the focus ends up behind the toast. */
+    scroll-padding-bottom: 6rem;
     /* No going back a page with a swipe, that gesture is ours. */
     overscroll-behavior: none;
   }
@@ -212,107 +211,65 @@
 .row[data-leaving] {
   --time: var(--time-leave);
 }
+/* The toast is the one to look at. Here it only fades and the others close up. */
 .row[data-leaving] > * {
-  translate: -3rem 0;
-}
-@starting-style {
-  .row[data-arrived="back"] > * {
-    translate: -3rem 0;
-  }
+  transition-duration: var(--time-gone);
 }
 
-.toasts {
-  transition: translate var(--time-leave) var(--ease);
-}
-.toasts[data-still] {
-  transition: none;
-}
-/* The newest is in front, the older ones are tucked in behind it. With the pointer or the focus on them they fan out.
-   --i counts from the front, --above is the room that the ones below it need then. See Toaster.tsx. */
+/* Where they are and how large is worked out in toast-stack.ts. */
 .toast {
-  grid-area: 1 / 1;
-  align-self: end;
-  z-index: calc(10 - var(--i));
-  height: var(--front);
+  position: absolute;
+  bottom: 0;
   overflow: hidden;
+  border-radius: 1.75rem;
   background: var(--toast);
   box-shadow: var(--shadow-toast);
-  transform: translateY(calc(var(--i) * -0.75rem)) scale(calc(1 - var(--i) * 0.05));
-  transform-origin: 50% 0;
-  transition: transform var(--time-toast) var(--ease-travel), opacity var(--time-toast-out) var(--ease);
-}
-.toast > * {
-  transition: opacity var(--time-toast-out) var(--ease);
-}
-.toast[data-behind] > * {
-  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 .toast[data-hidden] {
-  opacity: 0;
-}
-.toasts[data-open] .toast {
-  height: auto;
-  transform: translateY(calc(var(--above) * -1));
-}
-.toasts[data-open] .toast,
-.toasts[data-open] .toast > * {
-  opacity: 1;
+  visibility: hidden;
 }
 .toast[data-leaving] {
-  opacity: 0 !important;
   pointer-events: none;
 }
-@starting-style {
-  .toast[data-arrived] {
-    opacity: 0;
-    transform: translateY(1rem);
-  }
+.toast-icon {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3.5rem;
+  display: grid;
+  place-items: center;
 }
-/* Its question is still on its way here, see departure.ts. */
-.toast[data-coming] {
-  visibility: hidden;
-  transition: none;
+.toast-content {
+  position: absolute;
+  left: 3.5rem;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(min(21.5rem, 100vw - 2.5rem) - 3.5rem);
+  min-height: 3.5rem;
+  padding-block: 0.5rem;
+}
+/* On a round button the key is round too. */
+[data-slot="button"] kbd {
+  border-radius: 999px;
+  padding-inline: 0.375rem;
 }
 
-/* The answered question on its way. */
-.card,
-.card-scrim,
-.card-words {
-  position: fixed;
-  z-index: 40;
-  pointer-events: none;
-}
+/* The answered question, pressed in. See departure.ts. */
 .card {
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  will-change: transform;
-  filter: drop-shadow(var(--shadow-card));
-}
-.card-scrim {
+  position: fixed;
   z-index: 25;
-  background: var(--scrim);
-}
-.card-below {
-  z-index: 20;
-  filter: none;
-}
-.card-crop,
-.card-page {
   overflow: hidden;
-  will-change: transform;
-}
-.card-page {
-  position: relative;
+  pointer-events: none;
   background: var(--surface);
 }
 .card-content {
   position: relative;
   display: flex;
   flex-direction: column;
-}
-.card-words {
-  display: flex;
 }
 .card [data-mark="quiet"] {
   opacity: 0.3;
@@ -372,15 +329,6 @@
   }
 }
 
-.comes-up {
-  animation: comes-up var(--time-next) var(--ease);
-}
-@keyframes comes-up {
-  from {
-    opacity: 0;
-    translate: 0 8px;
-  }
-}
 .leans-in {
   transform-origin: bottom left;
   animation: leans-in var(--time-pigeon) var(--ease);
@@ -444,10 +392,8 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --time-leave: var(--time-fade);
-    --time-next: var(--time-fade);
+    --time-gone: var(--time-fade);
     --time-arrive: var(--time-fade);
-    --time-toast: var(--time-fade);
-    --time-toast-out: var(--time-fade);
     --time-list: 0s;
     --time-shrink: var(--time-fade);
     --time-dialog: var(--time-fade);
@@ -463,17 +409,8 @@
   .folds > * {
     translate: none !important;
   }
-  .toasts,
   .switch-thumb {
     transition: none;
-  }
-  .toast {
-    transition: opacity var(--time-fade) var(--ease);
-  }
-  @starting-style {
-    .toast[data-arrived] {
-      transform: none;
-    }
   }
   .list {
     transition: opacity var(--time-fade) var(--ease);
@@ -484,11 +421,6 @@
   .dialog,
   .pressable {
     scale: none !important;
-  }
-  @keyframes comes-up {
-    from {
-      opacity: 0;
-    }
   }
   @keyframes leans-in {
     from {

@@ -19,7 +19,7 @@ export function Key({ caps, where, lit = [], className }: Props) {
       aria-hidden
       data-where={where?.join(" ")}
       className={cn(
-        "inline-grid h-[1.1875rem] min-w-[1.1875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-[3px] rounded-[6px] border border-current/40 px-1 font-sans text-key font-semibold",
+        "inline-grid h-[1.1875rem] min-w-[1.1875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-[3px] rounded-key border border-current/40 px-1 font-sans text-key font-semibold",
         className,
       )}
     >

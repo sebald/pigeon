@@ -13,8 +13,7 @@ describe("answering", () => {
     state = reduce(state, { type: "answer", option: "A", now: NOW });
     expect(state.inbox?.waiting.map((t) => t.number)).toEqual([1, 3]);
     expect(state.selected).toBe(3);
-    expect(state.toasts).toMatchObject([{ kind: "sent", text: 'Sent "Use A" to Session 2' }]);
-    expect(state.entrance).toBe("after-answer");
+    expect(state.toasts).toMatchObject([{ kind: "sent", text: 'Sent "Use A"' }]);
 
     const undone = reduce(state, { type: "undo", number: 2 });
     expect(undone.inbox?.waiting.map((t) => t.number)).toEqual([1, 2, 3]);
@@ -89,7 +88,7 @@ describe("several answers in a row", () => {
   test("a short message doesn't push away an undo, and there is only one at a time", () => {
     let state = reduce(answer(three()), { type: "tell", text: "Copied", now: NOW });
     state = reduce(state, { type: "tell", text: "Copied again", now: NOW });
-    expect(state.toasts.map((t) => t.text)).toEqual(['Sent "Use A" to Session 1', "Copied again"]);
+    expect(state.toasts.map((t) => t.text)).toEqual(['Sent "Use A"', "Copied again"]);
     expect(new Set(state.toasts.map((t) => t.id)).size).toBe(2);
   });
 
@@ -105,10 +104,9 @@ describe("several answers in a row", () => {
 
 test("the focus stays in the place where the keys were pressed, and an answer moves it to the question", () => {
   const stepped = reduce(three(), { type: "step", by: 1, place: "list" });
-  expect(stepped).toMatchObject({ selected: 2, focus: { place: "list" }, entrance: "none" });
+  expect(stepped).toMatchObject({ selected: 2, focus: { place: "list" } });
   const answered = reduce(stepped, { type: "answer", option: "A", now: NOW });
   expect(answered.focus).toEqual({ place: "question", count: stepped.focus.count + 1 });
-  expect(reduce(answered, { type: "step", by: -1, place: "question" }).entrance).toBe("none");
 });
 
 test("a number counts the rows as they are shown", () => {
@@ -178,13 +176,13 @@ describe("more than one choice", () => {
     let state = act(several(), { type: "toggle", option: "C" }, { type: "toggle", option: "A" });
     expect(answerInput(state, null, NOW)).toMatchObject({ option: null, options: ["B", "C"] });
     state = reduce(state, { type: "answer", option: null, now: NOW });
-    expect(state.toasts).toMatchObject([{ text: "Sent 2 of 3 to Session 1" }]);
+    expect(state.toasts).toMatchObject([{ text: "Sent 2 of 3" }]);
     expect(answerInput(reduce(state, { type: "undo", number: 1 }), null, NOW)).toMatchObject({ options: ["B", "C"] });
   });
 
   test("ticking none of them is an answer too", () => {
     const state = act(several(), { type: "toggle", option: "A" }, { type: "toggle", option: "B" }, { type: "answer", option: null, now: NOW });
-    expect(state.toasts).toMatchObject([{ text: 'Sent "None of them" to Session 1' }]);
+    expect(state.toasts).toMatchObject([{ text: 'Sent "None of them"' }]);
   });
 
   test("parts go out only when all have an answer, each with an option or own words", () => {
@@ -197,7 +195,7 @@ describe("more than one choice", () => {
       parts: [{ option: "B", note: null }, { option: null, note: "half" }],
     });
     state = reduce(state, { type: "answer", option: null, now: NOW });
-    expect(state.toasts).toMatchObject([{ text: "Sent 2 answers to Session 1" }]);
+    expect(state.toasts).toMatchObject([{ text: "Sent 2 answers" }]);
     expect(lastPart(reduce(state, { type: "undo", number: 1 }))).toBe(1);
   });
 

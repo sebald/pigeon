@@ -113,11 +113,9 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
     /** Takes back the answer to that question, or else the last one. */
     undo(number = lastSent(state)?.thread.number) {
       const before = state;
-      const toast = state.toasts.some((t) => t.kind === "sent" && t.thread.number === number);
-      const go = number !== undefined && toast ? stage.back(number) : () => {};
       if (number !== undefined) dispatch({ type: "undo", number });
-      go();
       if (number === undefined || state === before) return;
+      stage.back();
       deeds++;
       queue = queue.then(async () => {
         if (refused.has(number)) return;

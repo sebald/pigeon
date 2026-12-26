@@ -8,6 +8,7 @@ import { day } from "../text";
 import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
 import { AnswerButton } from "./AnswerButton";
+import { Hints } from "./Hints";
 import { NoteField } from "./NoteField";
 import { choices, draftOf, inPart } from "../state";
 import { Key } from "./Key";
@@ -32,6 +33,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
   const ownWords = question.options.length === 0 && !hasParts;
   // Several answers go out together, with a button of their own.
   const together = question.several || (hasParts && !inPart(state, thread));
+  const buttons = together || (!asRows && withoutPicture.length > 0);
   const changedNow = now - (state.changedAt[thread.number] ?? 0) < JUST_NOW_MS;
 
   // Follows the focus: this is the one Cmd + Return would take, see use-keys.ts.
@@ -41,7 +43,6 @@ export function QuestionView({ thread }: { thread: Thread }) {
     onFocus: (event: FocusEvent) => setFocused(optionAt(event.target)),
     onBlur: () => setFocused(null),
   };
-  const entrance = state.entrance === "after-answer" ? "comes-up" : "";
 
   const { plan, page, above, list, below } = usePlan(pictures.map((shot) => shot.media));
 
@@ -51,7 +52,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
         ref={page}
         data-page
         // With very large text the note and buttons need most of the window. Then all of it scrolls.
-        className={`min-h-56 flex-1 overflow-y-auto px-10 small:px-5 narrow:overflow-visible ${entrance}`}
+        className="min-h-56 flex-1 overflow-y-auto px-10 small:px-5 narrow:overflow-visible"
         {...following}
       >
         <div ref={above} className="flow-root">
@@ -81,7 +82,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
             />
           )}
           {hasParts && <Parts thread={thread} meant={meant} />}
-          {ownWords && <NoteField thread={thread} withPictures={false} big />}
+          {ownWords && <NoteField thread={thread} withPictures={false} hints={false} big />}
           {question.facts.length > 0 && (
             <dl className="mt-[15px] mb-[13px] grid max-w-[47.5rem] grid-cols-[10rem_minmax(0,1fr)] rounded-field bg-muted px-4 py-2 narrow:grid-cols-[minmax(0,1fr)]">
               {question.facts.map(([name, value], i) => (
@@ -109,10 +110,11 @@ export function QuestionView({ thread }: { thread: Thread }) {
           )}
         </div>
       </div>
-      <div data-footer className="shrink-0 px-10 pt-3 pb-6 small:px-5 small:pb-3.5" {...following}>
-        {!ownWords && <NoteField thread={thread} withPictures={pictures.length > 0} />}
-        {together && (
-          <div className={`mt-2.5 ${entrance}`}>
+      <div data-footer className="@container shrink-0 px-10 pt-3 pb-4 small:px-5" {...following}>
+        {!ownWords && <NoteField thread={thread} withPictures={pictures.length > 0} hints={buttons} />}
+        {/* Always there and always at the same place: answers on the left, the toast on the right. In a narrow one the toast is below them. */}
+        <div className={`mt-4 flex min-h-14 items-center @min-[44rem]:pr-[22rem] ${buttons ? "@max-[44rem]:pb-[4.25rem]" : ""}`}>
+          {together ? (
             <Button
               data-part-now={hasParts || undefined}
               variant="default"
@@ -127,17 +129,18 @@ export function QuestionView({ thread }: { thread: Thread }) {
                   : "None of them"}
               <Key caps={caps("take", settings)} where={[...whereOf("take"), "note"]} />
             </Button>
-          </div>
-        )}
-        {!asRows && withoutPicture.length > 0 && (
-          <div role="group" aria-label="Answers" className={`mt-2.5 flex flex-wrap gap-2 ${entrance}`}>
-            {withoutPicture.map((option) => (
-              <div key={option.id} data-option={option.id}>
-                <AnswerButton option={option} recommended={option.id === recommended} meant={option.id === meant} />
-              </div>
-            ))}
-          </div>
-        )}
+          ) : buttons ? (
+            <div role="group" aria-label="Answers" className="flex flex-wrap gap-2">
+              {withoutPicture.map((option) => (
+                <div key={option.id} data-option={option.id}>
+                  <AnswerButton option={option} recommended={option.id === recommended} meant={option.id === meant} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Hints withPictures={pictures.length > 0} className="@max-[44rem]:hidden" />
+          )}
+        </div>
       </div>
     </>
   );
