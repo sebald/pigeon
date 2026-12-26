@@ -1,0 +1,458 @@
+use std::collections::hash_map::DefaultHasher;
+use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
+use std::hash::{Hash, Hasher};
+use std::io::{self, Write};
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use jiff::{SignedDuration, Timestamp};
+
+use crate::error::Error;
+use crate::log::{self, Event, What};
+use crate::media;
+use crate::thread::{apply, replay};
+use crate::types::{AnswerError, AnswerInput, Inbox, Mail, Media, Settings, State, Thread};
+
+/// An answer the session takes within this time never shows up as "Not picked up yet".
+const PICK_UP_GRACE: SignedDuration = SignedDuration::from_secs(5);
+
+/// `PIGEON_HOME`, or the usual place in the user's Library.
+pub fn default_home() -> Option<PathBuf> {
+    match std::env::var_os("PIGEON_HOME").filter(|home| !home.is_empty()) {
+        Some(home) => Some(home.into()),
+        None => Some(std::env::home_dir()?.join("Library/Application Support/Pigeon")),
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Store {
+    home: PathBuf,
+}
+
+/// While this exists, the mail counts as listened to. The system lets go of the
+/// lock when the process ends, however it ends.
+#[derive(Debug)]
+pub struct Listening(#[allow(dead_code)] File);
+
+impl Store {
+    pub fn open(home: impl AsRef<Path>) -> Result<Store, Error> {
+        let home = std::path::absolute(home)?;
+        // Mails can hold screenshots of anything, so other users stay out.
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&home)?;
+        fs::create_dir_all(home.join("mails"))?;
+        Ok(Store { home })
+    }
+
+    /// Sends a mail from [`crate::check_mail`] and returns its number. With
+    /// `reply_to` it goes into that thread.
+    pub fn ask(&self, mail: Mail, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
+        let _lock = self.lock()?;
+        if let Some(number) = reply_to {
+            let before = self.load(number, now)?;
+            let revision = before.revision + 1;
+            self.send(number, Some(before), mail, revision, now, |mail| {
+                What::Asked { mail, revision }
+            })?;
+            return Ok(number);
+        }
+        let number = self.next_number()?;
+        fs::create_dir(self.folder(number))?;
+        let sent = self.send(number, None, mail, 1, now, |mail| What::Asked {
+            mail,
+            revision: 1,
+        });
+        if sent.is_err() {
+            // The number stays used, but nobody ever saw this mail.
+            let _ = fs::remove_dir_all(self.folder(number));
+        }
+        sent.map(|_| number)
+    }
+
+    pub fn update(
+        &self,
+        number: u32,
+        mail: Mail,
+        change: &str,
+        now: Timestamp,
+    ) -> Result<Thread, Error> {
+        let change = needed(change, "Say in one sentence what changed.")?;
+        let _lock = self.lock()?;
+        let before = self.load(number, now)?;
+        let revision = before.revision + 1;
+        self.send(number, Some(before), mail, revision, now, |mail| {
+            What::Updated {
+                mail,
+                revision,
+                change,
+            }
+        })
+    }
+
+    pub fn withdraw(&self, number: u32, reason: &str, now: Timestamp) -> Result<Thread, Error> {
+        let reason = needed(reason, "Say in one sentence why you withdraw it.")?;
+        let _lock = self.lock()?;
+        let before = self.load(number, now)?;
+        self.record(before, What::Withdrawn { reason }, now)
+    }
+
+    /// The answer can be undone for `undo_seconds`, then it is delivered.
+    pub fn answer(
+        &self,
+        input: AnswerInput,
+        now: Timestamp,
+        undo_seconds: u32,
+    ) -> Result<Thread, AnswerError> {
+        self.try_answer(input, now, undo_seconds)
+            .map_err(|error| match error {
+                Error::Stale(_) => AnswerError::Stale,
+                Error::NotNow(_) => AnswerError::NotWaiting,
+                other => AnswerError::Io {
+                    message: other.to_string(),
+                },
+            })
+    }
+
+    fn try_answer(
+        &self,
+        input: AnswerInput,
+        now: Timestamp,
+        undo_seconds: u32,
+    ) -> Result<Thread, Error> {
+        let _lock = self.lock()?;
+        let before = self.load(input.number, now)?;
+        let note = input
+            .note
+            .map(|note| note.trim().to_string())
+            .filter(|note| !note.is_empty());
+        // An older version may have had other options, then "stale" is the better answer.
+        if before.state == State::Waiting && before.revision == input.revision {
+            let unknown = |id: &String| before.mail.choice(id).is_none();
+            if input.option.as_ref().is_some_and(unknown) {
+                return Err(invalid("This mail has no such option."));
+            }
+            if input.option.is_none() && note.is_none() {
+                return Err(invalid("An answer needs an option or a note."));
+            }
+        }
+        let deliver_at = whole_milliseconds(now)
+            .checked_add(SignedDuration::from_secs(undo_seconds.into()))
+            .map_err(io::Error::other)?;
+        let answered = What::Answered {
+            revision: input.revision,
+            option: input.option,
+            note,
+            deliver_at,
+        };
+        self.record(before, answered, now)
+    }
+
+    pub fn undo(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
+        let _lock = self.lock()?;
+        let before = self.load(number, now)?;
+        self.record(before, What::Undone, now)
+    }
+
+    /// Hands a delivered answer to `hand_over` and marks it as picked up only if
+    /// that worked. Both happen under the lock, so nobody can undo an answer
+    /// that is just being printed. `hand_over` must not wait for anything.
+    pub fn mark_picked_up(
+        &self,
+        number: u32,
+        session_id: Option<String>,
+        now: Timestamp,
+        hand_over: impl FnOnce(&Thread) -> io::Result<()>,
+    ) -> Result<Thread, Error> {
+        let _lock = self.lock()?;
+        let before = self.load(number, now)?;
+        let event = event(What::PickedUp { session_id }, now);
+        let after = apply(number, Some(before.clone()), event.clone())?;
+        hand_over(&before)?;
+        log::append(&self.log(number), &event)?;
+        Ok(after)
+    }
+
+    pub fn thread(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
+        self.load(number, now)
+    }
+
+    /// All threads by number. Leaves out folders that can't be read;
+    /// [`Store::thread`] says what is wrong with one.
+    pub fn threads(&self, now: Timestamp) -> Result<Vec<Thread>, Error> {
+        let numbers = self.numbers()?;
+        Ok(numbers
+            .into_iter()
+            .filter_map(|number| self.load(number, now).ok())
+            .collect())
+    }
+
+    pub fn inbox(&self, now: Timestamp) -> Result<Inbox, Error> {
+        let (mut waiting, mut rest): (Vec<_>, Vec<_>) = self
+            .threads(now)?
+            .into_iter()
+            .partition(|thread| thread.state == State::Waiting);
+        waiting.sort_by_key(|thread| {
+            let new = thread.history.is_empty();
+            (!thread.mail.blocked, new, thread.asked_at)
+        });
+        rest.retain(|thread| overdue_at(thread).is_some_and(|at| now >= at));
+        rest.sort_by_key(overdue_at);
+        Ok(Inbox {
+            waiting,
+            not_picked_up: rest,
+        })
+    }
+
+    /// Changes whenever a file or a listening session changes. Cheap enough to
+    /// ask for every second. It doesn't see time pass, see [`Store::next_change`].
+    pub fn stamp(&self) -> Result<u64, Error> {
+        let mut hasher = DefaultHasher::new();
+        let mut add = |path: &Path| {
+            let file = path.metadata().ok();
+            file.map(|file| (file.len(), file.modified().ok()))
+                .hash(&mut hasher);
+        };
+        add(&self.home.join("settings.json"));
+        let numbers = self.numbers()?;
+        for number in &numbers {
+            add(&self.log(*number));
+        }
+        for number in numbers {
+            (number, self.listening(number)).hash(&mut hasher);
+        }
+        Ok(hasher.finish())
+    }
+
+    /// When the inbox changes next just because time passes: an answer is
+    /// delivered, or becomes "Not picked up yet".
+    pub fn next_change(&self, now: Timestamp) -> Result<Option<Timestamp>, Error> {
+        let threads = self.threads(now)?;
+        let moments = threads.iter().filter_map(|thread| match thread.state {
+            State::Answered => Some(thread.answer.as_ref()?.deliver_at),
+            _ => overdue_at(thread),
+        });
+        Ok(moments.filter(|at| *at > now).min())
+    }
+
+    /// Is a `pigeon wait` running for this mail?
+    pub fn listening(&self, number: u32) -> bool {
+        File::open(self.folder(number).join("listening"))
+            .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
+    }
+
+    /// Marks the mail as listened to until the result is dropped.
+    pub fn listen(&self, number: u32, now: Timestamp) -> Result<Listening, Error> {
+        self.load(number, now)?;
+        let file = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(self.folder(number).join("listening"))?;
+        // `listening` holds the lock for a moment to look at it, so one failure means nothing.
+        for _ in 0..10 {
+            match file.try_lock() {
+                Ok(()) => return Ok(Listening(file)),
+                Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(20)),
+                Err(TryLockError::Error(error)) => return Err(error.into()),
+            }
+        }
+        Err(Error::AlreadyListening(number))
+    }
+
+    pub fn settings(&self) -> Result<Settings, Error> {
+        match fs::read(self.home.join("settings.json")) {
+            Ok(content) => serde_json::from_slice(&content).map_err(|error| {
+                Error::Broken(format!(
+                    "settings.json can't be understood: {error}. Fix or delete it."
+                ))
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Settings::default()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    pub fn change_settings(&self, change: impl FnOnce(&mut Settings)) -> Result<Settings, Error> {
+        let _lock = self.lock()?;
+        let mut settings = self.settings()?;
+        change(&mut settings);
+        let content = serde_json::to_string_pretty(&settings).map_err(io::Error::from)?;
+        self.replace("settings.json", &content)?;
+        Ok(settings)
+    }
+
+    // Everything below that writes expects the caller to hold the lock.
+
+    fn lock(&self) -> io::Result<File> {
+        let file = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(self.home.join("lock"))?;
+        file.lock()?;
+        Ok(file)
+    }
+
+    fn send(
+        &self,
+        number: u32,
+        before: Option<Thread>,
+        mut mail: Mail,
+        revision: u32,
+        now: Timestamp,
+        what: impl FnOnce(Mail) -> What,
+    ) -> Result<Thread, Error> {
+        let copies = name_copies(&mut mail, revision)?;
+        let event = event(what(mail), now);
+        let after = apply(number, before, event.clone())?;
+
+        let folder = self.folder(number).join("media");
+        fs::create_dir_all(&folder)?;
+        for (source, name) in copies {
+            let copy = folder.join(name);
+            // Left over from a crash, maybe read-only.
+            if copy.exists() {
+                fs::remove_file(&copy)?;
+            }
+            fs::copy(source, copy)?;
+        }
+        log::append(&self.log(number), &event)?;
+        Ok(self.complete(after))
+    }
+
+    fn record(&self, before: Thread, what: What, now: Timestamp) -> Result<Thread, Error> {
+        let number = before.number;
+        let event = event(what, now);
+        let after = apply(number, Some(before), event.clone())?;
+        log::append(&self.log(number), &event)?;
+        Ok(after)
+    }
+
+    fn load(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
+        let events = log::read(&self.log(number)).map_err(|error| match error.kind() {
+            io::ErrorKind::NotFound => Error::NoSuchMail(number),
+            io::ErrorKind::InvalidData => {
+                Error::Broken(format!("The log of P{number} is damaged: {error}."))
+            }
+            _ => Error::Io(error),
+        })?;
+        let thread = replay(number, events, now)?.ok_or(Error::NoSuchMail(number))?;
+        Ok(self.complete(thread))
+    }
+
+    /// Adds what the log doesn't say: full paths, and whether a session listens.
+    fn complete(&self, mut thread: Thread) -> Thread {
+        let folder = self.folder(thread.number).join("media");
+        let in_history = thread.history.iter_mut().flat_map(|m| &mut m.media);
+        for media in all_media_mut(&mut thread.mail).chain(in_history) {
+            // Only the name counts, so a log can't point outside of its folder.
+            let name = Path::new(&media.path).file_name().unwrap_or_default();
+            media.path = folder.join(name).to_string_lossy().into_owned();
+        }
+        thread.listening = self.listening(thread.number);
+        thread
+    }
+
+    fn next_number(&self) -> Result<u32, Error> {
+        let highest = self.numbers()?.last().copied().unwrap_or(0);
+        let counter = match fs::read_to_string(self.home.join("counter")) {
+            Ok(text) => text.trim().parse().map_err(|_| {
+                Error::Broken(format!(
+                    "Pigeon's file `counter` is damaged. Write the last used number into it, at least {highest}."
+                ))
+            })?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
+            Err(error) => return Err(error.into()),
+        };
+        let number = highest.max(counter) + 1;
+        self.replace("counter", &number.to_string())?;
+        Ok(number)
+    }
+
+    /// Sorted. Ignores everything that isn't a mail folder.
+    fn numbers(&self) -> io::Result<Vec<u32>> {
+        let mut numbers = Vec::new();
+        for entry in fs::read_dir(self.home.join("mails"))? {
+            let name = entry?.file_name();
+            let number = name.to_str().and_then(|name| name.parse().ok());
+            numbers.extend(number.filter(|number: &u32| *name == *number.to_string()));
+        }
+        numbers.sort_unstable();
+        Ok(numbers)
+    }
+
+    /// Readers see the old or the new content, never half of it.
+    fn replace(&self, name: &str, content: &str) -> io::Result<()> {
+        let new = self.home.join(format!("{name}.new"));
+        let mut file = File::create(&new)?;
+        file.write_all(content.as_bytes())?;
+        file.sync_data()?;
+        fs::rename(new, self.home.join(name))
+    }
+
+    fn folder(&self, number: u32) -> PathBuf {
+        self.home.join("mails").join(number.to_string())
+    }
+
+    fn log(&self, number: u32) -> PathBuf {
+        self.folder(number).join("log.jsonl")
+    }
+}
+
+fn event(what: What, now: Timestamp) -> Event {
+    Event {
+        at: whole_milliseconds(now),
+        what,
+    }
+}
+
+/// JavaScript dates have no more than milliseconds.
+fn whole_milliseconds(at: Timestamp) -> Timestamp {
+    Timestamp::from_millisecond(at.as_millisecond()).unwrap_or(at)
+}
+
+fn overdue_at(thread: &Thread) -> Option<Timestamp> {
+    let answer = thread.answer.as_ref()?;
+    let delivered = thread.state == State::Delivered;
+    delivered
+        .then(|| answer.deliver_at.checked_add(PICK_UP_GRACE).ok())
+        .flatten()
+}
+
+fn all_media_mut(mail: &mut Mail) -> impl Iterator<Item = &mut Media> {
+    let of_options = mail.options.iter_mut().filter_map(|o| o.media.as_mut());
+    of_options.chain(&mut mail.media)
+}
+
+/// Gives every picture its name in Pigeon's folder and returns what to copy
+/// where. The names never contain anything a session wrote.
+fn name_copies(mail: &mut Mail, revision: u32) -> Result<Vec<(PathBuf, String)>, Error> {
+    let of_options = mail.options.iter_mut().filter_map(|option| {
+        let id = option.id.clone();
+        option.media.as_mut().map(|media| (id, media))
+    });
+    let loose = mail.media.iter_mut().enumerate();
+    let loose = loose.map(|(index, media)| ((index + 1).to_string(), media));
+    let mut copies = Vec::new();
+    for (label, media) in of_options.chain(loose) {
+        let source = PathBuf::from(&media.path);
+        let found = media::inspect(&source)
+            .map_err(|problem| Error::Mail(vec![format!("\"{}\" {problem}", media.path)]))?;
+        media.path = format!("r{revision}-{label}.{}", found.extension);
+        copies.push((source, media.path.clone()));
+    }
+    Ok(copies)
+}
+
+fn needed(text: &str, otherwise: &str) -> Result<String, Error> {
+    match text.trim() {
+        "" => Err(Error::NotNow(otherwise.to_string())),
+        text => Ok(text.to_string()),
+    }
+}
+
+fn invalid(text: &str) -> Error {
+    Error::Broken(text.to_string())
+}

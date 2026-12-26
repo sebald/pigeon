@@ -1,0 +1,252 @@
+//! What the app and the command see. `src/types.gen.ts` is generated from this
+//! file, see the test at the bottom.
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum MediaKind {
+    Image,
+    Video,
+}
+
+/// In a [`Thread`], `path` is the absolute path of Pigeon's own copy.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Media {
+    pub path: String,
+    pub alt: String,
+    #[cfg_attr(test, ts(inline))]
+    pub kind: MediaKind,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Confirm {
+    pub title: String,
+    pub text: String,
+}
+
+// Called `Option` in TypeScript. Here that name would hide Rust's own.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "Option"))]
+#[serde(rename_all = "camelCase")]
+pub struct Choice {
+    pub id: String,
+    pub button: String,
+    pub caption: Option<String>,
+    pub media: Option<Media>,
+    pub confirm: Option<Confirm>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Recommend {
+    pub option: String,
+    pub short: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Mail {
+    pub session: String,
+    pub project: String,
+    pub work: String,
+    pub question: String,
+    pub context: String,
+    pub options: Vec<Choice>,
+    pub recommend: Option<Recommend>,
+    pub blocked: bool,
+    pub visual: bool,
+    pub media: Vec<Media>,
+    pub facts: Vec<(String, String)>,
+    pub pull_request: Option<String>,
+    pub details: Option<String>,
+    /// Added by the command, needed to reopen the session. The page has no use for it.
+    #[cfg_attr(test, ts(skip))]
+    pub session_id: Option<String>,
+    /// The folder the session runs in.
+    #[cfg_attr(test, ts(skip))]
+    pub cwd: Option<String>,
+}
+
+impl Mail {
+    pub fn choice(&self, id: &str) -> Option<&Choice> {
+        self.options.iter().find(|choice| choice.id == id)
+    }
+
+    pub(crate) fn all_media(&self) -> impl Iterator<Item = &Media> {
+        let of_options = self
+            .options
+            .iter()
+            .filter_map(|choice| choice.media.as_ref());
+        of_options.chain(&self.media)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Answer {
+    pub revision: u32,
+    pub option: Option<String>,
+    pub note: Option<String>,
+    #[cfg_attr(test, ts(type = "string"))]
+    pub at: Timestamp,
+    #[cfg_attr(test, ts(type = "string"))]
+    pub deliver_at: Timestamp,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Author {
+    Session,
+    User,
+}
+
+/// Earlier messages, newest first.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Message {
+    #[cfg_attr(test, ts(inline))]
+    pub from: Author,
+    #[cfg_attr(test, ts(type = "string"))]
+    pub at: Timestamp,
+    pub text: String,
+    pub media: Vec<Media>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum State {
+    Waiting,
+    Answered,
+    Delivered,
+    Done,
+    Withdrawn,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Thread {
+    pub number: u32,
+    pub revision: u32,
+    pub state: State,
+    pub mail: Mail,
+    /// When the current question was asked. Updates don't change it.
+    #[cfg_attr(test, ts(type = "string"))]
+    pub asked_at: Timestamp,
+    /// What changed in the last update, if the user hasn't answered since.
+    pub change: Option<String>,
+    pub answer: Option<Answer>,
+    pub history: Vec<Message>,
+    /// A `pigeon wait` is running for it.
+    pub listening: bool,
+}
+
+/// `waiting` is sorted: blocked first, then came back, then longest waiting.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Inbox {
+    pub waiting: Vec<Thread>,
+    pub not_picked_up: Vec<Thread>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub delete_after_days: u32,
+    pub letter_keys: bool,
+    pub sidebar_open: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            delete_after_days: 14,
+            letter_keys: true,
+            sidebar_open: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct AnswerInput {
+    pub number: u32,
+    pub revision: u32,
+    pub option: Option<String>,
+    pub note: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum AnswerError {
+    /// The mail was updated, the user answered an older version.
+    Stale,
+    NotWaiting,
+    Io {
+        message: String,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ts_rs::{Config, TS};
+
+    fn declare<T: TS>(config: &Config, out: &mut String) {
+        if let Some(docs) = T::docs() {
+            out.push_str(&docs);
+        }
+        out.push_str(&format!("export {}\n", T::decl(config)));
+    }
+
+    /// `UPDATE_TYPES=1 cargo test -p pigeon-store types` writes the file.
+    #[test]
+    fn typescript_types_are_up_to_date() {
+        let config = Config::default();
+        let mut wanted = "// Generated from crates/store. Do not edit.\n".to_string();
+        declare::<Media>(&config, &mut wanted);
+        declare::<Confirm>(&config, &mut wanted);
+        declare::<Choice>(&config, &mut wanted);
+        declare::<Recommend>(&config, &mut wanted);
+        declare::<Mail>(&config, &mut wanted);
+        declare::<Answer>(&config, &mut wanted);
+        declare::<Message>(&config, &mut wanted);
+        declare::<State>(&config, &mut wanted);
+        declare::<Thread>(&config, &mut wanted);
+        declare::<Inbox>(&config, &mut wanted);
+        declare::<Settings>(&config, &mut wanted);
+        declare::<AnswerInput>(&config, &mut wanted);
+        declare::<AnswerError>(&config, &mut wanted);
+
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/types.gen.ts");
+        if std::env::var_os("UPDATE_TYPES").is_some() {
+            std::fs::write(file, &wanted).unwrap();
+        }
+        let found = std::fs::read_to_string(file).unwrap();
+        assert!(
+            found == wanted,
+            "src/types.gen.ts is out of date. Run: UPDATE_TYPES=1 cargo test -p pigeon-store types"
+        );
+    }
+}

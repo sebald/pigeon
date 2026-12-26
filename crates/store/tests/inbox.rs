@@ -1,0 +1,201 @@
+//! The inbox, what the app notices, settings and damaged files.
+
+mod common;
+
+use std::fs;
+use std::io::Write;
+
+use common::*;
+use pigeon_store::*;
+use serde_json::json;
+
+fn numbers(threads: &[Thread]) -> Vec<u32> {
+    threads.iter().map(|thread| thread.number).collect()
+}
+
+fn append(world: &World, number: u32, text: &str) {
+    let mut file = fs::OpenOptions::new()
+        .append(true)
+        .open(world.log(number))
+        .unwrap();
+    file.write_all(text.as_bytes()).unwrap();
+}
+
+#[test]
+fn blocked_first_then_came_back_then_longest_waiting() {
+    let world = World::new();
+    let blocked = with(mail(), "blocked", json!(true));
+    let back = world.ask(&mail(), at(0));
+    let old = world.ask(&mail(), at(10));
+    let new = world.ask(&mail(), at(20));
+    let blocked_old = world.ask(&blocked, at(30));
+    let blocked_new = world.ask(&blocked, at(40));
+
+    world.store.answer(pick(back, 1, "A"), at(50), 0).unwrap();
+    let again = world.check(&mail()).unwrap();
+    world.store.ask(again, Some(back), at(60)).unwrap();
+
+    let inbox = world.store.inbox(at(70)).unwrap();
+    assert_eq!(
+        numbers(&inbox.waiting),
+        [blocked_old, blocked_new, back, old, new]
+    );
+}
+
+#[test]
+fn an_answer_shows_as_not_picked_up_after_five_seconds() {
+    let world = World::new();
+    let p = world.ask(&mail(), at(0));
+    world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
+
+    let not_picked_up = |now| numbers(&world.store.inbox(now).unwrap().not_picked_up);
+    assert!(not_picked_up(at(14)).is_empty());
+    assert_eq!(not_picked_up(at(15)), [p]);
+
+    let next = |now| world.store.next_change(now).unwrap();
+    assert_eq!(next(at(3)), Some(at(10)));
+    assert_eq!(next(at(10)), Some(at(15)));
+    assert_eq!(next(at(15)), None);
+
+    world
+        .store
+        .mark_picked_up(p, None, at(20), |_| Ok(()))
+        .unwrap();
+    assert!(not_picked_up(at(21)).is_empty());
+}
+
+#[test]
+fn a_line_cut_off_by_a_crash_never_happened() {
+    let world = World::new();
+    let p = world.ask(&mail(), at(0));
+    append(
+        &world,
+        p,
+        "{\"at\":\"2026-12-26T10:00:00Z\",\"type\":\"withdr",
+    );
+    assert_eq!(world.state(p, at(1)), State::Waiting);
+
+    world.store.answer(pick(p, 1, "A"), at(2), 10).unwrap();
+    assert_eq!(world.state(p, at(3)), State::Answered);
+    let log = fs::read_to_string(world.log(p)).unwrap();
+    assert_eq!(log.lines().count(), 2);
+}
+
+#[test]
+fn a_damaged_mail_does_not_hide_the_others() {
+    let world = World::new();
+    let good = world.ask(&mail(), at(0));
+    let damaged = world.ask(&mail(), at(1));
+    let impossible = world.ask(&mail(), at(2));
+    append(&world, damaged, "nonsense\n");
+    append(
+        &world,
+        impossible,
+        "{\"at\":\"2026-12-26T10:00:00Z\",\"type\":\"pickedUp\"}\n",
+    );
+    let mails = world.temp.path().join("home/mails");
+    fs::create_dir(mails.join("9")).unwrap(); // crashed before the first event
+    fs::write(mails.join(".DS_Store"), "x").unwrap();
+    fs::create_dir(mails.join("007")).unwrap();
+
+    assert_eq!(numbers(&world.store.inbox(at(3)).unwrap().waiting), [good]);
+    let error = world.store.thread(damaged, at(3)).unwrap_err();
+    assert!(error.to_string().contains("line 2"), "{error}");
+    assert!(matches!(
+        world.store.thread(9, at(3)),
+        Err(Error::NoSuchMail(9))
+    ));
+}
+
+#[test]
+fn a_number_is_never_used_again() {
+    let world = World::new();
+    world.ask(&mail(), at(0));
+    let last = world.ask(&mail(), at(0));
+    fs::remove_dir_all(world.temp.path().join(format!("home/mails/{last}"))).unwrap();
+    assert_eq!(world.ask(&mail(), at(1)), last + 1);
+
+    // Without its counter Pigeon still sees the mails that are there.
+    fs::remove_file(world.temp.path().join("home/counter")).unwrap();
+    assert_eq!(world.ask(&mail(), at(2)), last + 2);
+
+    fs::write(world.temp.path().join("home/counter"), "?").unwrap();
+    let error = world
+        .store
+        .ask(world.check(&mail()).unwrap(), None, at(3))
+        .unwrap_err();
+    assert!(error.to_string().contains("counter"), "{error}");
+}
+
+#[test]
+fn the_stamp_changes_with_every_change_and_only_then() {
+    let world = World::new();
+    let mut last = world.store.stamp().unwrap();
+    let mut changed = |what: &str| {
+        let now = world.store.stamp().unwrap();
+        assert_ne!(now, last, "{what}");
+        assert_eq!(now, world.store.stamp().unwrap());
+        last = now;
+    };
+    let p = world.ask(&mail(), at(0));
+    changed("ask");
+    let listening = world.store.listen(p, at(0)).unwrap();
+    changed("a session listens");
+    drop(listening);
+    changed("the session is gone");
+    world.store.answer(pick(p, 1, "A"), at(1), 10).unwrap();
+    changed("answer");
+    world
+        .store
+        .change_settings(|s| s.sidebar_open = false)
+        .unwrap();
+    changed("settings");
+}
+
+#[test]
+fn only_one_session_can_listen() {
+    let world = World::new();
+    let p = world.ask(&mail(), at(0));
+    assert!(!world.store.thread(p, at(0)).unwrap().listening);
+
+    let first = world.store.listen(p, at(0)).unwrap();
+    assert!(world.store.thread(p, at(0)).unwrap().listening);
+    assert!(matches!(
+        world.store.listen(p, at(0)),
+        Err(Error::AlreadyListening(1))
+    ));
+
+    drop(first);
+    assert!(!world.store.listening(p));
+    world.store.listen(p, at(0)).unwrap();
+    assert!(matches!(
+        world.store.listen(5, at(0)),
+        Err(Error::NoSuchMail(5))
+    ));
+}
+
+#[test]
+fn settings_have_defaults_and_keep_what_the_user_wrote() {
+    let world = World::new();
+    let file = world.temp.path().join("home/settings.json");
+    assert_eq!(world.store.settings().unwrap(), Settings::default());
+
+    fs::write(&file, r#"{ "deleteAfterDays": 30 }"#).unwrap();
+    let settings = world
+        .store
+        .change_settings(|s| s.sidebar_open = false)
+        .unwrap();
+    assert_eq!(settings.delete_after_days, 30);
+    assert!(settings.letter_keys);
+    assert_eq!(world.store.settings().unwrap(), settings);
+
+    fs::write(&file, "{ oops").unwrap();
+    assert!(world.store.settings().is_err());
+    assert!(
+        world
+            .store
+            .change_settings(|s| s.sidebar_open = true)
+            .is_err()
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), "{ oops");
+}

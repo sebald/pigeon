@@ -1,0 +1,15 @@
+[package]
+name = "pigeon-store"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+imagesize = { version = "0.15", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+jiff = { version = "1", default-features = false, features = ["std", "serde"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+ts-rs = "12"
