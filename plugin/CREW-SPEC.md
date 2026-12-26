@@ -12,5 +12,6 @@ In progress, agreed question by question with the user (started 2026-12-26). Not
 8. **Without asking:** free on their own branches and on one shared working branch. Always the user's yes for `main`, publishing, deleting, spending money, screenshot runs (VRT), and anything visible the user hasn't seen yet. A project can change this. Each yes covers exactly one thing and only counts from the user, in the chat or through Pigeon.
 9. **Where it keeps what it knows:** one folder per crew in Pigeon's own folder, `~/.pigeon/crews/<name>/`: the team list (who, area, rules) and the latest handover of each session. Decisions that matter for longer go into the project's own docs. Nothing in temporary folders.
 10. **Models:** Opus on medium for everyone. The lead may suggest more thinking for one hard task and asks first. Small lookups by subagents may use a cheaper model.
+11. **Tabs:** next to each other in the lead's Rex session, right after the lead, opened in the background so they never take the focus. One name everywhere, project and area ("Snowfall Art"): tab, sender in Pigeon, address for messages.
 
 Given: helpers message each other directly; handover, clear and restart when a session gets full; a message from another session is never the user's okay; everything for the user goes to Pigeon.
