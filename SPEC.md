@@ -91,7 +91,7 @@ The app sends a mail back to the session if a required part is missing or too lo
 Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
 - `/pigeon`: how a session asks, waits, updates, withdraws, and what a good mail looks like.
-- `/crew`: sets up the way the user works with several sessions: one main session that hands out work, helpers in their own Rex tabs with a name and a clear area each, messages between them, second opinions, handover when a session gets full. Everything that needs the user goes to Pigeon. Its content is agreed with the user before it is written. [proposed]
+- `/crew`: sets up the way the user works with several sessions: one main session that hands out work, helpers in their own Rex tabs with a name and a clear area each, messages between them, second opinions, handover when a session gets full. Everything that needs the user goes to Pigeon. Its spec: `plugin/CREW-SPEC.md`.
 
 **No MCP server for now.** Its tools would take up room in every session, and it can't wake a sleeping session. A small command (`pigeon ask`, `pigeon wait`) does both jobs. Comes in only if an app without a terminal should send mails.
 

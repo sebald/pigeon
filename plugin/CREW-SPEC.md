@@ -1,0 +1,11 @@
+# /crew: spec
+
+In progress, agreed question by question with the user (started 2026-12-26). Not written as a skill yet.
+
+1. **Start:** the session where `/crew` is typed becomes the lead. It suggests a small team (names, areas, what each leaves alone) and opens tabs only after the user's yes. `/crew` again adds or removes helpers.
+2. **Own tab or subagent:** a tab only for an area that keeps coming back and that the user may want to talk to. One-off jobs are subagents. No fixed limit; the crew can ask the user for another role.
+3. **Roles:** Lead, Builder (one per area, can exist several times), Designer, Researcher (never builds), Checker (never fixes). Each comes with a small setup. The Builder gets the parts of pstack on shape first, clean architecture and proof, plus test first for features too. A project can add roles in a small file (Snowfall: Content).
+4. **No overlap:** every area belongs to exactly one session, down to the folders. Whoever needs a change elsewhere asks the owner.
+5. **The heart of it, in the user's words:** "the most important part is that they have independant work and check each other others work (or check their work themselves using subagents)".
+
+Given: helpers message each other directly; handover, clear and restart when a session gets full; a message from another session is never the user's okay; everything for the user goes to Pigeon.
