@@ -18,7 +18,7 @@ Binding for everything in the app. What the app does: `SPEC.md`. Drawings: `sket
 
 - No shadows, no gradients, no shine, except the shadow under toasts, because only they lie on top of something (the user, 2026-12-26). Areas are told apart by grey tones, not by lines or shadows.
 - A dialog lies on a dimmed background. That is enough to lift it.
-- Soft corners: 18 px pictures, 16 px rows and fields, 13 px buttons, full round tags.
+- Round everywhere: buttons, tags and the toast are fully round, fields and rows 20 px, pictures 24 px, dialogs 28 px. The list and the question are two straight blocks, no panel on top of the page (the user, 2026-12-27).
 - The user's pictures are the most colourful thing on the screen.
 
 ## Colours
@@ -126,39 +126,43 @@ It appears in the list. With the list closed, the button for it carries the same
 
 ## Toast
 
-What was just sent appears at the bottom right, above the note field: a teal check, *Sent "Use B" to Pip's hat*, "You can take it back", and an **Undo** button with its key. After a picture its small version stands there instead of the check. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, so they never cover much; with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest.
+What was just sent appears at the bottom right: a teal check or the small version of the chosen picture, *Sent "Use B"*, below it *to Pip's hat*, and an **Undo** button with its key. 56 px high, fully round, as wide as its words. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest. Other short messages ("Copied") use the same place.
 
-Its shadow is five thin layers, each twice as far away and twice as soft as the one before, with light from straight above and in a dark violet instead of black ([Josh Comeau](https://www.joshwcomeau.com/css/designing-shadows/)). In dark a shadow is hardly seen, so the toast is also lighter than the page and its upper edge catches the light. Other short messages ("Copied") use the same place. It never covers what has the focus.
+**It is always at exactly the same place and never covers anything.** The last row of a question is there for it: answers or key hints on the left, the toast on the right, below the answers where there isn't enough width for both.
+
+Its shadow is five thin layers, each twice as far away and twice as soft as the one before, with light from straight above and in a dark violet instead of black ([Josh Comeau](https://www.joshwcomeau.com/css/designing-shadows/)). In dark a shadow is hardly seen, so the toast is also lighter than the page and its upper edge catches the light.
 
 ## Motion
 
-**Motion shows where something came from and where it went.** Nothing moves just to look nice, and nobody ever waits for it: keys and clicks work while things move, and everything can be interrupted. One exception: in the first 120 ms after an answer a second one doesn't count, because the next question can't be seen yet.
+**Motion shows where something came from and where it went, and everything has weight.** Every movement has a cause: a key pushes, something lands on something. Nothing moves just to look nice, and nobody ever waits for it: keys and clicks work while things move, and everything can be interrupted. One exception: in the first 100 ms after an answer a second one doesn't count, because the next question can't be seen yet.
+
+**One big thing at a time.** After an answer that is the toast. The question and the list only support it.
 
 | What | Moves how | Time |
 |---|---|---|
-| Going through questions or options with the keys | Not at all. It happens too often | 0 |
-| A question is answered | Its row leaves to the side of the list and fades, the others close the gap at the same time | 200 ms |
-| The answered question | What was chosen is marked, then the whole question gets smaller and becomes its toast. The question can be seen until it is nearly as small as the toast, and keeps the colour of the page as long: an empty area that shrinks would only be a block (the user, 2026-12-26). Then the words of the toast take over. The next question is already there below it | 120, 420 ms |
-| Undo | The toast grows back into the question, the same way | 340 ms |
-| An answered part | Folds into a line, the others make room | 240 ms |
-| Next question after an answer | Comes up 8 px and fades in | 180 ms |
-| Undo, in the list | The row opens its gap again and comes back the way it left | 200 ms |
-| New question arrives | The row opens a gap and fades in. The open question doesn't move | 250 ms |
-| Other toasts | Come up a little and fade in, fade out shorter. The older ones step back or fan out | 300, 150 ms |
-| List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers, and the rest goes on at their speed | 250 ms, after a swipe 120 to 260 |
+| Going through questions or options with the keys, typing, the next picture in full size | Not at all. It happens too often | 0 |
+| A question is answered | Like a big key: the whole question goes down (1.4 %), what was chosen is marked, and it comes up as the next one | 100, then a spring, about 150 ms |
+| The toast | Thrown up from below the edge as the question comes up, 50 px too high, falls into its place. Real gravity (8600 px/s²). The impact squashes it and pushes it open. One small hop. It lands where its symbol stays, so nothing in it moves while it opens | lands after about 350 ms |
+| A toast that leaves, by itself or with Undo | As it is, out to the right, also from behind another one | 140 ms |
+| Undo | The question settles from slightly above | about 150 ms |
+| The answered row in the list | Fades, the others close the gap | 90, 180 ms |
+| A new question | Drops into its gap and lands, the others make room. The open question doesn't move | 250, 320 ms |
+| Anything pressed | Goes down 2 px and the key printed on it 1 px more, answers and rows 1 px. Also for a key on the keyboard, if the button stays | 40 down, 160 up |
+| An answered part | Folds into a line, the others make room, its check is stamped on when it lands. After the last one "Send all" comes up | 240, 160 ms |
+| The merge dialog | Comes up 12 px. Its keys go down one by one while they are held. A wrong try pushes it, a second one harder | 200, 130 ms |
+| List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers. Pulled too far it gives less and less | 250 ms, after a swipe 120 to 260 |
+| A choice in the settings | One soft violet weight slides there | about 200 ms |
 | Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |
-| Confirmation, key sheet | Fades in, scale from 0.98 | 200, 130 ms |
 | Numbers when ⌘ is held | Fade | 100 ms |
-| A key that isn't enough | The dialog shakes, once | 300 ms |
-| Button pressed | Scale 0.96 | 120 ms |
-| Empty inbox | The pigeon leans in from the left, once | 600 ms |
+| Empty inbox | The pigeon swings out from behind the list after the toast has landed. Its head is heavy, so it goes a bit too far. When somebody comes it ducks | about 800, 200 ms |
 
-- One set of times and curves, as variables in `src/app.css`. Ease out, or a spring without bounce for things with weight.
-- Only `transform`, `opacity` and measured heights.
-- What goes from one place to another starts softly (`--ease-travel`). If most of the way is over in the first frames, the eye loses it.
-- Nothing is stretched on the way: things are scaled evenly and cut off.
-- With "Reduce motion": short fades instead, nothing travels, no pigeon leaning, no shaking. What was chosen is marked for 430 ms, so it is still seen.
-- Every movement is watched at a tenth of its speed before it counts as finished.
+- Out is quicker than in, and moves at once (Emil Kowalski).
+- What gives way does it by a few px, however long the way was (`softFor` in `src/spring.ts`). A bounce that grows with the way looks wrong. Rows in a list never bounce, they move like one piece.
+- Springs and gravity are in `src/spring.ts` and `src/toast-stack.ts`, all other times and curves are variables in `src/app.css`.
+- Only `transform`, `opacity` and sizes of small things.
+- Pictures keep their shape, only the shell around them is squashed.
+- With "Reduce motion": short fades instead, nothing travels. What was chosen is marked for 430 ms, so it is still seen.
+- Every movement is watched frame by frame before it counts as finished.
 
 Built with the help of [transitions.dev](https://transitions.dev/skill.html), [jakubkrehel/skills](https://github.com/jakubkrehel/skills) and [emilkowalski/skills](https://github.com/emilkowalski/skills).
 

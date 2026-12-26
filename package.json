@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src tests vite.config.ts playwright.config.ts",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:rust": "cargo test --workspace --offline"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

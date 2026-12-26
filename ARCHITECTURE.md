@@ -109,7 +109,9 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 
 The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), and the events `changed`, `open-settings` (from the Mac menu) and `swipe` (from `src-tauri/src/swipe.rs`, because only macOS knows when the fingers touch and lift). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
 
-What moves after an answer (`src/departure.ts`) is only a copy of the question. The next one is already there below it and has the keyboard, so an animation can never hold up or break anything.
+What is pressed in after an answer (`src/departure.ts`) is only a copy of the question. The next one is already there below it and has the keyboard, so an animation can never hold up or break anything. The toasts are React elements, but where they are is worked out in `src/toast-stack.ts`.
+
+**An answer never counts for something the user hasn't seen:** the store refuses an old revision, and the page ignores answers for 0.7 seconds after it changed the open question by itself (`tooSoon` in `src/state.ts`), and the rest of a sentence whose note field went away.
 
 Types are written once in Rust and generated for TypeScript into `src/types.gen.ts`. Never edit that file.
 
@@ -118,3 +120,11 @@ Types are written once in Rust and generated for TypeScript into `src/types.gen.
 In: inbox, one question with pictures, answers by click and key, note, undo, the confirmation before merging and so on, full size with zoom, closing the list, empty inbox, light and dark, number and jump, "Not picked up yet" with "Copy answer".
 
 Next: "Done", Codiff, videos, "Reopen session", start at login, deleting after 14 days, `/crew`.
+
+## Tests
+
+| Command | What |
+|---|---|
+| `pnpm test` | State, keys, sizes: everything pure in the page |
+| `pnpm test:e2e` | The page in Chrome with made-up questions: keyboard, all kinds, motion, WCAG |
+| `pnpm test:rust` | Store, command and the Mac part. `crates/cli/tests/many.rs` runs many real processes at once and kills some of them |

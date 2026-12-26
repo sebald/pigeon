@@ -94,7 +94,7 @@ mod tests {
         assert!(look(2));
         assert!(!look(3), "only once");
 
-        let yes = AnswerInput { number, revision: 1, option: Some("yes".into()), note: None };
+        let yes = AnswerInput { number, revision: 1, option: Some("yes".into()), options: None, parts: vec![], note: None };
         store.answer(yes, at(4), 10).unwrap();
         assert!(!look(4));
         store.undo(number, at(5)).unwrap();
