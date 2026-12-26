@@ -229,13 +229,18 @@ fn the_same_question_comes_back_with_its_history() {
 }
 
 #[test]
-fn a_session_can_ask_again_before_it_picked_up_the_answer() {
+fn an_answer_has_to_be_read_before_the_question_comes_back() {
     let world = World::new();
     let p = world.ask(&question(), at(0));
     world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
     let next = world.check(&question()).unwrap();
-    world.store.ask(next, Some(p), at(11)).unwrap();
-    assert_eq!(world.state(p, at(12)), State::Waiting);
+    let error = world.store.ask(next.clone(), Some(p), at(11)).unwrap_err();
+    assert!(error.to_string().contains("pigeon wait P1"), "{error}");
+    assert_eq!(world.state(p, at(12)), State::Delivered);
+
+    picked_up(&world, p, at(13)).unwrap();
+    world.store.ask(next, Some(p), at(14)).unwrap();
+    assert_eq!(world.state(p, at(14)), State::Waiting);
 }
 
 #[test]

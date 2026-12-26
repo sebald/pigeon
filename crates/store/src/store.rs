@@ -58,6 +58,12 @@ impl Store {
         let _lock = self.lock()?;
         if let Some(number) = reply_to {
             let before = self.load_to_change(number, now)?;
+            // It would disappear into the history without any session having read it.
+            if before.state == State::Delivered {
+                return Err(Error::NotNow(format!(
+                    "P{number} has an answer that nobody has read yet. Read it first: pigeon wait P{number}"
+                )));
+            }
             let revision = before.revision + 1;
             self.send(number, Some(before), question, revision, now, |question| {
                 What::Asked { question, revision }

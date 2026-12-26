@@ -239,6 +239,7 @@ fn pictures_of_earlier_versions_stay_in_the_thread() {
     let second = world.check(&first).unwrap();
     world.store.update(p, second, "Bigger", at(1)).unwrap();
     world.store.answer(pick(p, 2, "A"), at(2), 0).unwrap();
+    world.store.mark_picked_up(p, None, at(2), |_| Ok(())).unwrap();
     let third = world.check(&question()).unwrap();
     world.store.ask(third, Some(p), at(3)).unwrap();
 

@@ -32,6 +32,7 @@ fn blocked_first_then_came_back_then_longest_waiting() {
     let blocked_new = world.ask(&blocked, at(40));
 
     world.store.answer(pick(back, 1, "A"), at(50), 0).unwrap();
+    world.store.mark_picked_up(back, None, at(50), |_| Ok(())).unwrap();
     let again = world.check(&question()).unwrap();
     world.store.ask(again, Some(back), at(60)).unwrap();
 

@@ -50,7 +50,7 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 
 ## States
 
-`waiting` → `answered` (undo still possible) → `delivered` (after `deliverAt`, not picked up) → `done` (picked up). Also `withdrawn`. `undone` goes back to `waiting`. A new `asked` on a `done` or `delivered` question goes back to `waiting`. Anything else is an error, never silently ignored.
+`waiting` → `answered` (undo still possible) → `delivered` (after `deliverAt`, not picked up) → `done` (picked up). Also `withdrawn`. `undone` goes back to `waiting`. A new `asked` on a `done` question goes back to `waiting`. On a `delivered` one it is refused, the answer has to be read first (older logs may still have it). Anything else is an error, never silently ignored.
 
 "Not picked up yet" is `delivered`, once 5 seconds have passed since `deliverAt`.
 
