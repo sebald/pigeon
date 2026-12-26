@@ -4,8 +4,8 @@
   "identifier": "me.sebald.pigeon",
   "build": {
     "frontendDist": "../dist",
-    "devUrl": "http://localhost:5199",
-    "beforeDevCommand": "pnpm dev --port 5199 --strictPort",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "pnpm dev",
     "beforeBuildCommand": "pnpm build"
   },
   "app": {
@@ -19,7 +19,7 @@
         "minHeight": 480,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "trafficLightPosition": { "x": 22, "y": 28 }
+        "trafficLightPosition": { "x": 22, "y": 35 }
       }
     ],
     "security": {
