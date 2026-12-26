@@ -1,0 +1,360 @@
+//! The real command, one process per call, like sessions use it.
+
+use std::fs;
+use std::io::{Read, Write};
+use std::path::PathBuf;
+use std::process::{Child, Command, Output, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use pigeon_store::*;
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+struct World {
+    temp: TempDir,
+    store: Store,
+}
+
+impl World {
+    fn new() -> World {
+        let temp = tempfile::tempdir().unwrap();
+        let store = Store::open(temp.path().join("home")).unwrap();
+        fs::create_dir_all(temp.path().join("desk/pictures")).unwrap();
+        World { temp, store }
+    }
+
+    fn desk(&self) -> PathBuf {
+        self.temp.path().join("desk")
+    }
+
+    fn pigeon(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_pigeon"));
+        command
+            .args(args)
+            .current_dir(self.desk())
+            .env("PIGEON_HOME", self.temp.path().join("home"))
+            .env("CLAUDE_CODE_SESSION_ID", "session-1")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.pigeon(args).output().unwrap()
+    }
+
+    fn write(&self, name: &str, mail: &Value) {
+        fs::write(self.desk().join(name), mail.to_string()).unwrap();
+    }
+
+    /// Asks with the usual mail and returns "P1" and so on.
+    fn ask(&self) -> String {
+        self.write("mail.json", &mail());
+        out(&self.run(&["ask", "mail.json"])).trim().to_string()
+    }
+
+    /// Starts `pigeon wait` and returns once it listens.
+    fn wait(&self, p: &str) -> Child {
+        let child = self.pigeon(&["wait", p]).spawn().unwrap();
+        until(|| self.thread(p).listening);
+        child
+    }
+
+    fn thread(&self, p: &str) -> Thread {
+        self.store.thread(number(p), Timestamp::now()).unwrap()
+    }
+
+    fn answer(&self, p: &str, note: &str, undo_seconds: u32) {
+        let input = AnswerInput {
+            number: number(p),
+            revision: self.thread(p).revision,
+            option: Some("A".into()),
+            note: Some(note.into()),
+        };
+        self.store
+            .answer(input, Timestamp::now(), undo_seconds)
+            .unwrap();
+    }
+}
+
+fn number(p: &str) -> u32 {
+    p[1..].parse().unwrap()
+}
+
+fn out(output: &Output) -> String {
+    assert!(output.status.success(), "{}", problems(output));
+    String::from_utf8(output.stdout.clone()).unwrap()
+}
+
+fn problems(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn refused(output: &Output) -> String {
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    problems(output)
+}
+
+fn until(mut done: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !done() {
+        assert!(start.elapsed() < Duration::from_secs(10), "waited too long");
+        sleep(Duration::from_millis(20));
+    }
+}
+
+fn mail() -> Value {
+    json!({
+        "session": "Pip's hat", "project": "Snowfall", "work": "pip-hat",
+        "question": "Which hat should Pip get?",
+        "context": "You wanted Pip to look fancier.",
+        "options": [
+            { "id": "A", "button": "Use A", "caption": "Tall" },
+            { "id": "B", "button": "Use B" }
+        ],
+        "recommend": { "option": "B", "short": "I'd take B.", "reason": "It reads well when small." },
+        "blocked": true, "visual": false,
+        "facts": [["Checks", "All passed"]],
+        "pullRequest": "https://github.com/o/r/pull/12",
+        "details": "First line\nSecond line"
+    })
+}
+
+fn picture_mail(path: &str) -> Value {
+    let mut mail = mail();
+    mail["visual"] = json!(true);
+    mail["options"][0]["media"] = json!({ "path": path, "alt": "Pip with a curl" });
+    mail
+}
+
+fn png() -> Vec<u8> {
+    b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x05\0\0\0\x06\x08\x06\0\0\0\0\0\0\0".to_vec()
+}
+
+#[test]
+fn wait_wakes_up_with_the_whole_mail_and_picks_it_up() {
+    let world = World::new();
+    let p = world.ask();
+    assert_eq!(p, "P1");
+    let mut waiting = world.wait(&p);
+    sleep(Duration::from_millis(700));
+    assert!(waiting.try_wait().unwrap().is_none());
+
+    world.answer(&p, "but a bit darker", 1);
+    let text = out(&waiting.wait_with_output().unwrap());
+    for part in [
+        "P1",
+        "Which hat should Pip get?",
+        "You wanted Pip to look fancier.",
+        "Chosen: Use A (option A)",
+        "but a bit darker",
+        "- A: Use A, Tall",
+        "- B: Use B",
+        "Recommended by the session: B. I'd take B.",
+        "Piece of work: pip-hat",
+        "Pip's hat · Snowfall",
+        "Checks: All passed",
+        "https://github.com/o/r/pull/12",
+        "First line\n  Second line",
+        "--reply-to P1",
+    ] {
+        assert!(text.contains(part), "{part:?} is missing in:\n{text}");
+    }
+    let done = world.thread(&p);
+    assert_eq!((done.state, done.listening), (State::Done, false));
+
+    let again = refused(&world.run(&["wait", &p]));
+    assert!(again.contains("already been picked up"), "{again}");
+}
+
+#[test]
+fn an_undone_answer_does_not_wake_the_session() {
+    let world = World::new();
+    let p = world.ask();
+    let mut waiting = world.wait(&p);
+    world.answer(&p, "wrong", 1);
+    world.store.undo(number(&p), Timestamp::now()).unwrap();
+    sleep(Duration::from_millis(1800));
+    assert!(waiting.try_wait().unwrap().is_none());
+
+    world.answer(&p, "right", 0);
+    let text = out(&waiting.wait_with_output().unwrap());
+    assert!(text.contains("right") && !text.contains("wrong"));
+}
+
+#[test]
+fn a_killed_wait_leaves_the_answer_for_the_next_session() {
+    let world = World::new();
+    let p = world.ask();
+    let mut waiting = world.wait(&p);
+    waiting.kill().unwrap();
+    waiting.wait().unwrap();
+    assert!(!world.thread(&p).listening);
+
+    world.answer(&p, "take it", 0);
+    sleep(Duration::from_millis(700));
+    assert_eq!(world.thread(&p).state, State::Delivered);
+
+    let other = out(&world.run(&["answers", "--work", "something-else"]));
+    assert!(other.contains("No answers are waiting"));
+    assert_eq!(world.thread(&p).state, State::Delivered);
+
+    assert!(out(&world.run(&["answers", "--work", "pip-hat"])).contains("take it"));
+    assert_eq!(world.thread(&p).state, State::Done);
+    let empty = out(&world.run(&["answers", "--work", "pip-hat"]));
+    assert!(empty.contains("No answers are waiting"));
+}
+
+#[test]
+fn an_answer_nobody_could_read_is_not_picked_up() {
+    let world = World::new();
+    let p = world.ask();
+    let mut waiting = world.wait(&p);
+    drop(waiting.stdout.take());
+    world.answer(&p, "hello?", 0);
+    assert!(!waiting.wait().unwrap().success());
+    assert_eq!(world.thread(&p).state, State::Delivered);
+}
+
+#[test]
+fn a_second_wait_is_refused() {
+    let world = World::new();
+    let p = world.ask();
+    let mut first = world.wait(&p);
+    let second = refused(&world.run(&["wait", &p]));
+    assert!(second.contains("already running"), "{second}");
+    assert!(first.try_wait().unwrap().is_none());
+    first.kill().unwrap();
+    first.wait().unwrap();
+}
+
+#[test]
+fn wait_ends_when_the_mail_is_withdrawn() {
+    let world = World::new();
+    let p = world.ask();
+    let waiting = world.wait(&p);
+    out(&world.run(&["withdraw", &p, "--reason", "Found it myself"]));
+    let text = refused(&waiting.wait_with_output().unwrap());
+    assert!(text.contains("Withdrawn: Found it myself"), "{text}");
+}
+
+#[test]
+fn twenty_sessions_at_once_get_twenty_numbers() {
+    let world = World::new();
+    fs::write(world.desk().join("pip.png"), png()).unwrap();
+    world.write("mail.json", &picture_mail("pip.png"));
+    let asking: Vec<Child> = (0..20)
+        .map(|_| world.pigeon(&["ask", "mail.json"]).spawn().unwrap())
+        .collect();
+    let mut numbers: Vec<u32> = asking
+        .into_iter()
+        .map(|child| number(out(&child.wait_with_output().unwrap()).trim()))
+        .collect();
+    numbers.sort_unstable();
+    assert_eq!(numbers, (1..=20).collect::<Vec<_>>());
+    assert_eq!(
+        world.store.inbox(Timestamp::now()).unwrap().waiting.len(),
+        20
+    );
+}
+
+#[test]
+fn pictures_are_relative_to_the_json_file_or_to_the_folder_for_stdin() {
+    let world = World::new();
+    fs::write(world.desk().join("pictures/pip.png"), png()).unwrap();
+
+    world.write("pictures/mail.json", &picture_mail("pip.png"));
+    out(&world.run(&["ask", "pictures/mail.json"]));
+
+    let from_stdin = |path: &str| {
+        let mut child = world
+            .pigeon(&["ask", "-"])
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mail = picture_mail(path).to_string();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(mail.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    };
+    assert!(refused(&from_stdin("pip.png")).contains("doesn't exist"));
+    assert_eq!(out(&from_stdin("pictures/pip.png")), "P2\n");
+
+    let mail = world.thread("P1").mail;
+    assert_eq!(mail.session_id.as_deref(), Some("session-1"));
+    assert!(mail.cwd.unwrap().ends_with("/desk"));
+    assert_eq!(mail.options[0].media.as_ref().unwrap().height, 6);
+}
+
+#[test]
+fn a_bad_mail_is_refused_with_everything_that_is_wrong() {
+    let world = World::new();
+    let mut bad = mail();
+    bad["question"] = json!("");
+    bad["blocked"] = json!("yes");
+    world.write("mail.json", &bad);
+    let text = refused(&world.run(&["ask", "mail.json"]));
+    assert!(
+        text.contains("- `question`") && text.contains("- `blocked`"),
+        "{text}"
+    );
+    assert!(world.store.threads(Timestamp::now()).unwrap().is_empty());
+
+    assert!(refused(&world.run(&["ask", "nothing.json"])).contains("Check the path"));
+    assert_eq!(world.run(&["wait", "pip"]).status.code(), Some(2));
+}
+
+#[test]
+fn update_reply_and_show_tell_the_story() {
+    let world = World::new();
+    let p = world.ask();
+    out(&world.run(&["update", &p, "mail.json", "--change", "B is shorter"]));
+    let text = out(&world.run(&["show", "p1"]));
+    assert!(
+        text.contains("waiting for the user") && text.contains("B is shorter"),
+        "{text}"
+    );
+    assert_eq!(world.thread(&p).state, State::Waiting);
+
+    world.answer(&p, "smaller", 0);
+    let picked_up = out(&world.run(&["wait", &p]));
+    assert!(picked_up.contains("smaller"));
+    assert_eq!(
+        out(&world.run(&["ask", "mail.json", "--reply-to", &p])),
+        "P1\n"
+    );
+    let text = out(&world.run(&["show", &p]));
+    assert!(text.contains("The user: Use A, \"smaller\""), "{text}");
+
+    let missing = refused(&world.run(&["show", "P99"]));
+    assert!(missing.contains("There is no mail P99"));
+}
+
+/// A slow reader must get all of a long answer.
+#[test]
+fn a_long_mail_is_printed_completely() {
+    let world = World::new();
+    let mut long = mail();
+    long["details"] = json!("word ".repeat(40_000) + "the end");
+    world.write("mail.json", &long);
+    out(&world.run(&["ask", "mail.json"]));
+    world.answer("P1", "ok", 0);
+    let mut waiting = world.pigeon(&["wait", "P1"]).spawn().unwrap();
+    sleep(Duration::from_millis(300));
+    let mut text = String::new();
+    waiting
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    assert!(waiting.wait().unwrap().success());
+    assert!(text.contains("the end"));
+}

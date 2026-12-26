@@ -1,0 +1,17 @@
+[package]
+name = "pigeon-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pigeon"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+pigeon-store.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
