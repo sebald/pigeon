@@ -95,10 +95,10 @@ There are two places: the **list** and the **mail**. One of them has the focus, 
 | ? or ⌘ / | All keys on one sheet |
 | Esc | One step back |
 
-- **Return alone never answers anything.** It is too easy to press by accident (the user, 2026-12-26).
+- **Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
 - Merging, publishing, deleting and spending money: ⌘ Return opens the second question. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything.
 - Ctrl works wherever ⌘ does.
-- Letters do nothing while the note field is active. They can be turned off in the Mac menu. Everything with a letter also works without it: by Tab and Return.
+- Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return.
 - All keys live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there.
 
 ### How a key looks
@@ -140,7 +140,7 @@ Built with the help of [transitions.dev](https://transitions.dev/skill.html), [j
 **The whole app meets WCAG 2.2, level AA.** This is a requirement, not a wish. Every screen is checked before it counts as finished, with an automatic check, by keyboard only and with VoiceOver.
 
 - Everything works by keyboard, in a sensible order, and focus is always visible and never covered (2.1.1, 2.4.3, 2.4.7, 2.4.11).
-- Single-letter keys (A, B, T, N, Z ...) can be turned off in the Mac menu ("View, Letter Keys"), and never act while typing (2.1.4).
+- Single-letter keys (A, B, T, N, Z ...) can be turned off in the settings, and never act while typing (2.1.4).
 - Everything a swipe or drag does also works with a click: the list has a button, zoomed pictures can be moved with the arrow keys and buttons (2.5.1, 2.5.7).
 - Click targets are at least 24 by 24 px, our buttons 32 px high (2.5.8).
 - Text 4.5 to 1, large text, icons, rings and focus 3 to 1 (1.4.3, 1.4.11). Colour never stands alone (1.4.1).

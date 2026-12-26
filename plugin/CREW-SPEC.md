@@ -1,6 +1,6 @@
 # /crew: spec
 
-In progress, agreed question by question with the user (started 2026-12-26). Not written as a skill yet.
+Agreed question by question with the user on 2026-12-26. Not written as a skill yet.
 
 1. **Start:** the session where `/crew` is typed becomes the lead. It suggests a small team (names, areas, what each leaves alone) and opens tabs only after the user's yes. `/crew` again adds or removes helpers.
 2. **Own tab or subagent:** a tab only for an area that keeps coming back and that the user may want to talk to. One-off jobs are subagents. No fixed limit; the crew can ask the user for another role.
@@ -13,5 +13,6 @@ In progress, agreed question by question with the user (started 2026-12-26). Not
 9. **Where it keeps what it knows:** one folder per crew in Pigeon's own folder, `~/.pigeon/crews/<name>/`: the team list (who, area, rules) and the latest handover of each session. Decisions that matter for longer go into the project's own docs. Nothing in temporary folders.
 10. **Models:** Opus on medium for everyone. The lead may suggest more thinking for one hard task and asks first. Small lookups by subagents may use a cheaper model.
 11. **Tabs:** next to each other in the lead's Rex session, right after the lead, opened in the background so they never take the focus. One name everywhere, project and area ("Snowfall Art"): tab, sender in Pigeon, address for messages.
+12. **How a crew ends:** when an area has nothing left to do, its session writes a last handover, stops everything it started and tells the lead. The lead suggests closing the tab, it closes after the user's yes. When the whole crew is done, the user gets one short summary: done, open, not checked. The crew's folder stays, `/crew` later picks up from it. Branches, worktrees and files are never deleted without asking.
 
 Given: helpers message each other directly; handover, clear and restart when a session gets full; a message from another session is never the user's okay; everything for the user goes to Pigeon.
