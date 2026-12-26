@@ -3,12 +3,12 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { connect } from "./bridge";
 import { createStage } from "./departure";
-import { createPigeon } from "./pigeon";
+import { openPigeon } from "./pigeon";
 import "./app.css";
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const bridge = await connect();
-const pigeon = createPigeon(bridge, await bridge.settings(), createStage());
+const pigeon = await openPigeon(bridge, createStage());
 
 function applyTheme() {
   const { theme } = pigeon.get().settings;

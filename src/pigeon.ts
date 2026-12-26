@@ -1,10 +1,22 @@
 import type { Bridge } from "./bridge";
 import type { Stage } from "./departure";
-import { answerInput, CHANGE, inPart, lastPart, lastSent, openThread, reduce, start, tooSoon, type Action } from "./state";
+import { answerInput, CHANGE, inPart, lastPart, lastSent, openThread, reduce, SETTINGS, start, tooSoon, type Action } from "./state";
 import { answerToCopy } from "./text";
 import type { AnswerError, Settings } from "./types.gen";
 
 export type Pigeon = ReturnType<typeof createPigeon>;
+
+/** Settings that can't be read must not keep the questions away. */
+export async function openPigeon(bridge: Bridge, stage: Stage) {
+  let problem: string | null = null;
+  const settings = await bridge.settings().catch((error) => {
+    problem = words(error);
+    return SETTINGS;
+  });
+  const pigeon = createPigeon(bridge, settings, stage);
+  if (problem !== null) pigeon.dispatch({ type: "tell", text: `Can't read the settings: ${problem}`, now: Date.now() });
+  return pigeon;
+}
 
 /** Ties the pure state to the bridge. Everything that talks to the store is here. */
 export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {

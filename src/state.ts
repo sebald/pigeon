@@ -78,6 +78,10 @@ export type Action =
   | { type: "tell"; text: string; now: number }
   | { type: "tick"; now: number };
 
+/** For when the file can't be read. The same as in crates/store. */
+export const SETTINGS: Settings = {
+  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true,
+};
 export const QUESTION: View = { kind: "question" };
 /** This option needs a note that says what. */
 export const CHANGE = "change";
