@@ -7,6 +7,7 @@ import title1 from "../design/examples/harbor-a.png";
 import title2 from "../design/examples/harbor-b.png";
 import title3 from "../design/examples/harbor-c.png";
 import type { Bridge } from "./bridge";
+import type { Swipe } from "./swipe";
 import type { AnswerError, Inbox, Question, Media, Option, Settings, Thread } from "./types.gen";
 
 export const SCENES = ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "empty", "many"] as const;
@@ -169,6 +170,8 @@ export type Demo = {
   deliver(number: number): void;
   /** As if chosen in the Mac's menu. */
   openSettings(): void;
+  /** As if from the trackpad. */
+  swipe(swipe: Swipe): void;
   sent: unknown[];
 };
 
@@ -189,6 +192,7 @@ export function demo(query: URLSearchParams): Bridge {
   const order = inbox.waiting.map((t) => t.number);
   let changed = () => {};
   let openSettings = () => {};
+  let swiped: (swipe: Swipe) => void = () => {};
 
   const hooks: Demo = {
     /** `quiet` keeps it from the page, so that the next answer is too late. */
@@ -208,6 +212,7 @@ export function demo(query: URLSearchParams): Bridge {
     },
     deliver: (number) => void answered.delete(number),
     openSettings: () => openSettings(),
+    swipe: (swipe) => swiped(swipe),
     sent: [],
   };
   Object.assign(window, { pigeon: hooks });
@@ -245,6 +250,9 @@ export function demo(query: URLSearchParams): Bridge {
       if (scene === "updated") {
         setTimeout(() => hooks.update(42, "B is a bit shorter, because it covered his cup when he drinks."), 60);
       }
+    },
+    onSwipe(run) {
+      swiped = run;
     },
     onOpenSettings(run) {
       openSettings = run;

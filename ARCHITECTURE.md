@@ -95,7 +95,7 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 
 ## The page and the app
 
-The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), and the events `changed` and `open-settings` (from the Mac menu). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
+The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), and the events `changed`, `open-settings` (from the Mac menu) and `swipe` (from `src-tauri/src/swipe.rs`, because only macOS knows when the fingers touch and lift). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
 
 Types are written once in Rust and generated for TypeScript into `src/types.gen.ts`. Never edit that file.
 

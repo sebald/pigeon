@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod swipe;
 mod watch;
 
 use pigeon_store::{AnswerError, AnswerInput, Inbox, Settings, Store, Theme, Thread, Timestamp};
@@ -112,6 +113,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(store);
     app.manage(watch::Jumped::default());
     watch::start(app.handle().clone());
+    swipe::start(app.handle().clone());
     Ok(())
 }
 

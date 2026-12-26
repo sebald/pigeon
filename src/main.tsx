@@ -19,6 +19,6 @@ applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App pigeon={pigeon} picture={bridge.picture} />
+    <App pigeon={pigeon} picture={bridge.picture} onSwipe={bridge.onSwipe} />
   </StrictMode>,
 );

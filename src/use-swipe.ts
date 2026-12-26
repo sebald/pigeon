@@ -1,34 +1,74 @@
-import { useEffect, useRef } from "react";
-import { noSwipe, swipe } from "./swipe";
+import { useEffect } from "react";
+import { flushSync } from "react-dom";
+import type { Bridge } from "./bridge";
+import { LIST } from "./focus";
+import type { Pigeon } from "./pigeon";
+import { followed, opens, settleTime } from "./swipe";
 
-function scrollsSideways(target: EventTarget | null): boolean {
-  for (let element = target instanceof Element ? target : null; element; element = element.parentElement) {
-    if (element.scrollWidth <= element.clientWidth) continue;
-    const { overflowX } = getComputedStyle(element);
-    if (overflowX === "auto" || overflowX === "scroll") return true;
-  }
-  return false;
-}
+type Drag = { from: number; width: number; list: HTMLElement; parts: HTMLElement[] };
 
-export function useSwipe(blocked: () => boolean, onSwipe: (direction: "left" | "right") => void) {
-  const latest = useRef({ blocked, onSwipe });
-  latest.current = { blocked, onSwipe };
-
+/** The list follows two fingers on the trackpad. When they lift, it opens or closes. */
+export function useSwipe(pigeon: Pigeon, onSwipe: Bridge["onSwipe"]) {
   useEffect(() => {
-    let state = noSwipe;
-    function onWheel(event: WheelEvent) {
-      // WebKit says when "natural scrolling" is off. Then the numbers mean the other direction.
-      const natural = (event as { webkitDirectionInvertedFromDevice?: boolean }).webkitDirectionInvertedFromDevice ?? true;
-      const [next, direction] = swipe(state, {
-        dx: natural ? event.deltaX : -event.deltaX,
-        dy: event.deltaY,
-        at: event.timeStamp,
-        blocked: event.ctrlKey || latest.current.blocked() || scrollsSideways(event.target),
-      });
-      state = next;
-      if (direction) latest.current.onSwipe(direction);
+    let drag: Drag | null = null;
+    let stopped = false;
+
+    function start(): Drag | null {
+      const list = document.getElementById(LIST);
+      if (!list) return null;
+      // In one column it isn't beside the question and can't follow.
+      const width = matchMedia("(width >= 40em)").matches ? list.offsetWidth : 0;
+      // From where it is right now, it may still be on its way.
+      const from = width > 0 ? 1 + list.getBoundingClientRect().left / width : Number(pigeon.get().settings.sidebarOpen);
+      const parts = [list, ...document.querySelectorAll<HTMLElement>(".question, .sender")];
+      return { from, width, list, parts };
     }
-    window.addEventListener("wheel", onWheel, { passive: true });
-    return () => window.removeEventListener("wheel", onWheel);
-  }, []);
+
+    /** Straight onto the elements: nothing is laid out again while the fingers move. */
+    function show({ list, parts, width }: Drag, position: number) {
+      for (const part of parts) {
+        part.style.transition = "none";
+        if (part === list) {
+          part.style.translate = `${(position - 1) * width}px 0`;
+          part.style.visibility = "visible";
+          part.style.opacity = "1";
+        } else if (part.matches(".sender")) {
+          part.style.setProperty("--beside", String(1 - position));
+        } else {
+          part.style.translate = `${position * width}px 0`;
+        }
+      }
+    }
+
+    function release({ parts }: Drag, open: boolean, time: number) {
+      // Together, so that it goes on from where the fingers left it.
+      flushSync(() => pigeon.setSidebar(open));
+      const lessMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      for (const part of parts) {
+        part.removeAttribute("style");
+        if (!lessMotion) part.style.setProperty("--time-list", `${time}ms`);
+      }
+      // Started with this time. The next one, by key or button, takes its usual time again.
+      for (const part of parts) void getComputedStyle(part).translate;
+      for (const part of parts) part.style.removeProperty("--time-list");
+    }
+
+    onSwipe((swipe) => {
+      if (stopped) return;
+      if (!drag && swipe.kind === "move" && pigeon.get().view.kind === "question") drag = start();
+      if (!drag) return;
+      const { from, width } = drag;
+      const position = followed(from, swipe.x, width || innerWidth);
+      if (swipe.kind === "move") {
+        if (width > 0) show(drag, position);
+        return;
+      }
+      const open = opens(position, swipe.speed);
+      release(drag, open, settleTime(Math.abs(Number(open) - position) * width, swipe.speed));
+      drag = null;
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [pigeon, onSwipe]);
 }

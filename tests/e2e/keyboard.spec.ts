@@ -145,7 +145,7 @@ test("a picture that is scrolled away only fades", async ({ page }) => {
   expect((await flight(page)).moves).toEqual(["opacity"]);
 });
 
-test("the list closes with Cmd + B, the button and a swipe, and stays closed", async ({ page }) => {
+test("the list closes with Cmd + B, and the button, and stays closed", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("Meta+b");
   await expect(list(page)).toBeHidden();
@@ -153,13 +153,6 @@ test("the list closes with Cmd + B, the button and a swipe, and stays closed", a
   await expect(title(page)).toBeVisible();
   await expect(list(page)).toBeHidden();
   await page.getByRole("button", { name: "Question list" }).click();
-  await expect(list(page)).toBeVisible();
-
-  await page.mouse.move(900, 400);
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(30, 0);
-  await expect(list(page)).toBeHidden();
-  await page.waitForTimeout(250);
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(-30, 0);
   await expect(list(page)).toBeVisible();
 });
 

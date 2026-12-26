@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Bridge } from "./bridge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Empty } from "./components/Empty";
 import { FullSize, type FullSizeHandle } from "./components/FullSize";
@@ -16,7 +17,9 @@ import { isWaiting, openThread } from "./state";
 import { useKeys } from "./use-keys";
 import { useSwipe } from "./use-swipe";
 
-export function App({ pigeon, picture }: { pigeon: Pigeon; picture: (path: string) => string }) {
+type Props = { pigeon: Pigeon; picture: Bridge["picture"]; onSwipe: Bridge["onSwipe"] };
+
+export function App({ pigeon, picture, onSwipe }: Props) {
   const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
   const now = useNow();
   const fullSize = useRef<FullSizeHandle>(null);
@@ -26,10 +29,7 @@ export function App({ pigeon, picture }: { pigeon: Pigeon; picture: (path: strin
   const { sidebarOpen } = state.settings;
 
   useKeys(pigeon, fullSize);
-  useSwipe(
-    () => pigeon.get().view.kind !== "question",
-    (direction) => pigeon.setSidebar(direction === "right"),
-  );
+  useSwipe(pigeon, onSwipe);
 
   const { focus } = state;
   const focused = useRef(0);

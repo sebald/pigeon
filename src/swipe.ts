@@ -1,64 +1,17 @@
-/**
- * Two fingers sideways on the trackpad, told apart from scrolling.
- * The browser only sends single wheel events: no start, no end, and after the
- * fingers are lifted macOS keeps sending ever smaller ones (inertia).
- */
-export const SWIPE = {
-  /** px sideways within one gesture before it counts */
-  distance: 120,
-  /** how many times further sideways than up and down */
-  sideways: 2,
-  /** ms without an event that end a gesture */
-  pause: 150,
-  /** events in a row that got smaller: from the third on they don't count, from the fifth on it can be inertia */
-  slowing: 3,
-  fading: 5,
-};
+/** From src-tauri/src/swipe.rs. `x`: px since the fingers touched, to the right is positive. `speed`: px per ms. */
+export type Swipe = { kind: "move"; x: number } | { kind: "end"; x: number; speed: number };
 
-export type Wheel = {
-  /** Positive: the fingers move left. */
-  dx: number;
-  dy: number;
-  /** ms */
-  at: number;
-  /** Something else owns this gesture: full size, or an area that scrolls sideways. */
-  blocked: boolean;
-};
+/** Faster than this the direction decides, no matter how short the way was. */
+const FLICK = 0.25;
+/** How steep the curve in app.css (--ease) begins. */
+const STEEP = 0.61 / 0.215;
 
-export type Swipe = {
-  at: number;
-  x: number;
-  y: number;
-  size: number;
-  peak: number;
-  smaller: number;
-  phase: "moving" | "inertia" | "over";
-};
+/** How far the list is open, 0 to 1. */
+export const followed = (from: number, x: number, width: number) => Math.min(1, Math.max(0, from + x / width));
 
-export const noSwipe: Swipe = { at: -Infinity, x: 0, y: 0, size: 0, peak: 0, smaller: 0, phase: "moving" };
+/** Where it goes when the fingers lift. */
+export const opens = (position: number, speed: number) => (Math.abs(speed) > FLICK ? speed > 0 : position > 0.5);
 
-export function swipe(before: Swipe, wheel: Wheel): [Swipe, "left" | "right" | null] {
-  const size = Math.hypot(wheel.dx, wheel.dy);
-  const paused = wheel.at - before.at > SWIPE.pause;
-  // Inertia only ever gets smaller. A clear jump up means the fingers are back.
-  const pushedAgain = before.smaller >= SWIPE.fading && size > before.size * 1.5 + 4;
-  const last = paused || pushedAgain ? noSwipe : before;
-
-  const next: Swipe = {
-    at: wheel.at,
-    x: last.x,
-    y: last.y,
-    size,
-    peak: Math.max(last.peak, size),
-    smaller: size < last.size ? last.smaller + 1 : size > last.size ? 0 : last.smaller,
-    phase: wheel.blocked ? "over" : last.phase,
-  };
-  if (next.phase !== "moving") return [next, null];
-  if (next.smaller >= SWIPE.fading && size < next.peak * 0.6) return [{ ...next, phase: "inertia" }, null];
-  if (next.smaller >= SWIPE.slowing) return [next, null];
-
-  next.x += wheel.dx;
-  next.y += Math.abs(wheel.dy);
-  if (Math.abs(next.x) < SWIPE.distance || Math.abs(next.x) < next.y * SWIPE.sideways) return [next, null];
-  return [{ ...next, phase: "over" }, next.x > 0 ? "left" : "right"];
-}
+/** ms for the rest of the way (px), so that it goes on as fast as the fingers were. */
+export const settleTime = (rest: number, speed: number) =>
+  Math.round(Math.min(260, Math.max(120, (STEEP * rest) / Math.max(Math.abs(speed), 0.01))));

@@ -258,12 +258,16 @@
     display: none;
   }
 }
+.sender {
+  --beside: 0; /* 1 without the list, in between while fingers move it */
+  translate: calc(84px * var(--beside)) calc(-8px * var(--beside));
+}
 .sender[data-beside-buttons] {
-  translate: 84px -8px;
+  --beside: 1;
 }
 @media (width < 68.75em) {
-  .sender[data-beside-buttons] {
-    translate: 104px 0;
+  .sender {
+    translate: calc(104px * var(--beside)) 0;
   }
 }
 

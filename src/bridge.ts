@@ -1,6 +1,7 @@
 /** The only file that knows Tauri. */
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { Swipe } from "./swipe";
 import type { AnswerInput, Inbox, Settings } from "./types.gen";
 
 export type Bridge = {
@@ -14,6 +15,8 @@ export type Bridge = {
   picture(path: string): string;
   copy(text: string): Promise<void>;
   onChanged(run: () => void): void;
+  /** Two fingers sideways on the trackpad, from the first movement on. */
+  onSwipe(run: (swipe: Swipe) => void): void;
   /** "Settings…" in the Mac's menu. */
   onOpenSettings(run: () => void): void;
   /** The question to open first. Only the made-up questions use it. */
@@ -29,6 +32,7 @@ const app: Bridge = {
   picture: (path) => convertFileSrc(path),
   copy: (text) => navigator.clipboard.writeText(text),
   onChanged: (run) => void listen("changed", run),
+  onSwipe: (run) => void listen<Swipe>("swipe", (event) => run(event.payload)),
   onOpenSettings: (run) => void listen("open-settings", run),
   first: null,
 };

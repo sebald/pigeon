@@ -136,7 +136,7 @@ What was just sent appears at the bottom right, above the note field: a teal che
 | Undo | The row opens its gap again and comes back the way it left | 200 ms |
 | New question arrives | The row opens a gap and fades in. The open question doesn't move | 250 ms |
 | Toast | Comes up from the bottom right, leaves shorter | 250, 150 ms |
-| List opens and closes | Slides, the question takes the room in the same movement. Follows the swipe direction | 250 ms |
+| List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers, and the rest goes on at their speed | 250 ms, after a swipe 120 to 260 |
 | Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |
 | Confirmation, key sheet | Fades in, scale from 0.98 | 200, 130 ms |
 | Numbers when ⌘ is held | Fade | 100 ms |
