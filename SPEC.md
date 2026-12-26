@@ -136,3 +136,19 @@ Run on 2026-12-25 with throwaway sessions. If one fails, the spec changes first.
 
 - Snowfall stays on its Decision desk until its trial of second opinions is over.
 - `sketches/screens/` has the 13 current drawings (from `screens.html`), still pictures and not a start of the build. Earlier ones are in `sketches/old/`.
+
+## Kinds of questions
+
+Settled with the user on 2026-12-26 after going through 197 real questions. To click through: `sketches/kinds.html`. The app doesn't have all of them yet.
+
+1. Pictures to choose from
+2. Words to choose from, each with an explanation
+3. Several at once
+4. Yes or no, about one picture
+5. May I do this? With facts and, if needed, a confirmation
+6. Is this text okay?
+7. Your own words
+8. Something only the user can do
+9. A few that belong together (how these are answered: proposed, not decided)
+
+**Tests cover every kind.** Each one has a made-up question in `src/demo.ts`, and the end-to-end tests answer it by keyboard, take it back, and check it for accessibility in light and dark. A new kind comes with the same.
