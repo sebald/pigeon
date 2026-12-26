@@ -29,7 +29,7 @@ Almost everything is black, white and grey. The colours are the **two inks of th
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
-| Violet, ink 1 | `--recommend` | "The session recommends this" | The ring around the recommended option, the word "Recommended", "I'd take B.", the button for it | Links, focus, updates, selection, decoration |
+| Violet, ink 1 | `--recommend` | In mails: "The session recommends this". In the settings: "this is chosen" | The ring around the recommended option, the word "Recommended", "I'd take B.", the button for it | Links, focus, updates, selection, decoration |
 | Orange, ink 2 | `--blocked` | "A session can't go on without you" | The "Blocked" tag, with dark text on it | Errors, warnings, deleting, text on white |
 | Teal | `--answered` | "This is what you answered" | The check at "Sent", the ring and "You chose this" in "Done" | Recommendations, "checks passed", success in general |
 
@@ -110,10 +110,11 @@ Every key on the screen is a `<kbd>` that looks like a key: simple 1 px border, 
 
 A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Settings…". Drawing: `sketches/screens/15-settings.png`.
 
-- One page without a side menu, 560 px wide, three small groups: Look, Answering, Cleaning up. A side menu comes only when one page no longer fits.
+- One page without a side menu, 600 px wide, three small groups: Look, Answering, Cleaning up. A side menu comes only when one page no longer fits.
 - One row per setting: name and one short line on the left, the control on the right.
 - All choices are visible at once, as a segmented control (a radio group: arrows move, Tab goes to the next row). On and off is a switch. No dropdowns.
-- The chosen one is `--ink` with `--surface` text, so it stands out by more than 3 to 1 (WCAG 1.4.11). Violet stays for recommendations.
+- What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).
+- Each group lies on a quiet grey area with a fine line between its rows, so the eye finds the way from the name to its control. In dark, dialogs are `--surface-side` and the areas `--surface`.
 - Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 
