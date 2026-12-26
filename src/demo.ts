@@ -165,6 +165,8 @@ export type Demo = {
   update(number: number, change: string, quiet?: boolean): void;
   arrive(blocked?: boolean): void;
   withdraw(number: number): void;
+  /** As if the 10 seconds were over: the answer can't be taken back any more. */
+  deliver(number: number): void;
   sent: unknown[];
 };
 
@@ -177,7 +179,9 @@ export function demo(query: URLSearchParams): Bridge {
     letterKeys: query.get("letters") !== "off",
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
-  const answered = new Map<number, { thread: Thread; position: number }>();
+  const answered = new Map<number, Thread>();
+  // Like in the store, a mail that comes back is where it was.
+  const order = inbox.waiting.map((t) => t.number);
   let changed = () => {};
   let settingsChanged = () => {};
 
@@ -190,12 +194,14 @@ export function demo(query: URLSearchParams): Bridge {
     arrive(blocked = false) {
       const next = thread(99, 0, { ...menu, session: "Newcomer", question: "Did this one just arrive?", blocked });
       inbox.waiting = blocked ? [next, ...inbox.waiting] : [...inbox.waiting, next];
+      order.splice(blocked ? 0 : order.length, 0, next.number);
       changed();
     },
     withdraw(number) {
       inbox.waiting = inbox.waiting.filter((t) => t.number !== number);
       changed();
     },
+    deliver: (number) => void answered.delete(number),
     sent: [],
   };
   Object.assign(window, { pigeon: hooks });
@@ -209,16 +215,16 @@ export function demo(query: URLSearchParams): Bridge {
       if (!found) throw { kind: "notWaiting" } satisfies AnswerError;
       if (found.revision !== input.revision) throw { kind: "stale" } satisfies AnswerError;
       hooks.sent.push(input);
-      answered.set(input.number, { thread: found, position });
+      answered.set(input.number, found);
       inbox.waiting = inbox.waiting.toSpliced(position, 1);
       changed();
     },
     async undo(number) {
-      const last = answered.get(number);
-      if (!last) throw { kind: "notWaiting" } satisfies AnswerError;
+      const back = answered.get(number);
+      if (!back) throw { kind: "notWaiting" } satisfies AnswerError;
       answered.delete(number);
       hooks.sent.pop();
-      inbox.waiting = inbox.waiting.toSpliced(last.position, 0, last.thread);
+      inbox.waiting = [...inbox.waiting, back].sort((a, b) => order.indexOf(a.number) - order.indexOf(b.number));
       changed();
     },
     settings: async () => ({ ...settings }),

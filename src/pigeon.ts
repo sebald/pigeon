@@ -1,5 +1,5 @@
 import type { Bridge } from "./bridge";
-import { answerInput, openThread, reduce, start, type Action } from "./state";
+import { answerInput, lastSent, openThread, reduce, start, type Action } from "./state";
 import { answerToCopy } from "./text";
 import type { AnswerError, Settings } from "./types.gen";
 
@@ -13,6 +13,8 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
   let queue: Promise<unknown> = Promise.resolve();
   // Counts what the user did. An inbox read before that is out of date and dropped.
   let deeds = 0;
+  // Answers the store didn't take. There is nothing to undo then.
+  const refused = new Set<number>();
 
   function dispatch(action: Action) {
     state = reduce(state, action);
@@ -35,16 +37,18 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
     const input = answerInput(state, option, now);
     if (!input) return;
     dispatch({ type: "answer", option, now });
-    const { status } = state;
-    if (status?.kind !== "sent") return;
-    const { thread, position, note } = status;
+    const sent = lastSent(state);
+    if (!sent) return;
+    const { thread, note } = sent;
     deeds++;
     queue = queue.then(async () => {
+      refused.delete(thread.number);
       try {
         await bridge.answer(input);
       } catch (error) {
         deeds++;
-        dispatch({ type: "refused", thread, position, option, note, error: asAnswerError(error), now: Date.now() });
+        refused.add(thread.number);
+        dispatch({ type: "refused", thread, note, error: asAnswerError(error), now: Date.now() });
       }
     });
     load();
@@ -71,17 +75,22 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
       else send(id);
     },
 
-    undo() {
-      if (state.status?.kind !== "sent") return;
-      const { number } = state.status.thread;
+    /** Takes back the answer to that mail, or else the last one. */
+    undo(number = lastSent(state)?.thread.number) {
+      const before = state;
+      if (number !== undefined) dispatch({ type: "undo", number });
+      if (number === undefined || state === before) return;
       deeds++;
-      dispatch({ type: "undo" });
-      let failed = false;
-      queue = queue.then(() => bridge.undo(number)).catch(() => (failed = true));
-      load();
-      queue = queue.then(() => {
-        if (failed) dispatch({ type: "tell", text: "Too late to undo, the answer is already there", now: Date.now() });
+      queue = queue.then(async () => {
+        if (refused.has(number)) return;
+        try {
+          await bridge.undo(number);
+        } catch {
+          deeds++;
+          dispatch({ type: "tooLate", number, now: Date.now() });
+        }
       });
+      load();
     },
 
     setSidebar(open: boolean) {

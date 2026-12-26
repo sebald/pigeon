@@ -8,10 +8,12 @@ type Props = {
   shots: Shot[];
   /** Sizes, once there is something to measure. */
   plan: Layout | undefined;
+  /** The option that Cmd + Return would take. */
+  meant: string | undefined;
   ref: React.Ref<HTMLUListElement>;
 };
 
-export function Pictures({ mail, shots, plan, ref }: Props) {
+export function Pictures({ mail, shots, plan, meant, ref }: Props) {
   const { pigeon, picture } = usePigeon();
   const full = fullSizeShots(mail);
 
@@ -34,7 +36,7 @@ export function Pictures({ mail, shots, plan, ref }: Props) {
           />
         );
         return (
-          <li key={option?.id ?? `loose-${i}`} className="min-w-0">
+          <li key={option?.id ?? `loose-${i}`} data-option={option?.id} className="min-w-0">
             <figure>
               <div
                 className={`flex rounded-picture bg-muted ${recommended ? "outline-3 outline-offset-3 outline-recommend" : ""}`}
@@ -53,7 +55,9 @@ export function Pictures({ mail, shots, plan, ref }: Props) {
                 ) : (
                   <button
                     type="button"
+                    data-stop={option?.id}
                     data-shot={full.findIndex((shot) => shot.media === media)}
+                    // Outside of the violet ring, with a gap, so that both are seen.
                     className={`grid w-full cursor-zoom-in place-items-center overflow-hidden rounded-picture ${recommended ? "outline-offset-8" : "outline-offset-3"}`}
                     onClick={(event) =>
                       pigeon.dispatch({
@@ -83,7 +87,7 @@ export function Pictures({ mail, shots, plan, ref }: Props) {
                   ) : (
                     option.caption && <span className="text-muted-foreground">{option.caption}</span>
                   )}
-                  <AnswerButton option={option} recommended={recommended} className="ml-auto" />
+                  <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className="ml-auto" />
                 </figcaption>
               )}
             </figure>

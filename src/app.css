@@ -8,6 +8,32 @@
 @custom-variant narrow (@media (width < 40em)); /* one column, the page scrolls */
 @custom-variant wide (@media (width >= 40em));
 
+/* How long things take and how they move. Nothing else contains a time or a curve. */
+:root {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --time-leave: 200ms; /* an answered row, and the way back */
+  --time-next: 180ms; /* the mail after it */
+  --time-arrive: 250ms; /* a new row */
+  --time-toast: 250ms;
+  --time-toast-out: 150ms;
+  --time-list: 250ms;
+  --time-grow: 280ms; /* full size */
+  --time-shrink: 200ms;
+  --time-dialog: 200ms;
+  --time-dialog-out: 130ms;
+  --time-numbers: 100ms;
+  --time-press: 120ms;
+  --time-pigeon: 600ms;
+  --time-fade: 120ms; /* instead of all that with "Reduce motion" */
+
+  --list-width: 19.75rem;
+}
+@media (width < 68.75em) {
+  :root {
+    --list-width: 15.625rem;
+  }
+}
+
 /* shadcn/ui's names, pointing to ours. */
 :root {
   --background: var(--surface);
@@ -58,6 +84,8 @@
   --text-small--line-height: 1.5;
   --text-tag: 0.75rem;
   --text-tag--line-height: 1.5;
+  --text-key: 0.71875rem;
+  --text-key--line-height: 1;
   --text-question: 1.75rem;
   --text-question--line-height: 1.25;
   --text-question-small: 1.3125rem;
@@ -87,12 +115,254 @@
     -webkit-font-smoothing: antialiased;
     overflow-wrap: anywhere;
   }
-  :focus-visible {
+  /* [data-keys]: the last thing used was the keyboard. Browsers differ in what they show after a script moved the focus. */
+  :focus-visible,
+  [data-keys] :focus {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
-  /* Gets the focus after an answer so that reading and Tab start there. Nothing to operate. */
-  [tabindex="-1"]:focus-visible {
+  /* The question stands for the open mail. A line beside it says "you are here" without looking like a button. */
+  #question:focus {
     outline: none;
+  }
+  [data-keys] #question:focus::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.3rem;
+    left: -0.875rem;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--ink);
+  }
+}
+
+/* A key is only shown where it works right now. */
+:root:has([data-note]:focus-within) [data-where]:not([data-where~="note"]) {
+  visibility: hidden;
+}
+
+/* Only while Cmd is held, see hold.ts. */
+.with-cmd,
+.not-with-cmd {
+  transition: opacity var(--time-numbers) var(--ease);
+}
+:root:not([data-cmd]) .with-cmd,
+:root[data-cmd] .not-with-cmd {
+  opacity: 0;
+}
+
+.pressable {
+  transition: scale var(--time-press) var(--ease);
+}
+.pressable:active:not(:disabled) {
+  scale: 0.96;
+}
+
+/* Rows and toasts: the gap opens and closes while the content moves. */
+.folds {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--time) var(--ease);
+}
+.folds > * {
+  min-height: 0;
+  transition: opacity var(--time) var(--ease), translate var(--time) var(--ease);
+}
+.folds[data-leaving] {
+  grid-template-rows: 0fr;
+}
+.folds[data-leaving] > * {
+  opacity: 0;
+}
+@starting-style {
+  .folds[data-arrived] {
+    grid-template-rows: 0fr;
+  }
+  .folds[data-arrived] > * {
+    opacity: 0;
+  }
+}
+
+.row {
+  --time: var(--time-leave);
+}
+.row[data-arrived="new"] {
+  --time: var(--time-arrive);
+}
+.row[data-leaving] {
+  --time: var(--time-leave);
+}
+.row[data-leaving] > * {
+  translate: -3rem 0;
+}
+@starting-style {
+  .row[data-arrived="back"] > * {
+    translate: -3rem 0;
+  }
+}
+
+.toasts {
+  transition: translate var(--time-leave) var(--ease);
+}
+.toasts[data-still] {
+  transition: none;
+}
+.toast {
+  --time: var(--time-toast);
+  align-items: end;
+}
+.toast[data-leaving] {
+  --time: var(--time-toast-out);
+}
+.toast[data-leaving] > * {
+  translate: 0 0.5rem;
+}
+@starting-style {
+  .toast[data-arrived] > * {
+    translate: 0 1.5rem;
+  }
+}
+
+/* The list slides. The mail gets its new width at once and moves along, so its pictures are laid out only one time. */
+@media (width >= 40em) {
+  .list {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: var(--list-width);
+    transition: translate var(--time-list) var(--ease);
+  }
+  .list:not([data-open]) {
+    translate: -100% 0;
+    visibility: hidden;
+    transition: translate var(--time-list) var(--ease), visibility 0s var(--time-list);
+  }
+  .mail {
+    transition: translate var(--time-list) var(--ease);
+  }
+  .mail[data-list-open] {
+    width: calc(100% - var(--list-width));
+    translate: var(--list-width) 0;
+  }
+  .sender {
+    transition: translate var(--time-list) var(--ease);
+  }
+}
+@media (width < 40em) {
+  .list:not([data-open]) {
+    display: none;
+  }
+}
+.sender[data-beside-buttons] {
+  translate: 84px -8px;
+}
+@media (width < 68.75em) {
+  .sender[data-beside-buttons] {
+    translate: 104px 0;
+  }
+}
+
+.comes-up {
+  animation: comes-up var(--time-next) var(--ease);
+}
+@keyframes comes-up {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.leans-in {
+  transform-origin: bottom left;
+  animation: leans-in var(--time-pigeon) var(--ease);
+}
+@keyframes leans-in {
+  from {
+    opacity: 0;
+    transform: translateX(-60%) rotate(-8deg);
+  }
+}
+
+.dim,
+.dialog {
+  transition: opacity var(--time-dialog) var(--ease), scale var(--time-dialog) var(--ease);
+}
+.dim[data-starting-style],
+.dim[data-ending-style],
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  scale: 0.98;
+}
+.dim[data-ending-style],
+.dialog[data-ending-style] {
+  transition-duration: var(--time-dialog-out);
+}
+
+/* Only its parts fade, the picture moves on its own (use-flight.ts). The popup itself has to last as long as they do. */
+.full {
+  transition: visibility var(--time-shrink);
+}
+.full[data-ending-style] {
+  visibility: hidden;
+}
+.full .fades {
+  transition: opacity var(--time-dialog) var(--ease);
+}
+.full[data-starting-style] .fades:not([data-flies]),
+.full[data-ending-style] .fades:not([data-flies]) {
+  opacity: 0;
+}
+[data-ending-style] {
+  pointer-events: none;
+}
+
+/* Short fades instead, nothing travels. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --time-leave: var(--time-fade);
+    --time-next: var(--time-fade);
+    --time-arrive: var(--time-fade);
+    --time-toast: var(--time-fade);
+    --time-toast-out: var(--time-fade);
+    --time-list: 0s;
+    --time-shrink: var(--time-fade);
+    --time-dialog: var(--time-fade);
+    --time-dialog-out: var(--time-fade);
+    --time-pigeon: var(--time-fade);
+  }
+  .folds {
+    transition: none;
+  }
+  .folds[data-leaving] {
+    transition: grid-template-rows 0s var(--time);
+  }
+  .folds > * {
+    translate: none !important;
+  }
+  .toasts {
+    transition: none;
+  }
+  .list {
+    transition: opacity var(--time-fade) var(--ease);
+  }
+  .list:not([data-open]) {
+    opacity: 0;
+  }
+  .dialog,
+  .pressable {
+    scale: none !important;
+  }
+  @keyframes comes-up {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes leans-in {
+    from {
+      opacity: 0;
+    }
   }
 }

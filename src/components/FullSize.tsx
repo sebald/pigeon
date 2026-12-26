@@ -2,33 +2,62 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePigeon } from "../context";
-import { questionElement } from "../focus";
-import { ariaKeys, hint } from "../keys";
+import { questionElement, rowElement } from "../focus";
+import { ariaKeys, caps, type Command } from "../keys";
 import { fullSizeShots, type Size } from "../pictures";
-import { MAIL } from "../state";
+import { MAIL, openThread, type View } from "../state";
 import type { Thread } from "../types.gen";
+import { useFlight } from "../use-flight";
+import { useLast } from "../use-last";
 import { fitted, move, place, zoomBy, zoomStep, type Point, type Zoom } from "../zoom";
 import { AnswerButton } from "./AnswerButton";
 import { Key } from "./Key";
 
 export type FullSizeHandle = { move(dx: number, dy: number): void };
 
-type Props = { ref: Ref<FullSizeHandle>; thread: Thread; shot: number; from: "mail" | "picture" };
+type Full = Extract<View, { kind: "full" }>;
 
-export function FullSize({ ref, thread, shot, from }: Props) {
+export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
+  const { pigeon, state } = usePigeon();
+  const open = state.view.kind === "full" ? state.view : null;
+  const thread = useLast(open && openThread(state));
+  const view = useLast<Full>(open);
+  const popup = useRef<HTMLDivElement>(null);
+  if (!thread || !view) return null;
+
+  return (
+    <Dialog open={open !== null}>
+      <DialogContent
+        ref={popup}
+        initialFocus={popup}
+        finalFocus={() => {
+          if (pigeon.get().selected !== thread.number) return questionElement();
+          const back = view.from === "list" ? rowElement() : view.from === "picture" && document.querySelector<HTMLElement>(`[data-shot="${view.shot}"]`);
+          return back || questionElement();
+        }}
+        className="full grid grid-rows-[minmax(0,1fr)_auto]"
+      >
+        <Stage ref={ref} thread={thread} view={view} open={open !== null} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: Thread; view: Full; open: boolean }) {
   const { pigeon, picture } = usePigeon();
   const { mail } = thread;
   const shots = fullSizeShots(mail);
-  const shown = shots[shot];
+  const shown = shots[view.shot];
 
   // Stays the same when the picture changes, so the same spot can be compared.
   const [zoom, setZoom] = useState<Zoom>(fitted);
-  const [stage, setStage] = useState<Size>({ width: innerWidth, height: innerHeight - 58 });
+  const [measured, setStage] = useState<Size | null>(null);
+  const stage = measured ?? { width: innerWidth, height: innerHeight - 58 };
   const [area, setArea] = useState<HTMLDivElement | null>(null);
-  const popup = useRef<HTMLDivElement>(null);
+  const image = useRef<HTMLImageElement>(null);
   const media = shown?.media;
 
-  useImperativeHandle(ref, () => ({ move: (dx, dy) => media && setZoom((z) => move(z, dx, dy, media, stage)) }), [media, stage]);
+  useImperativeHandle(ref, () => ({ move: (dx, dy) => media && setZoom((z) => move(z, dx, dy, media, stage)) }));
 
   useLayoutEffect(() => {
     if (!area) return;
@@ -40,88 +69,83 @@ export function FullSize({ ref, thread, shot, from }: Props) {
   }, [area]);
 
   usePinchAndScroll(area, (change) => media && setZoom((z) => change(z, media, stage)));
+  useFlight(image, { open, shot: view.shot, ready: measured !== null });
 
   if (!shown || !media) return null;
   const at = place(zoom, media, stage);
-  const show = (view: number) => pigeon.dispatch({ type: "show", view: { kind: "full", shot: view, from } });
+  const show = (shot: number) => pigeon.dispatch({ type: "show", view: { ...view, shot } });
   const push = (dx: number, dy: number) => setZoom(move(zoom, dx, dy, media, stage));
 
   return (
-    <Dialog open>
-      <DialogContent
-        ref={popup}
-        initialFocus={popup}
-        finalFocus={() => {
-          const button = from === "picture" && document.querySelector<HTMLElement>(`[data-shot="${shot}"]`);
-          return (pigeon.get().selected === thread.number && button) || questionElement();
-        }}
-        className="grid grid-rows-[minmax(0,1fr)_auto]"
+    <>
+      <div className="fades absolute inset-0 bg-background" />
+      <div
+        ref={setArea}
+        className={`relative touch-none overflow-hidden data-flying:overflow-visible ${at.movable ? "cursor-grab active:cursor-grabbing" : ""}`}
+        onPointerDown={(event) => event.button === 0 && event.currentTarget.setPointerCapture(event.pointerId)}
+        onPointerMove={(event) =>
+          event.currentTarget.hasPointerCapture(event.pointerId) && push(event.movementX, event.movementY)
+        }
       >
-        <div
-          ref={setArea}
-          className={`relative touch-none overflow-hidden ${at.movable ? "cursor-grab active:cursor-grabbing" : ""}`}
-          onPointerDown={(event) => event.button === 0 && event.currentTarget.setPointerCapture(event.pointerId)}
-          onPointerMove={(event) =>
-            event.currentTarget.hasPointerCapture(event.pointerId) && push(event.movementX, event.movementY)
-          }
-        >
-          <img
-            src={picture(media.path)}
-            alt={media.alt}
-            draggable={false}
-            style={{ left: at.left, top: at.top, width: at.width, height: at.height }}
-            className={`absolute max-w-none select-none ${at.scale > 1 ? "[image-rendering:pixelated]" : ""}`}
-          />
-        </div>
-        <Button
-          // The focus line stays on the button, because the picture can have any colour.
-          className="absolute top-3.5 right-3.5 -outline-offset-4"
-          aria-keyshortcuts={ariaKeys("close", true)}
-          onClick={() => pigeon.dispatch({ type: "show", view: MAIL })}
-        >
-          Close
-          <Key always>{hint("close", true)}</Key>
-        </Button>
-        <div className="flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-2">
-          {shots.length > 1 && (
-            <Group label="Pictures">
-              {shots.map(({ label }, i) => (
-                <Button key={i} variant="ghost" aria-pressed={i === shot} onClick={() => show(i)}>
-                  {label}
-                </Button>
-              ))}
-            </Group>
-          )}
-          <Group label="Zoom">
-            <Button variant="ghost" aria-label="Zoom out" onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}>
-              −
-            </Button>
-            <output aria-label="Zoom" className="min-w-[4.5rem] text-center font-semibold">
-              {Math.round(at.scale * 100)}%
-            </output>
-            <Button variant="ghost" aria-label="Zoom in" onClick={() => setZoom(zoomStep(zoom, 1, media, stage))}>
-              +
-            </Button>
-            <Button variant="ghost" onClick={() => setZoom(fitted)}>
-              Fit
-            </Button>
+        <img
+          ref={image}
+          src={picture(media.path)}
+          alt={media.alt}
+          draggable={false}
+          style={{ left: at.left, top: at.top, width: at.width, height: at.height }}
+          className={`fades absolute max-w-none origin-top-left select-none ${at.scale > 1 ? "[image-rendering:pixelated]" : ""}`}
+        />
+      </div>
+      <Button
+        // The focus line stays on the button, because the picture can have any colour.
+        className="fades absolute top-3.5 right-3.5 -outline-offset-4"
+        aria-keyshortcuts={ariaKeys("close", true)}
+        onClick={() => pigeon.dispatch({ type: "show", view: MAIL })}
+      >
+        Close
+        <Key caps={caps("close", true)} />
+      </Button>
+      <div className="fades relative flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 bg-background px-4 py-2">
+        {shots.length > 1 && (
+          <Group label="Pictures">
+            <Key caps={caps("left", true)} className="mx-1.5" />
+            {shots.map(({ label }, i) => (
+              <Button key={i} variant="ghost" aria-pressed={i === view.shot} onClick={() => show(i)}>
+                {label}
+              </Button>
+            ))}
+            <Key caps={caps("right", true)} className="mx-1.5" />
           </Group>
-          {at.movable && (
-            <Group label="Move the picture">
-              <Mover label="left" sign="←" keys={ariaKeys("moveLeft", true)} onClick={() => push(stage.width / 4, 0)} />
-              <Mover label="up" sign="↑" keys="ArrowUp" onClick={() => push(0, stage.height / 4)} />
-              <Mover label="down" sign="↓" keys="ArrowDown" onClick={() => push(0, -stage.height / 4)} />
-              <Mover label="right" sign="→" keys={ariaKeys("moveRight", true)} onClick={() => push(-stage.width / 4, 0)} />
-            </Group>
-          )}
-          <DialogTitle className="ml-auto text-muted-foreground">{mail.question}</DialogTitle>
-          {shown.option && <AnswerButton option={shown.option} recommended={shown.option.id === mail.recommend?.option} />}
-        </div>
-        <p aria-live="polite" className="sr-only">
-          {shown.label}
-        </p>
-      </DialogContent>
-    </Dialog>
+        )}
+        <Group label="Zoom">
+          <Button variant="ghost" aria-label="Zoom out" onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}>
+            −
+          </Button>
+          <output aria-label="Zoom" className="min-w-[4.5rem] text-center font-semibold">
+            {Math.round(at.scale * 100)}%
+          </output>
+          <Button variant="ghost" aria-label="Zoom in" onClick={() => setZoom(zoomStep(zoom, 1, media, stage))}>
+            +
+          </Button>
+          <Button variant="ghost" onClick={() => setZoom(fitted)}>
+            Fit
+          </Button>
+        </Group>
+        {at.movable && (
+          <Group label="Move the picture">
+            <Mover label="left" of="moveLeft" onClick={() => push(stage.width / 4, 0)} />
+            <Mover label="up" of="moveUp" onClick={() => push(0, stage.height / 4)} />
+            <Mover label="down" of="moveDown" onClick={() => push(0, -stage.height / 4)} />
+            <Mover label="right" of="moveRight" onClick={() => push(-stage.width / 4, 0)} />
+          </Group>
+        )}
+        <DialogTitle className="ml-auto text-muted-foreground">{mail.question}</DialogTitle>
+        {shown.option && <AnswerButton option={shown.option} recommended={shown.option.id === mail.recommend?.option} meant />}
+      </div>
+      <p aria-live="polite" className="sr-only">
+        {shown.label}
+      </p>
+    </>
   );
 }
 
@@ -133,10 +157,10 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function Mover({ label, sign, keys, onClick }: { label: string; sign: string; keys?: string; onClick: () => void }) {
+function Mover({ label, of, onClick }: { label: string; of: Command; onClick: () => void }) {
   return (
-    <Button variant="ghost" className="px-2.5 small:px-2" aria-label={`Move ${label}`} aria-keyshortcuts={keys} onClick={onClick}>
-      {sign}
+    <Button variant="ghost" className="px-1.5" aria-label={`Move ${label}`} aria-keyshortcuts={ariaKeys(of, true)} onClick={onClick}>
+      <Key caps={caps(of, true)} />
     </Button>
   );
 }

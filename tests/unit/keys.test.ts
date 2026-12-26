@@ -1,57 +1,167 @@
 import { describe, expect, test } from "vitest";
-import { commandFor, optionHint, type Context, type Press } from "../../src/keys";
+import { caps, commandFor, KEYS, optionCaps, sheet, whereOf, type Context, type Press, type Where } from "../../src/keys";
 import { option } from "./fixtures";
 
 const press = (key: string, more: Partial<Press> = {}): Press => ({
-  key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, isComposing: false, ...more,
+  key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, isComposing: false, ...more,
 });
+const cmd = (key: string, more: Partial<Press> = {}) => press(key, { metaKey: true, ...more });
 const context = (more: Partial<Context> = {}): Context => ({
   where: "mail", letterKeys: true, focused: null, options: ["today", "A", "yes", "no", "comments", "show"].map((id) => option(id)), ...more,
 });
+const everywhere: Where[] = ["list", "mail", "note", "full", "confirm", "keys"];
 
-test("every option has its letter, also with caps lock", () => {
+test("every option has its letter, also with caps lock, from the list and the mail", () => {
   const letters = { t: "today", a: "A", y: "yes", x: "no", c: "comments", s: "show", A: "A" };
-  for (const [key, id] of Object.entries(letters)) expect(commandFor(press(key), context())).toEqual({ option: id });
+  for (const [key, id] of Object.entries(letters)) {
+    expect(commandFor(press(key), context())).toEqual({ option: id });
+    expect(commandFor(press(key), context({ where: "list" }))).toEqual({ option: id });
+  }
   expect(commandFor(press("b"), context())).toBeNull();
 });
 
 describe("letters do nothing", () => {
   test.each([
     ["while typing", press("a"), context({ where: "note" })],
-    ["with Cmd", press("a", { metaKey: true }), context()],
+    ["while typing (?)", press("?", { shiftKey: true }), context({ where: "note" })],
+    ["with Cmd", cmd("a"), context()],
     ["with Ctrl", press("n", { ctrlKey: true }), context()],
     ["with Shift", press("Z", { shiftKey: true }), context()],
     ["when turned off", press("a"), context({ letterKeys: false })],
     ["when turned off (note)", press("n"), context({ letterKeys: false })],
+    ["when turned off (?)", press("?", { shiftKey: true }), context({ letterKeys: false })],
     ["in the second question", press("a"), context({ where: "confirm" })],
+    ["on the key sheet", press("a"), context({ where: "keys" })],
   ])("%s", (_, key, where) => expect(commandFor(key, where)).toBeNull());
 });
 
 describe("Return", () => {
-  test("takes the recommendation, but not over and over while held", () => {
-    expect(commandFor(press("Enter"), context())).toBe("take");
-    expect(commandFor(press("Enter", { repeat: true }), context())).toBe("nothing");
+  test("alone never answers", () => {
+    expect(commandFor(press("Enter"), context())).toBeNull();
+    expect(commandFor(press("Enter"), context({ where: "list" }))).toBeNull();
+    expect(commandFor(press("Enter"), context({ where: "full" }))).toBeNull();
   });
-  test("belongs to a focused button", () => {
-    expect(commandFor(press("Enter"), context({ focused: "control" }))).toBeNull();
+  test("with Cmd takes the recommendation, also from a focused button, but not over and over while held", () => {
+    for (const where of ["list", "mail", "full"] as const) expect(commandFor(cmd("Enter"), context({ where }))).toBe("take");
+    expect(commandFor(cmd("Enter"), context({ focused: "control" }))).toBe("take");
+    expect(commandFor(cmd("Enter", { repeat: true }), context())).toBe("nothing");
   });
-  test("never answers the second question without Cmd", () => {
+  test("held on a button doesn't press it again and again", () => {
+    expect(commandFor(press("Enter", { repeat: true }), context({ focused: "control" }))).toBe("nothing");
+    expect(commandFor(press("Enter", { repeat: true }), context({ where: "confirm", focused: "control" }))).toBe("nothing");
+  });
+  test("in the note field makes a new line, with Cmd sends", () => {
+    expect(commandFor(press("Enter"), context({ where: "note" }))).toBeNull();
+    expect(commandFor(press("Enter", { repeat: true }), context({ where: "note" }))).toBeNull();
+    expect(commandFor(cmd("Enter"), context({ where: "note" }))).toBe("send");
+    expect(commandFor(cmd("Enter", { isComposing: true }), context({ where: "note" }))).toBeNull();
+  });
+  test("answers the second question only with Cmd and Shift", () => {
+    for (const focused of ["confirm", "control", null] as const) {
+      const asking = context({ where: "confirm", focused });
+      expect(commandFor(cmd("Enter"), asking)).toBe("nothing");
+      expect(commandFor(press("Enter", { shiftKey: true }), asking)).toBe("nothing");
+      expect(commandFor(cmd("Enter", { shiftKey: true }), asking)).toBe("confirm");
+      expect(commandFor(cmd("Enter", { shiftKey: true, repeat: true }), asking)).toBe("nothing");
+    }
     expect(commandFor(press("Enter"), context({ where: "confirm", focused: "confirm" }))).toBe("nothing");
-    expect(commandFor(press("Enter", { metaKey: true }), context({ where: "confirm" }))).toBe("confirm");
+    expect(commandFor(press("Enter"), context({ where: "confirm", focused: "control" }))).toBeNull(); // Cancel
   });
-  test("sends the note, and makes a new line with Shift", () => {
-    expect(commandFor(press("Enter"), context({ where: "note" }))).toBe("send");
-    expect(commandFor(press("Enter", { shiftKey: true }), context({ where: "note" }))).toBeNull();
-    expect(commandFor(press("Enter", { isComposing: true }), context({ where: "note" }))).toBeNull();
+});
+
+describe("Cmd and a number", () => {
+  test("opens that mail from everywhere", () => {
+    for (const where of everywhere) expect(commandFor(cmd("3"), context({ where }))).toEqual({ go: 3 });
   });
+  test("also where the digits need Shift (French), and on the number pad", () => {
+    expect(commandFor(cmd("&", { code: "Digit1" }), context())).toEqual({ go: 1 });
+    expect(commandFor(cmd("2", { code: "Numpad2" }), context())).toEqual({ go: 2 });
+  });
+  test("not with 0, not without Cmd", () => {
+    expect(commandFor(cmd("0", { code: "Digit0" }), context())).toBeNull();
+    expect(commandFor(press("1", { code: "Digit1" }), context())).toBeNull();
+  });
+});
+
+test("Ctrl works wherever Cmd does, both together don't", () => {
+  for (const key of ["Enter", "b", "/", "4"]) {
+    const with_ = commandFor(cmd(key), context());
+    expect(with_).not.toBeNull();
+    expect(commandFor(press(key, { ctrlKey: true }), context())).toEqual(with_);
+    expect(commandFor(cmd(key, { ctrlKey: true }), context())).toBeNull();
+  }
+});
+
+describe("the two places", () => {
+  test("Cmd and an arrow goes between them and through the mails", () => {
+    for (const where of ["list", "mail"] as const) {
+      expect(commandFor(cmd("ArrowLeft"), context({ where, focused: "control" }))).toBe("toList");
+      expect(commandFor(cmd("ArrowRight"), context({ where, focused: "control" }))).toBe("toMail");
+      expect(commandFor(cmd("ArrowUp"), context({ where }))).toBe("previous");
+      expect(commandFor(cmd("ArrowDown", { repeat: true }), context({ where }))).toBe("next");
+    }
+  });
+  test("in the note field Cmd and an arrow belongs to the text", () => {
+    for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
+      expect(commandFor(cmd(key), context({ where: "note" }))).toBeNull();
+      expect(commandFor(press(key), context({ where: "note" }))).toBeNull();
+    }
+  });
+  test("plain arrows stay inside: the mails in the list, the options in the mail", () => {
+    const list = context({ where: "list", focused: "control" });
+    expect(["ArrowUp", "ArrowDown", "ArrowLeft", "Home", "End"].map((key) => commandFor(press(key), list))).toEqual([
+      "previous", "next", null, "first", "last",
+    ]);
+    const mail = context({ focused: "control" });
+    expect(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home"].map((key) => commandFor(press(key), mail))).toEqual([
+      "optionUp", "optionDown", "optionLeft", "optionRight", null,
+    ]);
+  });
+  test("Space looks at the picture, but belongs to a focused button in the mail", () => {
+    expect(commandFor(press(" "), context({ where: "list", focused: "control" }))).toBe("full");
+    expect(commandFor(press(" "), context())).toBe("full");
+    expect(commandFor(press(" "), context({ focused: "control" }))).toBeNull();
+  });
+  test("a video keeps its own keys", () => {
+    for (const key of ["ArrowLeft", "ArrowUp", " "]) expect(commandFor(press(key), context({ focused: "video" }))).toBeNull();
+    expect(commandFor(cmd("ArrowDown"), context({ focused: "video" }))).toBe("next");
+  });
+});
+
+test("the key sheet opens with ? and Cmd + /, also on a German keyboard, and closes the same way", () => {
+  for (const key of [press("?", { shiftKey: true }), cmd("/"), cmd("/", { shiftKey: true, code: "Digit7" })]) {
+    expect(commandFor(key, context())).toBe("keys");
+    expect(commandFor(key, context({ where: "keys" }))).toBe("close");
+  }
+  expect(commandFor(cmd("/"), context({ where: "note" }))).toBe("keys");
+  expect(commandFor(press("Escape"), context({ where: "keys" }))).toBe("close");
 });
 
 test("Cmd + B works while typing", () => {
-  expect(commandFor(press("b", { metaKey: true }), context({ where: "note" }))).toBe("sidebar");
+  expect(commandFor(cmd("b"), context({ where: "note" }))).toBe("sidebar");
 });
 
-test("hints go away with the letter keys, Return stays", () => {
-  expect(optionHint("today", false, true)).toBe("T");
-  expect(optionHint("today", false, false)).toBe("");
-  expect(optionHint("today", true, false)).toBe("↵");
+describe("what is printed", () => {
+  test("one cap per key, letters go away when they are turned off", () => {
+    expect(caps("take", false)).toEqual(["⌘", "↵"]);
+    expect(caps("confirm", true)).toEqual(["⌘", "⇧", "↵"]);
+    expect(caps("undo", false)).toEqual([]);
+    expect(optionCaps("today", false, true)).toEqual(["T"]);
+    expect(optionCaps("today", false, false)).toEqual([]);
+    expect(optionCaps("today", true, false)).toEqual(["⌘", "↵"]);
+  });
+  test("says where a key works, so it is only shown there", () => {
+    expect(whereOf("take")).not.toContain("note");
+    expect(whereOf("send")).toEqual(["note"]);
+    expect(whereOf("sidebar")).toContain("note");
+  });
+  test("the sheet has every key once, without letters only the others", () => {
+    const rows = (letterKeys: boolean) => sheet(letterKeys).flatMap((part) => part.rows);
+    const printed = rows(true).flatMap((row) => row.keys.map((key) => key.join(" ")));
+    for (const { caps: key } of KEYS) if (key) expect(printed).toContain(key.join(" "));
+    expect(rows(true).map((row) => row.does)).toContain("Takes back the last answer");
+    expect(rows(false).map((row) => row.does)).not.toContain("Takes back the last answer");
+    expect(rows(false).flatMap((row) => row.keys)).not.toContainEqual(["?"]);
+    expect(rows(false).flatMap((row) => row.keys)).toContainEqual(["⌘", "/"]);
+  });
 });

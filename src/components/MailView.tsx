@@ -1,5 +1,6 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type FocusEvent, type ReactNode } from "react";
 import { usePigeon } from "../context";
+import { optionAt } from "../focus";
 import { shots } from "../pictures";
 import { day } from "../text";
 import type { Thread } from "../types.gen";
@@ -19,14 +20,25 @@ export function MailView({ thread }: { thread: Thread }) {
   const withoutPicture = mail.options.filter((option) => !option.media);
   const changedNow = now - (state.changedAt[thread.number] ?? 0) < JUST_NOW_MS;
 
+  // Follows the focus: this is the one Cmd + Return would take, see use-keys.ts.
+  const [focused, setFocused] = useState<string | null>(null);
+  const meant = focused ?? mail.recommend?.option;
+  const following = {
+    onFocus: (event: FocusEvent) => setFocused(optionAt(event.target)),
+    onBlur: () => setFocused(null),
+  };
+  const entrance = state.entrance === "after-answer" ? "comes-up" : "";
+
   const { plan, page, above, list, below } = usePlan(pictures.map((shot) => shot.media));
 
   return (
     <>
       <div
         ref={page}
+        data-page
         // With very large text the note and buttons need most of the window. Then all of it scrolls.
-        className="min-h-56 flex-1 overflow-y-auto px-10 small:px-5 narrow:overflow-visible"
+        className={`min-h-56 flex-1 overflow-y-auto px-10 small:px-5 narrow:overflow-visible ${entrance}`}
+        {...following}
       >
         <div ref={above} className="flow-root">
           <Question>{mail.question}</Question>
@@ -38,7 +50,7 @@ export function MailView({ thread }: { thread: Thread }) {
             </p>
           )}
         </div>
-        {pictures.length > 0 && <Pictures ref={list} mail={mail} shots={pictures} plan={plan} />}
+        {pictures.length > 0 && <Pictures ref={list} mail={mail} shots={pictures} plan={plan} meant={meant} />}
         <div ref={below} className="flow-root">
           {mail.facts.length > 0 && (
             <dl className="mt-[15px] mb-[13px] grid max-w-[47.5rem] grid-cols-[10rem_minmax(0,1fr)] rounded-field bg-muted px-4 py-2 narrow:grid-cols-[minmax(0,1fr)]">
@@ -67,12 +79,14 @@ export function MailView({ thread }: { thread: Thread }) {
           )}
         </div>
       </div>
-      <div className="shrink-0 px-10 pt-3 pb-6 small:px-5 small:pb-3.5">
+      <div data-footer className="shrink-0 px-10 pt-3 pb-6 small:px-5 small:pb-3.5" {...following}>
         <NoteField thread={thread} withPictures={pictures.length > 0} />
         {withoutPicture.length > 0 && (
-          <div role="group" aria-label="Answers" className="mt-2.5 flex flex-wrap gap-2">
+          <div role="group" aria-label="Answers" className={`mt-2.5 flex flex-wrap gap-2 ${entrance}`}>
             {withoutPicture.map((option) => (
-              <AnswerButton key={option.id} option={option} recommended={option.id === mail.recommend?.option} />
+              <div key={option.id} data-option={option.id}>
+                <AnswerButton option={option} recommended={option.id === mail.recommend?.option} meant={option.id === meant} />
+              </div>
             ))}
           </div>
         )}

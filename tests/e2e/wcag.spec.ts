@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { Scene } from "../../src/demo";
-import { open } from "./helpers";
+import { open, still, toasts } from "./helpers";
 
 const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }[] = [
   { name: "inbox", scene: "inbox" },
@@ -12,8 +12,32 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
   { name: "not-picked-up", scene: "not-picked-up" },
   { name: "empty", scene: "empty" },
   { name: "many", scene: "many" },
-  { name: "sent", scene: "inbox", act: (page) => page.keyboard.press("Enter") },
-  { name: "second question", scene: "pull-request", act: (page) => page.keyboard.press("Enter") },
+  {
+    name: "toasts", scene: "inbox",
+    act: async (page) => {
+      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("x");
+      await toasts(page).nth(1).waitFor();
+    },
+  },
+  {
+    name: "numbers", scene: "many",
+    act: async (page) => {
+      await page.keyboard.down("Meta");
+      await page.locator("html[data-cmd]").waitFor();
+    },
+  },
+  { name: "key sheet", scene: "inbox", act: (page) => page.keyboard.press("Meta+/") },
+  {
+    name: "focused option", scene: "wide",
+    act: async (page) => {
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowDown");
+    },
+  },
+  { name: "second question", scene: "pull-request", act: (page) => page.keyboard.press("Meta+Enter") },
   {
     name: "full size", scene: "wide",
     act: async (page) => {
@@ -29,6 +53,7 @@ for (const { name, scene, act } of looks) {
       await page.emulateMedia({ colorScheme });
       await open(page, scene);
       await act?.(page);
+      await still(page);
       const { violations } = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
         .analyze();
@@ -42,6 +67,7 @@ for (const { name, scene, act } of looks) {
       await open(page, scene);
       await page.addStyleTag({ content: `html { font-size: ${text * 100}% }` });
       await act?.(page);
+      await still(page);
       expect(await cutOff(page)).toEqual([]);
     });
   }

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { Demo, Scene } from "../../src/demo";
 
 export async function open(page: Page, scene: Scene, more = "") {
@@ -7,7 +7,8 @@ export async function open(page: Page, scene: Scene, more = "") {
 }
 
 export const question = (page: Page) => page.locator("#question");
-export const status = (page: Page) => page.getByRole("status");
+export const status = (page: Page) => page.getByRole("status").first();
+export const toasts = (page: Page) => page.getByRole("list", { name: "Just now" }).locator("li:not([data-leaving])");
 export const list = (page: Page) => page.getByRole("navigation", { name: "Inbox" });
 
 type Hooks = Window & { pigeon: Demo };
@@ -15,3 +16,17 @@ export const sent = (page: Page) => page.evaluate(() => (window as unknown as Ho
 export const update = (page: Page, number: number, change: string, quiet = false) =>
   page.evaluate(([n, text, q]) => (window as unknown as Hooks).pigeon.update(n, text, q), [number, change, quiet] as const);
 export const arrive = (page: Page) => page.evaluate(() => (window as unknown as Hooks).pigeon.arrive());
+export const deliver = (page: Page, number: number) =>
+  page.evaluate((n) => (window as unknown as Hooks).pigeon.deliver(n), number);
+
+/** The names of the mails in the list, without one that is just leaving. */
+export const rows = (page: Page) => list(page).locator("li:not([data-leaving])");
+export const row = (page: Page, name: string) => list(page).getByRole("button", { name });
+
+/** Nothing moves any more. */
+export const still = (page: Page) =>
+  page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+
+/** The key caps on it, as one sees them. */
+export const capsOf = (button: Locator) =>
+  button.locator("kbd").evaluateAll((all) => all.filter((kbd) => getComputedStyle(kbd).visibility === "visible").map((kbd) => kbd.textContent));

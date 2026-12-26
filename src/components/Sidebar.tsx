@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePigeon } from "../context";
-import { focusQuestion } from "../focus";
+import { focusQuestion, LIST } from "../focus";
+import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
 import { firstShot, fullSizeShots, isPixelArt } from "../pictures";
-import { ariaKeys } from "../keys";
+import { useLeaving, usePresence, type Shown } from "../presence";
+import { rowsOf } from "../state";
 import { answerLine, initials, sender, since } from "../text";
 import type { Thread } from "../types.gen";
-
-const LIST = "list";
+import { Key } from "./Key";
 
 /** Always at the same place, right of the window's own buttons. */
 export function SidebarButton() {
@@ -20,33 +21,42 @@ export function SidebarButton() {
       aria-controls={open ? LIST : undefined}
       aria-keyshortcuts={ariaKeys("sidebar", true)}
       title={`${open ? "Close" : "Open"} the list (⌘B)`}
-      className="absolute top-[19px] left-[84px] z-10 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+      className="absolute top-[19px] left-[84px] z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
       onClick={() => pigeon.setSidebar(!open)}
     >
-      <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <svg aria-hidden className="not-with-cmd" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
         <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.5" />
         <path d="M6.25 3v10" />
       </svg>
+      <Key caps={caps("sidebar", true)} className="with-cmd absolute -left-2" />
     </button>
   );
 }
 
+const numberOf = (thread: Thread) => thread.number;
+
 export function Sidebar() {
   const { state } = usePigeon();
+  const open = state.settings.sidebarOpen;
   const { waiting, notPickedUp } = state.inbox!;
+  const [waitingRows, waitingGone] = usePresence(waiting, numberOf);
+  const [otherRows, otherGone] = usePresence(notPickedUp, numberOf);
   const nav = useRef<HTMLElement>(null);
 
   // Closing the list would take the focus along.
   useLayoutEffect(() => {
-    const list = nav.current;
-    return () => {
-      if (list?.contains(document.activeElement)) focusQuestion();
-    };
-  }, []);
+    if (!open && nav.current?.contains(document.activeElement)) focusQuestion();
+  }, [open]);
 
   return (
-    <nav ref={nav} id={LIST} aria-label="Inbox" className="flex min-h-0 min-w-0 flex-col bg-muted px-3 pt-5 pb-3">
-      <div data-tauri-drag-region className="flex items-center pr-2.5 pb-3.5 pl-[108px]">
+    <nav
+      ref={nav}
+      id={LIST}
+      aria-label="Inbox"
+      data-open={open || undefined}
+      className="list flex min-h-0 min-w-0 flex-col bg-muted px-3 pt-5 pb-3"
+    >
+      <div data-tauri-drag-region className="flex items-center pr-2.5 pb-3.5 pl-[112px]">
         <h2 data-tauri-drag-region className="font-heading text-name font-bold">
           Pigeon
         </h2>
@@ -58,21 +68,21 @@ export function Sidebar() {
         )}
       </div>
       <div className="-mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1">
-        {waiting.length > 0 && (
+        {waitingRows.length > 0 && (
           <ul aria-label="Waiting">
-            {waiting.map((thread) => (
-              <Row key={thread.number} thread={thread} />
+            {waitingRows.map((row) => (
+              <Row key={row.key} shown={row} onGone={waitingGone} />
             ))}
           </ul>
         )}
-        {notPickedUp.length > 0 && (
+        {otherRows.length > 0 && (
           <section aria-labelledby="not-picked-up" className="mt-auto pt-6">
             <h2 id="not-picked-up" className="px-2.5 pb-0.5 text-small font-bold text-muted-foreground">
               Not picked up yet
             </h2>
             <ul>
-              {notPickedUp.map((thread) => (
-                <Row key={thread.number} thread={thread} />
+              {otherRows.map((row) => (
+                <Row key={row.key} shown={row} onGone={otherGone} />
               ))}
             </ul>
           </section>
@@ -82,45 +92,71 @@ export function Sidebar() {
   );
 }
 
-function Row({ thread }: { thread: Thread }) {
+function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) => void }) {
   const { pigeon, state, now } = usePigeon();
+  const { item: thread, leaving, arrived } = shown;
   const { mail, answer } = thread;
-  const open = state.selected === thread.number;
-  const ref = useRef<HTMLButtonElement>(null);
+  const rows = rowsOf(state);
+  const position = leaving ? 0 : rows.findIndex((row) => row.number === thread.number) + 1;
+  const open = !leaving && state.selected === thread.number;
+  const numbered = position >= 1 && position <= NUMBERED;
+  // The list is one stop for Tab.
+  const stop = state.selected === null ? position === 1 : open;
+  const item = useLeaving<HTMLLIElement>(shown.key, leaving, onGone);
+  const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     // Only the list scrolls. In one column the page would jump away from the mail.
-    if (open && matchMedia("(width >= 40em)").matches) ref.current?.scrollIntoView({ block: "nearest" });
+    if (open && matchMedia("(width >= 40em)").matches) button.current?.scrollIntoView({ block: "nearest" });
   }, [open]);
 
   return (
-    <li className="mb-[3px]">
-      <button
-        ref={ref}
-        type="button"
-        aria-current={open || undefined}
-        className={`group flex w-full cursor-default gap-[11px] rounded-field p-2.5 text-left ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
-        onClick={() => pigeon.dispatch({ type: "select", number: thread.number })}
-      >
-        <Thumbnail thread={thread} open={open} />
-        <span className="min-w-0 flex-1">
-          <span className="flex justify-between gap-2 text-small text-muted-foreground">
-            <span>{sender(mail)}</span>
-            <span className="shrink-0">{since(answer ? answer.at : thread.askedAt, now)}</span>
-          </span>
-          <span className="block leading-[1.35] font-semibold">{mail.question}</span>
-          {answer ? (
-            <span className="line-clamp-2 text-small text-muted-foreground">You: {answerLine(mail, answer)}</span>
-          ) : (
-            (mail.blocked || thread.change !== null) && (
-              <span className="mt-[5px] flex flex-wrap gap-1">
-                {mail.blocked && <Tag className="bg-blocked text-on-blocked">Blocked</Tag>}
-                {thread.change !== null && <Tag className={open ? "bg-background" : "bg-secondary"}>Updated</Tag>}
+    <li
+      ref={item}
+      inert={leaving}
+      data-leaving={leaving || undefined}
+      // A new mail only fades in. One that comes back is open and returns the way it left.
+      data-arrived={arrived ? (open ? "back" : "new") : undefined}
+      className="row folds"
+    >
+      <div className="overflow-y-clip">
+        <button
+          ref={button}
+          type="button"
+          tabIndex={stop ? 0 : -1}
+          aria-current={open || undefined}
+          aria-keyshortcuts={numbered ? goAriaKeys(position) : undefined}
+          // The focus line is inside, so nothing cuts it off.
+          className={`group mb-[3px] flex w-full cursor-default gap-[11px] rounded-field p-2.5 text-left -outline-offset-2 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
+          onClick={() => pigeon.dispatch({ type: "select", number: thread.number, place: "mail" })}
+        >
+          <Thumbnail thread={thread} open={open} />
+          <span className="min-w-0 flex-1">
+            <span className="flex justify-between gap-2 text-small text-muted-foreground">
+              <span>{sender(mail)}</span>
+              <span className="grid min-w-10 shrink-0 text-right">
+                <span className={`col-start-1 row-start-1 ${numbered ? "not-with-cmd" : ""}`}>
+                  {since(answer ? answer.at : thread.askedAt, now)}
+                </span>
+                {numbered && (
+                  <Key caps={goCaps(position)} className="with-cmd col-start-1 row-start-1 justify-self-end text-foreground" />
+                )}
               </span>
-            )
-          )}
-        </span>
-      </button>
+            </span>
+            <span className="block leading-[1.35] font-semibold">{mail.question}</span>
+            {answer ? (
+              <span className="line-clamp-2 text-small text-muted-foreground">You: {answerLine(mail, answer)}</span>
+            ) : (
+              (mail.blocked || thread.change !== null) && (
+                <span className="mt-[5px] flex flex-wrap gap-1">
+                  {mail.blocked && <Tag className="bg-blocked text-on-blocked">Blocked</Tag>}
+                  {thread.change !== null && <Tag className={open ? "bg-background" : "bg-secondary"}>Updated</Tag>}
+                </span>
+              )
+            )}
+          </span>
+        </button>
+      </div>
     </li>
   );
 }

@@ -1,0 +1,186 @@
+import { useEffect, type RefObject } from "react";
+import type { FullSizeHandle } from "./components/FullSize";
+import { focusNote, focusQuestion, LIST, moveToOption, optionAt } from "./focus";
+import type { Direction } from "./grid";
+import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
+import { commandFor, type Command, type Where } from "./keys";
+import type { Pigeon } from "./pigeon";
+import { firstShot, fullSizeShots } from "./pictures";
+import { isWaiting, MAIL, openThread, rowsOf, type State } from "./state";
+
+/** How far one press moves an enlarged picture. */
+const MOVE = 80;
+
+function whereIs(target: Element | null, state: State): Where {
+  if (state.view.kind !== "mail") return state.view.kind;
+  if (target?.closest(`#${LIST}`)) return "list";
+  return target?.closest("[data-note]") ? "note" : "mail";
+}
+
+export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | null>) {
+  useEffect(() => {
+    /** false: nothing to do here, the browser may have the key. */
+    function run(command: Command, where: Where, target: Element | null): boolean {
+      const state = pigeon.get();
+      const thread = openThread(state);
+      const { view } = state;
+      const place = where === "list" ? "list" : "mail";
+      const move = (direction: Direction) => moveToOption(direction, target, thread?.mail.recommend?.option);
+      switch (command) {
+        case "next":
+        case "previous":
+          pigeon.dispatch({ type: "step", by: command === "next" ? 1 : -1, place });
+          return true;
+        case "first":
+        case "last": {
+          const row = rowsOf(state).at(command === "first" ? 0 : -1);
+          if (row) pigeon.dispatch({ type: "select", number: row.number, place });
+          return true;
+        }
+        case "toList":
+          if (rowsOf(state).length > 0) {
+            pigeon.setSidebar(true);
+            pigeon.dispatch({ type: "focus", place: "list" });
+          }
+          return true;
+        case "toMail":
+          if (where === "list") pigeon.dispatch({ type: "focus", place: "mail" });
+          return true;
+        case "optionLeft":
+          return move("left");
+        case "optionRight":
+          return move("right");
+        case "optionUp":
+          return move("up");
+        case "optionDown":
+          return move("down");
+        case "take": {
+          if (!thread || !isWaiting(state, thread.number)) return false;
+          // The same one that shows the key: in full size the picture one is looking at.
+          const meant =
+            view.kind === "full"
+              ? fullSizeShots(thread.mail)[view.shot]?.option?.id
+              : (optionAt(target) ?? thread.mail.recommend?.option);
+          if (meant) pigeon.choose(meant);
+          return true;
+        }
+        case "full": {
+          if (!thread || !isWaiting(state, thread.number)) return false;
+          const shot = firstShot(thread.mail);
+          if (shot < 0) return false;
+          pigeon.dispatch({ type: "show", view: { kind: "full", shot, from: place } });
+          return true;
+        }
+        case "left":
+        case "right": {
+          if (!thread || view.kind !== "full") return false;
+          const count = fullSizeShots(thread.mail).length;
+          const shot = (view.shot + (command === "right" ? 1 : count - 1)) % count;
+          pigeon.dispatch({ type: "show", view: { ...view, shot } });
+          return true;
+        }
+        case "moveUp":
+        case "moveDown":
+          fullSize.current?.move(0, command === "moveUp" ? MOVE : -MOVE);
+          return true;
+        case "moveLeft":
+        case "moveRight":
+          fullSize.current?.move(command === "moveLeft" ? MOVE : -MOVE, 0);
+          return true;
+        case "note":
+          return focusNote();
+        case "leave":
+          focusQuestion();
+          return true;
+        case "send":
+          pigeon.send(null);
+          return true;
+        case "undo":
+          pigeon.undo();
+          return true;
+        case "sidebar":
+          pigeon.setSidebar(!state.settings.sidebarOpen);
+          return true;
+        case "keys":
+          pigeon.dispatch({ type: "show", view: { kind: "keys" } });
+          return true;
+        case "close":
+          pigeon.dispatch({ type: "show", view: MAIL });
+          return true;
+        case "confirm":
+          if (view.kind === "confirm") pigeon.send(view.option);
+          return true;
+        case "nothing":
+          return true;
+      }
+    }
+
+    /** true: it was one of ours. */
+    function press(event: KeyboardEvent): boolean {
+      const state = pigeon.get();
+      const thread = openThread(state);
+      const target = event.target instanceof Element ? event.target : null;
+      const where = whereIs(target, state);
+      const control = target?.closest("button, a, summary, video");
+      const asked = commandFor(event, {
+        where,
+        letterKeys: state.settings.letterKeys,
+        focused: !control ? null : control.matches("video") ? "video" : control.matches("[data-confirm]") ? "confirm" : "control",
+        options: thread && isWaiting(state, thread.number) ? thread.mail.options : [],
+      });
+      if (asked === null) return false;
+      if (typeof asked === "string") {
+        if (!run(asked, where, target)) return false;
+      } else if ("option" in asked) {
+        pigeon.choose(asked.option);
+      } else {
+        const row = rowsOf(state)[asked.go - 1];
+        if (row) pigeon.dispatch({ type: "select", number: row.number, place: where === "list" ? "list" : "mail" });
+      }
+      event.preventDefault();
+      return true;
+    }
+
+    const root = document.documentElement;
+    let held: Hold = "off";
+    let timer = 0;
+    function onHold(event: HoldEvent) {
+      const next = hold(held, event);
+      if (next === held) return;
+      held = next;
+      clearTimeout(timer);
+      if (held === "waiting") timer = window.setTimeout(() => onHold({ type: "time" }), HOLD_MS);
+      root.toggleAttribute("data-cmd", held === "shown");
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      // The browser doesn't show the focus everywhere after a script moved it, see app.css.
+      root.toggleAttribute("data-keys", true);
+      const ours = press(event);
+      const { key, metaKey, ctrlKey, altKey, shiftKey } = event;
+      onHold({ type: "down", key, ours, metaKey, ctrlKey, altKey, shiftKey });
+    }
+    const onLost = () => onHold({ type: "lost" });
+    function onPointer(event: PointerEvent) {
+      if (event.type === "pointerdown") root.toggleAttribute("data-keys", false);
+      // Cmd was let go while another app had the keyboard.
+      if (!event.metaKey && !event.ctrlKey) onLost();
+    }
+
+    // Before the dialogs' own handling, so that every key is decided in one place.
+    const stop = new AbortController();
+    const options = { capture: true, signal: stop.signal };
+    window.addEventListener("keydown", onKeyDown, options);
+    window.addEventListener("keyup", (event) => onHold({ type: "up", key: event.key }), options);
+    window.addEventListener("pointerdown", onPointer, options);
+    window.addEventListener("pointermove", onPointer, options);
+    window.addEventListener("contextmenu", onLost, options);
+    // Not capture: a blur inside the page isn't the window's.
+    window.addEventListener("blur", onLost, { signal: stop.signal });
+    document.addEventListener("visibilitychange", onLost, options);
+    return () => {
+      stop.abort();
+      onLost();
+    };
+  }, [pigeon, fullSize]);
+}

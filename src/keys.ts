@@ -1,23 +1,30 @@
 import type { Option } from "./types.gen";
 
-/** What has the keyboard: the open mail, its note field, full size, or the second question. */
-export type Where = "mail" | "note" | "full" | "confirm";
+/** What has the keyboard: the list, the open mail, its note field, or something that lies on top. */
+export type Where = "list" | "mail" | "note" | "full" | "confirm" | "keys";
 
 export type Command =
-  | "next" | "previous" | "take" | "full" | "note" | "undo" | "sidebar" | "close"
+  | "next" | "previous" | "first" | "last" | "toList" | "toMail"
+  | "optionLeft" | "optionRight" | "optionUp" | "optionDown"
+  | "take" | "full" | "note" | "undo" | "sidebar" | "keys" | "close"
   | "send" | "leave" | "confirm" | "nothing"
   | "right" | "left" | "moveUp" | "moveDown" | "moveLeft" | "moveRight";
 
+/** Cmd or Ctrl is "Mod". */
+type With = "Mod" | "Shift" | "Mod+Shift";
+
 type Key = {
-  command: Command;
-  key: string;
+  command: Command | "go";
+  key: string | string[];
   where: Where[];
-  /** How it is printed on buttons. */
-  hint?: string;
+  with?: With;
+  /** How it is printed, one cap per key. */
+  caps?: string[];
+  /** Its line on the key sheet. Keys with the same words share one. */
+  does?: string;
   /** What screen readers are told, in the notation of aria-keyshortcuts. */
   aria?: string;
-  with?: "Meta" | "Shift";
-  /** A single letter: can be turned off, never acts while typing (WCAG 2.1.4). */
+  /** A single character: can be turned off, never acts while typing (WCAG 2.1.4). */
   letter?: true;
   /** Keeps going while held down. Answers never do. */
   repeats?: true;
@@ -25,39 +32,64 @@ type Key = {
   yields?: true;
 };
 
+const PLACES: Where[] = ["list", "mail"];
+const EVERYWHERE: Where[] = ["list", "mail", "note", "full", "confirm", "keys"];
+export const NUMBERED = 9;
+
 /** Every key of the app except the options' own letters. The first match wins. */
 export const KEYS: Key[] = [
-  { command: "next", key: "ArrowDown", where: ["mail"], hint: "↓", repeats: true },
-  { command: "previous", key: "ArrowUp", where: ["mail"], hint: "↑", repeats: true },
-  { command: "take", key: "Enter", where: ["mail", "full"], hint: "↵", aria: "Enter", yields: true },
-  { command: "full", key: " ", where: ["mail"], hint: "Space", aria: "Space", yields: true },
-  { command: "note", key: "n", where: ["mail"], hint: "N", aria: "N", letter: true },
-  { command: "undo", key: "z", where: ["mail"], hint: "Z", aria: "Z", letter: true },
-  { command: "sidebar", key: "b", with: "Meta", where: ["mail", "note"], hint: "⌘B", aria: "Meta+B" },
+  // Plain arrows move inside a place, with Cmd between the places and mails.
+  { command: "toList", key: "ArrowLeft", with: "Mod", where: PLACES, caps: ["⌘", "←"], does: "To the list, to the mail" },
+  { command: "toMail", key: "ArrowRight", with: "Mod", where: PLACES, caps: ["⌘", "→"], does: "To the list, to the mail" },
+  { command: "previous", key: "ArrowUp", with: "Mod", where: PLACES, caps: ["⌘", "↑"], does: "Previous, next mail", repeats: true },
+  { command: "next", key: "ArrowDown", with: "Mod", where: PLACES, caps: ["⌘", "↓"], does: "Previous, next mail", repeats: true },
+  { command: "go", key: [..."123456789"], with: "Mod", where: EVERYWHERE, caps: ["⌘", "1"], does: "That mail in the list, up to 9" },
+  { command: "previous", key: "ArrowUp", where: ["list"], caps: ["↑"], does: "In the list: previous, next mail", repeats: true },
+  { command: "next", key: "ArrowDown", where: ["list"], caps: ["↓"], does: "In the list: previous, next mail", repeats: true },
+  { command: "first", key: "Home", where: ["list"], caps: ["Home"], does: "In the list: first, last mail" },
+  { command: "last", key: "End", where: ["list"], caps: ["End"], does: "In the list: first, last mail" },
+  { command: "optionLeft", key: "ArrowLeft", where: ["mail"], caps: ["←"], does: "In the mail: through the options", repeats: true },
+  { command: "optionUp", key: "ArrowUp", where: ["mail"], caps: ["↑"], does: "In the mail: through the options", repeats: true },
+  { command: "optionDown", key: "ArrowDown", where: ["mail"], caps: ["↓"], does: "In the mail: through the options", repeats: true },
+  { command: "optionRight", key: "ArrowRight", where: ["mail"], caps: ["→"], does: "In the mail: through the options", repeats: true },
+  { command: "take", key: "Enter", with: "Mod", where: [...PLACES, "full"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Takes the option with the focus, or else the recommendation" },
+  // In the list it looks at the picture like in the Finder, there Return goes to the mail.
+  { command: "full", key: " ", where: ["list"] },
+  { command: "full", key: " ", where: ["mail"], caps: ["Space"], aria: "Space", does: "Full size, and back", yields: true },
+  { command: "note", key: "n", where: PLACES, caps: ["N"], aria: "N", does: "Into the note field", letter: true },
+  { command: "undo", key: "z", where: PLACES, caps: ["Z"], aria: "Z", does: "Takes back the last answer", letter: true },
+  { command: "sidebar", key: "b", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "B"], aria: "Meta+B", does: "Closes and opens the list" },
+  { command: "keys", key: "?", where: PLACES, caps: ["?"], does: "All keys", letter: true },
+  { command: "keys", key: "/", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "/"], aria: "Meta+/", does: "All keys" },
 
-  { command: "send", key: "Enter", where: ["note"], hint: "↵", aria: "Enter" },
-  { command: "leave", key: "Escape", where: ["note"], hint: "Esc", aria: "Escape" },
+  { command: "send", key: "Enter", with: "Mod", where: ["note"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Sends what is written" },
+  { command: "leave", key: "Escape", where: ["note"], caps: ["Esc"], does: "Back to the mail" },
 
-  { command: "close", key: "Escape", where: ["full", "confirm"], hint: "Esc", aria: "Escape" },
+  { command: "left", key: "ArrowLeft", where: ["full"], caps: ["←"], does: "Other option, same place", repeats: true },
+  { command: "right", key: "ArrowRight", where: ["full"], caps: ["→"], does: "Other option, same place", repeats: true },
+  { command: "moveUp", key: "ArrowUp", where: ["full"], caps: ["↑"], aria: "ArrowUp", does: "Move an enlarged picture", repeats: true },
+  { command: "moveDown", key: "ArrowDown", where: ["full"], caps: ["↓"], aria: "ArrowDown", does: "Move an enlarged picture", repeats: true },
+  { command: "moveLeft", key: "ArrowLeft", with: "Shift", where: ["full"], caps: ["⇧", "←"], aria: "Shift+ArrowLeft", does: "Move an enlarged picture", repeats: true },
+  { command: "moveRight", key: "ArrowRight", with: "Shift", where: ["full"], caps: ["⇧", "→"], aria: "Shift+ArrowRight", does: "Move an enlarged picture", repeats: true },
+  { command: "moveUp", key: "ArrowUp", with: "Shift", where: ["full"], repeats: true },
+  { command: "moveDown", key: "ArrowDown", with: "Shift", where: ["full"], repeats: true },
+  { command: "close", key: "Escape", where: ["full", "confirm", "keys"], caps: ["Esc"], aria: "Escape", does: "Back to the mail" },
   { command: "close", key: " ", where: ["full"], yields: true },
-  { command: "left", key: "ArrowLeft", where: ["full"], hint: "←", repeats: true },
-  { command: "right", key: "ArrowRight", where: ["full"], hint: "→", repeats: true },
-  { command: "moveUp", key: "ArrowUp", where: ["full"], repeats: true },
-  { command: "moveDown", key: "ArrowDown", where: ["full"], repeats: true },
-  { command: "moveUp", key: "ArrowUp", with: "Shift", where: ["full"], aria: "Shift+ArrowUp", repeats: true },
-  { command: "moveDown", key: "ArrowDown", with: "Shift", where: ["full"], aria: "Shift+ArrowDown", repeats: true },
-  { command: "moveLeft", key: "ArrowLeft", with: "Shift", where: ["full"], aria: "Shift+ArrowLeft", repeats: true },
-  { command: "moveRight", key: "ArrowRight", with: "Shift", where: ["full"], aria: "Shift+ArrowRight", repeats: true },
+  { command: "close", key: "?", where: ["keys"], letter: true },
+  { command: "close", key: "/", with: "Mod", where: ["keys"] },
 
-  { command: "confirm", key: "Enter", with: "Meta", where: ["confirm"], hint: "⌘↵", aria: "Meta+Enter" },
+  { command: "confirm", key: "Enter", with: "Mod+Shift", where: ["confirm"], caps: ["⌘", "⇧", "↵"], aria: "Meta+Shift+Enter", does: "Yes, do it" },
 ];
 
 const LETTERS: Record<string, string> = { today: "T", yes: "Y", no: "X", comments: "C", show: "S" };
+const OPTIONS: Where[] = [...PLACES, "full"];
 
 export const optionLetter = (id: string) => LETTERS[id] ?? id.toUpperCase();
 
 export type Press = {
   key: string;
+  /** Where it is on the keyboard. */
+  code: string;
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
@@ -69,57 +101,114 @@ export type Press = {
 export type Context = {
   where: Where;
   letterKeys: boolean;
-  /** A button or link has the focus: "confirm" is the one that merges, publishes and so on. */
-  focused: "control" | "confirm" | null;
+  /** What has the focus, if one can press it: "confirm" is the button that merges, publishes and so on. */
+  focused: "control" | "confirm" | "video" | null;
   options: Option[];
 };
 
-export function commandFor(press: Press, context: Context): Command | { option: string } | null {
-  const { where } = context;
-  if (press.isComposing) return null;
-  const pressedWith = [press.metaKey && "Meta", press.ctrlKey && "Control", press.altKey && "Alt", press.shiftKey && "Shift"]
-    .filter(Boolean)
-    .join("+");
-  const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
+/** `go` counts the rows of the list from 1. */
+export type Asked = Command | { option: string } | { go: number };
 
-  // Return on the focused "Yes, merge it" would click it. Pressing Return twice must never do that.
-  if (where === "confirm" && context.focused === "confirm" && key === "Enter" && !press.metaKey) return "nothing";
+export function commandFor(press: Press, context: Context): Asked | null {
+  const { where, focused } = context;
+  if (press.isComposing || (press.metaKey && press.ctrlKey)) return null;
+  const mod = press.metaKey || press.ctrlKey;
+  // Some keyboards need Shift for these two. It says nothing there.
+  const shift = press.shiftKey && press.key !== "?" && press.key !== "/";
+  const pressedWith = [mod && "Mod", press.altKey && "Alt", shift && "Shift"].filter(Boolean).join("+");
+  const key = keyOf(press, pressedWith);
 
-  const found = KEYS.find((k) => k.key === key && (k.with ?? "") === pressedWith && k.where.includes(where));
+  if (key === "Enter") {
+    // Pressing the same keys twice must never merge anything, not even with the focus on "Yes, merge it".
+    if (where === "confirm" && pressedWith !== "Mod+Shift" && (focused === "confirm" || pressedWith !== "")) return "nothing";
+    // Held down it would press a focused button over and over.
+    if (press.repeat && where !== "note") return "nothing";
+  }
+  if (focused === "video" && pressedWith === "" && (key === " " || key.startsWith("Arrow"))) return null;
+
+  const found = KEYS.find((k) => [k.key].flat().includes(key) && (k.with ?? "") === pressedWith && k.where.includes(where));
   if (found) {
     if (found.letter && !context.letterKeys) return null;
-    if (found.yields && context.focused) return null;
+    if (found.yields && focused) return null;
     if (press.repeat && !found.repeats) return "nothing";
-    return found.command;
+    return found.command === "go" ? { go: Number(key) } : found.command;
   }
 
-  if ((where === "mail" || where === "full") && context.letterKeys && pressedWith === "") {
+  if (OPTIONS.includes(where) && context.letterKeys && pressedWith === "") {
     const option = context.options.find((o) => optionLetter(o.id).toLowerCase() === key);
     if (option) return press.repeat ? "nothing" : { option: option.id };
   }
   return null;
 }
 
-const first = (command: Command) => KEYS.find((k) => k.command === command);
-
-/** The small letters on a button. Empty if the key is turned off. */
-export function hint(command: Command, letterKeys: boolean): string {
-  const key = first(command);
-  return key?.hint && (letterKeys || !key.letter) ? key.hint : "";
+function keyOf(press: Press, pressedWith: string): string {
+  // On a French keyboard the digits need Shift, so there the place of the key counts.
+  const digit = pressedWith === "Mod" && press.key !== "/" && /^(?:Digit|Numpad)([1-9])$/.exec(press.code)?.[1];
+  if (digit && !/^\d$/.test(press.key)) return digit;
+  return press.key.length === 1 ? press.key.toLowerCase() : press.key;
 }
+
+const first = (command: Command) => KEYS.find((k) => k.command === command && k.caps);
+
+/** What is printed for it, one cap per key. Empty if the key is turned off. */
+export function caps(command: Command, letterKeys: boolean): string[] {
+  const key = first(command);
+  return key?.caps && (letterKeys || !key.letter) ? key.caps : [];
+}
+
+/** Where it works. A key is only shown there. */
+export const whereOf = (command: Command): Where[] => [
+  ...new Set(KEYS.filter((k) => k.command === command).flatMap((k) => k.where)),
+];
 
 export function ariaKeys(command: Command, letterKeys: boolean): string | undefined {
   const key = first(command);
   return key && (letterKeys || !key.letter) ? key.aria : undefined;
 }
 
-/** The recommended option shows Return, the others their letter. */
-export function optionHint(id: string, recommended: boolean, letterKeys: boolean): string {
-  if (recommended) return hint("take", letterKeys);
-  return letterKeys ? optionLetter(id) : "";
+export const goCaps = (position: number) => ["⌘", String(position)];
+export const goAriaKeys = (position: number) => `Meta+${position}`;
+
+/** The option that Cmd + Return would take shows that, the others their letter. */
+export function optionCaps(id: string, meant: boolean, letterKeys: boolean): string[] {
+  if (meant) return caps("take", letterKeys);
+  return letterKeys ? [optionLetter(id)] : [];
 }
 
-export function optionAriaKeys(id: string, recommended: boolean, letterKeys: boolean): string | undefined {
-  const keys = [recommended && ariaKeys("take", letterKeys), letterKeys && optionLetter(id)].filter(Boolean);
+export const optionWhere = (meant: boolean) => (meant ? whereOf("take") : OPTIONS);
+
+export function optionAriaKeys(id: string, meant: boolean, letterKeys: boolean): string | undefined {
+  const keys = [meant && ariaKeys("take", letterKeys), letterKeys && optionLetter(id)].filter(Boolean);
   return keys.join(" ") || undefined;
+}
+
+export type SheetPart = { title: string; rows: { keys: string[][]; does: string }[] };
+
+/** Everything for the key sheet, sorted by where it works. */
+export function sheet(letterKeys: boolean): SheetPart[] {
+  const parts: [string, Where[]][] = [
+    ["List and mail", PLACES],
+    ["Note field", ["note"]],
+    ["Full size", ["full"]],
+    ["Second question", ["confirm"]],
+  ];
+  return parts.map(([title, places]) => {
+    const rows: SheetPart["rows"] = [];
+    for (const { caps, does, where, letter } of KEYS) {
+      if (!caps || !does || !places.includes(where[0]!) || (letter && !letterKeys)) continue;
+      const row = rows.find((r) => r.does === does);
+      if (row) row.keys.push(caps);
+      else rows.push({ keys: [caps], does });
+    }
+    if (places === PLACES && letterKeys) {
+      const after = rows.findIndex((r) => r.does.startsWith("Takes the option")) + 1;
+      rows.splice(
+        after,
+        0,
+        { keys: [["A"], ["B"], ["C"]], does: "Takes that option" },
+        { keys: Object.values(LETTERS).map((letter) => [letter]), does: "Today's version, yes, no, my comments, show me" },
+      );
+    }
+    return { title, rows };
+  });
 }

@@ -8,14 +8,20 @@ export const TOO_SOON_MS = 700;
 export type View =
   | { kind: "mail" }
   /** Full size. `shot` is the position in fullSizeShots(mail), `from` is where the focus goes back to. */
-  | { kind: "full"; shot: number; from: "mail" | "picture" }
+  | { kind: "full"; shot: number; from: Place | "picture" }
   /** The second question before merging, publishing and so on. */
-  | { kind: "confirm"; option: string };
+  | { kind: "confirm"; option: string }
+  /** All keys on one sheet. */
+  | { kind: "keys" };
 
-/** The line at the top right: what was just sent, or something the user should know. */
-export type Status =
-  | { kind: "sent"; thread: Thread; position: number; option: string | null; note: string; text: string; until: number }
-  | { kind: "info"; text: string; until: number };
+/** The list and the open mail. One of them has the focus. */
+export type Place = "list" | "mail";
+
+/** At the bottom right: what was just sent, or something the user should know. */
+export type Toast =
+  | { id: number; kind: "sent"; thread: Thread; note: string; text: string; until: number }
+  | { id: number; kind: "info"; text: string; until: number };
+export type Sent = Extract<Toast, { kind: "sent" }>;
 
 export type State = {
   inbox: Inbox | null;
@@ -24,26 +30,33 @@ export type State = {
   view: View;
   /** What the user has typed, per mail. */
   notes: Record<number, string>;
-  status: Status | null;
+  /** Oldest first. */
+  toasts: Toast[];
+  /** The waiting mails, and between them the ones whose answer can still be taken back. */
+  order: number[];
   /** When a mail changed while Pigeon was open. */
   changedAt: Record<number, number>;
   /** For screen readers. The count makes the same words count as new. */
   said: { text: string; count: number };
-  /** Counts up when the question should get the focus. */
-  focus: number;
+  /** Counts up when the open mail, or its row in the list, should get the focus. */
+  focus: { place: Place; count: number };
+  /** How the open mail came: only the next one after an answer moves. */
+  entrance: "none" | "after-answer";
 };
 
 export type Action =
   | { type: "loaded"; inbox: Inbox; now: number }
   | { type: "settings"; settings: Settings }
   | { type: "sidebar"; open: boolean }
-  | { type: "select"; number: number }
-  | { type: "step"; by: 1 | -1 }
+  | { type: "select"; number: number; place: Place }
+  | { type: "step"; by: 1 | -1; place: Place }
+  | { type: "focus"; place: Place }
   | { type: "write"; number: number; note: string }
   | { type: "show"; view: View }
   | { type: "answer"; option: string | null; now: number }
-  | { type: "refused"; thread: Thread; position: number; option: string | null; note: string; error: AnswerError; now: number }
-  | { type: "undo" }
+  | { type: "refused"; thread: Thread; note: string; error: AnswerError; now: number }
+  | { type: "undo"; number: number }
+  | { type: "tooLate"; number: number; now: number }
   | { type: "tell"; text: string; now: number }
   | { type: "tick"; now: number };
 
@@ -56,14 +69,19 @@ export function start(settings: Settings, selected: number | null = null): State
     selected,
     view: MAIL,
     notes: {},
-    status: null,
+    toasts: [],
+    order: [],
     changedAt: {},
     said: { text: "", count: 0 },
-    focus: 0,
+    focus: { place: "mail", count: 0 },
+    entrance: "none",
   };
 }
 
 const all = (inbox: Inbox | null) => (inbox ? [...inbox.waiting, ...inbox.notPickedUp] : []);
+
+/** The list as it is shown, from top to bottom. */
+export const rowsOf = (state: State): Thread[] => all(state.inbox);
 
 export const openThread = (state: State): Thread | null =>
   all(state.inbox).find((t) => t.number === state.selected) ?? null;
@@ -81,7 +99,22 @@ export function answerInput(state: State, option: string | null, now: number): A
   return { number: thread.number, revision: thread.revision, option, note };
 }
 
+/** The newest answer that can still be taken back. */
+export const lastSent = (state: State): Sent | undefined => state.toasts.findLast((toast) => toast.kind === "sent");
+
 const say = (state: State, text: string): State => ({ ...state, said: { text, count: state.said.count + 1 } });
+
+/** Shows it and says it. One message at a time, it never pushes away an undo. */
+function inform(state: State, text: string, now: number): State {
+  const next = say(state, text);
+  const toasts = state.toasts.filter((toast) => toast.kind !== "info");
+  return { ...next, toasts: [...toasts, { id: next.said.count, kind: "info", text, until: now + UNDO_MS }] };
+}
+
+const withoutSent = (toasts: Toast[], number: number) =>
+  toasts.filter((toast) => toast.kind !== "sent" || toast.thread.number !== number);
+
+const focusOn = (state: State, place: Place): State["focus"] => ({ place, count: state.focus.count + 1 });
 
 const at = <T>(list: T[], position: number): T | undefined => list[Math.min(position, list.length - 1)];
 
@@ -90,15 +123,43 @@ function without(record: Record<number, string>, number: number): Record<number,
   return rest;
 }
 
-function putBack(inbox: Inbox | null, thread: Thread, position: number): Inbox | null {
-  if (!inbox || inbox.waiting.some((t) => t.number === thread.number)) return inbox;
-  return { ...inbox, waiting: inbox.waiting.toSpliced(position, 0, thread) };
+/** Opens a mail again whose answer didn't go out. */
+function putBack(state: State, thread: Thread, note: string): State {
+  const { inbox, order } = state;
+  const missing = inbox && !inbox.waiting.some((t) => t.number === thread.number);
+  const waiting = missing
+    ? [...inbox.waiting, thread].sort((a, b) => order.indexOf(a.number) - order.indexOf(b.number))
+    : inbox?.waiting;
+  return {
+    ...state,
+    inbox: inbox && waiting ? { ...inbox, waiting } : inbox,
+    selected: thread.number,
+    view: MAIL,
+    notes: { ...state.notes, [thread.number]: note },
+    toasts: withoutSent(state.toasts, thread.number),
+    focus: focusOn(state, "mail"),
+    entrance: "none",
+  };
+}
+
+/** Answered mails that can still come back keep their place, next to a mail that was next to them. */
+function keepOrder(state: State, waiting: Thread[]): number[] {
+  const order = waiting.map((t) => t.number);
+  const sent = new Set(state.toasts.map((toast) => toast.kind === "sent" && toast.thread.number));
+  for (const [i, number] of [...state.order.entries()].reverse()) {
+    if (!sent.has(number) || order.includes(number)) continue;
+    const after = state.order.slice(i + 1).find((n) => order.includes(n));
+    const before = state.order.slice(0, i).findLast((n) => order.includes(n));
+    const position = after !== undefined ? order.indexOf(after) : before !== undefined ? order.indexOf(before) + 1 : 0;
+    order.splice(position, 0, number);
+  }
+  return order;
 }
 
 function loaded(state: State, action: Extract<Action, { type: "loaded" }>): State {
   const { inbox, now } = action;
   const before = new Map(all(state.inbox).map((t) => [t.number, t]));
-  let next: State = { ...state, inbox };
+  let next: State = { ...state, inbox, order: keepOrder(state, inbox.waiting) };
 
   const changed = inbox.waiting.filter((t) => t.revision > (before.get(t.number)?.revision ?? Infinity));
   if (changed.length > 0) {
@@ -123,10 +184,11 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
         position < 0
           ? `${gone.mail.session} picked up your answer`
           : `${gone.mail.session} took its question back`;
-      next = say({ ...next, status: { kind: "info", text, until: now + UNDO_MS }, focus: next.focus + 1 }, text);
+      next = inform({ ...next, focus: focusOn(next, "mail"), entrance: "none" }, text, now);
     }
   }
   if (next.selected === null) next.selected = inbox.waiting[0]?.number ?? null;
+  if (!state.inbox) next.focus = focusOn(state, "mail");
 
   if (state.inbox) {
     const arrived = inbox.waiting.filter((t) => !before.has(t.number));
@@ -163,15 +225,18 @@ export function reduce(state: State, action: Action): State {
       return { ...state, settings: { ...state.settings, sidebarOpen: action.open } };
 
     case "select":
-      return { ...state, selected: action.number, view: MAIL, focus: state.focus + 1 };
+      return { ...state, selected: action.number, view: MAIL, focus: focusOn(state, action.place), entrance: "none" };
 
     case "step": {
       const list = all(state.inbox);
       const position = list.findIndex((t) => t.number === state.selected);
       const next = list[position + action.by];
       if (!next) return state;
-      return { ...state, selected: next.number, view: MAIL, focus: state.focus + 1 };
+      return reduce(state, { type: "select", number: next.number, place: action.place });
     }
+
+    case "focus":
+      return { ...state, focus: focusOn(state, action.place) };
 
     case "write":
       return { ...state, notes: { ...state.notes, [action.number]: action.note } };
@@ -188,66 +253,56 @@ export function reduce(state: State, action: Action): State {
       const button = thread.mail.options.find((o) => o.id === action.option)?.button;
       const text = `Sent ${button ? `"${button}"` : "your answer"} to ${thread.mail.session}`;
       const next = at(waiting, position);
-      return say(
-        {
-          ...state,
-          inbox: { ...state.inbox, waiting },
-          selected: next?.number ?? null,
-          view: MAIL,
-          notes: without(state.notes, thread.number),
-          status: {
-            kind: "sent",
-            thread,
-            position,
-            option: action.option,
-            note: input.note ?? "",
-            text,
-            until: action.now + UNDO_MS,
-          },
-          focus: state.focus + 1,
-        },
-        `${text}.${next ? "" : " Nobody is waiting."}`,
-      );
+      const said = say(state, `${text}.${next ? "" : " Nobody is waiting."}`);
+      const sent: Sent = {
+        id: said.said.count,
+        kind: "sent",
+        thread,
+        note: input.note ?? "",
+        text,
+        until: action.now + UNDO_MS,
+      };
+      return {
+        ...said,
+        inbox: { ...state.inbox, waiting },
+        selected: next?.number ?? null,
+        view: MAIL,
+        notes: without(state.notes, thread.number),
+        toasts: [...withoutSent(state.toasts, thread.number), sent],
+        focus: focusOn(state, "mail"),
+        entrance: "after-answer",
+      };
     }
 
-    case "refused": {
-      const { thread } = action;
-      const text = whyRefused(action.error);
-      return say(
-        {
-          ...state,
-          inbox: putBack(state.inbox, thread, action.position),
-          selected: thread.number,
-          view: MAIL,
-          notes: { ...state.notes, [thread.number]: action.note },
-          status: { kind: "info", text, until: action.now + UNDO_MS },
-          focus: state.focus + 1,
-        },
-        text,
-      );
-    }
+    case "refused":
+      return inform(putBack(state, action.thread, action.note), whyRefused(action.error), action.now);
 
     case "undo": {
-      if (state.status?.kind !== "sent") return state;
-      const { thread, position, note } = state.status;
-      return say(
-        {
-          ...state,
-          inbox: putBack(state.inbox, thread, position),
-          selected: thread.number,
-          view: MAIL,
-          notes: { ...state.notes, [thread.number]: note },
-          status: null,
-          focus: state.focus + 1,
-        },
-        "Undone",
-      );
+      const sent = state.toasts.find((toast) => toast.kind === "sent" && toast.thread.number === action.number);
+      if (sent?.kind !== "sent") return state;
+      return say(putBack(state, sent.thread, sent.note), "Undone");
+    }
+
+    case "tooLate": {
+      const position = state.inbox?.waiting.findIndex((t) => t.number === action.number) ?? -1;
+      let next = state;
+      if (state.inbox && position >= 0) {
+        const waiting = state.inbox.waiting.toSpliced(position, 1);
+        next = { ...state, inbox: { ...state.inbox, waiting } };
+        if (state.selected === action.number) {
+          const selected = at(waiting, position)?.number ?? null;
+          next = { ...next, selected, view: MAIL, focus: focusOn(state, "mail"), entrance: "none" };
+        }
+      }
+      return inform(next, "Too late to undo, the answer is already on its way", action.now);
     }
 
     case "tell":
-      return say({ ...state, status: { kind: "info", text: action.text, until: action.now + UNDO_MS } }, action.text);
+      return inform(state, action.text, action.now);
 
-    case "tick":
-      return state.status && state.status.until <= action.now ? { ...state, status: null } : state;
+    case "tick": {
+      const toasts = state.toasts.filter((toast) => toast.until > action.now);
+      return toasts.length < state.toasts.length ? { ...state, toasts } : state;
+    }
   }
 }

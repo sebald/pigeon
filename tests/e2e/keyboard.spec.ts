@@ -1,42 +1,58 @@
 import { expect, test } from "@playwright/test";
-import { arrive, list, open, question, sent, status, update } from "./helpers";
+import { arrive, capsOf, deliver, list, open, question, row, rows, sent, status, still, toasts, update } from "./helpers";
 
-test("Return takes the recommendation, the next mail is there, Z brings it back", async ({ page }) => {
+test("Cmd + Return takes the recommendation, the next mail is there, Z brings it back", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("Enter");
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press("Meta+Enter");
   await expect(question(page)).toHaveText("Merge the date picker fix?");
   await expect(question(page)).toBeFocused();
   await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
+  await expect(toasts(page)).toHaveText(/^Sent "Use B" to Pip's hatYou can take it backUndoZ$/);
   expect(await sent(page)).toEqual([{ number: 42, revision: 1, option: "B", note: null }]);
 
   await page.keyboard.press("z");
   await expect(question(page)).toHaveText("Which hat should Pip get?");
-  await expect(page.getByRole("button", { name: "Undo" })).toBeHidden();
+  await expect(toasts(page)).toHaveCount(0);
+  await expect(rows(page).first()).toContainText("Which hat");
   expect(await sent(page)).toEqual([]);
 });
 
-test("a note goes along with the letter, and Return in the field sends only the text", async ({ page }) => {
+test("a note goes along with the letter, and Cmd + Return in the field sends only the text", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("n");
   await page.keyboard.type("bitte an der Nase"); // letters are only text here
   await page.keyboard.press("Escape");
   await page.keyboard.press("a");
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Meta+ArrowDown");
   await expect(question(page)).toHaveText("Which title screen?");
   await page.keyboard.press("n");
-  await page.keyboard.type("None of them");
+  expect(await capsOf(page.getByRole("button", { name: "Use A", exact: true }))).toEqual([]);
+  await page.keyboard.type("None");
   await page.keyboard.press("Enter");
+  await page.keyboard.type("of them");
+  expect(await capsOf(page.getByRole("button", { name: "Send" }))).toEqual(["⌘", "↵"]);
+  await page.keyboard.press("Meta+ArrowDown"); // belongs to the text
+  await expect(question(page)).toHaveText("Which title screen?");
+  await page.keyboard.press("Meta+Enter");
   await expect(question(page)).toHaveText("Keep the fog on the water?");
   expect(await sent(page)).toEqual([
     { number: 42, revision: 1, option: "A", note: "bitte an der Nase" },
-    { number: 40, revision: 1, option: null, note: "None of them" },
+    { number: 40, revision: 1, option: null, note: "None\nof them" },
   ]);
 });
 
-test("merging needs Cmd + Return, pressing Return over and over never merges", async ({ page }) => {
+test("merging needs Cmd + Shift + Return, the same keys twice never merge", async ({ page }) => {
   await open(page, "pull-request");
   const dialog = page.getByRole("alertdialog", { name: "Merge #1234 into main?" });
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Enter");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Meta+Enter");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab"); // on "Yes, merge it"
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Meta+Enter");
+  await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(await sent(page)).toEqual([]);
@@ -44,17 +60,14 @@ test("merging needs Cmd + Return, pressing Return over and over never merges", a
 
   await page.keyboard.press("y");
   await expect(dialog).toBeVisible();
-  await page.keyboard.press("Tab"); // on "Yes, merge it"
-  await page.keyboard.press("Enter");
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("Meta+Shift+Enter");
   await expect(dialog).toBeHidden();
   await expect(question(page)).toHaveText("Which title screen?");
   await expect(question(page)).toBeFocused();
   expect(await sent(page)).toMatchObject([{ option: "yes" }]);
 });
 
-test("full size: options keep zoom and place, Return only takes what is recommended", async ({ page }) => {
+test("full size: options keep zoom and place, Cmd + Return takes the one that is shown", async ({ page }) => {
   await open(page, "wide");
   await page.keyboard.press("Space");
   const full = page.getByRole("dialog", { name: "Which title screen?" });
@@ -62,6 +75,7 @@ test("full size: options keep zoom and place, Return only takes what is recommen
   await full.getByRole("button", { name: "Zoom in" }).click();
   await full.getByRole("button", { name: "Move right" }).click();
   await expect(full.getByRole("status", { name: "Zoom" })).toHaveText("150%");
+  await still(page);
   const before = await picture.boundingBox();
 
   await page.keyboard.press("ArrowRight");
@@ -70,12 +84,16 @@ test("full size: options keep zoom and place, Return only takes what is recommen
   await page.keyboard.press("Shift+ArrowLeft");
   expect((await picture.boundingBox())!.x).toBeGreaterThan(before!.x);
 
-  await full.getByRole("img").click(); // the focus is off the buttons again
-  await page.keyboard.press("Enter");
-  expect(await sent(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(full).toBeHidden();
   await expect(question(page)).toBeFocused();
+
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  expect(await capsOf(full.getByRole("button", { name: "Use B" }))).toEqual(["⌘", "↵"]);
+  await page.keyboard.press("Meta+Enter");
+  await expect(full).toBeHidden();
+  expect(await sent(page)).toMatchObject([{ option: "B" }]);
 });
 
 test("full size, opened from a picture, gives the focus back to it", async ({ page }) => {
@@ -132,7 +150,7 @@ test("without letter keys the letters and their hints are gone", async ({ page }
   await page.keyboard.press("a");
   await expect(question(page)).toHaveText("Which hat should Pip get?");
   await expect(page.getByRole("button", { name: "Use A", exact: true })).toHaveText("Use A");
-  await expect(page.getByRole("button", { name: "Use B", exact: true })).toHaveText("Use B↵");
+  await expect(page.getByRole("button", { name: "Use B", exact: true })).toHaveText("Use B⌘↵");
 });
 
 test("an answer nobody picked up can be copied with its question", async ({ page, context }) => {
@@ -144,4 +162,353 @@ test("an answer nobody picked up can be copied with its question", async ({ page
   expect(text).toContain("P37");
   expect(text).toContain("Question: Rounder corners on windows?");
   expect(text).toContain('My answer: A, "Use A"');
+});
+
+test("the list is one stop for Tab, the arrows move in it, Cmd + arrows go there and back", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+b");
+  await expect(list(page)).toBeHidden();
+  await page.keyboard.press("Meta+ArrowLeft");
+  await expect(list(page)).toBeVisible();
+  await expect(row(page, "Which hat")).toBeFocused();
+  await expect(row(page, "Which hat")).toHaveCSS("outline-style", "solid");
+
+  await page.keyboard.press("ArrowDown");
+  await expect(row(page, "Merge the date picker")).toBeFocused();
+  await expect(row(page, "Merge the date picker")).toHaveAttribute("aria-current", "true");
+  await expect(question(page)).toHaveText("Merge the date picker fix?");
+  await page.keyboard.press("End");
+  await expect(row(page, "Rounder corners")).toBeFocused();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Meta+ArrowDown");
+  await expect(row(page, "Merge the date picker")).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  expect(await list(page).evaluate((nav) => nav.contains(document.activeElement))).toBe(false);
+  await page.keyboard.press("Shift+Tab");
+  await expect(row(page, "Merge the date picker")).toBeFocused();
+  await page.keyboard.press("Meta+ArrowRight");
+  await expect(question(page)).toBeFocused();
+  await page.keyboard.press("Meta+ArrowLeft");
+  await page.keyboard.press("Enter");
+  await expect(question(page)).toBeFocused();
+});
+
+test("Space in the list shows the picture, closing goes back to the list", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+ArrowLeft");
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog", { name: "Which hat should Pip get?" })).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(row(page, "Which hat")).toBeFocused();
+});
+
+test.describe("holding Cmd", () => {
+  test("shows the numbers of all rows as long as it is held", async ({ page }) => {
+    await open(page, "inbox");
+    const numbers = list(page).locator("li .with-cmd");
+    await expect(numbers.first()).toHaveCSS("opacity", "0");
+    await page.keyboard.down("Meta");
+    await expect(numbers).toHaveText(["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"]);
+    for (const number of await numbers.all()) await expect(number).toHaveCSS("opacity", "1");
+    await expect(page.getByRole("button", { name: "Mail list" }).locator(".with-cmd")).toHaveCSS("opacity", "1");
+    await page.keyboard.press("6"); // "Not picked up yet" counts too
+    await expect(question(page)).toHaveText("Rounder corners on windows?");
+    await expect(numbers.first()).toHaveCSS("opacity", "1");
+    await page.keyboard.press("1");
+    await expect(question(page)).toHaveText("Which hat should Pip get?");
+    await page.keyboard.up("Meta");
+    await expect(numbers.first()).toHaveCSS("opacity", "0");
+  });
+
+  test("isn't stuck when the window loses the keyboard", async ({ page }) => {
+    await open(page, "inbox");
+    await page.keyboard.down("Meta");
+    await expect(page.locator("html")).toHaveAttribute("data-cmd");
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect(page.locator("html")).not.toHaveAttribute("data-cmd");
+  });
+
+  test("Cmd + number works while typing and from full size", async ({ page }) => {
+    await open(page, "inbox");
+    await page.keyboard.press("n");
+    await page.keyboard.type("half a sen");
+    await page.keyboard.press("Meta+3");
+    await expect(question(page)).toHaveText("Which title screen?");
+    await expect(question(page)).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Meta+1");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(question(page)).toHaveText("Which hat should Pip get?");
+    await expect(question(page)).toBeFocused();
+    await expect(page.getByRole("textbox")).toHaveValue("half a sen");
+  });
+});
+
+test.describe("moving through the options", () => {
+  /** The option with the focus, by its button, and what Cmd + Return would take. They are always the same. */
+  const meant = (page: Parameters<typeof open>[0]) =>
+    page.evaluate(() => {
+      const focused = document.activeElement?.closest<HTMLElement>("[data-option]")?.dataset.option ?? document.activeElement?.id;
+      const shown = [...document.querySelectorAll("main [data-option]")]
+        .filter((option) => option.textContent?.includes("⌘↵"))
+        .map((option) => (option as HTMLElement).dataset.option);
+      return [focused, ...shown];
+    });
+  async function walk(page: Parameters<typeof open>[0], path: [key: string, focused: string, takes: string][]) {
+    for (const [key, focused, takes] of path) {
+      await page.keyboard.press(key);
+      expect(await meant(page), key).toEqual([focused, takes]);
+    }
+  }
+
+  test("two by two, in all four directions, on to the note field and back to the question", async ({ page }) => {
+    await open(page, "wide");
+    await walk(page, [
+      ["ArrowDown", "A", "A"], // the recommended one
+      ["ArrowDown", "C", "C"],
+      ["ArrowLeft", "B", "B"],
+      ["ArrowLeft", "B", "B"],
+      ["ArrowUp", "today", "today"],
+      ["ArrowUp", "question", "A"],
+      ["ArrowRight", "A", "A"],
+      ["ArrowDown", "C", "C"],
+      ["ArrowDown", "note", "A"],
+      ["Escape", "question", "A"],
+      ["ArrowLeft", "A", "A"],
+      ["ArrowDown", "C", "C"],
+    ]);
+    await expect(page.getByRole("button", { name: /only the lamp/ })).toHaveCSS("outline-width", "2px");
+    await page.keyboard.press("Space");
+    const full = page.getByRole("dialog", { name: "Which title screen?" });
+    await expect(full.getByRole("button", { name: "C", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: /only the lamp/ })).toBeFocused();
+    await page.keyboard.press("Meta+Enter");
+    expect(await sent(page)).toMatchObject([{ number: 40, option: "C" }]);
+  });
+
+  test("two by two in a narrow window is one column", async ({ page }) => {
+    await page.setViewportSize({ width: 420, height: 800 });
+    await open(page, "wide");
+    await walk(page, [
+      ["ArrowDown", "A", "A"],
+      ["ArrowRight", "A", "A"],
+      ["ArrowUp", "today", "today"],
+      ["ArrowDown", "A", "A"],
+      ["ArrowDown", "B", "B"],
+      ["ArrowDown", "C", "C"],
+      ["ArrowDown", "note", "A"],
+    ]);
+  });
+
+  test("three in a row", async ({ page }) => {
+    await open(page, "inbox");
+    await walk(page, [
+      ["ArrowRight", "B", "B"],
+      ["ArrowLeft", "A", "A"],
+      ["ArrowLeft", "today", "today"],
+      ["ArrowDown", "note", "B"],
+      ["Escape", "question", "B"],
+    ]);
+    await page.setViewportSize({ width: 420, height: 800 });
+    await expect(page.getByRole("list").filter({ has: page.getByRole("figure") })).toHaveCSS("grid-template-columns", "180px 180px");
+    // Two and one: B is below today's.
+    await walk(page, [
+      ["ArrowDown", "B", "B"],
+      ["ArrowLeft", "B", "B"],
+      ["ArrowUp", "today", "today"],
+      ["ArrowRight", "A", "A"],
+      ["ArrowDown", "B", "B"],
+      ["ArrowDown", "note", "B"],
+    ]);
+  });
+
+  test("buttons without pictures, and the second question still comes", async ({ page }) => {
+    await open(page, "pull-request");
+    await walk(page, [
+      ["ArrowDown", "yes", "yes"],
+      ["ArrowRight", "no", "no"],
+      ["ArrowRight", "comments", "comments"],
+      ["ArrowUp", "question", "yes"],
+      ["ArrowDown", "yes", "yes"],
+      ["ArrowDown", "note", "yes"],
+      ["Escape", "question", "yes"],
+      ["ArrowUp", "yes", "yes"],
+    ]);
+    await page.keyboard.press("Meta+Enter");
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("main").getByRole("button", { name: "Yes, merge it" })).toBeFocused();
+    expect(await sent(page)).toEqual([]);
+  });
+
+  test("buttons without pictures in a narrow window", async ({ page }) => {
+    await page.setViewportSize({ width: 340, height: 700 });
+    await open(page, "pull-request");
+    await page.keyboard.press("ArrowDown");
+    // However they wrap, down goes through the rows and ends in the note field.
+    const seen: unknown[] = [];
+    for (let i = 0; i < 5 && (await meant(page))[0] !== "note"; i++) {
+      seen.push((await meant(page))[0]);
+      await page.keyboard.press("ArrowDown");
+    }
+    expect(seen[0]).toBe("yes");
+    expect(seen.length).toBeGreaterThan(1);
+    expect((await meant(page))[0]).toBe("note");
+  });
+});
+
+test("Tab reaches everything in the mail, in reading order", async ({ page }) => {
+  await open(page, "inbox");
+  const names: string[] = [];
+  for (let i = 0; i < 9; i++) {
+    await page.keyboard.press("Tab");
+    names.push(await page.evaluate(() => document.activeElement!.id || document.activeElement!.querySelector("img")?.alt || document.activeElement!.firstChild!.textContent!.trim()));
+  }
+  expect(names).toEqual([
+    expect.stringContaining("small red cap"), "Keep today's",
+    expect.stringContaining("tall top hat"), "Use A",
+    expect.stringContaining("wider, fuller"), "Use B",
+    "2 earlier messages", "note", expect.anything(),
+  ]);
+});
+
+test("the key sheet opens with ? and Cmd + /, closes with Esc, and gives the focus back", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("n");
+  await page.keyboard.press("Meta+/");
+  const sheet = page.getByRole("dialog", { name: "Keys" });
+  await expect(sheet.getByText("Takes the option with the focus")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("textbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("?");
+  await expect(sheet).toBeHidden();
+});
+
+test.describe("answering fast", () => {
+  test("every answer has its own undo, everything ends at its place", async ({ page }) => {
+    await open(page, "inbox");
+    await page.keyboard.press("a");
+    await page.keyboard.press("x");
+    await page.keyboard.press("a");
+    await expect(rows(page)).toHaveCount(3);
+    await expect(toasts(page)).toHaveCount(3);
+    expect(await capsOf(toasts(page).nth(0).getByRole("button"))).toEqual([]);
+    expect(await capsOf(toasts(page).nth(2).getByRole("button"))).toEqual(["Z"]);
+
+    await toasts(page).nth(1).getByRole("button", { name: "Undo" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(question(page)).toHaveText("Merge the date picker fix?");
+    await expect(question(page)).toBeFocused();
+    await page.keyboard.press("z");
+    await expect(question(page)).toHaveText("Which title screen?");
+    await expect(rows(page)).toContainText(["Merge the date picker fix?", "Which title screen?", "Keep the fog", "Is the new menu", "Rounder"]);
+    await expect(toasts(page)).toHaveCount(1);
+    expect(await sent(page)).toMatchObject([{ number: 42 }]);
+  });
+
+  test("undo while the row is still leaving, and a new mail in the middle of it", async ({ page }) => {
+    await open(page, "inbox");
+    // Slow enough to be surely in the middle.
+    await page.addStyleTag({ content: ":root { --time-leave: 3s !important }" });
+    await page.keyboard.press("b");
+    await expect(list(page).locator("li[data-leaving]")).toHaveCount(1);
+    await arrive(page);
+    await expect(list(page).getByText("Did this one just arrive?")).toBeVisible();
+    await expect(list(page).locator("li[data-leaving]")).toHaveCount(1);
+    await page.keyboard.press("z");
+    await expect(list(page).locator("li[data-leaving]")).toHaveCount(0);
+    await expect(rows(page).first()).toContainText("Which hat");
+    await expect(rows(page)).toHaveCount(7);
+    await expect(row(page, "Which hat")).toHaveAttribute("aria-current", "true");
+  });
+
+  test("an undo that comes too late says so", async ({ page }) => {
+    await open(page, "inbox");
+    await page.keyboard.press("b");
+    await expect.poll(() => sent(page)).toHaveLength(1);
+    await deliver(page, 42);
+    await page.keyboard.press("z");
+    await expect(toasts(page)).toHaveText("Too late to undo, the answer is already on its way");
+    await expect(status(page)).toHaveText("Too late to undo, the answer is already on its way");
+    await expect(question(page)).toHaveText("Merge the date picker fix?");
+    await expect(rows(page).first()).toContainText("Merge the date picker");
+  });
+});
+
+test("a toast goes away after its 10 seconds, also while its button has the focus", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "inbox");
+  await page.keyboard.press("b");
+  await toasts(page).getByRole("button", { name: "Undo" }).focus();
+  await page.clock.runFor(9500);
+  await expect(toasts(page)).toHaveCount(1);
+  await page.clock.runFor(1000);
+  await expect(toasts(page)).toHaveCount(0);
+  await expect(question(page)).toBeFocused();
+});
+
+test("a toast never covers what has the focus", async ({ page }) => {
+  for (const height of [900, 620]) {
+    await page.setViewportSize({ width: 1100, height });
+    await open(page, "inbox");
+    await page.keyboard.press("b");
+    await page.keyboard.press("x");
+    for (let i = 0; i < 11; i++) {
+      await page.keyboard.press("Tab");
+      await still(page);
+      const covered = await page.evaluate(() => {
+        const focused = document.activeElement!;
+        const toaster = document.querySelector('[aria-label="Just now"]')!;
+        if (focused === document.body || toaster.contains(focused)) return null;
+        const [a, b] = [focused.getBoundingClientRect(), toaster.getBoundingClientRect()];
+        const over = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        // A picture that is taller than the room beside it can only be covered in part.
+        return over && a.height < 200 ? focused.outerHTML.slice(0, 200) : null;
+      });
+      expect(covered).toBeNull();
+    }
+  }
+});
+
+test("with less motion nothing travels, but everything still works", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "inbox");
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const look = () => {
+      for (const animation of document.getAnimations()) {
+        for (const frame of (animation.effect as KeyframeEffect).getKeyframes()) {
+          for (const name of ["transform", "translate", "scale", "gridTemplateRows"]) if (name in frame && frame[name] !== "none") seen.add(name);
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.keyboard.press("Meta+Enter");
+  await expect(toasts(page)).toHaveCount(1);
+  await expect(list(page).locator("li")).toHaveCount(5);
+  await page.keyboard.press("z");
+  await expect(rows(page)).toHaveCount(6);
+  await page.keyboard.press("Meta+b");
+  await expect(list(page)).toBeHidden();
+  await page.keyboard.press("Meta+b");
+  await expect(list(page)).toBeVisible();
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  // Folding is a jump there, without steps in between.
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen].filter((name) => name !== "gridTemplateRows"))).toEqual([]);
 });
