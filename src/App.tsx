@@ -3,14 +3,14 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Empty } from "./components/Empty";
 import { FullSize, type FullSizeHandle } from "./components/FullSize";
 import { KeySheet } from "./components/KeySheet";
-import { MailView } from "./components/MailView";
+import { QuestionView } from "./components/QuestionView";
 import { NotPickedUp } from "./components/NotPickedUp";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar, SidebarButton } from "./components/Sidebar";
 import { StatusLine } from "./components/StatusLine";
 import { Toaster } from "./components/Toaster";
 import { PigeonContext } from "./context";
-import { focusQuestion, rowElement } from "./focus";
+import { focusTitle, rowElement } from "./focus";
 import type { Pigeon } from "./pigeon";
 import { isWaiting, openThread } from "./state";
 import { useKeys } from "./use-keys";
@@ -27,7 +27,7 @@ export function App({ pigeon, picture }: { pigeon: Pigeon; picture: (path: strin
 
   useKeys(pigeon, fullSize);
   useSwipe(
-    () => pigeon.get().view.kind !== "mail",
+    () => pigeon.get().view.kind !== "question",
     (direction) => pigeon.setSidebar(direction === "right"),
   );
 
@@ -38,7 +38,7 @@ export function App({ pigeon, picture }: { pigeon: Pigeon; picture: (path: strin
     if (focus.count === focused.current) return;
     focused.current = focus.count;
     if (focus.place === "list") rowElement()?.focus();
-    else focusQuestion();
+    else focusTitle();
   }, [focus]);
 
   const until = Math.min(...state.toasts.map((toast) => toast.until));
@@ -58,13 +58,13 @@ export function App({ pigeon, picture }: { pigeon: Pigeon; picture: (path: strin
         <Sidebar />
         <main
           data-list-open={sidebarOpen || undefined}
-          className="mail relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-background wide:h-full narrow:min-h-dvh narrow:overflow-visible"
+          className="question relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-background wide:h-full narrow:min-h-dvh narrow:overflow-visible"
         >
           <StatusLine thread={thread} waiting={waiting} />
           {thread === null ? (
             <Empty />
           ) : waiting ? (
-            <MailView key={thread.number} thread={thread} />
+            <QuestionView key={thread.number} thread={thread} />
           ) : (
             <NotPickedUp key={thread.number} thread={thread} />
           )}

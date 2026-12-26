@@ -12,7 +12,7 @@
 :root {
   --ease: cubic-bezier(0.215, 0.61, 0.355, 1);
   --time-leave: 200ms; /* an answered row, and the way back */
-  --time-next: 180ms; /* the mail after it */
+  --time-next: 180ms; /* the question after it */
   --time-arrive: 250ms; /* a new row */
   --time-toast: 250ms;
   --time-toast-out: 150ms;
@@ -90,10 +90,10 @@
   --text-tag--line-height: 1.5;
   --text-key: 0.71875rem;
   --text-key--line-height: 1;
-  --text-question: 1.75rem;
-  --text-question--line-height: 1.25;
-  --text-question-small: 1.3125rem;
-  --text-question-small--line-height: 1.25;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.25;
+  --text-title-small: 1.3125rem;
+  --text-title-small--line-height: 1.25;
   --text-dialog: 1.125rem;
   --text-dialog--line-height: 1.5;
   --text-name: 1.0625rem;
@@ -125,11 +125,11 @@
     outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
-  /* The question stands for the open mail. A line beside it says "you are here" without looking like a button. */
-  #question:focus {
+  /* The title stands for the open question. A line beside it says "you are here" without looking like a button. */
+  #title:focus {
     outline: none;
   }
-  [data-keys] #question:focus::before {
+  [data-keys] #title:focus::before {
     content: "";
     position: absolute;
     inset-block: 0.3rem;
@@ -228,7 +228,7 @@
   align-items: end;
 }
 
-/* The list slides. The mail gets its new width at once and moves along, so its pictures are laid out only one time. */
+/* The list slides. The question gets its new width at once and moves along, so its pictures are laid out only one time. */
 @media (width >= 40em) {
   .list {
     position: absolute;
@@ -242,10 +242,10 @@
     visibility: hidden;
     transition: translate var(--time-list) var(--ease), visibility 0s var(--time-list);
   }
-  .mail {
+  .question {
     transition: translate var(--time-list) var(--ease);
   }
-  .mail[data-list-open] {
+  .question[data-list-open] {
     width: calc(100% - var(--list-width));
     translate: var(--list-width) 0;
   }

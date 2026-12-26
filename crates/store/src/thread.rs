@@ -5,9 +5,9 @@ use jiff::Timestamp;
 
 use crate::error::Error;
 use crate::log::{Event, What};
-use crate::types::{Answer, Author, Mail, Message, State, Thread};
+use crate::types::{Answer, Author, Question, Message, State, Thread};
 
-/// `None` for a log without a complete event: the mail was never sent.
+/// `None` for a log without a complete event: the question was never sent.
 pub(crate) fn replay(
     number: u32,
     events: Vec<Event>,
@@ -37,7 +37,7 @@ pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result
     let Event { at, what } = event;
     let Some(mut thread) = before else {
         return match what {
-            What::Asked { mail, revision: 1 } => Ok(first(number, mail, at)),
+            What::Asked { question, revision: 1 } => Ok(first(number, question, at)),
             _ => Err(Error::Broken(format!(
                 "The log of P{number} doesn't start with a question."
             ))),
@@ -46,23 +46,23 @@ pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result
     let_time_pass(&mut thread, at);
 
     match what {
-        What::Asked { mail, revision } => {
+        What::Asked { question, revision } => {
             allow(&thread, &[State::Delivered, State::Done])?;
             next_revision(&mut thread, revision)?;
             remember(&mut thread);
             thread.state = State::Waiting;
-            thread.mail = mail;
+            thread.question = question;
             thread.asked_at = at;
             thread.change = None;
         }
         What::Updated {
-            mail,
+            question,
             revision,
             change,
         } => {
             allow(&thread, &[State::Waiting])?;
             next_revision(&mut thread, revision)?;
-            thread.mail = mail;
+            thread.question = question;
             thread.change = Some(change);
         }
         What::Withdrawn { reason } => {
@@ -116,12 +116,12 @@ pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result
     Ok(thread)
 }
 
-fn first(number: u32, mail: Mail, at: Timestamp) -> Thread {
+fn first(number: u32, question: Question, at: Timestamp) -> Thread {
     Thread {
         number,
         revision: 1,
         state: State::Waiting,
-        mail,
+        question,
         asked_at: at,
         change: None,
         answer: None,
@@ -143,18 +143,18 @@ fn next_revision(thread: &mut Thread, revision: u32) -> Result<(), Error> {
 
 /// Moves the finished question and its answer into the history.
 fn remember(thread: &mut Thread) {
-    let question = Message {
+    let asked = Message {
         from: Author::Session,
         at: thread.asked_at,
-        text: format!("{} {}", thread.mail.question, thread.mail.context),
-        media: thread.mail.all_media().cloned().collect(),
+        text: format!("{} {}", thread.question.title, thread.question.context),
+        media: thread.question.all_media().cloned().collect(),
     };
-    thread.history.insert(0, question);
+    thread.history.insert(0, asked);
     if let Some(answer) = thread.answer.take() {
         let message = Message {
             from: Author::User,
             at: answer.at,
-            text: answer_in_words(&thread.mail, &answer),
+            text: answer_in_words(&thread.question, &answer),
             media: Vec::new(),
         };
         thread.history.insert(0, message);
@@ -162,11 +162,11 @@ fn remember(thread: &mut Thread) {
 }
 
 /// `Use A`, `Use A, "a bit darker"` or `Neither, start over`, like the page does it.
-pub(crate) fn answer_in_words(mail: &Mail, answer: &Answer) -> String {
+pub(crate) fn answer_in_words(question: &Question, answer: &Answer) -> String {
     let button = answer
         .option
         .as_deref()
-        .map(|id| mail.choice(id).map_or(id, |choice| &choice.button));
+        .map(|id| question.choice(id).map_or(id, |choice| &choice.button));
     match (button, &answer.note) {
         (Some(button), Some(note)) => format!("{button}, \"{note}\""),
         (Some(button), None) => button.to_string(),
@@ -182,16 +182,16 @@ fn allow(thread: &Thread, states: &[State]) -> Result<(), Error> {
     let p = format!("P{}", thread.number);
     Err(Error::NotNow(match thread.state {
         State::Waiting => format!(
-            "{p} is still waiting for an answer. Change it with: pigeon update {p} mail.json --change \"...\""
+            "{p} is still waiting for an answer. Change it with: pigeon update {p} question.json --change \"...\""
         ),
         State::Answered | State::Delivered => {
             format!("{p} has just been answered. Read the answer first: pigeon wait {p}")
         }
         State::Done => format!(
-            "{p} is finished. Ask again in the same thread with: pigeon ask mail.json --reply-to {p}"
+            "{p} is finished. Ask again in the same thread with: pigeon ask question.json --reply-to {p}"
         ),
         State::Withdrawn => {
-            format!("{p} was withdrawn. Send a new mail with: pigeon ask mail.json")
+            format!("{p} was withdrawn. Send a new question with: pigeon ask question.json")
         }
     }))
 }

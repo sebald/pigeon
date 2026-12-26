@@ -1,4 +1,4 @@
-//! Reads a mail as a session wrote it and finds everything that is wrong with
+//! Reads a question as a session wrote it and finds everything that is wrong with
 //! it in one go, so the session can fix it in one go.
 
 use std::path::{Path, PathBuf};
@@ -6,30 +6,30 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::media;
-use crate::types::{Choice, Confirm, Mail, Media, Recommend};
+use crate::types::{Choice, Confirm, Question, Media, Recommend};
 
-const QUESTION_MAX: usize = 90;
+const TITLE_MAX: usize = 90;
 const CONTEXT_MAX: usize = 500;
 const OPTIONS_MAX: usize = 7;
 const FACTS_MAX: usize = 6;
 
 /// `folder` is where relative media paths start. In the result they are
 /// absolute and still point to the session's own files.
-pub fn check_mail(json: &str, folder: &Path) -> Result<Mail, Vec<String>> {
+pub fn check_question(json: &str, folder: &Path) -> Result<Question, Vec<String>> {
     let value: Value = serde_json::from_str(json)
         .map_err(|error| vec![format!("This isn't valid JSON: {error}. Fix the syntax")])?;
     let Value::Object(fields) = value else {
         return Err(vec![
-            "The mail must be one JSON object, {\"session\": ...}".to_string(),
+            "The question must be one JSON object, {\"session\": ...}".to_string(),
         ]);
     };
     let mut check = Check {
         folder,
         problems: Vec::new(),
     };
-    let mail = check.mail(&fields);
+    let question = check.question(&fields);
     if check.problems.is_empty() {
-        Ok(mail)
+        Ok(question)
     } else {
         Err(check.problems)
     }
@@ -49,7 +49,7 @@ fn key(id: &str) -> Option<&str> {
 }
 
 /// The methods note a problem and return something harmless, so that checking
-/// goes on. Nobody sees that value: with a problem there is no mail.
+/// goes on. Nobody sees that value: with a problem there is no question.
 struct Check<'a> {
     folder: &'a Path,
     problems: Vec<String>,
@@ -62,7 +62,7 @@ impl Check<'_> {
         self.problems.push(text);
     }
 
-    fn mail(&mut self, fields: &Fields) -> Mail {
+    fn question(&mut self, fields: &Fields) -> Question {
         self.known(
             fields,
             "",
@@ -70,7 +70,7 @@ impl Check<'_> {
                 "session",
                 "project",
                 "work",
-                "question",
+                "title",
                 "context",
                 "options",
                 "recommend",
@@ -82,11 +82,11 @@ impl Check<'_> {
                 "details",
             ],
         );
-        let mail = Mail {
+        let question = Question {
             session: self.line(fields, "", "session"),
             project: self.line(fields, "", "project"),
             work: self.line(fields, "", "work"),
-            question: self.line(fields, "", "question"),
+            title: self.line(fields, "", "title"),
             context: self.text(fields, "", "context"),
             options: self.options(fields),
             recommend: self.recommend(fields),
@@ -103,19 +103,19 @@ impl Check<'_> {
             session_id: None,
             cwd: None,
         };
-        self.not_too_long("question", &mail.question, QUESTION_MAX);
-        self.not_too_long("context", &mail.context, CONTEXT_MAX);
+        self.not_too_long("title", &question.title, TITLE_MAX);
+        self.not_too_long("context", &question.context, CONTEXT_MAX);
         // Media that was tried but is broken has its own problem already.
-        if mail.visual
+        if question.visual
             && !gives_media(fields)
             && !list(fields, "options").iter().any(option_gives_media)
         {
             self.problem(
-                "The mail is visual but has no picture. Add `media` to the options or to the mail, a rough wireframe is fine"
+                "The question is visual but has no picture. Add `media` to the options or to the question, a rough wireframe is fine"
                     .to_string(),
             );
         }
-        mail
+        question
     }
 
     /// A misspelled field would otherwise be lost without a word.

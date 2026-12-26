@@ -1,4 +1,4 @@
-/** Holding Cmd (or Ctrl) for a moment shows the numbers on the mails. */
+/** Holding Cmd (or Ctrl) for a moment shows the numbers on the questions. */
 export const HOLD_MS = 350;
 
 export type Hold = "off" | "waiting" | "shown";

@@ -8,21 +8,21 @@ import { usePlan } from "../use-plan";
 import { AnswerButton } from "./AnswerButton";
 import { NoteField } from "./NoteField";
 import { Pictures } from "./Pictures";
-import { Question } from "./Question";
+import { Title } from "./Title";
 
 /** After this long an update isn't "just now" any more. */
 const JUST_NOW_MS = 5 * 60_000;
 
-export function MailView({ thread }: { thread: Thread }) {
+export function QuestionView({ thread }: { thread: Thread }) {
   const { state, now } = usePigeon();
-  const { mail } = thread;
-  const pictures = shots(mail);
-  const withoutPicture = mail.options.filter((option) => !option.media);
+  const { question } = thread;
+  const pictures = shots(question);
+  const withoutPicture = question.options.filter((option) => !option.media);
   const changedNow = now - (state.changedAt[thread.number] ?? 0) < JUST_NOW_MS;
 
   // Follows the focus: this is the one Cmd + Return would take, see use-keys.ts.
   const [focused, setFocused] = useState<string | null>(null);
-  const meant = focused ?? mail.recommend?.option;
+  const meant = focused ?? question.recommend?.option;
   const following = {
     onFocus: (event: FocusEvent) => setFocused(optionAt(event.target)),
     onBlur: () => setFocused(null),
@@ -41,8 +41,8 @@ export function MailView({ thread }: { thread: Thread }) {
         {...following}
       >
         <div ref={above} className="flow-root">
-          <Question>{mail.question}</Question>
-          <p className="max-w-[76ch] whitespace-pre-line">{mail.context}</p>
+          <Title>{question.title}</Title>
+          <p className="max-w-[76ch] whitespace-pre-line">{question.context}</p>
           {thread.change !== null && (
             <p className="mt-3 rounded-field bg-muted px-4 py-[11px]">
               <b className="font-bold">{changedNow ? "Changed just now:" : "Changed:"}</b> {thread.change} Your click counts for
@@ -50,11 +50,11 @@ export function MailView({ thread }: { thread: Thread }) {
             </p>
           )}
         </div>
-        {pictures.length > 0 && <Pictures ref={list} mail={mail} shots={pictures} plan={plan} meant={meant} />}
+        {pictures.length > 0 && <Pictures ref={list} question={question} shots={pictures} plan={plan} meant={meant} />}
         <div ref={below} className="flow-root">
-          {mail.facts.length > 0 && (
+          {question.facts.length > 0 && (
             <dl className="mt-[15px] mb-[13px] grid max-w-[47.5rem] grid-cols-[10rem_minmax(0,1fr)] rounded-field bg-muted px-4 py-2 narrow:grid-cols-[minmax(0,1fr)]">
-              {mail.facts.map(([name, value], i) => (
+              {question.facts.map(([name, value], i) => (
                 <div key={i} className="contents">
                   <dt className="py-1.5 pr-3 text-muted-foreground narrow:pb-0">{name}</dt>
                   <dd className="py-1.5 narrow:pt-0">{value}</dd>
@@ -62,14 +62,14 @@ export function MailView({ thread }: { thread: Thread }) {
               ))}
             </dl>
           )}
-          {mail.recommend && (
+          {question.recommend && (
             <p className="max-w-[76ch]">
-              <b className="font-bold text-recommend">{mail.recommend.short}</b> {mail.recommend.reason}
+              <b className="font-bold text-recommend">{question.recommend.short}</b> {question.recommend.reason}
             </p>
           )}
-          {mail.details && (
+          {question.details && (
             <Folded title="More details">
-              <p className="mt-1 max-w-[76ch] whitespace-pre-line">{mail.details}</p>
+              <p className="mt-1 max-w-[76ch] whitespace-pre-line">{question.details}</p>
             </Folded>
           )}
           {thread.history.length > 0 && (
@@ -85,7 +85,7 @@ export function MailView({ thread }: { thread: Thread }) {
           <div role="group" aria-label="Answers" className={`mt-2.5 flex flex-wrap gap-2 ${entrance}`}>
             {withoutPicture.map((option) => (
               <div key={option.id} data-option={option.id}>
-                <AnswerButton option={option} recommended={option.id === mail.recommend?.option} meant={option.id === meant} />
+                <AnswerButton option={option} recommended={option.id === question.recommend?.option} meant={option.id === meant} />
               </div>
             ))}
           </div>
@@ -126,7 +126,7 @@ function History({ thread }: { thread: Thread }) {
           key={i}
           className="grid grid-cols-[6.875rem_minmax(0,1fr)_auto] gap-x-3.5 py-[7px] narrow:grid-cols-[minmax(0,1fr)_auto]"
         >
-          <b className="font-bold">{message.from === "user" ? "You" : thread.mail.session}</b>
+          <b className="font-bold">{message.from === "user" ? "You" : thread.question.session}</b>
           <div className="narrow:order-1 narrow:col-span-2">
             <p className="whitespace-pre-line">{message.text}</p>
             {message.media.some((media) => media.kind === "image") && (

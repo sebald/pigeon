@@ -6,14 +6,14 @@ export type Media = { path: string, alt: string, kind: "image" | "video", width:
 export type Confirm = { title: string, text: string, };
 export type Option = { id: string, button: string, caption: string | null, media: Media | null, confirm: Confirm | null, };
 export type Recommend = { option: string, short: string, reason: string, };
-export type Mail = { session: string, project: string, work: string, question: string, context: string, options: Array<Option>, recommend: Recommend | null, blocked: boolean, visual: boolean, media: Array<Media>, facts: Array<[string, string]>, pullRequest: string | null, details: string | null, };
+export type Question = { session: string, project: string, work: string, title: string, context: string, options: Array<Option>, recommend: Recommend | null, blocked: boolean, visual: boolean, media: Array<Media>, facts: Array<[string, string]>, pullRequest: string | null, details: string | null, };
 export type Answer = { revision: number, option: string | null, note: string | null, at: string, deliverAt: string, };
 /**
  * Earlier messages, newest first.
  */
 export type Message = { from: "session" | "user", at: string, text: string, media: Array<Media>, };
 export type State = "waiting" | "answered" | "delivered" | "done" | "withdrawn";
-export type Thread = { number: number, revision: number, state: State, mail: Mail, 
+export type Thread = { number: number, revision: number, state: State, question: Question, 
 /**
  * When the current question was asked. Updates don't change it.
  */

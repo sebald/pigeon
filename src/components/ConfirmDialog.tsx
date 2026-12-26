@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
 import { ariaKeys, caps } from "../keys";
-import { MAIL, openThread } from "../state";
+import { QUESTION, openThread } from "../state";
 import { useLast } from "../use-last";
 import { Key } from "./Key";
 
@@ -23,9 +23,9 @@ export function ConfirmDialog() {
   const thread = useLast(view && openThread(state));
   const id = useLast(view)?.option;
   useFocusBack(view !== null, (opener) => (state.selected === thread?.number ? opener : null));
-  const option = thread?.mail.options.find((o) => o.id === id);
+  const option = thread?.question.options.find((o) => o.id === id);
   if (!thread || !option?.confirm) return null;
-  const recommended = option.id === thread.mail.recommend?.option;
+  const recommended = option.id === thread.question.recommend?.option;
 
   return (
     // Without onOpenChange: Esc is in the key table, and nothing else closes it.
@@ -37,7 +37,7 @@ export function ConfirmDialog() {
           <Button
             ref={cancel}
             aria-keyshortcuts={ariaKeys("close", settings)}
-            onClick={() => pigeon.dispatch({ type: "show", view: MAIL })}
+            onClick={() => pigeon.dispatch({ type: "show", view: QUESTION })}
           >
             Cancel
             <Key caps={caps("close", settings)} />

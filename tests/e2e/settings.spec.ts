@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { capsOf, open, question, sent, toasts } from "./helpers";
+import { capsOf, open, title, sent, toasts } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 const answer = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -44,13 +44,13 @@ test("with Return chosen, Return takes the recommendation, but never merges", as
   expect(await capsOf(answer(page, "Use B"))).toEqual(["↵"]);
   await page.keyboard.press("Meta+ArrowLeft");
   expect(await capsOf(answer(page, "Use B"))).toEqual([]);
-  await page.keyboard.press("Enter"); // a row: to the mail
+  await page.keyboard.press("Enter"); // a row: to the question
   expect(await sent(page)).toEqual([]);
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
   await page.keyboard.press("Enter");
   expect(await sent(page)).toMatchObject([{ number: 42, option: "B" }]);
 
-  await expect(question(page)).toHaveText("Merge the date picker fix?");
+  await expect(title(page)).toHaveText("Merge the date picker fix?");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.keyboard.press("Enter"); // Cancel has the focus
@@ -79,5 +79,5 @@ test("the Mac's menu opens it from anywhere, a click beside it closes it", async
   await expect(dialog(page)).toBeVisible();
   await page.mouse.click(10, 400);
   await expect(dialog(page)).toBeHidden();
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
 });

@@ -3,10 +3,10 @@ import type { Demo, Scene } from "../../src/demo";
 
 export async function open(page: Page, scene: Scene, more = "") {
   await page.goto(`/?scene=${scene}${more}`);
-  await expect(question(page)).toBeVisible();
+  await expect(title(page)).toBeVisible();
 }
 
-export const question = (page: Page) => page.locator("#question");
+export const title = (page: Page) => page.locator("#title");
 export const status = (page: Page) => page.getByRole("status").first();
 export const toasts = (page: Page) => page.getByRole("list", { name: "Just now" }).locator("li:not([data-leaving])");
 export const list = (page: Page) => page.getByRole("navigation", { name: "Inbox" });
@@ -19,7 +19,7 @@ export const arrive = (page: Page) => page.evaluate(() => (window as unknown as 
 export const deliver = (page: Page, number: number) =>
   page.evaluate((n) => (window as unknown as Hooks).pigeon.deliver(n), number);
 
-/** The names of the mails in the list, without one that is just leaving. */
+/** The names of the questions in the list, without one that is just leaving. */
 export const rows = (page: Page) => list(page).locator("li:not([data-leaving])");
 export const row = (page: Page, name: string) => list(page).getByRole("button", { name });
 

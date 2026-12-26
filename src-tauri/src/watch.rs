@@ -1,4 +1,4 @@
-//! Notices new mails and answers and shows them on the Dock icon.
+//! Notices new questions and answers and shows them on the Dock icon.
 use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -48,7 +48,7 @@ pub fn refresh(app: &AppHandle) {
 
 /// True once per blocked question. The ones already there at the start don't count.
 fn new_blocked(jumped: &Jumped, inbox: &Inbox) -> bool {
-    let blocked = inbox.waiting.iter().filter(|thread| thread.mail.blocked);
+    let blocked = inbox.waiting.iter().filter(|thread| thread.question.blocked);
     let blocked = blocked.map(|thread| (thread.number, thread.asked_at));
     let mut jumped = jumped.0.lock().unwrap_or_else(|broken| broken.into_inner());
     match jumped.as_mut() {
@@ -63,20 +63,20 @@ fn new_blocked(jumped: &Jumped, inbox: &Inbox) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pigeon_store::{AnswerInput, check_mail};
+    use pigeon_store::{AnswerInput, check_question};
 
     fn at(second: i64) -> Timestamp {
         Timestamp::from_second(1_800_000_000 + second).unwrap()
     }
 
-    fn mail(blocked: bool) -> pigeon_store::Mail {
+    fn question(blocked: bool) -> pigeon_store::Question {
         let json = format!(
-            r#"{{"session":"S","project":"P","work":"w","question":"Go on?","context":"C.",
+            r#"{{"session":"S","project":"P","work":"w","title":"Go on?","context":"C.",
             "options":[{{"id":"yes","button":"Yes"}}],
             "recommend":{{"option":"yes","short":"I'd go on.","reason":"R."}},
             "blocked":{blocked},"visual":false}}"#
         );
-        check_mail(&json, std::path::Path::new("/")).unwrap()
+        check_question(&json, std::path::Path::new("/")).unwrap()
     }
 
     #[test]
@@ -86,11 +86,11 @@ mod tests {
         let jumped = Jumped::default();
         let look = |now| new_blocked(&jumped, &store.inbox(at(now)).unwrap());
 
-        store.ask(mail(true), None, at(0)).unwrap();
+        store.ask(question(true), None, at(0)).unwrap();
         assert!(!look(0), "was there when the app started");
-        store.ask(mail(false), None, at(1)).unwrap();
+        store.ask(question(false), None, at(1)).unwrap();
         assert!(!look(1), "not blocked");
-        let number = store.ask(mail(true), None, at(2)).unwrap();
+        let number = store.ask(question(true), None, at(2)).unwrap();
         assert!(look(2));
         assert!(!look(3), "only once");
 
@@ -100,7 +100,7 @@ mod tests {
         store.undo(number, at(5)).unwrap();
         assert!(!look(5), "an undo is not a new question");
 
-        store.update(number, mail(true), "Shorter.", at(6)).unwrap();
+        store.update(number, question(true), "Shorter.", at(6)).unwrap();
         assert!(!look(6), "neither is an update");
     }
 }

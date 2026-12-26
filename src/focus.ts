@@ -1,18 +1,18 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { neighbour, type Direction } from "./grid";
 
-export const QUESTION = "question";
+export const TITLE = "title";
 export const NOTE = "note";
 export const LIST = "list";
 
-export const questionElement = () => document.getElementById(QUESTION);
+export const titleElement = () => document.getElementById(TITLE);
 
-/** The row of the open mail. If none is open, the first one. */
+/** The row of the open question. If none is open, the first one. */
 export const rowElement = () =>
   document.querySelector<HTMLElement>(`#${LIST} [aria-current]`) ?? document.querySelector<HTMLElement>(`#${LIST} li button`);
 
-export function focusQuestion() {
-  questionElement()?.focus();
+export function focusTitle() {
+  titleElement()?.focus();
 }
 
 export function focusNote(): boolean {
@@ -41,7 +41,7 @@ export function moveToOption(direction: Direction, target: Element | null, recom
     return true;
   }
   if (direction === "down") return focusNote();
-  if (direction === "up") focusQuestion();
+  if (direction === "up") focusTitle();
   return direction === "up";
 }
 
@@ -63,7 +63,7 @@ export function useFocusBack(open: boolean, back: (opener: HTMLElement | null) =
       const there = opener instanceof HTMLElement && opener !== document.body && opener.isConnected &&
         // Something that lay on top itself is only still fading.
         !opener.closest("[role=dialog], [role=alertdialog]");
-      (latest.current(there ? opener : null) ?? questionElement())?.focus();
+      (latest.current(there ? opener : null) ?? titleElement())?.focus();
     }
     wasOpen.current = open;
   }, [open, opener]);

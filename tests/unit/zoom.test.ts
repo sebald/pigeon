@@ -46,7 +46,7 @@ test("the same zoom shows the same spot of another picture", () => {
   expect(place(zoom, { ...photo }, stage)).toEqual(place(zoom, photo, stage));
 });
 
-test("the mail: three tall ones side by side four times as large, wide ones two per row, all in view", () => {
+test("the question: three tall ones side by side four times as large, wide ones two per row, all in view", () => {
   const space = { width: 1044, height: 560, caption: 42, em: 16 };
   expect(layout([pip, pip, pip], space)).toMatchObject({ columns: 3, box: 119 * 4 + 16 });
   expect(layout([pip, pip, pip], { ...space, height: 460 })).toMatchObject({ box: 119 * 3 + 16 });

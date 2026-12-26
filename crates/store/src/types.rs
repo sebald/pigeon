@@ -58,11 +58,11 @@ pub struct Recommend {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-pub struct Mail {
+pub struct Question {
     pub session: String,
     pub project: String,
     pub work: String,
-    pub question: String,
+    pub title: String,
     pub context: String,
     pub options: Vec<Choice>,
     pub recommend: Option<Recommend>,
@@ -80,7 +80,7 @@ pub struct Mail {
     pub cwd: Option<String>,
 }
 
-impl Mail {
+impl Question {
     pub fn choice(&self, id: &str) -> Option<&Choice> {
         self.options.iter().find(|choice| choice.id == id)
     }
@@ -146,7 +146,7 @@ pub struct Thread {
     pub number: u32,
     pub revision: u32,
     pub state: State,
-    pub mail: Mail,
+    pub question: Question,
     /// When the current question was asked. Updates don't change it.
     #[cfg_attr(test, ts(type = "string"))]
     pub asked_at: Timestamp,
@@ -225,7 +225,7 @@ pub struct AnswerInput {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum AnswerError {
-    /// The mail was updated, the user answered an older version.
+    /// The question was updated, the user answered an older version.
     Stale,
     NotWaiting,
     Io {
@@ -254,7 +254,7 @@ mod tests {
         declare::<Confirm>(&config, &mut wanted);
         declare::<Choice>(&config, &mut wanted);
         declare::<Recommend>(&config, &mut wanted);
-        declare::<Mail>(&config, &mut wanted);
+        declare::<Question>(&config, &mut wanted);
         declare::<Answer>(&config, &mut wanted);
         declare::<Message>(&config, &mut wanted);
         declare::<State>(&config, &mut wanted);

@@ -1,19 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
-import { arrive, capsOf, deliver, list, open, question, row, rows, sent, status, still, toasts, update } from "./helpers";
+import { arrive, capsOf, deliver, list, open, title, row, rows, sent, status, still, toasts, update } from "./helpers";
 
-test("Cmd + Return takes the recommendation, the next mail is there, Z brings it back", async ({ page }) => {
+test("Cmd + Return takes the recommendation, the next question is there, Z brings it back", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("Enter");
   expect(await sent(page)).toEqual([]);
   await page.keyboard.press("Meta+Enter");
-  await expect(question(page)).toHaveText("Merge the date picker fix?");
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toHaveText("Merge the date picker fix?");
+  await expect(title(page)).toBeFocused();
   await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
   await expect(toasts(page)).toHaveText(/^Sent "Use B" to Pip's hatYou can take it backUndoZ$/);
   expect(await sent(page)).toEqual([{ number: 42, revision: 1, option: "B", note: null }]);
 
   await page.keyboard.press("z");
-  await expect(question(page)).toHaveText("Which hat should Pip get?");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
   await expect(toasts(page)).toHaveCount(0);
   await expect(rows(page).first()).toContainText("Which hat");
   expect(await sent(page)).toEqual([]);
@@ -26,7 +26,7 @@ test("a note goes along with the letter, and Cmd + Return in the field sends onl
   await page.keyboard.press("Escape");
   await page.keyboard.press("a");
   await page.keyboard.press("Meta+ArrowDown");
-  await expect(question(page)).toHaveText("Which title screen?");
+  await expect(title(page)).toHaveText("Which title screen?");
   await page.keyboard.press("n");
   expect(await capsOf(page.getByRole("button", { name: "Use A", exact: true }))).toEqual([]);
   await page.keyboard.type("None");
@@ -34,9 +34,9 @@ test("a note goes along with the letter, and Cmd + Return in the field sends onl
   await page.keyboard.type("of them");
   expect(await capsOf(page.getByRole("button", { name: "Send" }))).toEqual(["⌘", "↵"]);
   await page.keyboard.press("Meta+ArrowDown"); // belongs to the text
-  await expect(question(page)).toHaveText("Which title screen?");
+  await expect(title(page)).toHaveText("Which title screen?");
   await page.keyboard.press("Meta+Enter");
-  await expect(question(page)).toHaveText("Keep the fog on the water?");
+  await expect(title(page)).toHaveText("Keep the fog on the water?");
   expect(await sent(page)).toEqual([
     { number: 42, revision: 1, option: "A", note: "bitte an der Nase" },
     { number: 40, revision: 1, option: null, note: "None\nof them" },
@@ -56,14 +56,14 @@ test("merging needs Cmd + Shift + Return, the same keys twice never merge", asyn
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(await sent(page)).toEqual([]);
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
 
   await page.keyboard.press("y");
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Meta+Shift+Enter");
   await expect(dialog).toBeHidden();
-  await expect(question(page)).toHaveText("Which title screen?");
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toHaveText("Which title screen?");
+  await expect(title(page)).toBeFocused();
   expect(await sent(page)).toMatchObject([{ option: "yes" }]);
 });
 
@@ -86,7 +86,7 @@ test("full size: options keep zoom and place, Cmd + Return takes the one that is
 
   await page.keyboard.press("Escape");
   await expect(full).toBeHidden();
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
 
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
@@ -115,7 +115,7 @@ const flight = (page: Page) =>
   }));
 const slowly = (page: Page) => page.addStyleTag({ content: ":root { --time-grow: 5s !important; --time-shrink: 5s !important }" });
 
-test("the picture grows out of its place in the mail, the next key works while it goes back", async ({ page }) => {
+test("the picture grows out of its place in the question, the next key works while it goes back", async ({ page }) => {
   await open(page, "wide");
   await slowly(page);
   const place = (await page.getByRole("button", { name: /fills the whole window/ }).boundingBox())!;
@@ -126,7 +126,7 @@ test("the picture grows out of its place in the mail, the next key works while i
   expect(start.width).toBeLessThan(place.width * 1.5);
 
   await page.keyboard.press("Escape");
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("button", { name: /once by day/ })).toBeFocused();
@@ -140,7 +140,7 @@ test("a picture that is scrolled away only fades", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 420 });
   await open(page, "wide");
   await slowly(page);
-  await page.locator("[data-page]").evaluate((mail) => mail.scrollTo(0, mail.scrollHeight));
+  await page.locator("[data-page]").evaluate((question) => question.scrollTo(0, question.scrollHeight));
   await page.keyboard.press("Space");
   expect((await flight(page)).moves).toEqual(["opacity"]);
 });
@@ -150,9 +150,9 @@ test("the list closes with Cmd + B, the button and a swipe, and stays closed", a
   await page.keyboard.press("Meta+b");
   await expect(list(page)).toBeHidden();
   await page.reload();
-  await expect(question(page)).toBeVisible();
+  await expect(title(page)).toBeVisible();
   await expect(list(page)).toBeHidden();
-  await page.getByRole("button", { name: "Mail list" }).click();
+  await page.getByRole("button", { name: "Question list" }).click();
   await expect(list(page)).toBeVisible();
 
   await page.mouse.move(900, 400);
@@ -169,14 +169,14 @@ test("an answer to an old version isn't sent, the new one is shown", async ({ pa
   await page.keyboard.press("b");
   await expect(page.getByText("Not sent, the question changed").first()).toBeVisible();
   await expect(page.getByText("Changed just now:")).toBeVisible();
-  await expect(question(page)).toHaveText("Which hat should Pip get?");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
   expect(await sent(page)).toEqual([]);
   await page.waitForTimeout(800);
   await page.keyboard.press("b");
   await expect.poll(() => sent(page)).toMatchObject([{ number: 42, revision: 2, option: "B" }]);
 });
 
-test("a new mail is announced and leaves the focus alone", async ({ page }) => {
+test("a new question is announced and leaves the focus alone", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("n");
   await arrive(page);
@@ -187,7 +187,7 @@ test("a new mail is announced and leaves the focus alone", async ({ page }) => {
 test("without letter keys the letters and their hints are gone", async ({ page }) => {
   await open(page, "inbox", "&letters=off");
   await page.keyboard.press("a");
-  await expect(question(page)).toHaveText("Which hat should Pip get?");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
   await expect(page.getByRole("button", { name: "Use A", exact: true })).toHaveText("Use A");
   await expect(page.getByRole("button", { name: "Use B", exact: true })).toHaveText("Use B⌘↵");
 });
@@ -215,7 +215,7 @@ test("the list is one stop for Tab, the arrows move in it, Cmd + arrows go there
   await page.keyboard.press("ArrowDown");
   await expect(row(page, "Merge the date picker")).toBeFocused();
   await expect(row(page, "Merge the date picker")).toHaveAttribute("aria-current", "true");
-  await expect(question(page)).toHaveText("Merge the date picker fix?");
+  await expect(title(page)).toHaveText("Merge the date picker fix?");
   await page.keyboard.press("End");
   await expect(row(page, "Rounder corners")).toBeFocused();
   await page.keyboard.press("Home");
@@ -227,10 +227,10 @@ test("the list is one stop for Tab, the arrows move in it, Cmd + arrows go there
   await page.keyboard.press("Shift+Tab");
   await expect(row(page, "Merge the date picker")).toBeFocused();
   await page.keyboard.press("Meta+ArrowRight");
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
   await page.keyboard.press("Meta+ArrowLeft");
   await page.keyboard.press("Enter");
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
 });
 
 test("Space in the list shows the picture, closing goes back to the list", async ({ page }) => {
@@ -251,12 +251,12 @@ test.describe("holding Cmd", () => {
     await page.keyboard.down("Meta");
     await expect(numbers).toHaveText(["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"]);
     for (const number of await numbers.all()) await expect(number).toHaveCSS("opacity", "1");
-    await expect(page.getByRole("button", { name: "Mail list" }).locator(".with-cmd")).toHaveCSS("opacity", "1");
+    await expect(page.getByRole("button", { name: "Question list" }).locator(".with-cmd")).toHaveCSS("opacity", "1");
     await page.keyboard.press("6"); // "Not picked up yet" counts too
-    await expect(question(page)).toHaveText("Rounder corners on windows?");
+    await expect(title(page)).toHaveText("Rounder corners on windows?");
     await expect(numbers.first()).toHaveCSS("opacity", "1");
     await page.keyboard.press("1");
-    await expect(question(page)).toHaveText("Which hat should Pip get?");
+    await expect(title(page)).toHaveText("Which hat should Pip get?");
     await page.keyboard.up("Meta");
     await expect(numbers.first()).toHaveCSS("opacity", "0");
   });
@@ -274,14 +274,14 @@ test.describe("holding Cmd", () => {
     await page.keyboard.press("n");
     await page.keyboard.type("half a sen");
     await page.keyboard.press("Meta+3");
-    await expect(question(page)).toHaveText("Which title screen?");
-    await expect(question(page)).toBeFocused();
+    await expect(title(page)).toHaveText("Which title screen?");
+    await expect(title(page)).toBeFocused();
     await page.keyboard.press("Space");
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Meta+1");
     await expect(page.getByRole("dialog")).toBeHidden();
-    await expect(question(page)).toHaveText("Which hat should Pip get?");
-    await expect(question(page)).toBeFocused();
+    await expect(title(page)).toHaveText("Which hat should Pip get?");
+    await expect(title(page)).toBeFocused();
     await expect(page.getByRole("textbox")).toHaveValue("half a sen");
   });
 });
@@ -311,11 +311,11 @@ test.describe("moving through the options", () => {
       ["ArrowLeft", "B", "B"],
       ["ArrowLeft", "B", "B"],
       ["ArrowUp", "today", "today"],
-      ["ArrowUp", "question", "A"],
+      ["ArrowUp", "title", "A"],
       ["ArrowRight", "A", "A"],
       ["ArrowDown", "C", "C"],
       ["ArrowDown", "note", "A"],
-      ["Escape", "question", "A"],
+      ["Escape", "title", "A"],
       ["ArrowLeft", "A", "A"],
       ["ArrowDown", "C", "C"],
     ]);
@@ -350,7 +350,7 @@ test.describe("moving through the options", () => {
       ["ArrowLeft", "A", "A"],
       ["ArrowLeft", "today", "today"],
       ["ArrowDown", "note", "B"],
-      ["Escape", "question", "B"],
+      ["Escape", "title", "B"],
     ]);
     await page.setViewportSize({ width: 420, height: 800 });
     await expect(page.getByRole("list").filter({ has: page.getByRole("figure") })).toHaveCSS("grid-template-columns", "180px 180px");
@@ -365,16 +365,16 @@ test.describe("moving through the options", () => {
     ]);
   });
 
-  test("buttons without pictures, and the second question still comes", async ({ page }) => {
+  test("buttons without pictures, and the confirmation still comes", async ({ page }) => {
     await open(page, "pull-request");
     await walk(page, [
       ["ArrowDown", "yes", "yes"],
       ["ArrowRight", "no", "no"],
       ["ArrowRight", "comments", "comments"],
-      ["ArrowUp", "question", "yes"],
+      ["ArrowUp", "title", "yes"],
       ["ArrowDown", "yes", "yes"],
       ["ArrowDown", "note", "yes"],
-      ["Escape", "question", "yes"],
+      ["Escape", "title", "yes"],
       ["ArrowUp", "yes", "yes"],
     ]);
     await page.keyboard.press("Meta+Enter");
@@ -400,7 +400,7 @@ test.describe("moving through the options", () => {
   });
 });
 
-test("Tab reaches everything in the mail, in reading order", async ({ page }) => {
+test("Tab reaches everything in the question, in reading order", async ({ page }) => {
   await open(page, "inbox");
   const names: string[] = [];
   for (let i = 0; i < 9; i++) {
@@ -444,16 +444,16 @@ test.describe("answering fast", () => {
 
     await toasts(page).nth(1).getByRole("button", { name: "Undo" }).focus();
     await page.keyboard.press("Enter");
-    await expect(question(page)).toHaveText("Merge the date picker fix?");
-    await expect(question(page)).toBeFocused();
+    await expect(title(page)).toHaveText("Merge the date picker fix?");
+    await expect(title(page)).toBeFocused();
     await page.keyboard.press("z");
-    await expect(question(page)).toHaveText("Which title screen?");
+    await expect(title(page)).toHaveText("Which title screen?");
     await expect(rows(page)).toContainText(["Merge the date picker fix?", "Which title screen?", "Keep the fog", "Is the new menu", "Rounder"]);
     await expect(toasts(page)).toHaveCount(1);
     expect(await sent(page)).toMatchObject([{ number: 42 }]);
   });
 
-  test("undo while the row is still leaving, and a new mail in the middle of it", async ({ page }) => {
+  test("undo while the row is still leaving, and a new question in the middle of it", async ({ page }) => {
     await open(page, "inbox");
     // Slow enough to be surely in the middle.
     await page.addStyleTag({ content: ":root { --time-leave: 3s !important }" });
@@ -477,7 +477,7 @@ test.describe("answering fast", () => {
     await page.keyboard.press("z");
     await expect(toasts(page)).toHaveText("Too late to undo, the answer is already on its way");
     await expect(status(page)).toHaveText("Too late to undo, the answer is already on its way");
-    await expect(question(page)).toHaveText("Merge the date picker fix?");
+    await expect(title(page)).toHaveText("Merge the date picker fix?");
     await expect(rows(page).first()).toContainText("Merge the date picker");
   });
 });
@@ -491,7 +491,7 @@ test("a toast goes away after its 10 seconds, also while its button has the focu
   await expect(toasts(page)).toHaveCount(1);
   await page.clock.runFor(1000);
   await expect(toasts(page)).toHaveCount(0);
-  await expect(question(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
 });
 
 test("a toast never covers what has the focus", async ({ page }) => {

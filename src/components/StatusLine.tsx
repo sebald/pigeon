@@ -2,7 +2,7 @@ import { usePigeon } from "../context";
 import { answeredAgo, sender } from "../text";
 import type { Thread } from "../types.gen";
 
-/** Who is asking. Stays at the top while the mail scrolls. */
+/** Who is asking. Stays at the top while the question scrolls. */
 export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting: boolean }) {
   const { state, now } = usePigeon();
   const { sidebarOpen } = state.settings;
@@ -22,7 +22,7 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
             className={`flex flex-wrap items-center gap-x-2.5 ${state.entrance === "after-answer" ? "comes-up" : ""}`}
           >
             <span data-tauri-drag-region>
-              {sender(thread.mail)}
+              {sender(thread.question)}
               {!waiting && thread.answer && ` · ${answeredAgo(thread.answer.at, now)}`}
             </span>
             <span data-tauri-drag-region className="text-small">

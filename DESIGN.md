@@ -10,7 +10,7 @@ Binding for everything in the app. What the app does: `SPEC.md`. Drawings: `sket
 - Friendly: round corners and a round typeface, warm plain words ("Nobody is waiting", not "0 items"), the pigeon.
 - If the two pull apart, the calmer choice wins. Friendly never means childish or loud.
 
-**What's in the mail shines, everything else steps back.** When in doubt, leave it out.
+**What's in the question shines, everything else steps back.** When in doubt, leave it out.
 
 - Pictures are as large as the window allows, with no card or frame around them. Only the recommended one gets a ring.
 - Nothing is said twice. "Blocked" and the waiting time are only in the list.
@@ -29,7 +29,7 @@ Almost everything is black, white and grey. The colours are the **two inks of th
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
-| Violet, ink 1 | `--recommend` | In mails: "The session recommends this". In the settings: "this is chosen" | The ring around the recommended option, the word "Recommended", "I'd take B.", the button for it | Links, focus, updates, selection, decoration |
+| Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The ring around the recommended option, the word "Recommended", "I'd take B.", the button for it | Links, focus, updates, selection, decoration |
 | Orange, ink 2 | `--blocked` | "A session can't go on without you" | The "Blocked" tag, with dark text on it | Errors, warnings, deleting, text on white |
 | Teal | `--answered` | "This is what you answered" | The check at "Sent", the ring and "You chose this" in "Done" | Recommendations, "checks passed", success in general |
 
@@ -39,14 +39,14 @@ The orange tag is one step lighter than the pigeon's collar: no text colour pass
 |---|---|
 | `--ink` | Text, the main button when nothing is recommended ("Reopen session") |
 | `--ink-soft` | Sender, time, hints |
-| `--surface` | The open mail |
+| `--surface` | The open question |
 | `--surface-side` | The list, behind pictures, the note field, notices ("Changed just now") |
 | `--surface-press` | The selected row, plain buttons, the count, the "Updated" tag |
 | `--dim` | Behind a dialog |
 
 Rules:
 
-- At most one violet button per mail. If nothing is recommended, there is none.
+- At most one violet button per question. If nothing is recommended, there is none.
 - If the recommendation is "no" or "keep today's", that button is violet. The colour follows the recommendation, not the "yes".
 - In the full-size view the answer button is violet only while the recommended picture is shown.
 - A colour never stands alone. There is always a word with it.
@@ -62,18 +62,18 @@ The red number on the Dock icon comes from macOS.
 
 ### Two places
 
-There are two places: the **list** and the **mail**. One of them has the focus, and it shows.
+There are two places: the **list** and the **question**. One of them has the focus, and it shows.
 
-**Plain arrows move inside the place one is in. ⌘ + arrows move between places and mails.**
+**Plain arrows move inside the place one is in. ⌘ + arrows move between places and questions.**
 
-- **⌘ ←** goes to the list (and opens it if it is closed), **⌘ →** to the mail. The same direction as on the screen.
-- **⌘ ↑ ↓** goes to the previous or next mail, from both places. The focus stays in its place.
-- In the list, ↑ ↓, Home and End move and open the mail at once. The list is one stop for Tab.
-- **In the mail, the arrows move through the options the way they lie on the screen:** left and right in a row, all four directions in a 2 × 2 grid, left and right through buttons without pictures. From the question, an arrow goes to the recommended option. ↓ from the last row goes on to the note field, ↑ from the first row back to the question. Where there is nothing to move to, the arrows scroll.
-- Tab goes through everything in the mail in reading order: every picture, every button, earlier messages, details, note field. Nothing can only be reached with the mouse.
+- **⌘ ←** goes to the list (and opens it if it is closed), **⌘ →** to the question. The same direction as on the screen.
+- **⌘ ↑ ↓** goes to the previous or next question, from both places. The focus stays in its place.
+- In the list, ↑ ↓, Home and End move and open the question at once. The list is one stop for Tab.
+- **In the question, the arrows move through the options the way they lie on the screen:** left and right in a row, all four directions in a 2 × 2 grid, left and right through buttons without pictures. From the title, an arrow goes to the recommended option. ↓ from the last row goes on to the note field, ↑ from the first row back to the title. Where there is nothing to move to, the arrows scroll.
+- Tab goes through everything in the question in reading order: every picture, every button, earlier messages, details, note field. Nothing can only be reached with the mouse.
 - **The option with the focus is the one meant:** Space shows it in full size, ⌘ Return takes it. The ⌘ Return key moves onto its button, so one sees before pressing what will be sent. Without a focused option it is the recommended one. Violet stays on the recommended one.
 - In the note field ⌘ + arrows belong to the text, as everywhere on the Mac. Esc leaves it first.
-- Esc always goes one step back: second question or full size → mail, note field → mail.
+- Esc always goes one step back: confirmation or full size → question, note field → question.
 - After an answer the focus is on the next question. After closing something it is back where it was.
 
 ### Keys
@@ -81,9 +81,9 @@ There are two places: the **list** and the **mail**. One of them has the focus, 
 | Key | Does |
 |---|---|
 | Arrows | Move inside the list or through the options. In full size ← → : other option |
-| **⌘ ← →** | List, mail |
-| **⌘ ↑ ↓** | Previous, next mail |
-| **⌘ 1 to ⌘ 9** | That mail in the list, from anywhere, also while typing |
+| **⌘ ← →** | List, question |
+| **⌘ ↑ ↓** | Previous, next question |
+| **⌘ 1 to ⌘ 9** | That question in the list, from anywhere, also while typing |
 | **Hold ⌘** | After a third of a second the numbers appear on the rows, and the ⌘ keys on their buttons. Gone when released |
 | **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written |
 | A, B, C ... | Takes that option |
@@ -97,7 +97,7 @@ There are two places: the **list** and the **mail**. One of them has the focus, 
 | Esc | One step back |
 
 - **Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
-- Merging, publishing, deleting and spending money: ⌘ Return opens the second question. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything.
+- Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything.
 - Ctrl works wherever ⌘ does.
 - Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return.
 - All keys live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there.
@@ -116,7 +116,7 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).
 - Each group lies on a quiet grey area with a fine line between its rows, so the eye finds the way from the name to its control. In dark, dialogs are `--surface-side` and the areas `--surface`.
 - It opens with the focus on the first setting.
-- With Return chosen, Return in the list still goes to the mail and on other buttons still presses them. The printed key is hidden while it would do something else.
+- With Return chosen, Return in the list still goes to the question and on other buttons still presses them. The printed key is hidden while it would do something else.
 - Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 
@@ -130,15 +130,15 @@ What was just sent appears at the bottom right, above the note field: a teal che
 
 | What | Moves how | Time |
 |---|---|---|
-| Going through mails or options with the keys | Not at all. It happens too often | 0 |
-| A mail is answered | Its row leaves to the side of the list and fades, the others close the gap at the same time | 200 ms |
-| Next mail after an answer | Comes up 8 px and fades in | 180 ms |
+| Going through questions or options with the keys | Not at all. It happens too often | 0 |
+| A question is answered | Its row leaves to the side of the list and fades, the others close the gap at the same time | 200 ms |
+| Next question after an answer | Comes up 8 px and fades in | 180 ms |
 | Undo | The row opens its gap again and comes back the way it left | 200 ms |
-| New mail arrives | The row opens a gap and fades in. The open mail doesn't move | 250 ms |
+| New question arrives | The row opens a gap and fades in. The open question doesn't move | 250 ms |
 | Toast | Comes up from the bottom right, leaves shorter | 250, 150 ms |
-| List opens and closes | Slides, the mail takes the room in the same movement. Follows the swipe direction | 250 ms |
-| Full size | The picture grows out of its place in the mail and goes back into it | 280, 200 ms |
-| Second question, key sheet | Fades in, scale from 0.98 | 200, 130 ms |
+| List opens and closes | Slides, the question takes the room in the same movement. Follows the swipe direction | 250 ms |
+| Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |
+| Confirmation, key sheet | Fades in, scale from 0.98 | 200, 130 ms |
 | Numbers when ⌘ is held | Fade | 100 ms |
 | Button pressed | Scale 0.96 | 120 ms |
 | Empty inbox | The pigeon leans in from the left, once | 600 ms |
@@ -160,10 +160,10 @@ Built with the help of [transitions.dev](https://transitions.dev/skill.html), [j
 - Click targets are at least 24 by 24 px, our buttons 32 px high (2.5.8).
 - Text 4.5 to 1, large text, icons, rings and focus 3 to 1 (1.4.3, 1.4.11). Colour never stands alone (1.4.1).
 - Text can grow to 200 % and the window can be narrow without losing anything (1.4.4, 1.4.10).
-- Pictures have a description, written by the session. A mail with a picture but no description is sent back (1.1.1).
+- Pictures have a description, written by the session. A question with a picture but no description is sent back (1.1.1).
 - Videos can be paused (2.2.2). With "Reduce motion" on, they don't start by themselves and nothing slides.
 - "Undo" goes away after about 10 seconds, but the answer can still be changed from "Done" (2.2.1).
-- New mails, "Sent" and errors are announced to screen readers without moving the focus (4.1.3).
+- New questions, "Sent" and errors are announced to screen readers without moving the focus (4.1.3).
 
 ## Text
 

@@ -12,7 +12,7 @@ use crate::error::Error;
 use crate::log::{self, Event, What};
 use crate::media;
 use crate::thread::{apply, replay};
-use crate::types::{AnswerError, AnswerInput, Inbox, Mail, Media, Settings, State, Thread};
+use crate::types::{AnswerError, AnswerInput, Inbox, Question, Media, Settings, State, Thread};
 
 /// An answer the session takes within this time never shows up as "Not picked up yet".
 const PICK_UP_GRACE: SignedDuration = SignedDuration::from_secs(5);
@@ -30,7 +30,7 @@ pub struct Store {
     home: PathBuf,
 }
 
-/// While this exists, the mail counts as listened to. The system lets go of the
+/// While this exists, the question counts as listened to. The system lets go of the
 /// lock when the process ends, however it ends.
 #[derive(Debug)]
 pub struct Listening(#[allow(dead_code)] File);
@@ -38,35 +38,35 @@ pub struct Listening(#[allow(dead_code)] File);
 impl Store {
     pub fn open(home: impl AsRef<Path>) -> Result<Store, Error> {
         let home = std::path::absolute(home)?;
-        // Mails can hold screenshots of anything, so other users stay out.
+        // Questions can hold screenshots of anything, so other users stay out.
         DirBuilder::new()
             .recursive(true)
             .mode(0o700)
             .create(&home)?;
-        fs::create_dir_all(home.join("mails"))?;
+        fs::create_dir_all(home.join("questions"))?;
         Ok(Store { home })
     }
 
-    /// Sends a mail from [`crate::check_mail`] and returns its number. With
+    /// Sends a question from [`crate::check_question`] and returns its number. With
     /// `reply_to` it goes into that thread.
-    pub fn ask(&self, mail: Mail, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
+    pub fn ask(&self, question: Question, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
         let _lock = self.lock()?;
         if let Some(number) = reply_to {
             let before = self.load(number, now)?;
             let revision = before.revision + 1;
-            self.send(number, Some(before), mail, revision, now, |mail| {
-                What::Asked { mail, revision }
+            self.send(number, Some(before), question, revision, now, |question| {
+                What::Asked { question, revision }
             })?;
             return Ok(number);
         }
         let number = self.next_number()?;
         fs::create_dir(self.folder(number))?;
-        let sent = self.send(number, None, mail, 1, now, |mail| What::Asked {
-            mail,
+        let sent = self.send(number, None, question, 1, now, |question| What::Asked {
+            question,
             revision: 1,
         });
         if sent.is_err() {
-            // The number stays used, but nobody ever saw this mail.
+            // The number stays used, but nobody ever saw this question.
             let _ = fs::remove_dir_all(self.folder(number));
         }
         sent.map(|_| number)
@@ -75,7 +75,7 @@ impl Store {
     pub fn update(
         &self,
         number: u32,
-        mail: Mail,
+        question: Question,
         change: &str,
         now: Timestamp,
     ) -> Result<Thread, Error> {
@@ -83,9 +83,9 @@ impl Store {
         let _lock = self.lock()?;
         let before = self.load(number, now)?;
         let revision = before.revision + 1;
-        self.send(number, Some(before), mail, revision, now, |mail| {
+        self.send(number, Some(before), question, revision, now, |question| {
             What::Updated {
-                mail,
+                question,
                 revision,
                 change,
             }
@@ -130,9 +130,9 @@ impl Store {
             .filter(|note| !note.is_empty());
         // An older version may have had other options, then "stale" is the better answer.
         if before.state == State::Waiting && before.revision == input.revision {
-            let unknown = |id: &String| before.mail.choice(id).is_none();
+            let unknown = |id: &String| before.question.choice(id).is_none();
             if input.option.as_ref().is_some_and(unknown) {
-                return Err(invalid("This mail has no such option."));
+                return Err(invalid("This question has no such option."));
             }
             if input.option.is_none() && note.is_none() {
                 return Err(invalid("An answer needs an option or a note."));
@@ -196,7 +196,7 @@ impl Store {
             .partition(|thread| thread.state == State::Waiting);
         waiting.sort_by_key(|thread| {
             let new = thread.history.is_empty();
-            (!thread.mail.blocked, new, thread.asked_at)
+            (!thread.question.blocked, new, thread.asked_at)
         });
         rest.retain(|thread| overdue_at(thread).is_some_and(|at| now >= at));
         rest.sort_by_key(overdue_at);
@@ -237,13 +237,13 @@ impl Store {
         Ok(moments.filter(|at| *at > now).min())
     }
 
-    /// Is a `pigeon wait` running for this mail?
+    /// Is a `pigeon wait` running for this question?
     pub fn listening(&self, number: u32) -> bool {
         File::open(self.folder(number).join("listening"))
             .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
     }
 
-    /// Marks the mail as listened to until the result is dropped.
+    /// Marks the question as listened to until the result is dropped.
     pub fn listen(&self, number: u32, now: Timestamp) -> Result<Listening, Error> {
         self.load(number, now)?;
         let file = OpenOptions::new()
@@ -299,13 +299,13 @@ impl Store {
         &self,
         number: u32,
         before: Option<Thread>,
-        mut mail: Mail,
+        mut question: Question,
         revision: u32,
         now: Timestamp,
-        what: impl FnOnce(Mail) -> What,
+        what: impl FnOnce(Question) -> What,
     ) -> Result<Thread, Error> {
-        let copies = name_copies(&mut mail, revision)?;
-        let event = event(what(mail), now);
+        let copies = name_copies(&mut question, revision)?;
+        let event = event(what(question), now);
         let after = apply(number, before, event.clone())?;
 
         let folder = self.folder(number).join("media");
@@ -332,13 +332,13 @@ impl Store {
 
     fn load(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
         let events = log::read(&self.log(number)).map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound => Error::NoSuchMail(number),
+            io::ErrorKind::NotFound => Error::NoSuchQuestion(number),
             io::ErrorKind::InvalidData => {
                 Error::Broken(format!("The log of P{number} is damaged: {error}."))
             }
             _ => Error::Io(error),
         })?;
-        let thread = replay(number, events, now)?.ok_or(Error::NoSuchMail(number))?;
+        let thread = replay(number, events, now)?.ok_or(Error::NoSuchQuestion(number))?;
         Ok(self.complete(thread))
     }
 
@@ -346,7 +346,7 @@ impl Store {
     fn complete(&self, mut thread: Thread) -> Thread {
         let folder = self.folder(thread.number).join("media");
         let in_history = thread.history.iter_mut().flat_map(|m| &mut m.media);
-        for media in all_media_mut(&mut thread.mail).chain(in_history) {
+        for media in all_media_mut(&mut thread.question).chain(in_history) {
             // Only the name counts, so a log can't point outside of its folder.
             let name = Path::new(&media.path).file_name().unwrap_or_default();
             media.path = folder.join(name).to_string_lossy().into_owned();
@@ -371,10 +371,10 @@ impl Store {
         Ok(number)
     }
 
-    /// Sorted. Ignores everything that isn't a mail folder.
+    /// Sorted. Ignores everything that isn't a question folder.
     fn numbers(&self) -> io::Result<Vec<u32>> {
         let mut numbers = Vec::new();
-        for entry in fs::read_dir(self.home.join("mails"))? {
+        for entry in fs::read_dir(self.home.join("questions"))? {
             let name = entry?.file_name();
             let number = name.to_str().and_then(|name| name.parse().ok());
             numbers.extend(number.filter(|number: &u32| *name == *number.to_string()));
@@ -393,7 +393,7 @@ impl Store {
     }
 
     fn folder(&self, number: u32) -> PathBuf {
-        self.home.join("mails").join(number.to_string())
+        self.home.join("questions").join(number.to_string())
     }
 
     fn log(&self, number: u32) -> PathBuf {
@@ -421,25 +421,25 @@ fn overdue_at(thread: &Thread) -> Option<Timestamp> {
         .flatten()
 }
 
-fn all_media_mut(mail: &mut Mail) -> impl Iterator<Item = &mut Media> {
-    let of_options = mail.options.iter_mut().filter_map(|o| o.media.as_mut());
-    of_options.chain(&mut mail.media)
+fn all_media_mut(question: &mut Question) -> impl Iterator<Item = &mut Media> {
+    let of_options = question.options.iter_mut().filter_map(|o| o.media.as_mut());
+    of_options.chain(&mut question.media)
 }
 
 /// Gives every picture its name in Pigeon's folder and returns what to copy
 /// where. The names never contain anything a session wrote.
-fn name_copies(mail: &mut Mail, revision: u32) -> Result<Vec<(PathBuf, String)>, Error> {
-    let of_options = mail.options.iter_mut().filter_map(|option| {
+fn name_copies(question: &mut Question, revision: u32) -> Result<Vec<(PathBuf, String)>, Error> {
+    let of_options = question.options.iter_mut().filter_map(|option| {
         let id = option.id.clone();
         option.media.as_mut().map(|media| (id, media))
     });
-    let loose = mail.media.iter_mut().enumerate();
+    let loose = question.media.iter_mut().enumerate();
     let loose = loose.map(|(index, media)| ((index + 1).to_string(), media));
     let mut copies = Vec::new();
     for (label, media) in of_options.chain(loose) {
         let source = PathBuf::from(&media.path);
         let found = media::inspect(&source)
-            .map_err(|problem| Error::Mail(vec![format!("\"{}\" {problem}", media.path)]))?;
+            .map_err(|problem| Error::Question(vec![format!("\"{}\" {problem}", media.path)]))?;
         media.path = format!("r{revision}-{label}.{}", found.extension);
         copies.push((source, media.path.clone()));
     }

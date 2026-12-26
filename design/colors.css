@@ -54,7 +54,7 @@
 :root {
   --ink: var(--gray-900); /* text, icons, selected switch */
   --ink-soft: var(--gray-600); /* sender, time, hints */
-  --surface: #ffffff; /* the open mail */
+  --surface: #ffffff; /* the open question */
   --surface-side: var(--gray-100); /* the list, picture backgrounds, the note field */
   --surface-press: var(--gray-200); /* selected row, plain buttons, count */
   --recommend: var(--violet-600); /* the recommendation, nothing else */

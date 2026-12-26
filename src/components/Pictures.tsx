@@ -1,10 +1,10 @@
 import { usePigeon } from "../context";
 import { fullSizeShots, isPixelArt, type Layout, type Shot } from "../pictures";
-import type { Mail } from "../types.gen";
+import type { Question } from "../types.gen";
 import { AnswerButton } from "./AnswerButton";
 
 type Props = {
-  mail: Mail;
+  question: Question;
   shots: Shot[];
   /** Sizes, once there is something to measure. */
   plan: Layout | undefined;
@@ -13,9 +13,9 @@ type Props = {
   ref: React.Ref<HTMLUListElement>;
 };
 
-export function Pictures({ mail, shots, plan, meant, ref }: Props) {
+export function Pictures({ question, shots, plan, meant, ref }: Props) {
   const { pigeon, picture } = usePigeon();
-  const full = fullSizeShots(mail);
+  const full = fullSizeShots(question);
 
   return (
     <ul
@@ -25,7 +25,7 @@ export function Pictures({ mail, shots, plan, meant, ref }: Props) {
       style={plan && { gridTemplateColumns: `repeat(${plan.columns}, minmax(0, 1fr))`, maxWidth: plan.width }}
     >
       {shots.map(({ media, option, label }, i) => {
-        const recommended = option !== null && option.id === mail.recommend?.option;
+        const recommended = option !== null && option.id === question.recommend?.option;
         const size = plan?.sizes[i];
         const image = size && (
           <img
@@ -66,7 +66,7 @@ export function Pictures({ mail, shots, plan, meant, ref }: Props) {
                           kind: "full",
                           shot: full.findIndex((shot) => shot.media === media),
                           // A click with the keyboard has no count.
-                          from: event.detail === 0 ? "picture" : "mail",
+                          from: event.detail === 0 ? "picture" : "question",
                         },
                       })
                     }

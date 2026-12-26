@@ -7,14 +7,14 @@ const press = (key: string, more: Partial<Press> = {}): Press => ({
 });
 const cmd = (key: string, more: Partial<Press> = {}) => press(key, { metaKey: true, ...more });
 const context = (more: Partial<Context> = {}): Context => ({
-  where: "mail", settings: ON, focused: null, options: ["today", "A", "yes", "no", "comments", "show"].map((id) => option(id)), ...more,
+  where: "question", settings: ON, focused: null, options: ["today", "A", "yes", "no", "comments", "show"].map((id) => option(id)), ...more,
 });
 const ON: KeySettings = { letterKeys: true, acceptWith: "commandReturn" };
 const NO_LETTERS: KeySettings = { ...ON, letterKeys: false };
 const RETURN: KeySettings = { ...ON, acceptWith: "return" };
-const everywhere: Where[] = ["list", "mail", "note", "full", "confirm", "keys", "settings"];
+const everywhere: Where[] = ["list", "question", "note", "full", "confirm", "keys", "settings"];
 
-test("every option has its letter, also with caps lock, from the list and the mail", () => {
+test("every option has its letter, also with caps lock, from the list and the question", () => {
   const letters = { t: "today", a: "A", y: "yes", x: "no", c: "comments", s: "show", A: "A" };
   for (const [key, id] of Object.entries(letters)) {
     expect(commandFor(press(key), context())).toEqual({ option: id });
@@ -33,7 +33,7 @@ describe("letters do nothing", () => {
     ["when turned off", press("a"), context({ settings: NO_LETTERS })],
     ["when turned off (note)", press("n"), context({ settings: NO_LETTERS })],
     ["when turned off (?)", press("?", { shiftKey: true }), context({ settings: NO_LETTERS })],
-    ["in the second question", press("a"), context({ where: "confirm" })],
+    ["in the confirmation", press("a"), context({ where: "confirm" })],
     ["on the key sheet", press("a"), context({ where: "keys" })],
   ])("%s", (_, key, where) => expect(commandFor(key, where)).toBeNull());
 });
@@ -45,7 +45,7 @@ describe("Return", () => {
     expect(commandFor(press("Enter"), context({ where: "full" }))).toBeNull();
   });
   test("with Cmd takes the recommendation, also from a focused button, but not over and over while held", () => {
-    for (const where of ["list", "mail", "full"] as const) expect(commandFor(cmd("Enter"), context({ where }))).toBe("take");
+    for (const where of ["list", "question", "full"] as const) expect(commandFor(cmd("Enter"), context({ where }))).toBe("take");
     expect(commandFor(cmd("Enter"), context({ focused: "control" }))).toBe("take");
     expect(commandFor(cmd("Enter", { repeat: true }), context())).toBe("nothing");
   });
@@ -59,7 +59,7 @@ describe("Return", () => {
     expect(commandFor(cmd("Enter"), context({ where: "note" }))).toBe("send");
     expect(commandFor(cmd("Enter", { isComposing: true }), context({ where: "note" }))).toBeNull();
   });
-  test("answers the second question only with Cmd and Shift", () => {
+  test("answers the confirmation only with Cmd and Shift", () => {
     for (const focused of ["confirm", "control", null] as const) {
       const asking = context({ where: "confirm", focused });
       expect(commandFor(cmd("Enter"), asking)).toBe("nothing");
@@ -73,7 +73,7 @@ describe("Return", () => {
 });
 
 describe("Cmd and a number", () => {
-  test("opens that mail from everywhere", () => {
+  test("opens that question from everywhere", () => {
     for (const where of everywhere) expect(commandFor(cmd("3"), context({ where }))).toEqual({ go: 3 });
   });
   test("also where the digits need Shift (French), and on the number pad", () => {
@@ -96,10 +96,10 @@ test("Ctrl works wherever Cmd does, both together don't", () => {
 });
 
 describe("the two places", () => {
-  test("Cmd and an arrow goes between them and through the mails", () => {
-    for (const where of ["list", "mail"] as const) {
+  test("Cmd and an arrow goes between them and through the questions", () => {
+    for (const where of ["list", "question"] as const) {
       expect(commandFor(cmd("ArrowLeft"), context({ where, focused: "control" }))).toBe("toList");
-      expect(commandFor(cmd("ArrowRight"), context({ where, focused: "control" }))).toBe("toMail");
+      expect(commandFor(cmd("ArrowRight"), context({ where, focused: "control" }))).toBe("toQuestion");
       expect(commandFor(cmd("ArrowUp"), context({ where }))).toBe("previous");
       expect(commandFor(cmd("ArrowDown", { repeat: true }), context({ where }))).toBe("next");
     }
@@ -110,17 +110,17 @@ describe("the two places", () => {
       expect(commandFor(press(key), context({ where: "note" }))).toBeNull();
     }
   });
-  test("plain arrows stay inside: the mails in the list, the options in the mail", () => {
+  test("plain arrows stay inside: the questions in the list, the options in the question", () => {
     const list = context({ where: "list", focused: "control" });
     expect(["ArrowUp", "ArrowDown", "ArrowLeft", "Home", "End"].map((key) => commandFor(press(key), list))).toEqual([
       "previous", "next", null, "first", "last",
     ]);
-    const mail = context({ focused: "control" });
-    expect(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home"].map((key) => commandFor(press(key), mail))).toEqual([
+    const question = context({ focused: "control" });
+    expect(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home"].map((key) => commandFor(press(key), question))).toEqual([
       "optionUp", "optionDown", "optionLeft", "optionRight", null,
     ]);
   });
-  test("Space looks at the picture, but belongs to a focused button in the mail", () => {
+  test("Space looks at the picture, but belongs to a focused button in the question", () => {
     expect(commandFor(press(" "), context({ where: "list", focused: "control" }))).toBe("full");
     expect(commandFor(press(" "), context())).toBe("full");
     expect(commandFor(press(" "), context({ focused: "control" }))).toBeNull();
@@ -178,7 +178,7 @@ describe("Return alone, for those who chose it", () => {
     expect(commandFor(cmd("Enter"), mine())).toBe("take");
     expect(commandFor(press("Enter", { repeat: true }), mine())).toBe("nothing");
   });
-  test("still belongs to other buttons, the list and the note field, and never answers a second question", () => {
+  test("still belongs to other buttons, the list and the note field, and never answers a confirmation", () => {
     expect(commandFor(press("Enter"), mine({ focused: "control" }))).toBeNull();
     expect(commandFor(press("Enter"), mine({ where: "list", focused: "control" }))).toBeNull();
     expect(commandFor(press("Enter"), mine({ where: "note" }))).toBeNull();
@@ -192,7 +192,7 @@ describe("Return alone, for those who chose it", () => {
 });
 
 test("the settings open with Cmd + comma, also while typing, and close with Esc", () => {
-  for (const where of ["list", "mail", "note"] as const) expect(commandFor(cmd(","), context({ where }))).toBe("settings");
+  for (const where of ["list", "question", "note"] as const) expect(commandFor(cmd(","), context({ where }))).toBe("settings");
   expect(commandFor(press("Escape"), context({ where: "settings" }))).toBe("close");
   expect(commandFor(press("a"), context({ where: "settings" }))).toBeNull();
   expect(commandFor(press("ArrowRight"), context({ where: "settings" }))).toBeNull();

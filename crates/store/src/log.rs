@@ -1,4 +1,4 @@
-//! The log of one mail: one event per line. An event counts once its line
+//! The log of one question: one event per line. An event counts once its line
 //! break is written, so a line cut off by a crash never happened.
 
 use std::fs::{File, OpenOptions};
@@ -8,7 +8,7 @@ use std::path::Path;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::types::Mail;
+use crate::types::Question;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Event {
@@ -25,11 +25,11 @@ pub(crate) struct Event {
 )]
 pub(crate) enum What {
     Asked {
-        mail: Mail,
+        question: Question,
         revision: u32,
     },
     Updated {
-        mail: Mail,
+        question: Question,
         revision: u32,
         change: String,
     },

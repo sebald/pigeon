@@ -1,20 +1,20 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusNote, focusQuestion, LIST, moveToOption, optionAt } from "./focus";
+import { focusNote, focusTitle, LIST, moveToOption, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, fullSizeShots } from "./pictures";
-import { isWaiting, MAIL, openThread, rowsOf, type State } from "./state";
+import { isWaiting, QUESTION, openThread, rowsOf, type State } from "./state";
 
 /** How far one press moves an enlarged picture. */
 const MOVE = 80;
 
 function whereIs(target: Element | null, state: State): Where {
-  if (state.view.kind !== "mail") return state.view.kind;
+  if (state.view.kind !== "question") return state.view.kind;
   if (target?.closest(`#${LIST}`)) return "list";
-  return target?.closest("[data-note]") ? "note" : "mail";
+  return target?.closest("[data-note]") ? "note" : "question";
 }
 
 function kindOf(control: Element) {
@@ -31,8 +31,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const state = pigeon.get();
       const thread = openThread(state);
       const { view } = state;
-      const place = where === "list" ? "list" : "mail";
-      const move = (direction: Direction) => moveToOption(direction, target, thread?.mail.recommend?.option);
+      const place = where === "list" ? "list" : "question";
+      const move = (direction: Direction) => moveToOption(direction, target, thread?.question.recommend?.option);
       switch (command) {
         case "next":
         case "previous":
@@ -50,8 +50,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
             pigeon.dispatch({ type: "focus", place: "list" });
           }
           return true;
-        case "toMail":
-          if (where === "list") pigeon.dispatch({ type: "focus", place: "mail" });
+        case "toQuestion":
+          if (where === "list") pigeon.dispatch({ type: "focus", place: "question" });
           return true;
         case "optionLeft":
           return move("left");
@@ -66,14 +66,14 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           // The same one that shows the key: in full size the picture one is looking at.
           const meant =
             view.kind === "full"
-              ? fullSizeShots(thread.mail)[view.shot]?.option?.id
-              : (optionAt(target) ?? thread.mail.recommend?.option);
+              ? fullSizeShots(thread.question)[view.shot]?.option?.id
+              : (optionAt(target) ?? thread.question.recommend?.option);
           if (meant) pigeon.choose(meant);
           return true;
         }
         case "full": {
           if (!thread || !isWaiting(state, thread.number)) return false;
-          const shot = firstShot(thread.mail);
+          const shot = firstShot(thread.question);
           if (shot < 0) return false;
           pigeon.dispatch({ type: "show", view: { kind: "full", shot, from: place } });
           return true;
@@ -81,7 +81,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         case "left":
         case "right": {
           if (!thread || view.kind !== "full") return false;
-          const count = fullSizeShots(thread.mail).length;
+          const count = fullSizeShots(thread.question).length;
           const shot = (view.shot + (command === "right" ? 1 : count - 1)) % count;
           pigeon.dispatch({ type: "show", view: { ...view, shot } });
           return true;
@@ -97,7 +97,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         case "note":
           return focusNote();
         case "leave":
-          focusQuestion();
+          focusTitle();
           return true;
         case "send":
           pigeon.send(null);
@@ -115,7 +115,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           pigeon.dispatch({ type: "show", view: { kind: "settings" } });
           return true;
         case "close":
-          pigeon.dispatch({ type: "show", view: MAIL });
+          pigeon.dispatch({ type: "show", view: QUESTION });
           return true;
         case "confirm":
           if (view.kind === "confirm") pigeon.send(view.option);
@@ -136,7 +136,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         where,
         settings: state.settings,
         focused: control ? kindOf(control) : null,
-        options: thread && isWaiting(state, thread.number) ? thread.mail.options : [],
+        options: thread && isWaiting(state, thread.number) ? thread.question.options : [],
       });
       if (asked === null) return false;
       if (typeof asked === "string") {
@@ -145,7 +145,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         pigeon.choose(asked.option);
       } else {
         const row = rowsOf(state)[asked.go - 1];
-        if (row) pigeon.dispatch({ type: "select", number: row.number, place: where === "list" ? "list" : "mail" });
+        if (row) pigeon.dispatch({ type: "select", number: row.number, place: where === "list" ? "list" : "question" });
       }
       event.preventDefault();
       return true;

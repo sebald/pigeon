@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
 import { ariaKeys, caps } from "../keys";
-import { MAIL } from "../state";
+import { QUESTION } from "../state";
 import type { AcceptWith, Settings, Theme } from "../types.gen";
 import { Key } from "./Key";
 
@@ -38,7 +38,7 @@ export function SettingsDialog() {
   const open = state.view.kind === "settings";
   useFocusBack(open, (opener) => opener);
   const groups = useRef<HTMLDivElement>(null);
-  const back = () => pigeon.dispatch({ type: "show", view: MAIL });
+  const back = () => pigeon.dispatch({ type: "show", view: QUESTION });
   const change = (next: Partial<Settings>) => pigeon.changeSettings(next);
 
   return (
@@ -92,7 +92,7 @@ export function SettingsDialog() {
             </Row>
           </Group>
           <Group title="Cleaning up">
-            <Row name="Delete finished mails after" about="Open mails are never deleted">
+            <Row name="Delete finished questions after" about="Open questions are never deleted">
               {(names) => (
                 <Segmented
                   value={settings.deleteAfterDays}

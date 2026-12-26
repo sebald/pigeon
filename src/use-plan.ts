@@ -4,7 +4,7 @@ import { layout, type Layout, type Size } from "./pictures";
 /** Above and below the pictures, as in Pictures.tsx. */
 const MARGINS = 20 + 8;
 
-/** Works out the sizes from the room that everything else in the mail leaves. The refs go on those parts. */
+/** Works out the sizes from the room that everything else in the question leaves. The refs go on those parts. */
 export function usePlan(sizes: Size[]) {
   const page = useRef<HTMLDivElement>(null);
   const above = useRef<HTMLDivElement>(null);

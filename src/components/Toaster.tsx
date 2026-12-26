@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
-import { focusQuestion } from "../focus";
+import { focusTitle } from "../focus";
 import { ariaKeys, caps, whereOf } from "../keys";
 import { useLeaving, usePresence, type Shown } from "../presence";
 import { lastSent, type Toast } from "../state";
@@ -39,7 +39,7 @@ function Row({ shown, newest, onGone }: { shown: Shown<Toast>; newest: boolean; 
 
   // Its time is over while Undo has the focus.
   useLayoutEffect(() => {
-    if (leaving && ref.current?.contains(document.activeElement)) focusQuestion();
+    if (leaving && ref.current?.contains(document.activeElement)) focusTitle();
   }, [leaving, ref]);
 
   return (

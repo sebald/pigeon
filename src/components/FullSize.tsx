@@ -5,7 +5,7 @@ import { usePigeon } from "../context";
 import { rowElement, useFocusBack } from "../focus";
 import { ariaKeys, caps, type Command } from "../keys";
 import { fullSizeShots, type Size } from "../pictures";
-import { MAIL, openThread, type View } from "../state";
+import { QUESTION, openThread, type View } from "../state";
 import type { Thread } from "../types.gen";
 import { useFlight } from "../use-flight";
 import { useLast } from "../use-last";
@@ -47,8 +47,8 @@ export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
 function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: Thread; view: Full; open: boolean }) {
   const { pigeon, picture, state } = usePigeon();
   const { settings } = state;
-  const { mail } = thread;
-  const shots = fullSizeShots(mail);
+  const { question } = thread;
+  const shots = fullSizeShots(question);
   const shown = shots[view.shot];
 
   // Stays the same when the picture changes, so the same spot can be compared.
@@ -102,7 +102,7 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
         // The focus line stays on the button, because the picture can have any colour.
         className="fades absolute top-3.5 right-3.5 -outline-offset-4"
         aria-keyshortcuts={ariaKeys("close", settings)}
-        onClick={() => pigeon.dispatch({ type: "show", view: MAIL })}
+        onClick={() => pigeon.dispatch({ type: "show", view: QUESTION })}
       >
         Close
         <Key caps={caps("close", settings)} />
@@ -141,8 +141,8 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
             <Mover label="right" of="moveRight" onClick={() => push(-stage.width / 4, 0)} />
           </Group>
         )}
-        <DialogTitle className="ml-auto text-muted-foreground">{mail.question}</DialogTitle>
-        {shown.option && <AnswerButton option={shown.option} recommended={shown.option.id === mail.recommend?.option} meant />}
+        <DialogTitle className="ml-auto text-muted-foreground">{question.title}</DialogTitle>
+        {shown.option && <AnswerButton option={shown.option} recommended={shown.option.id === question.recommend?.option} meant />}
       </div>
       <p aria-live="polite" className="sr-only">
         {shown.label}

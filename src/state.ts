@@ -3,21 +3,21 @@ import type { AnswerError, AnswerInput, Inbox, Settings, Thread } from "./types.
 
 /** How long something stays that can't be undone. */
 export const TELL_MS = 10_000;
-/** A click this soon after the open mail changed was meant for the old version. */
+/** A click this soon after the open question changed was meant for the old version. */
 export const TOO_SOON_MS = 700;
 
 export type View =
-  | { kind: "mail" }
-  /** Full size. `shot` is the position in fullSizeShots(mail), `from` is where the focus goes back to. */
+  | { kind: "question" }
+  /** Full size. `shot` is the position in fullSizeShots(question), `from` is where the focus goes back to. */
   | { kind: "full"; shot: number; from: Place | "picture" }
-  /** The second question before merging, publishing and so on. */
+  /** The confirmation before merging, publishing and so on. */
   | { kind: "confirm"; option: string }
   /** All keys on one sheet. */
   | { kind: "keys" }
   | { kind: "settings" };
 
-/** The list and the open mail. One of them has the focus. */
-export type Place = "list" | "mail";
+/** The list and the open question. One of them has the focus. */
+export type Place = "list" | "question";
 
 /** At the bottom right: what was just sent, or something the user should know. */
 export type Toast =
@@ -30,19 +30,19 @@ export type State = {
   settings: Settings;
   selected: number | null;
   view: View;
-  /** What the user has typed, per mail. */
+  /** What the user has typed, per question. */
   notes: Record<number, string>;
   /** Oldest first. */
   toasts: Toast[];
-  /** The waiting mails, and between them the ones whose answer can still be taken back. */
+  /** The waiting questions, and between them the ones whose answer can still be taken back. */
   order: number[];
-  /** When a mail changed while Pigeon was open. */
+  /** When a question changed while Pigeon was open. */
   changedAt: Record<number, number>;
   /** For screen readers. The count makes the same words count as new. */
   said: { text: string; count: number };
-  /** Counts up when the open mail, or its row in the list, should get the focus. */
+  /** Counts up when the open question, or its row in the list, should get the focus. */
   focus: { place: Place; count: number };
-  /** How the open mail came: only the next one after an answer moves. */
+  /** How the open question came: only the next one after an answer moves. */
   entrance: "none" | "after-answer";
 };
 
@@ -61,20 +61,20 @@ export type Action =
   | { type: "tell"; text: string; now: number }
   | { type: "tick"; now: number };
 
-export const MAIL: View = { kind: "mail" };
+export const QUESTION: View = { kind: "question" };
 
 export function start(settings: Settings, selected: number | null = null): State {
   return {
     inbox: null,
     settings,
     selected,
-    view: MAIL,
+    view: QUESTION,
     notes: {},
     toasts: [],
     order: [],
     changedAt: {},
     said: { text: "", count: 0 },
-    focus: { place: "mail", count: 0 },
+    focus: { place: "question", count: 0 },
     entrance: "none",
   };
 }
@@ -124,7 +124,7 @@ function without(record: Record<number, string>, number: number): Record<number,
   return rest;
 }
 
-/** Opens a mail again whose answer didn't go out. */
+/** Opens a question again whose answer didn't go out. */
 function putBack(state: State, thread: Thread, note: string): State {
   const { inbox, order } = state;
   const missing = inbox && !inbox.waiting.some((t) => t.number === thread.number);
@@ -135,15 +135,15 @@ function putBack(state: State, thread: Thread, note: string): State {
     ...state,
     inbox: inbox && waiting ? { ...inbox, waiting } : inbox,
     selected: thread.number,
-    view: MAIL,
+    view: QUESTION,
     notes: { ...state.notes, [thread.number]: note },
     toasts: withoutSent(state.toasts, thread.number),
-    focus: focusOn(state, "mail"),
+    focus: focusOn(state, "question"),
     entrance: "none",
   };
 }
 
-/** Answered mails that can still come back keep their place, next to a mail that was next to them. */
+/** Answered questions that can still come back keep their place, next to a question that was next to them. */
 function keepOrder(state: State, waiting: Thread[]): number[] {
   const order = waiting.map((t) => t.number);
   const sent = new Set(state.toasts.map((toast) => toast.kind === "sent" && toast.thread.number));
@@ -168,8 +168,8 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
   }
   const open = changed.find((t) => t.number === state.selected);
   if (open) {
-    // Back to the mail, so the change is seen before a click counts.
-    next = say({ ...next, view: MAIL }, `This question changed. ${open.change ?? ""}`.trim());
+    // Back to the question, so the change is seen before a click counts.
+    next = say({ ...next, view: QUESTION }, `This question changed. ${open.change ?? ""}`.trim());
   }
 
   const gone = state.selected !== null && !openThread(next) ? before.get(state.selected) : undefined;
@@ -177,25 +177,25 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
     const position = state.inbox?.waiting.findIndex((t) => t.number === state.selected) ?? -1;
     next = {
       ...next,
-      view: MAIL,
+      view: QUESTION,
       selected: at(inbox.waiting, Math.max(0, position))?.number ?? null,
     };
     if (gone) {
       const text =
         position < 0
-          ? `${gone.mail.session} picked up your answer`
-          : `${gone.mail.session} took its question back`;
-      next = inform({ ...next, focus: focusOn(next, "mail"), entrance: "none" }, text, now);
+          ? `${gone.question.session} picked up your answer`
+          : `${gone.question.session} took its question back`;
+      next = inform({ ...next, focus: focusOn(next, "question"), entrance: "none" }, text, now);
     }
   }
   if (next.selected === null) next.selected = inbox.waiting[0]?.number ?? null;
-  if (!state.inbox) next.focus = focusOn(state, "mail");
+  if (!state.inbox) next.focus = focusOn(state, "question");
 
   if (state.inbox) {
     const arrived = inbox.waiting.filter((t) => !before.has(t.number));
     if (arrived.length === 1) {
-      const { mail } = arrived[0]!;
-      next = say(next, `New question from ${sender(mail)}: ${mail.question}${mail.blocked ? " Blocked." : ""}`);
+      const { question } = arrived[0]!;
+      next = say(next, `New question from ${sender(question)}: ${question.title}${question.blocked ? " Blocked." : ""}`);
     } else if (arrived.length > 1) {
       next = say(next, `${arrived.length} new questions`);
     }
@@ -223,7 +223,7 @@ export function reduce(state: State, action: Action): State {
       return { ...state, settings: action.settings };
 
     case "select":
-      return { ...state, selected: action.number, view: MAIL, focus: focusOn(state, action.place), entrance: "none" };
+      return { ...state, selected: action.number, view: QUESTION, focus: focusOn(state, action.place), entrance: "none" };
 
     case "step": {
       const list = all(state.inbox);
@@ -248,8 +248,8 @@ export function reduce(state: State, action: Action): State {
       if (!input || !thread || !state.inbox) return state;
       const position = state.inbox.waiting.indexOf(thread);
       const waiting = state.inbox.waiting.toSpliced(position, 1);
-      const button = thread.mail.options.find((o) => o.id === action.option)?.button;
-      const text = `Sent ${button ? `"${button}"` : "your answer"} to ${thread.mail.session}`;
+      const button = thread.question.options.find((o) => o.id === action.option)?.button;
+      const text = `Sent ${button ? `"${button}"` : "your answer"} to ${thread.question.session}`;
       const next = at(waiting, position);
       const said = say(state, `${text}.${next ? "" : " Nobody is waiting."}`);
       const sent: Sent = {
@@ -264,10 +264,10 @@ export function reduce(state: State, action: Action): State {
         ...said,
         inbox: { ...state.inbox, waiting },
         selected: next?.number ?? null,
-        view: MAIL,
+        view: QUESTION,
         notes: without(state.notes, thread.number),
         toasts: [...withoutSent(state.toasts, thread.number), sent],
-        focus: focusOn(state, "mail"),
+        focus: focusOn(state, "question"),
         entrance: "after-answer",
       };
     }
@@ -289,7 +289,7 @@ export function reduce(state: State, action: Action): State {
         next = { ...state, inbox: { ...state.inbox, waiting } };
         if (state.selected === action.number) {
           const selected = at(waiting, position)?.number ?? null;
-          next = { ...next, selected, view: MAIL, focus: focusOn(state, "mail"), entrance: "none" };
+          next = { ...next, selected, view: QUESTION, focus: focusOn(state, "question"), entrance: "none" };
         }
       }
       return inform(next, "Too late to undo, the answer is already on its way", action.now);

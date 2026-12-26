@@ -12,8 +12,8 @@ function time(name: string): number {
 
 type Place = { element: HTMLElement; box: DOMRect; round: number };
 
-/** Where the same picture is in the mail. null if it can't be seen there, or is a different one by now. */
-function placeInMail(shot: number, src: string | null): Place | null {
+/** Where the same picture is in the question. null if it can't be seen there, or is a different one by now. */
+function placeInQuestion(shot: number, src: string | null): Place | null {
   const element = document.querySelector<HTMLElement>(`[data-shot="${shot}"] img`);
   const frame = element?.closest("button")?.getBoundingClientRect();
   if (!element || !frame || element.getAttribute("src") !== src) return null;
@@ -26,7 +26,7 @@ function placeInMail(shot: number, src: string | null): Place | null {
   return { element, box, round: frame.width - box.width < 2 && frame.height - box.height < 2 ? 18 : 0 };
 }
 
-/** The picture grows out of its place in the mail and goes back into it. If that can't be seen, it only fades. */
+/** The picture grows out of its place in the question and goes back into it. If that can't be seen, it only fades. */
 export function useFlight(picture: RefObject<HTMLImageElement | null>, { open, shot, ready }: { open: boolean; shot: number; ready: boolean }) {
   const flight = useRef<Animation>(null);
   const end = useRef(() => {});
@@ -36,9 +36,9 @@ export function useFlight(picture: RefObject<HTMLImageElement | null>, { open, s
     if (!image || !ready) return;
     const from = flight.current?.playState === "running" ? image.getBoundingClientRect() : null;
     end.current();
-    const mail = lessMotion() ? null : placeInMail(shot, image.getAttribute("src"));
+    const question = lessMotion() ? null : placeInQuestion(shot, image.getAttribute("src"));
     const easing = setting("--ease");
-    if (!mail) {
+    if (!question) {
       const fade = image.animate({ opacity: open ? [0, 1] : [1, 0] }, { duration: time(open ? "--time-dialog" : "--time-shrink"), easing, fill: "both" });
       end.current = () => fade.cancel();
       return;
@@ -49,20 +49,20 @@ export function useFlight(picture: RefObject<HTMLImageElement | null>, { open, s
       transform: `translate(${box.left - own.left}px, ${box.top - own.top}px) scale(${box.width / own.width}, ${box.height / own.height})`,
       borderRadius: `${(round * own.width) / box.width}px`,
     });
-    const start = from ?? (open ? mail.box : own);
-    const animation = image.animate([at(start, open ? mail.round : 0), open ? at(own, 0) : at(mail.box, mail.round)], {
+    const start = from ?? (open ? question.box : own);
+    const animation = image.animate([at(start, open ? question.round : 0), open ? at(own, 0) : at(question.box, question.round)], {
       duration: time(open ? "--time-grow" : "--time-shrink"),
       easing,
       fill: "both",
     });
     const stage = image.parentElement;
-    // There is only one of it: while it is on its way, its place in the mail is empty.
-    mail.element.style.opacity = "0";
+    // There is only one of it: while it is on its way, its place in the question is empty.
+    question.element.style.opacity = "0";
     stage?.toggleAttribute("data-flying", true);
     flight.current = animation;
     end.current = () => {
       end.current = () => {};
-      mail.element.style.opacity = "";
+      question.element.style.opacity = "";
       stage?.toggleAttribute("data-flying", false);
       animation.cancel();
     };

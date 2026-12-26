@@ -96,9 +96,9 @@ fn show(app: &AppHandle) {
 fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let home = pigeon_store::default_home().ok_or("There is no home folder.")?;
     let store = Store::open(&home)?;
-    // The page may show pictures from mails and nothing else on this Mac.
+    // The page may show pictures from questions and nothing else on this Mac.
     app.asset_protocol_scope()
-        .allow_directory(home.join("mails"), true)?;
+        .allow_directory(home.join("questions"), true)?;
 
     apply_theme(app.handle(), store.settings().unwrap_or_default().theme);
     app.set_menu(menu(app)?)?;

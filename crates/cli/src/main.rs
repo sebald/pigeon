@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use pigeon_store::{
-    Error, Mail, State, Store, Thread, Timestamp, answer_text, check_mail, default_home,
+    Error, Question, State, Store, Thread, Timestamp, answer_text, check_question, default_home,
     thread_text,
 };
 
@@ -24,30 +24,30 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Send a mail. Prints its number, for example P42
+    /// Send a question. Prints its number, for example P42
     Ask {
-        /// The mail as JSON, or - to read it from stdin
-        mail: PathBuf,
+        /// The question as JSON, or - to read it from stdin
+        question: PathBuf,
         /// Put it into this thread, after its last question was answered
         #[arg(long, value_name = "P42", value_parser = number)]
         reply_to: Option<u32>,
     },
-    /// Wait for the answer and print it with the whole mail. Run it in the background
+    /// Wait for the answer and print it with the whole question. Run it in the background
     Wait {
         #[arg(value_name = "P42", value_parser = number)]
         number: u32,
     },
-    /// Replace a mail that is still waiting
+    /// Replace a question that is still waiting
     Update {
         #[arg(value_name = "P42", value_parser = number)]
         number: u32,
-        /// The whole new mail as JSON, or - to read it from stdin
-        mail: PathBuf,
+        /// The whole new question as JSON, or - to read it from stdin
+        question: PathBuf,
         /// What changed, in one sentence
         #[arg(long)]
         change: String,
     },
-    /// Take back a mail that is still waiting
+    /// Take back a question that is still waiting
     Withdraw {
         #[arg(value_name = "P42", value_parser = number)]
         number: u32,
@@ -62,7 +62,7 @@ enum Command {
     },
     /// Print the answers for a piece of work that no session has picked up, and pick them up
     Answers {
-        /// The `work` of the mails, for example pip-hat
+        /// The `work` of the questions, for example pip-hat
         #[arg(long)]
         work: String,
     },
@@ -83,17 +83,17 @@ fn run(command: Command) -> Result<(), Error> {
         default_home().ok_or_else(|| io::Error::other("no home folder found. Set PIGEON_HOME"))?;
     let store = Store::open(home)?;
     match command {
-        Command::Ask { mail, reply_to } => {
-            let number = store.ask(read_mail(&mail)?, reply_to, Timestamp::now())?;
+        Command::Ask { question, reply_to } => {
+            let number = store.ask(read_question(&question)?, reply_to, Timestamp::now())?;
             print(&format!("P{number}\n"))?;
         }
         Command::Wait { number } => wait(&store, number)?,
         Command::Update {
             number,
-            mail,
+            question,
             change,
         } => {
-            store.update(number, read_mail(&mail)?, &change, Timestamp::now())?;
+            store.update(number, read_question(&question)?, &change, Timestamp::now())?;
             print(&format!("P{number} is updated.\n"))?;
         }
         Command::Withdraw { number, reason } => {
@@ -136,7 +136,7 @@ fn wait(store: &Store, number: u32) -> Result<(), Error> {
 
 fn answers(store: &Store, work: &str) -> Result<(), Error> {
     let threads = store.threads(Timestamp::now())?;
-    let ready = |thread: &&Thread| thread.state == State::Delivered && thread.mail.work == work;
+    let ready = |thread: &&Thread| thread.state == State::Delivered && thread.question.work == work;
     let mut found = false;
     for thread in threads.iter().filter(ready) {
         let before = if found { "\n==========\n\n" } else { "" };
@@ -166,7 +166,7 @@ fn print(text: &str) -> io::Result<()> {
     out.flush()
 }
 
-fn read_mail(path: &Path) -> Result<Mail, Error> {
+fn read_question(path: &Path) -> Result<Question, Error> {
     let here = std::env::current_dir()?;
     let (json, folder) = if path == Path::new("-") {
         let mut json = String::new();
@@ -175,15 +175,15 @@ fn read_mail(path: &Path) -> Result<Mail, Error> {
     } else {
         let json = std::fs::read_to_string(path).map_err(|error| {
             let text = format!("{} can't be read ({error}). Check the path", path.display());
-            Error::Mail(vec![text])
+            Error::Question(vec![text])
         })?;
         let file = std::path::absolute(path)?;
         (json, file.parent().unwrap_or(&here).to_path_buf())
     };
-    let mut mail = check_mail(&json, &folder).map_err(Error::Mail)?;
-    mail.session_id = session_id();
-    mail.cwd = Some(here.to_string_lossy().into_owned());
-    Ok(mail)
+    let mut question = check_question(&json, &folder).map_err(Error::Question)?;
+    question.session_id = session_id();
+    question.cwd = Some(here.to_string_lossy().into_owned());
+    Ok(question)
 }
 
 fn session_id() -> Option<String> {
@@ -196,5 +196,5 @@ fn number(text: &str) -> Result<u32, String> {
     text.strip_prefix(['P', 'p'])
         .unwrap_or(text)
         .parse()
-        .map_err(|_| "write the number of the mail like P42".to_string())
+        .map_err(|_| "write the number of the question like P42".to_string())
 }

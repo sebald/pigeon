@@ -10,13 +10,13 @@ export type Bridge = {
   undo(number: number): Promise<unknown>;
   settings(): Promise<Settings>;
   saveSettings(settings: Settings): Promise<unknown>;
-  /** The address of a picture, from the path in a mail. */
+  /** The address of a picture, from the path in a question. */
   picture(path: string): string;
   copy(text: string): Promise<void>;
   onChanged(run: () => void): void;
   /** "Settings…" in the Mac's menu. */
   onOpenSettings(run: () => void): void;
-  /** The mail to open first. Only the made-up mails use it. */
+  /** The question to open first. Only the made-up questions use it. */
   first: number | null;
 };
 
@@ -34,7 +34,7 @@ const app: Bridge = {
 };
 
 export async function connect(): Promise<Bridge> {
-  // The made-up mails are left out of the built app: this whole branch goes away there.
+  // The made-up questions are left out of the built app: this whole branch goes away there.
   if (import.meta.env.DEV && !isTauri()) return (await import("./demo")).demo(new URLSearchParams(location.search));
   return app;
 }

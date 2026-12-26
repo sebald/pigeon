@@ -1,13 +1,13 @@
 import type { Option, Settings } from "./types.gen";
 
-/** What has the keyboard: the list, the open mail, its note field, or something that lies on top. */
-export type Where = "list" | "mail" | "note" | "full" | "confirm" | "keys" | "settings";
+/** What has the keyboard: the list, the open question, its note field, or something that lies on top. */
+export type Where = "list" | "question" | "note" | "full" | "confirm" | "keys" | "settings";
 
 /** What the user decided about the keys. */
 export type KeySettings = Pick<Settings, "letterKeys" | "acceptWith">;
 
 export type Command =
-  | "next" | "previous" | "first" | "last" | "toList" | "toMail"
+  | "next" | "previous" | "first" | "last" | "toList" | "toQuestion"
   | "optionLeft" | "optionRight" | "optionUp" | "optionDown"
   | "take" | "full" | "note" | "undo" | "sidebar" | "keys" | "settings" | "close"
   | "send" | "leave" | "confirm" | "nothing"
@@ -37,31 +37,31 @@ type Key = {
   chosen?: true;
 };
 
-const PLACES: Where[] = ["list", "mail"];
-const EVERYWHERE: Where[] = ["list", "mail", "note", "full", "confirm", "keys", "settings"];
+const PLACES: Where[] = ["list", "question"];
+const EVERYWHERE: Where[] = ["list", "question", "note", "full", "confirm", "keys", "settings"];
 export const NUMBERED = 9;
 
 /** Every key of the app except the options' own letters. The first match wins. */
 export const KEYS: Key[] = [
-  // Plain arrows move inside a place, with Cmd between the places and mails.
-  { command: "toList", key: "ArrowLeft", with: "Mod", where: PLACES, caps: ["⌘", "←"], does: "To the list, to the mail" },
-  { command: "toMail", key: "ArrowRight", with: "Mod", where: PLACES, caps: ["⌘", "→"], does: "To the list, to the mail" },
-  { command: "previous", key: "ArrowUp", with: "Mod", where: PLACES, caps: ["⌘", "↑"], does: "Previous, next mail", repeats: true },
-  { command: "next", key: "ArrowDown", with: "Mod", where: PLACES, caps: ["⌘", "↓"], does: "Previous, next mail", repeats: true },
-  { command: "go", key: [..."123456789"], with: "Mod", where: EVERYWHERE, caps: ["⌘", "1"], does: "That mail in the list, up to 9" },
-  { command: "previous", key: "ArrowUp", where: ["list"], caps: ["↑"], does: "In the list: previous, next mail", repeats: true },
-  { command: "next", key: "ArrowDown", where: ["list"], caps: ["↓"], does: "In the list: previous, next mail", repeats: true },
-  { command: "first", key: "Home", where: ["list"], caps: ["Home"], does: "In the list: first, last mail" },
-  { command: "last", key: "End", where: ["list"], caps: ["End"], does: "In the list: first, last mail" },
-  { command: "optionLeft", key: "ArrowLeft", where: ["mail"], caps: ["←"], does: "In the mail: through the options", repeats: true },
-  { command: "optionUp", key: "ArrowUp", where: ["mail"], caps: ["↑"], does: "In the mail: through the options", repeats: true },
-  { command: "optionDown", key: "ArrowDown", where: ["mail"], caps: ["↓"], does: "In the mail: through the options", repeats: true },
-  { command: "optionRight", key: "ArrowRight", where: ["mail"], caps: ["→"], does: "In the mail: through the options", repeats: true },
-  { command: "take", key: "Enter", where: ["mail", "full"], caps: ["↵"], aria: "Enter", does: "Takes the option with the focus, or else the recommendation", chosen: true },
+  // Plain arrows move inside a place, with Cmd between the places and questions.
+  { command: "toList", key: "ArrowLeft", with: "Mod", where: PLACES, caps: ["⌘", "←"], does: "To the list, to the question" },
+  { command: "toQuestion", key: "ArrowRight", with: "Mod", where: PLACES, caps: ["⌘", "→"], does: "To the list, to the question" },
+  { command: "previous", key: "ArrowUp", with: "Mod", where: PLACES, caps: ["⌘", "↑"], does: "Previous, next question", repeats: true },
+  { command: "next", key: "ArrowDown", with: "Mod", where: PLACES, caps: ["⌘", "↓"], does: "Previous, next question", repeats: true },
+  { command: "go", key: [..."123456789"], with: "Mod", where: EVERYWHERE, caps: ["⌘", "1"], does: "That question in the list, up to 9" },
+  { command: "previous", key: "ArrowUp", where: ["list"], caps: ["↑"], does: "In the list: previous, next question", repeats: true },
+  { command: "next", key: "ArrowDown", where: ["list"], caps: ["↓"], does: "In the list: previous, next question", repeats: true },
+  { command: "first", key: "Home", where: ["list"], caps: ["Home"], does: "In the list: first, last question" },
+  { command: "last", key: "End", where: ["list"], caps: ["End"], does: "In the list: first, last question" },
+  { command: "optionLeft", key: "ArrowLeft", where: ["question"], caps: ["←"], does: "In the question: through the options", repeats: true },
+  { command: "optionUp", key: "ArrowUp", where: ["question"], caps: ["↑"], does: "In the question: through the options", repeats: true },
+  { command: "optionDown", key: "ArrowDown", where: ["question"], caps: ["↓"], does: "In the question: through the options", repeats: true },
+  { command: "optionRight", key: "ArrowRight", where: ["question"], caps: ["→"], does: "In the question: through the options", repeats: true },
+  { command: "take", key: "Enter", where: ["question", "full"], caps: ["↵"], aria: "Enter", does: "Takes the option with the focus, or else the recommendation", chosen: true },
   { command: "take", key: "Enter", with: "Mod", where: [...PLACES, "full"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Takes the option with the focus, or else the recommendation" },
-  // In the list it looks at the picture like in the Finder, there Return goes to the mail.
+  // In the list it looks at the picture like in the Finder, there Return goes to the question.
   { command: "full", key: " ", where: ["list"] },
-  { command: "full", key: " ", where: ["mail"], caps: ["Space"], aria: "Space", does: "Full size, and back", yields: true },
+  { command: "full", key: " ", where: ["question"], caps: ["Space"], aria: "Space", does: "Full size, and back", yields: true },
   { command: "note", key: "n", where: PLACES, caps: ["N"], aria: "N", does: "Into the note field", letter: true },
   { command: "undo", key: "z", where: PLACES, caps: ["Z"], aria: "Z", does: "Takes back the last answer", letter: true },
   { command: "sidebar", key: "b", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "B"], aria: "Meta+B", does: "Closes and opens the list" },
@@ -71,7 +71,7 @@ export const KEYS: Key[] = [
   { command: "settings", key: ",", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", ","], aria: "Meta+,", does: "Settings" },
 
   { command: "send", key: "Enter", with: "Mod", where: ["note"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Sends what is written" },
-  { command: "leave", key: "Escape", where: ["note"], caps: ["Esc"], does: "Back to the mail" },
+  { command: "leave", key: "Escape", where: ["note"], caps: ["Esc"], does: "Back to the question" },
 
   { command: "left", key: "ArrowLeft", where: ["full"], caps: ["←"], does: "Other option, same place", repeats: true },
   { command: "right", key: "ArrowRight", where: ["full"], caps: ["→"], does: "Other option, same place", repeats: true },
@@ -81,7 +81,7 @@ export const KEYS: Key[] = [
   { command: "moveRight", key: "ArrowRight", with: "Shift", where: ["full"], caps: ["⇧", "→"], aria: "Shift+ArrowRight", does: "Move an enlarged picture", repeats: true },
   { command: "moveUp", key: "ArrowUp", with: "Shift", where: ["full"], repeats: true },
   { command: "moveDown", key: "ArrowDown", with: "Shift", where: ["full"], repeats: true },
-  { command: "close", key: "Escape", where: ["full", "confirm", "keys", "settings"], caps: ["Esc"], aria: "Escape", does: "Back to the mail" },
+  { command: "close", key: "Escape", where: ["full", "confirm", "keys", "settings"], caps: ["Esc"], aria: "Escape", does: "Back to the question" },
   { command: "close", key: " ", where: ["full"], yields: true },
   { command: "close", key: "?", where: ["keys"], letter: true },
   { command: "close", key: "/", with: "Mod", where: ["keys"] },
@@ -185,7 +185,7 @@ export function optionCaps(id: string, meant: boolean, settings: KeySettings): s
   return settings.letterKeys ? [optionLetter(id)] : [];
 }
 
-/** Where the printed one works: in the list, Return alone goes to the mail. */
+/** Where the printed one works: in the list, Return alone goes to the question. */
 export const optionWhere = (meant: boolean, settings: KeySettings) =>
   (meant && first("take", settings)?.where) || OPTIONS;
 
@@ -199,10 +199,10 @@ export type SheetPart = { title: string; rows: { keys: string[][]; does: string 
 /** Everything for the key sheet, sorted by where it works. */
 export function sheet(settings: KeySettings): SheetPart[] {
   const parts: [string, Where[]][] = [
-    ["List and mail", PLACES],
+    ["List and question", PLACES],
     ["Note field", ["note"]],
     ["Full size", ["full"]],
-    ["Second question", ["confirm"]],
+    ["Confirmation", ["confirm"]],
   ];
   return parts.map(([title, places]) => {
     const rows: SheetPart["rows"] = [];

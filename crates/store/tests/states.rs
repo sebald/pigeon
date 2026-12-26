@@ -1,4 +1,4 @@
-//! What can happen to a mail, and what can't.
+//! What can happen to a question, and what can't.
 
 mod common;
 
@@ -10,9 +10,9 @@ fn picked_up(world: &World, number: u32, now: Timestamp) -> Result<Thread, Error
 }
 
 #[test]
-fn a_mail_goes_from_waiting_to_done() {
+fn a_question_goes_from_waiting_to_done() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     assert_eq!(p, 1);
     assert_eq!(world.state(p, at(1)), State::Waiting);
 
@@ -37,7 +37,7 @@ fn a_mail_goes_from_waiting_to_done() {
 #[test]
 fn undo_works_only_until_the_answer_is_delivered() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     assert!(matches!(world.store.undo(p, at(1)), Err(Error::NotNow(_))));
 
     world.store.answer(pick(p, 1, "A"), at(10), 10).unwrap();
@@ -53,7 +53,7 @@ fn undo_works_only_until_the_answer_is_delivered() {
 #[test]
 fn an_answer_is_never_both_undone_and_picked_up() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
 
     world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
     assert!(picked_up(&world, p, at(9)).is_err());
@@ -64,7 +64,7 @@ fn an_answer_is_never_both_undone_and_picked_up() {
     assert_eq!(world.state(p, at(10)), State::Done);
 
     // The other way round.
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
     world.store.undo(p, at(9)).unwrap();
     assert!(picked_up(&world, p, at(10)).is_err());
@@ -74,7 +74,7 @@ fn an_answer_is_never_both_undone_and_picked_up() {
 #[test]
 fn nobody_can_undo_while_an_answer_is_handed_over() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
 
     let store = world.store.clone();
@@ -94,7 +94,7 @@ fn nobody_can_undo_while_an_answer_is_handed_over() {
 #[test]
 fn an_answer_that_could_not_be_handed_over_stays() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
     let result = world.store.mark_picked_up(p, None, at(10), |_| {
         Err(std::io::ErrorKind::BrokenPipe.into())
@@ -106,8 +106,8 @@ fn an_answer_that_could_not_be_handed_over_stays() {
 #[test]
 fn an_update_makes_older_answers_stale() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
-    let newer = with(mail(), "context", "B is shorter now.".into());
+    let p = world.ask(&question(), at(0));
+    let newer = with(question(), "context", "B is shorter now.".into());
     let newer = world.check(&newer).unwrap();
     let updated = world
         .store
@@ -116,7 +116,7 @@ fn an_update_makes_older_answers_stale() {
     assert_eq!(updated.revision, 2);
     assert_eq!(updated.state, State::Waiting);
     assert_eq!(updated.change.as_deref(), Some("B is a bit shorter"));
-    assert_eq!(updated.mail.context, "B is shorter now.");
+    assert_eq!(updated.question.context, "B is shorter now.");
     assert_eq!(updated.asked_at, at(0));
     assert!(updated.history.is_empty());
 
@@ -133,7 +133,7 @@ fn an_update_makes_older_answers_stale() {
 #[test]
 fn a_second_answer_is_refused() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     world.store.answer(pick(p, 1, "A"), at(1), 10).unwrap();
     let again = world.store.answer(pick(p, 1, "B"), at(2), 10);
     assert_eq!(again.unwrap_err(), AnswerError::NotWaiting);
@@ -144,7 +144,7 @@ fn a_second_answer_is_refused() {
 #[test]
 fn an_answer_needs_a_real_option_or_a_note() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     let refused = |input| {
         let error = world.store.answer(input, at(1), 10).unwrap_err();
         matches!(error, AnswerError::Io { .. })
@@ -160,16 +160,16 @@ fn an_answer_needs_a_real_option_or_a_note() {
 }
 
 #[test]
-fn a_withdrawn_mail_is_over() {
+fn a_withdrawn_question_is_over() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     let gone = world.store.withdraw(p, "Found it myself", at(1)).unwrap();
     assert_eq!(gone.state, State::Withdrawn);
     assert_eq!(gone.history[0].text, "Withdrawn: Found it myself");
 
     let answer = world.store.answer(pick(p, 1, "A"), at(2), 10);
     assert_eq!(answer.unwrap_err(), AnswerError::NotWaiting);
-    let again = world.check(&mail()).unwrap();
+    let again = world.check(&question()).unwrap();
     assert!(world.store.ask(again.clone(), Some(p), at(2)).is_err());
     assert!(world.store.update(p, again, "x", at(2)).is_err());
     assert!(world.store.withdraw(p, "x", at(2)).is_err());
@@ -177,11 +177,11 @@ fn a_withdrawn_mail_is_over() {
 }
 
 #[test]
-fn a_session_can_not_change_a_mail_that_was_just_answered() {
+fn a_session_can_not_change_a_question_that_was_just_answered() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     world.store.answer(pick(p, 1, "A"), at(1), 10).unwrap();
-    let next = world.check(&mail()).unwrap();
+    let next = world.check(&question()).unwrap();
     for now in [at(5), at(60)] {
         let error = world.store.update(p, next.clone(), "x", now).unwrap_err();
         assert!(error.to_string().contains("pigeon wait P1"), "{error}");
@@ -192,10 +192,10 @@ fn a_session_can_not_change_a_mail_that_was_just_answered() {
 }
 
 #[test]
-fn the_same_mail_comes_back_with_its_history() {
+fn the_same_question_comes_back_with_its_history() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
-    let next = with(mail(), "question", "And the scarf?".into());
+    let p = world.ask(&question(), at(0));
+    let next = with(question(), "title", "And the scarf?".into());
     let next = world.check(&next).unwrap();
 
     let early = world.store.ask(next.clone(), Some(p), at(1)).unwrap_err();
@@ -231,16 +231,16 @@ fn the_same_mail_comes_back_with_its_history() {
 #[test]
 fn a_session_can_ask_again_before_it_picked_up_the_answer() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
-    let next = world.check(&mail()).unwrap();
+    let next = world.check(&question()).unwrap();
     world.store.ask(next, Some(p), at(11)).unwrap();
     assert_eq!(world.state(p, at(12)), State::Waiting);
 }
 
 #[test]
-fn unknown_mails_are_named() {
+fn unknown_questions_are_named() {
     let world = World::new();
     let error = world.store.thread(7, at(0)).unwrap_err();
-    assert_eq!(error.to_string(), "There is no mail P7.");
+    assert_eq!(error.to_string(), "There is no question P7.");
 }

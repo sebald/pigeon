@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePigeon } from "../context";
-import { focusQuestion, LIST } from "../focus";
+import { focusTitle, LIST } from "../focus";
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
 import { firstShot, fullSizeShots, isPixelArt } from "../pictures";
 import { useLeaving, usePresence, type Shown } from "../presence";
@@ -16,7 +16,7 @@ export function SidebarButton() {
   return (
     <button
       type="button"
-      aria-label="Mail list"
+      aria-label="Question list"
       aria-expanded={open}
       aria-controls={open ? LIST : undefined}
       aria-keyshortcuts={ariaKeys("sidebar", state.settings)}
@@ -45,7 +45,7 @@ export function Sidebar() {
 
   // Closing the list would take the focus along.
   useLayoutEffect(() => {
-    if (!open && nav.current?.contains(document.activeElement)) focusQuestion();
+    if (!open && nav.current?.contains(document.activeElement)) focusTitle();
   }, [open]);
 
   return (
@@ -95,7 +95,7 @@ export function Sidebar() {
 function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) => void }) {
   const { pigeon, state, now } = usePigeon();
   const { item: thread, leaving, arrived } = shown;
-  const { mail, answer } = thread;
+  const { question, answer } = thread;
   const rows = rowsOf(state);
   const position = leaving ? 0 : rows.findIndex((row) => row.number === thread.number) + 1;
   const open = !leaving && state.selected === thread.number;
@@ -106,7 +106,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    // Only the list scrolls. In one column the page would jump away from the mail.
+    // Only the list scrolls. In one column the page would jump away from the question.
     if (open && matchMedia("(width >= 40em)").matches) button.current?.scrollIntoView({ block: "nearest" });
   }, [open]);
 
@@ -115,7 +115,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
       ref={item}
       inert={leaving}
       data-leaving={leaving || undefined}
-      // A new mail only fades in. One that comes back is open and returns the way it left.
+      // A new question only fades in. One that comes back is open and returns the way it left.
       data-arrived={arrived ? (open ? "back" : "new") : undefined}
       className="row folds"
     >
@@ -128,12 +128,12 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
           aria-keyshortcuts={numbered ? goAriaKeys(position) : undefined}
           // The focus line is inside, so nothing cuts it off.
           className={`group mb-[3px] flex w-full cursor-default gap-[11px] rounded-field p-2.5 text-left -outline-offset-2 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
-          onClick={() => pigeon.dispatch({ type: "select", number: thread.number, place: "mail" })}
+          onClick={() => pigeon.dispatch({ type: "select", number: thread.number, place: "question" })}
         >
           <Thumbnail thread={thread} open={open} />
           <span className="min-w-0 flex-1">
             <span className="flex justify-between gap-2 text-small text-muted-foreground">
-              <span>{sender(mail)}</span>
+              <span>{sender(question)}</span>
               <span className="grid min-w-10 shrink-0 text-right">
                 <span className={`col-start-1 row-start-1 ${numbered ? "not-with-cmd" : ""}`}>
                   {since(answer ? answer.at : thread.askedAt, now)}
@@ -143,13 +143,13 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
                 )}
               </span>
             </span>
-            <span className="block leading-[1.35] font-semibold">{mail.question}</span>
+            <span className="block leading-[1.35] font-semibold">{question.title}</span>
             {answer ? (
-              <span className="line-clamp-2 text-small text-muted-foreground">You: {answerLine(mail, answer)}</span>
+              <span className="line-clamp-2 text-small text-muted-foreground">You: {answerLine(question, answer)}</span>
             ) : (
-              (mail.blocked || thread.change !== null) && (
+              (question.blocked || thread.change !== null) && (
                 <span className="mt-[5px] flex flex-wrap gap-1">
-                  {mail.blocked && <Tag className="bg-blocked text-on-blocked">Blocked</Tag>}
+                  {question.blocked && <Tag className="bg-blocked text-on-blocked">Blocked</Tag>}
                   {thread.change !== null && <Tag className={open ? "bg-background" : "bg-secondary"}>Updated</Tag>}
                 </span>
               )
@@ -167,12 +167,12 @@ function Tag({ className, children }: { className: string; children: string }) {
 
 function Thumbnail({ thread, open }: { thread: Thread; open: boolean }) {
   const { picture } = usePigeon();
-  const media = thread.answer ? undefined : fullSizeShots(thread.mail)[firstShot(thread.mail)]?.media;
+  const media = thread.answer ? undefined : fullSizeShots(thread.question)[firstShot(thread.question)]?.media;
   const look = `size-[2.875rem] shrink-0 rounded-[12px] small:hidden ${open ? "bg-background" : "bg-secondary"}`;
   if (!media) {
     return (
       <span aria-hidden className={`${look} grid place-items-center font-bold text-muted-foreground`}>
-        {initials(thread.mail.session)}
+        {initials(thread.question.session)}
       </span>
     );
   }

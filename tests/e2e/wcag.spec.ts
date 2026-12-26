@@ -38,7 +38,7 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
       await page.keyboard.press("ArrowDown");
     },
   },
-  { name: "second question", scene: "pull-request", act: (page) => page.keyboard.press("Meta+Enter") },
+  { name: "confirmation", scene: "pull-request", act: (page) => page.keyboard.press("Meta+Enter") },
   {
     name: "full size", scene: "wide",
     act: async (page) => {
@@ -102,7 +102,7 @@ function cutOff(page: Page) {
     }
     const parts = [...document.querySelectorAll("main > *")].map((part) => part.getBoundingClientRect());
     parts.forEach((part, i) => {
-      if (i > 0 && part.top < parts[i - 1]!.bottom - 1) wrong.push(`part ${i + 1} of the mail lies on the one before`);
+      if (i > 0 && part.top < parts[i - 1]!.bottom - 1) wrong.push(`part ${i + 1} of the question lies on the one before`);
     });
     return wrong;
   });

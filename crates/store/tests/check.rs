@@ -1,4 +1,4 @@
-//! What a mail must look like, and what happens to its pictures.
+//! What a question must look like, and what happens to its pictures.
 
 mod common;
 
@@ -13,30 +13,30 @@ fn picture(path: &str) -> Value {
     json!([{ "path": path, "alt": "Pip" }])
 }
 
-/// The only problem with this mail.
-fn problem(world: &World, mail: &Value) -> String {
-    let problems = world.check(mail).unwrap_err();
+/// The only problem with this question.
+fn problem(world: &World, question: &Value) -> String {
+    let problems = world.check(question).unwrap_err();
     assert_eq!(problems.len(), 1, "{problems:?}");
     problems.into_iter().next().unwrap()
 }
 
 #[test]
-fn the_smallest_mail_is_fine() {
+fn the_smallest_question_is_fine() {
     let world = World::new();
     let small = json!({
-        "session": "s", "project": "p", "work": "w", "question": "Why?", "context": "c",
+        "session": "s", "project": "p", "work": "w", "title": "Why?", "context": "c",
         "blocked": false, "visual": false
     });
-    let mail = world.check(&small).unwrap();
-    assert_eq!(mail.recommend, None);
-    assert!(mail.options.is_empty() && mail.facts.is_empty());
+    let question = world.check(&small).unwrap();
+    assert_eq!(question.recommend, None);
+    assert!(question.options.is_empty() && question.facts.is_empty());
 }
 
 #[test]
 fn everything_wrong_is_said_at_once() {
     let world = World::new();
     let bad = json!({
-        "session": "", "project": "a\nb", "question": "x".repeat(91), "context": "y".repeat(501),
+        "session": "", "project": "a\nb", "title": "x".repeat(91), "context": "y".repeat(501),
         "options": [
             { "id": "C", "button": "Use C" },
             { "id": "comments", "button": "See my comments" },
@@ -64,7 +64,7 @@ fn everything_wrong_is_said_at_once() {
         "`facts[0]`",
         "`facts[1]`",
         "`pullRequest`",
-        "`question` has 91 characters",
+        "`title` has 91 characters",
         "`context` has 501 characters",
     ];
     for text in expected {
@@ -77,26 +77,26 @@ fn everything_wrong_is_said_at_once() {
 #[test]
 fn limits_count_characters_and_include_the_last_one() {
     let world = World::new();
-    let longest = with(mail(), "question", json!("ä".repeat(90)));
+    let longest = with(question(), "title", json!("ä".repeat(90)));
     world.check(&longest).unwrap();
 }
 
 #[test]
 fn options_and_recommendation_belong_together() {
     let world = World::new();
-    let without = with(mail(), "recommend", Value::Null);
+    let without = with(question(), "recommend", Value::Null);
     assert!(problem(&world, &without).contains("`recommend` is missing"));
-    let alone = with(mail(), "options", json!([]));
+    let alone = with(question(), "options", json!([]));
     assert!(problem(&world, &alone).contains("needs options"));
     let button = |id: &str| json!({ "id": id, "button": "b" });
     let many = ["A", "B", "C", "D", "E", "F", "G", "yes"].map(button);
-    assert!(problem(&world, &with(mail(), "options", json!(many))).contains("at most 7"));
+    assert!(problem(&world, &with(question(), "options", json!(many))).contains("at most 7"));
 }
 
 #[test]
-fn a_visual_mail_needs_a_picture() {
+fn a_visual_question_needs_a_picture() {
     let world = World::new();
-    let visual = with(mail(), "visual", json!(true));
+    let visual = with(question(), "visual", json!(true));
     assert!(problem(&world, &visual).contains("no picture"));
     let empty = with(visual.clone(), "media", json!([]));
     assert!(problem(&world, &empty).contains("no picture"));
@@ -112,7 +112,7 @@ fn a_visual_mail_needs_a_picture() {
 
 #[test]
 fn broken_json_says_where() {
-    let problems = check_mail("{\n \"session\": }", &World::new().desk()).unwrap_err();
+    let problems = check_question("{\n \"session\": }", &World::new().desk()).unwrap_err();
     assert!(problems[0].contains("line 2"), "{problems:?}");
 }
 
@@ -134,14 +134,14 @@ fn every_allowed_kind_is_recognised_with_its_size() {
     for (extension, content, kind) in files {
         // The name lies on purpose, only the content counts.
         world.file("media.txt", &content);
-        let p = world.ask(&with(mail(), "media", picture("media.txt")), at(0));
-        let media = world.store.thread(p, at(0)).unwrap().mail.media.remove(0);
+        let p = world.ask(&with(question(), "media", picture("media.txt")), at(0));
+        let media = world.store.thread(p, at(0)).unwrap().question.media.remove(0);
         assert_eq!((media.width, media.height), (5, 6), "{extension}");
         assert_eq!(media.kind, kind);
         assert!(
             media
                 .path
-                .ends_with(&format!("/mails/{p}/media/r1-1.{extension}"))
+                .ends_with(&format!("/questions/{p}/media/r1-1.{extension}"))
         );
         assert_eq!(fs::read(&media.path).unwrap(), content);
     }
@@ -172,13 +172,13 @@ fn wrong_files_are_refused() {
         "dangling.png",
         "a\0b.png",
     ] {
-        let text = problem(&world, &with(mail(), "media", picture(name)));
+        let text = problem(&world, &with(question(), "media", picture(name)));
         assert!(text.contains("media[0].path"), "{text}");
     }
 }
 
 #[test]
-fn copies_stay_inside_the_mail_whatever_the_file_is_called() {
+fn copies_stay_inside_the_question_whatever_the_file_is_called() {
     let world = World::new();
     let outside = world.temp.path().join("outside.png");
     fs::write(&outside, png(1, 1)).unwrap();
@@ -186,7 +186,7 @@ fn copies_stay_inside_the_mail_whatever_the_file_is_called() {
     world.file("real.png", &png(3, 3));
     symlink("real.png", world.desk().join("link.png")).unwrap();
 
-    let mut tricky = mail();
+    let mut tricky = question();
     tricky["options"][0]["media"] = json!({ "path": "../outside.png", "alt": "a" });
     tricky["options"][1]["media"] = json!({ "path": outside, "alt": "b" });
     tricky["media"] = json!([
@@ -212,7 +212,7 @@ fn copies_stay_inside_the_mail_whatever_the_file_is_called() {
 fn a_log_can_not_point_outside_of_its_folder() {
     let world = World::new();
     world.file("pip.png", &png(1, 1));
-    let p = world.ask(&with(mail(), "media", picture("pip.png")), at(0));
+    let p = world.ask(&with(question(), "media", picture("pip.png")), at(0));
     let log = fs::read_to_string(world.log(p)).unwrap();
     fs::write(
         world.log(p),
@@ -221,9 +221,9 @@ fn a_log_can_not_point_outside_of_its_folder() {
     .unwrap();
     let thread = world.store.thread(p, at(0)).unwrap();
     assert!(
-        thread.mail.media[0]
+        thread.question.media[0]
             .path
-            .ends_with(&format!("/mails/{p}/media/secret.png"))
+            .ends_with(&format!("/questions/{p}/media/secret.png"))
     );
 }
 
@@ -231,7 +231,7 @@ fn a_log_can_not_point_outside_of_its_folder() {
 fn pictures_of_earlier_versions_stay_in_the_thread() {
     let world = World::new();
     world.file("pip.png", &png(1, 1));
-    let mut first = mail();
+    let mut first = question();
     first["options"][0]["media"] = json!({ "path": "pip.png", "alt": "Pip" });
     let p = world.ask(&first, at(0));
 
@@ -239,7 +239,7 @@ fn pictures_of_earlier_versions_stay_in_the_thread() {
     let second = world.check(&first).unwrap();
     world.store.update(p, second, "Bigger", at(1)).unwrap();
     world.store.answer(pick(p, 2, "A"), at(2), 0).unwrap();
-    let third = world.check(&mail()).unwrap();
+    let third = world.check(&question()).unwrap();
     world.store.ask(third, Some(p), at(3)).unwrap();
 
     let thread = world.store.thread(p, at(4)).unwrap();
@@ -249,16 +249,16 @@ fn pictures_of_earlier_versions_stay_in_the_thread() {
 }
 
 #[test]
-fn a_picture_that_vanished_after_the_check_leaves_no_mail_behind() {
+fn a_picture_that_vanished_after_the_check_leaves_no_question_behind() {
     let world = World::new();
     let file = world.file("pip.png", &png(1, 1));
     let checked = world
-        .check(&with(mail(), "media", picture("pip.png")))
+        .check(&with(question(), "media", picture("pip.png")))
         .unwrap();
     fs::remove_file(file).unwrap();
     assert!(matches!(
         world.store.ask(checked, None, at(0)),
-        Err(Error::Mail(_))
+        Err(Error::Question(_))
     ));
     assert!(world.store.threads(at(0)).unwrap().is_empty());
 }

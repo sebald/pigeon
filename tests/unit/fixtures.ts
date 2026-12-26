@@ -1,5 +1,5 @@
 import { reduce, start, type State } from "../../src/state";
-import type { Inbox, Mail, Option, Settings, Thread } from "../../src/types.gen";
+import type { Inbox, Question, Option, Settings, Thread } from "../../src/types.gen";
 
 export const NOW = Date.parse("2026-12-26T12:00:00Z");
 
@@ -7,13 +7,13 @@ export const option = (id: string, more: Partial<Option> = {}): Option => ({
   id, button: `Use ${id}`, caption: null, media: null, confirm: null, ...more,
 });
 
-export function thread(number: number, more: Partial<Thread> = {}, mail: Partial<Mail> = {}): Thread {
+export function thread(number: number, more: Partial<Thread> = {}, question: Partial<Question> = {}): Thread {
   return {
     number, revision: 1, state: "waiting", askedAt: new Date(NOW).toISOString(), change: null, answer: null, history: [], listening: true,
-    mail: {
-      session: `Session ${number}`, project: "Test", work: "test", question: `Question ${number}?`, context: "",
+    question: {
+      session: `Session ${number}`, project: "Test", work: "test", title: `Question ${number}?`, context: "",
       options: [option("A"), option("B")], recommend: { option: "A", short: "I'd take A.", reason: "" },
-      blocked: false, visual: false, media: [], facts: [], pullRequest: null, details: null, ...mail,
+      blocked: false, visual: false, media: [], facts: [], pullRequest: null, details: null, ...question,
     },
     ...more,
   };

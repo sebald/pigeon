@@ -24,15 +24,15 @@ fn append(world: &World, number: u32, text: &str) {
 #[test]
 fn blocked_first_then_came_back_then_longest_waiting() {
     let world = World::new();
-    let blocked = with(mail(), "blocked", json!(true));
-    let back = world.ask(&mail(), at(0));
-    let old = world.ask(&mail(), at(10));
-    let new = world.ask(&mail(), at(20));
+    let blocked = with(question(), "blocked", json!(true));
+    let back = world.ask(&question(), at(0));
+    let old = world.ask(&question(), at(10));
+    let new = world.ask(&question(), at(20));
     let blocked_old = world.ask(&blocked, at(30));
     let blocked_new = world.ask(&blocked, at(40));
 
     world.store.answer(pick(back, 1, "A"), at(50), 0).unwrap();
-    let again = world.check(&mail()).unwrap();
+    let again = world.check(&question()).unwrap();
     world.store.ask(again, Some(back), at(60)).unwrap();
 
     let inbox = world.store.inbox(at(70)).unwrap();
@@ -45,7 +45,7 @@ fn blocked_first_then_came_back_then_longest_waiting() {
 #[test]
 fn an_answer_shows_as_not_picked_up_after_five_seconds() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
 
     let not_picked_up = |now| numbers(&world.store.inbox(now).unwrap().not_picked_up);
@@ -67,7 +67,7 @@ fn an_answer_shows_as_not_picked_up_after_five_seconds() {
 #[test]
 fn a_line_cut_off_by_a_crash_never_happened() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     append(
         &world,
         p,
@@ -82,47 +82,47 @@ fn a_line_cut_off_by_a_crash_never_happened() {
 }
 
 #[test]
-fn a_damaged_mail_does_not_hide_the_others() {
+fn a_damaged_question_does_not_hide_the_others() {
     let world = World::new();
-    let good = world.ask(&mail(), at(0));
-    let damaged = world.ask(&mail(), at(1));
-    let impossible = world.ask(&mail(), at(2));
+    let good = world.ask(&question(), at(0));
+    let damaged = world.ask(&question(), at(1));
+    let impossible = world.ask(&question(), at(2));
     append(&world, damaged, "nonsense\n");
     append(
         &world,
         impossible,
         "{\"at\":\"2026-12-26T10:00:00Z\",\"type\":\"pickedUp\"}\n",
     );
-    let mails = world.temp.path().join("home/mails");
-    fs::create_dir(mails.join("9")).unwrap(); // crashed before the first event
-    fs::write(mails.join(".DS_Store"), "x").unwrap();
-    fs::create_dir(mails.join("007")).unwrap();
+    let questions = world.temp.path().join("home/questions");
+    fs::create_dir(questions.join("9")).unwrap(); // crashed before the first event
+    fs::write(questions.join(".DS_Store"), "x").unwrap();
+    fs::create_dir(questions.join("007")).unwrap();
 
     assert_eq!(numbers(&world.store.inbox(at(3)).unwrap().waiting), [good]);
     let error = world.store.thread(damaged, at(3)).unwrap_err();
     assert!(error.to_string().contains("line 2"), "{error}");
     assert!(matches!(
         world.store.thread(9, at(3)),
-        Err(Error::NoSuchMail(9))
+        Err(Error::NoSuchQuestion(9))
     ));
 }
 
 #[test]
 fn a_number_is_never_used_again() {
     let world = World::new();
-    world.ask(&mail(), at(0));
-    let last = world.ask(&mail(), at(0));
-    fs::remove_dir_all(world.temp.path().join(format!("home/mails/{last}"))).unwrap();
-    assert_eq!(world.ask(&mail(), at(1)), last + 1);
+    world.ask(&question(), at(0));
+    let last = world.ask(&question(), at(0));
+    fs::remove_dir_all(world.temp.path().join(format!("home/questions/{last}"))).unwrap();
+    assert_eq!(world.ask(&question(), at(1)), last + 1);
 
-    // Without its counter Pigeon still sees the mails that are there.
+    // Without its counter Pigeon still sees the questions that are there.
     fs::remove_file(world.temp.path().join("home/counter")).unwrap();
-    assert_eq!(world.ask(&mail(), at(2)), last + 2);
+    assert_eq!(world.ask(&question(), at(2)), last + 2);
 
     fs::write(world.temp.path().join("home/counter"), "?").unwrap();
     let error = world
         .store
-        .ask(world.check(&mail()).unwrap(), None, at(3))
+        .ask(world.check(&question()).unwrap(), None, at(3))
         .unwrap_err();
     assert!(error.to_string().contains("counter"), "{error}");
 }
@@ -137,7 +137,7 @@ fn the_stamp_changes_with_every_change_and_only_then() {
         assert_eq!(now, world.store.stamp().unwrap());
         last = now;
     };
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     changed("ask");
     let listening = world.store.listen(p, at(0)).unwrap();
     changed("a session listens");
@@ -155,7 +155,7 @@ fn the_stamp_changes_with_every_change_and_only_then() {
 #[test]
 fn only_one_session_can_listen() {
     let world = World::new();
-    let p = world.ask(&mail(), at(0));
+    let p = world.ask(&question(), at(0));
     assert!(!world.store.thread(p, at(0)).unwrap().listening);
 
     let first = world.store.listen(p, at(0)).unwrap();
@@ -170,7 +170,7 @@ fn only_one_session_can_listen() {
     world.store.listen(p, at(0)).unwrap();
     assert!(matches!(
         world.store.listen(5, at(0)),
-        Err(Error::NoSuchMail(5))
+        Err(Error::NoSuchQuestion(5))
     ));
 }
 

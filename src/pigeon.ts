@@ -27,7 +27,7 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
         const inbox = await bridge.inbox();
         if (before === deeds) dispatch({ type: "loaded", inbox, now: Date.now() });
       } catch (error) {
-        dispatch({ type: "tell", text: `Can't read the mails: ${words(error)}`, now: Date.now() });
+        dispatch({ type: "tell", text: `Can't read the questions: ${words(error)}`, now: Date.now() });
       }
     });
   }
@@ -80,15 +80,15 @@ export function createPigeon(bridge: Bridge, settings: Settings) {
     dispatch,
     send,
 
-    /** Takes an option. One with a second question opens that first. */
+    /** Takes an option. One with a confirmation opens that first. */
     choose(id: string) {
-      const option = openThread(state)?.mail.options.find((o) => o.id === id);
+      const option = openThread(state)?.question.options.find((o) => o.id === id);
       if (!option) return;
       if (option.confirm) dispatch({ type: "show", view: { kind: "confirm", option: id } });
       else send(id);
     },
 
-    /** Takes back the answer to that mail, or else the last one. */
+    /** Takes back the answer to that question, or else the last one. */
     undo(number = lastSent(state)?.thread.number) {
       const before = state;
       if (number !== undefined) dispatch({ type: "undo", number });

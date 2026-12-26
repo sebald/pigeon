@@ -10,6 +10,6 @@ test("no colour value outside design/colors.css", () => {
       .filter((line) => value.test(line))
       .map((line) => `${name}: ${line.trim()}`),
   );
-  // Made-up mails talk about pull request #1234.
+  // Made-up questions talk about pull request #1234.
   expect(found.filter((line) => !line.startsWith("demo.ts"))).toEqual([]);
 });

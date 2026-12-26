@@ -2,16 +2,16 @@
 
 ## The idea
 
-**Every mail is a folder with a log. The log is the truth, everything on screen is worked out from it.**
+**Every question is a folder with a log. The log is the truth, everything on screen is worked out from it.**
 
 ```
 ~/.pigeon/           PIGEON_HOME overrides it, tests always do
   counter            last number given out
   lock               held while anything is written
   settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true }
-  mails/42/
+  questions/42/
     log.jsonl        one event per line, only ever appended
-    media/r1-A.png   an APFS clone, made when the mail is sent, r1 = revision
+    media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
     listening        locked (flock) by a running `pigeon wait 42`
   crews/snowfall/  team list and handovers of a crew. Written by the sessions, Pigeon itself ignores it
 ```
@@ -38,28 +38,28 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 
 | type | Fields | Written by |
 |---|---|---|
-| `asked` | `mail` (see below), `revision` | `ask`, `ask --reply-to` |
-| `updated` | `mail`, `revision`, `change` (one sentence) | `update` |
+| `asked` | `question` (see below), `revision` | `ask`, `ask --reply-to` |
+| `updated` | `question`, `revision`, `change` (one sentence) | `update` |
 | `withdrawn` | `reason` | `withdraw` |
 | `answered` | `revision`, `option?`, `note?`, `deliverAt` | app |
 | `undone` | | app, only before `deliverAt` |
 | `pickedUp` | `sessionId?` | `wait`, `answers` |
 
-`revision` counts up from 1 per mail. An answer names the revision it was given to. If a newer one exists, the store refuses it (`stale`), so a click never counts for something the user hasn't seen.
+`revision` counts up from 1 per question. An answer names the revision it was given to. If a newer one exists, the store refuses it (`stale`), so a click never counts for something the user hasn't seen.
 
 ## States
 
-`waiting` → `answered` (undo still possible) → `delivered` (after `deliverAt`, not picked up) → `done` (picked up). Also `withdrawn`. `undone` goes back to `waiting`. A new `asked` on a `done` or `delivered` mail goes back to `waiting`. Anything else is an error, never silently ignored.
+`waiting` → `answered` (undo still possible) → `delivered` (after `deliverAt`, not picked up) → `done` (picked up). Also `withdrawn`. `undone` goes back to `waiting`. A new `asked` on a `done` or `delivered` question goes back to `waiting`. Anything else is an error, never silently ignored.
 
 "Not picked up yet" is `delivered`, once 5 seconds have passed since `deliverAt`.
 
-## A mail, as a session sends it
+## A question, as a session sends it
 
 ```jsonc
 {
   "session": "Pip's hat", "project": "Snowfall",
   "work": "pip-hat",                      // the piece of work, so a later session finds the answer
-  "question": "Which hat should Pip get?",  // one line, at most 90 characters
+  "title": "Which hat should Pip get?",     // one line, at most 90 characters
   "context": "...",                          // at most 500 characters
   "options": [                               // 0 to 7, keys are unique
     { "id": "today", "button": "Keep today's", "media": { "path": "today.png", "alt": "Pip with his small red cap" } },
@@ -76,17 +76,17 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 }
 ```
 
-`id` decides the key: `today` T, `yes` Y, `no` X, `comments` C, `show` S, `A` to `G` themselves. The recommended one also has Return. Two options with the same key are refused. `sessionId` (from `CLAUDE_CODE_SESSION_ID`) and `cwd` are added by the command. Allowed media: png, jpg, gif, webp, mp4, mov, webm. No SVG, because it can carry scripts.
+`id` decides the key: `today` T, `yes` Y, `no` X, `comments` C, `show` S, `A` to `G` themselves. The recommended one also has ⌘ Return. Two options with the same key are refused. `sessionId` (from `CLAUDE_CODE_SESSION_ID`) and `cwd` are added by the command. Allowed media: png, jpg, gif, webp, mp4, mov, webm. No SVG, because it can carry scripts.
 
-Every text is plain text. Nothing from a mail is ever put into the page as HTML.
+Every text is plain text. Nothing from a question is ever put into the page as HTML.
 
 ## The command
 
 | Command | Does |
 |---|---|
-| `pigeon ask mail.json` | Checks it, prints `P42`. Everything that is wrong at once, each with what to do. `--reply-to P42` puts it into an existing thread |
-| `pigeon wait P42` | Blocks until the answer is there, prints it with the whole mail, exits 0. A session runs it in the background |
-| `pigeon update P42 mail.json --change "..."` | New revision |
+| `pigeon ask question.json` | Checks it, prints `P42`. Everything that is wrong at once, each with what to do. `--reply-to P42` puts it into an existing thread |
+| `pigeon wait P42` | Blocks until the answer is there, prints it with the whole question, exits 0. A session runs it in the background |
+| `pigeon update P42 question.json --change "..."` | New revision |
 | `pigeon withdraw P42 --reason "..."` | |
 | `pigeon show P42` | The thread as text |
 | `pigeon answers --work pip-hat` | Answers nobody has picked up |
@@ -95,12 +95,12 @@ Every text is plain text. Nothing from a mail is ever put into the page as HTML.
 
 ## The page and the app
 
-The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), and the events `changed` and `open-settings` (from the Mac menu). In a normal browser the bridge uses made-up mails (`src/demo.ts`), so every screen can be looked at and tested without the app.
+The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), and the events `changed` and `open-settings` (from the Mac menu). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
 
 Types are written once in Rust and generated for TypeScript into `src/types.gen.ts`. Never edit that file.
 
 ## First version
 
-In: inbox, one mail with pictures, answers by click and key, note, undo, the second question before merging and so on, full size with zoom, closing the list, empty inbox, light and dark, number and jump, "Not picked up yet" with "Copy answer".
+In: inbox, one question with pictures, answers by click and key, note, undo, the confirmation before merging and so on, full size with zoom, closing the list, empty inbox, light and dark, number and jump, "Not picked up yet" with "Copy answer".
 
 Next: "Done", Codiff, videos, "Reopen session", start at login, deleting after 14 days, `/crew`.

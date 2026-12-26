@@ -1,31 +1,31 @@
-import type { Mail, Media, Option } from "./types.gen";
+import type { Question, Media, Option } from "./types.gen";
 
 export type Size = { width: number; height: number };
 
-/** One picture of a mail, with the option it belongs to, if any. */
+/** One picture of a question, with the option it belongs to, if any. */
 export type Shot = { media: Media; option: Option | null; label: string };
 
 const names: Record<string, string> = { today: "Today", yes: "Yes", no: "No", comments: "Comments", show: "Show" };
 
-export function shots(mail: Mail): Shot[] {
-  const loose = mail.media.map((media, i) => ({
+export function shots(question: Question): Shot[] {
+  const loose = question.media.map((media, i) => ({
     media,
     option: null,
-    label: mail.media.length > 1 ? `Picture ${i + 1}` : "Picture",
+    label: question.media.length > 1 ? `Picture ${i + 1}` : "Picture",
   }));
-  const ofOptions = mail.options.flatMap((option) =>
+  const ofOptions = question.options.flatMap((option) =>
     option.media ? [{ media: option.media, option, label: names[option.id] ?? option.id }] : [],
   );
   return [...loose, ...ofOptions];
 }
 
-/** Videos have their own controls and stay in the mail. */
-export const fullSizeShots = (mail: Mail) => shots(mail).filter((shot) => shot.media.kind === "image");
+/** Videos have their own controls and stay in the question. */
+export const fullSizeShots = (question: Question) => shots(question).filter((shot) => shot.media.kind === "image");
 
 /** What full size starts with: the recommended picture. -1 if there is none at all. */
-export function firstShot(mail: Mail): number {
-  const list = fullSizeShots(mail);
-  const recommended = list.findIndex((shot) => shot.option && shot.option.id === mail.recommend?.option);
+export function firstShot(question: Question): number {
+  const list = fullSizeShots(question);
+  const recommended = list.findIndex((shot) => shot.option && shot.option.id === question.recommend?.option);
   return recommended >= 0 ? recommended : list.length > 0 ? 0 : -1;
 }
 
@@ -67,7 +67,7 @@ export function layout(pictures: Size[], space: Size & { caption: number; em: nu
   if (pixels) {
     const byWidth = Math.min(...pictures.map((p) => Math.floor(column / p.width)));
     const byHeight = Math.min(...pictures.map((p) => Math.floor((room - pad) / p.height)));
-    // Not smaller than twice, then the mail scrolls instead.
+    // Not smaller than twice, then the question scrolls instead.
     const scale = Math.max(1, Math.min(byWidth, Math.max(2, byHeight)));
     sizes = pictures.map((p) => ({ width: p.width * scale, height: p.height * scale }));
   } else {

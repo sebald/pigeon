@@ -5,8 +5,8 @@ import { inbox, NOW, opened, thread, UNDO_MS } from "./fixtures";
 const three = () => opened(inbox([thread(1), thread(2), thread(3)]));
 
 describe("answering", () => {
-  test("sends option and note, opens the next mail, and can be undone with the note", () => {
-    let state = reduce(three(), { type: "select", number: 2, place: "mail" });
+  test("sends option and note, opens the next question, and can be undone with the note", () => {
+    let state = reduce(three(), { type: "select", number: 2, place: "question" });
     state = reduce(state, { type: "write", number: 2, note: "  but smaller " });
     expect(answerInput(state, "A", NOW)).toEqual({ number: 2, revision: 1, option: "A", note: "but smaller" });
 
@@ -30,14 +30,14 @@ describe("answering", () => {
     expect(reduce(late, { type: "undo", number: 1 })).toBe(late);
   });
 
-  test("after the last mail nothing is open", () => {
+  test("after the last question nothing is open", () => {
     const state = reduce(opened(inbox([thread(1)], [thread(9)])), { type: "answer", option: "A", now: NOW });
     expect(state.selected).toBeNull();
   });
 
-  test("nothing is sent without an option or a note, or for a mail that is already answered", () => {
+  test("nothing is sent without an option or a note, or for a question that is already answered", () => {
     expect(answerInput(three(), null, NOW)).toBeNull();
-    const answered = reduce(opened(inbox([], [thread(9)])), { type: "select", number: 9, place: "mail" });
+    const answered = reduce(opened(inbox([], [thread(9)])), { type: "select", number: 9, place: "question" });
     expect(answerInput(answered, "A", NOW)).toBeNull();
   });
 
@@ -73,7 +73,7 @@ describe("several answers in a row", () => {
     }
   });
 
-  test("the place also survives reading the inbox in between, with a new mail in it", () => {
+  test("the place also survives reading the inbox in between, with a new question in it", () => {
     const answered = answer(answer(three()));
     const loaded = reduce(answered, { type: "loaded", inbox: inbox([thread(9), thread(3)]), now: NOW });
     expect(numbers(undo(loaded, 2))).toEqual([9, 2, 3]);
@@ -93,7 +93,7 @@ describe("several answers in a row", () => {
     expect(new Set(state.toasts.map((t) => t.id)).size).toBe(2);
   });
 
-  test("an undo that comes too late says so and takes the mail away again", () => {
+  test("an undo that comes too late says so and takes the question away again", () => {
     const back = undo(answer(three()), 1);
     const state = reduce(back, { type: "tooLate", number: 1, now: NOW });
     expect(numbers(state)).toEqual([2, 3]);
@@ -103,12 +103,12 @@ describe("several answers in a row", () => {
   });
 });
 
-test("the focus stays in the place where the keys were pressed, and an answer moves it to the mail", () => {
+test("the focus stays in the place where the keys were pressed, and an answer moves it to the question", () => {
   const stepped = reduce(three(), { type: "step", by: 1, place: "list" });
   expect(stepped).toMatchObject({ selected: 2, focus: { place: "list" }, entrance: "none" });
   const answered = reduce(stepped, { type: "answer", option: "A", now: NOW });
-  expect(answered.focus).toEqual({ place: "mail", count: stepped.focus.count + 1 });
-  expect(reduce(answered, { type: "step", by: -1, place: "mail" }).entrance).toBe("none");
+  expect(answered.focus).toEqual({ place: "question", count: stepped.focus.count + 1 });
+  expect(reduce(answered, { type: "step", by: -1, place: "question" }).entrance).toBe("none");
 });
 
 test("a number counts the rows as they are shown", () => {
@@ -117,33 +117,33 @@ test("a number counts the rows as they are shown", () => {
 });
 
 describe("when the inbox changes", () => {
-  test("an update of the open mail closes the second question and holds back a click for a moment", () => {
+  test("an update of the open question closes the confirmation and holds back a click for a moment", () => {
     const asking = reduce(three(), { type: "show", view: { kind: "confirm", option: "A" } });
     const state = reduce(asking, {
       type: "loaded", inbox: inbox([thread(1, { revision: 2, change: "B is shorter." }), thread(2)]), now: NOW,
     });
-    expect(state.view.kind).toBe("mail");
+    expect(state.view.kind).toBe("question");
     expect(state.said.text).toContain("B is shorter.");
     expect(answerInput(state, "A", NOW + TOO_SOON_MS - 1)).toBeNull();
     expect(answerInput(state, "A", NOW + TOO_SOON_MS)).toMatchObject({ revision: 2 });
   });
 
-  test("an update of another mail leaves the open one alone", () => {
-    const full = reduce(three(), { type: "show", view: { kind: "full", shot: 0, from: "mail" } });
+  test("an update of another question leaves the open one alone", () => {
+    const full = reduce(three(), { type: "show", view: { kind: "full", shot: 0, from: "question" } });
     const state = reduce(full, {
       type: "loaded", inbox: inbox([thread(1), thread(2, { revision: 2, change: "x" }), thread(3)]), now: NOW,
     });
     expect(state.view.kind).toBe("full");
   });
 
-  test("a withdrawn mail gives way to the next one", () => {
-    const open = reduce(three(), { type: "select", number: 2, place: "mail" });
+  test("a withdrawn question gives way to the next one", () => {
+    const open = reduce(three(), { type: "select", number: 2, place: "question" });
     const state = reduce(open, { type: "loaded", inbox: inbox([thread(1), thread(3)]), now: NOW });
     expect(state.selected).toBe(3);
     expect(state.toasts[0]?.text).toBe("Session 2 took its question back");
   });
 
-  test("a new mail is announced without taking the focus or the open mail", () => {
+  test("a new question is announced without taking the focus or the open question", () => {
     const before = three();
     const state = reduce(before, { type: "loaded", inbox: inbox([thread(4), thread(1), thread(2), thread(3)]), now: NOW });
     expect(state.selected).toBe(1);
@@ -154,8 +154,8 @@ describe("when the inbox changes", () => {
 
 test("the arrows go through both groups and stop at the ends", () => {
   let state = opened(inbox([thread(1)], [thread(9)]));
-  expect(reduce(state, { type: "step", by: -1, place: "mail" })).toBe(state);
-  state = reduce(state, { type: "step", by: 1, place: "mail" });
+  expect(reduce(state, { type: "step", by: -1, place: "question" })).toBe(state);
+  state = reduce(state, { type: "step", by: 1, place: "question" });
   expect(state.selected).toBe(9);
-  expect(reduce(state, { type: "step", by: 1, place: "mail" })).toBe(state);
+  expect(reduce(state, { type: "step", by: 1, place: "question" })).toBe(state);
 });

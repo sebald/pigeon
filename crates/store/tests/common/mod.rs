@@ -35,16 +35,16 @@ impl World {
     pub fn log(&self, number: u32) -> PathBuf {
         self.temp
             .path()
-            .join(format!("home/mails/{number}/log.jsonl"))
+            .join(format!("home/questions/{number}/log.jsonl"))
     }
 
-    pub fn check(&self, mail: &Value) -> Result<Mail, Vec<String>> {
-        check_mail(&mail.to_string(), &self.desk())
+    pub fn check(&self, question: &Value) -> Result<Question, Vec<String>> {
+        check_question(&question.to_string(), &self.desk())
     }
 
-    pub fn ask(&self, mail: &Value, now: Timestamp) -> u32 {
+    pub fn ask(&self, question: &Value, now: Timestamp) -> u32 {
         self.store
-            .ask(self.check(mail).unwrap(), None, now)
+            .ask(self.check(question).unwrap(), None, now)
             .unwrap()
     }
 
@@ -58,10 +58,10 @@ pub fn at(seconds: i64) -> Timestamp {
     Timestamp::from_second(1_798_300_800 + seconds).unwrap()
 }
 
-pub fn mail() -> Value {
+pub fn question() -> Value {
     json!({
         "session": "Pip's hat", "project": "Snowfall", "work": "pip-hat",
-        "question": "Which hat should Pip get?",
+        "title": "Which hat should Pip get?",
         "context": "You wanted Pip to look fancier.",
         "options": [
             { "id": "A", "button": "Use A", "caption": "Tall" },
@@ -72,9 +72,9 @@ pub fn mail() -> Value {
     })
 }
 
-pub fn with(mut mail: Value, field: &str, value: Value) -> Value {
-    mail[field] = value;
-    mail
+pub fn with(mut question: Value, field: &str, value: Value) -> Value {
+    question[field] = value;
+    question
 }
 
 pub fn pick(number: u32, revision: u32, option: &str) -> AnswerInput {

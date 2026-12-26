@@ -4,7 +4,7 @@ import { Dialog, DialogSheet, DialogTitle } from "@/components/ui/dialog";
 import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
 import { ariaKeys, caps, sheet } from "../keys";
-import { MAIL } from "../state";
+import { QUESTION } from "../state";
 import { Key } from "./Key";
 
 /** What a screen reader says for the signs. */
@@ -20,7 +20,7 @@ export function KeySheet() {
   useFocusBack(open, (opener) => opener);
   const close = useRef<HTMLButtonElement>(null);
   const { settings } = state;
-  const back = () => pigeon.dispatch({ type: "show", view: MAIL });
+  const back = () => pigeon.dispatch({ type: "show", view: QUESTION });
 
   return (
     // onOpenChange is only for a click beside it. Esc is in the key table.

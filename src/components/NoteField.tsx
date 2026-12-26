@@ -10,7 +10,7 @@ export function NoteField({ thread, withPictures }: { thread: Thread; withPictur
   const { settings } = state;
   const note = state.notes[thread.number] ?? "";
   const placeholder =
-    thread.mail.options.length === 0
+    thread.question.options.length === 0
       ? "Write your answer"
       : withPictures
         ? "Add a note before you choose, or write your own answer"
@@ -24,7 +24,7 @@ export function NoteField({ thread, withPictures }: { thread: Thread; withPictur
       <textarea
         id={NOTE}
         rows={1}
-        aria-label={thread.mail.options.length === 0 ? "Your answer" : "Your note or own answer"}
+        aria-label={thread.question.options.length === 0 ? "Your answer" : "Your note or own answer"}
         aria-keyshortcuts={ariaKeys("note", settings)}
         placeholder={placeholder}
         value={note}
@@ -40,7 +40,7 @@ export function NoteField({ thread, withPictures }: { thread: Thread; withPictur
         <span aria-hidden className="flex shrink-0 gap-4 text-small text-muted-foreground @max-[46rem]:hidden">
           <Hint of="note" does="note" />
           {withPictures && <Hint of="full" does="full size" />}
-          <Hint of="next" does="next mail" />
+          <Hint of="next" does="next question" />
           <Hint of="keys" does="all keys" />
         </span>
       )}

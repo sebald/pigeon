@@ -1,4 +1,4 @@
-/** Made-up mails for the browser and the tests. ?scene=inbox, see SCENES. Not part of the built app. */
+/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. Not part of the built app. */
 import hat0 from "../design/examples/hat-today.png";
 import hatA from "../design/examples/hat-a.png";
 import hatB from "../design/examples/hat-b.png";
@@ -7,7 +7,7 @@ import title1 from "../design/examples/harbor-a.png";
 import title2 from "../design/examples/harbor-b.png";
 import title3 from "../design/examples/harbor-c.png";
 import type { Bridge } from "./bridge";
-import type { AnswerError, Inbox, Mail, Media, Option, Settings, Thread } from "./types.gen";
+import type { AnswerError, Inbox, Question, Media, Option, Settings, Thread } from "./types.gen";
 
 export const SCENES = ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "empty", "many"] as const;
 export type Scene = (typeof SCENES)[number];
@@ -17,13 +17,13 @@ const picture = (path: string, width: number, height: number, alt: string): Medi
 const option = (id: string, button: string, more: Partial<Option> = {}): Option => ({
   id, button, caption: null, media: null, confirm: null, ...more,
 });
-const mail = (more: Partial<Mail> & Pick<Mail, "session" | "project" | "question" | "context">): Mail => ({
+const question = (more: Partial<Question> & Pick<Question, "session" | "project" | "title" | "context">): Question => ({
   work: more.session.toLowerCase().replaceAll(/\W+/g, "-"),
   options: [], recommend: null, blocked: false, visual: false, media: [], facts: [], pullRequest: null, details: null,
   ...more,
 });
-const thread = (number: number, minutes: number, content: Mail, more: Partial<Thread> = {}): Thread => ({
-  number, revision: 1, state: "waiting", mail: content, askedAt: ago(minutes), change: null, answer: null, history: [], listening: true,
+const thread = (number: number, minutes: number, content: Question, more: Partial<Thread> = {}): Thread => ({
+  number, revision: 1, state: "waiting", question: content, askedAt: ago(minutes), change: null, answer: null, history: [], listening: true,
   ...more,
 });
 
@@ -32,10 +32,10 @@ const hats = {
   a: picture(hatA, 78, 119, "Pip with a tall top hat"),
   b: picture(hatB, 78, 118, "Pip with a wide straw hat"),
 };
-const pip = (more: Partial<Mail> = {}): Mail =>
-  mail({
+const pip = (more: Partial<Question> = {}): Question =>
+  question({
     session: "Pip's hat", project: "Snowfall", blocked: true, visual: true,
-    question: "Which hat should Pip get?",
+    title: "Which hat should Pip get?",
     context: "You wanted Pip to look a bit fancier. I drew two new hats. Everything else about him stays the same, and I can't finish his other poses until this is settled.",
     options: [
       option("today", "Keep today's", { media: hats.today }),
@@ -50,9 +50,9 @@ const pipHistory: Thread["history"] = [
   { from: "session", at: ago(60 * 24 + 5), text: "Which hat should Pip get? I drew two new ones, A and B.", media: [hats.today, hats.a, hats.b] },
 ];
 
-const datePicker = mail({
+const datePicker = question({
   session: "Date picker", project: "Tulip", blocked: true,
-  question: "Merge the date picker fix?",
+  title: "Merge the date picker fix?",
   context: "The calendar closed when you clicked the month arrow on a phone. It stays open now. Nothing changes in how it looks.",
   options: [
     option("yes", "Yes, merge it", {
@@ -68,9 +68,9 @@ const datePicker = mail({
 });
 
 const wide = (path: string, alt: string) => picture(path, 1440, 684, alt);
-const titleScreen = mail({
+const titleScreen = question({
   session: "Harbor Art", project: "Harbor", visual: true,
-  question: "Which title screen?",
+  title: "Which title screen?",
   context: "The title screen should be the first thing people remember. Here is today's version and three ideas.",
   options: [
     option("today", "Keep today's", { caption: "As it is now", media: wide(title0, "A small lighthouse on a rock at night") }),
@@ -80,25 +80,25 @@ const titleScreen = mail({
   ],
   recommend: { option: "A", short: "I'd take A.", reason: "It fills the picture, so the first look is the strongest." },
 });
-const shadow = mail({
+const shadow = question({
   session: "Shell", project: "Snowfall", visual: true,
-  question: "Keep the fog on the water?",
+  title: "Keep the fog on the water?",
   context: "The water got some fog when I moved the lamp. It wasn't planned, but it makes the sea look deeper.",
   media: [wide(title2, "The lighthouse at night with fog on the water")],
   options: [option("yes", "Yes, keep it"), option("no", "No, remove it")],
   recommend: { option: "no", short: "I'd remove it.", reason: "It pulls the eye away from the lighthouse." },
 });
-const menu = mail({
+const menu = question({
   session: "Front page", project: "sebald.me",
-  question: "Is the new menu clear on a phone?",
+  title: "Is the new menu clear on a phone?",
   context: "The menu is one button now instead of five links. Please try it on your phone and tell me what you were looking for.",
   details: "The five links took up a third of the screen. The button opens a list with the same five links, in the same order.",
 });
 const corners = thread(
   37, 60,
-  mail({
+  question({
     session: "Blip UI", project: "Snowfall",
-    question: "Rounder corners on windows?",
+    title: "Rounder corners on windows?",
     context: "The windows have 4 px corners. I tried 10 px.",
     options: [option("A", "Use A"), option("today", "Keep today's")],
     recommend: { option: "A", short: "I'd take A.", reason: "It fits the buttons." },
@@ -110,12 +110,12 @@ const long = "Donaudampfschifffahrtsgesellschaftskapitänsmütze";
 const crowd = (): Thread[] =>
   Array.from({ length: 14 }, (_, i) =>
     thread(60 + i, 90 * i + 200, i % 2
-      ? { ...menu, session: `Session ${i} with quite a long name`, question: `Question ${i}: does this one still fit when it uses all of its ninety letters?` }
+      ? { ...menu, session: `Session ${i} with quite a long name`, title: `Question ${i}: does this one still fit when it uses all of its ninety letters?` }
       : { ...shadow, session: `${long} ${i}`, blocked: false }),
   );
-const everything = mail({
+const everything = question({
   session: "The longest session name anyone has given so far", project: "design-system-documentation", blocked: true, visual: true,
-  question: `Which of these seven hats, all of them for Pip, and is "${long}" fine?`,
+  title: `Which of these seven hats, all of them for Pip, and is "${long}" fine?`,
   context: `${"This is as long as a context may get, to see that nothing falls off the edge. ".repeat(6)}The end.`,
   options: [
     ...(["today", "A", "B", "C", "D"] as const).map((id, i) =>
@@ -185,7 +185,7 @@ export function demo(query: URLSearchParams): Bridge {
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
   const answered = new Map<number, Thread>();
-  // Like in the store, a mail that comes back is where it was.
+  // Like in the store, a question that comes back is where it was.
   const order = inbox.waiting.map((t) => t.number);
   let changed = () => {};
   let openSettings = () => {};
@@ -197,7 +197,7 @@ export function demo(query: URLSearchParams): Bridge {
       if (!quiet) changed();
     },
     arrive(blocked = false) {
-      const next = thread(99, 0, { ...menu, session: "Newcomer", question: "Did this one just arrive?", blocked });
+      const next = thread(99, 0, { ...menu, session: "Newcomer", title: "Did this one just arrive?", blocked });
       inbox.waiting = blocked ? [next, ...inbox.waiting] : [...inbox.waiting, next];
       order.splice(blocked ? 0 : order.length, 0, next.number);
       changed();
