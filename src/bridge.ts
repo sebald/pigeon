@@ -31,7 +31,8 @@ const app: Bridge = {
   saveSettings: (settings) => invoke("save_settings", { settings }),
   picture: (path) => convertFileSrc(path),
   copy: (text) => navigator.clipboard.writeText(text),
-  onChanged: (run) => void listen("changed", run),
+  // Once more as soon as it listens: nobody tells what changed before.
+  onChanged: (run) => void listen("changed", run).then(() => run()),
   onSwipe: (run) => void listen<Swipe>("swipe", (event) => run(event.payload)),
   onOpenSettings: (run) => void listen("open-settings", run),
   first: null,
