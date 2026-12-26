@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/figtree";
+@import "../design/colors.css";
+
+/* Sizes are in rem, so text can grow to 200 % and takes its surroundings along. */
+@custom-variant small (@media (width < 68.75em)); /* small window */
+@custom-variant narrow (@media (width < 40em)); /* one column, the page scrolls */
+@custom-variant wide (@media (width >= 40em));
+
+/* shadcn/ui's names, pointing to ours. */
+:root {
+  --background: var(--surface);
+  --foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--recommend);
+  --primary-foreground: var(--on-recommend);
+  --primary-hover: color-mix(in oklab, var(--recommend), var(--ink) 14%);
+  --secondary: var(--surface-press);
+  --secondary-foreground: var(--ink);
+  --secondary-hover: color-mix(in oklab, var(--surface-press), var(--ink) 7%);
+  --muted: var(--surface-side);
+  --muted-foreground: var(--ink-soft);
+  --overlay: var(--dim);
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-overlay: var(--overlay);
+  --color-recommend: var(--recommend);
+  --color-blocked: var(--blocked);
+  --color-on-blocked: var(--on-blocked);
+  --color-answered: var(--answered);
+
+  --font-sans: "Figtree Variable", -apple-system, sans-serif;
+  --font-heading: "Outfit Variable", -apple-system, sans-serif;
+
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.78125rem;
+  --text-small--line-height: 1.5;
+  --text-tag: 0.75rem;
+  --text-tag--line-height: 1.5;
+  --text-question: 1.75rem;
+  --text-question--line-height: 1.25;
+  --text-question-small: 1.3125rem;
+  --text-question-small--line-height: 1.25;
+  --text-dialog: 1.125rem;
+  --text-dialog--line-height: 1.5;
+  --text-name: 1.0625rem;
+  --text-name--line-height: 1.5;
+
+  --radius-picture: 18px;
+  --radius-field: 16px;
+  --radius-button: 13px;
+  --radius-dialog: 22px;
+}
+
+@layer base {
+  html {
+    /* No going back a page with a swipe, that gesture is ours. */
+    overscroll-behavior: none;
+  }
+  body {
+    background: var(--surface-side);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: anywhere;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  /* Gets the focus after an answer so that reading and Tab start there. Nothing to operate. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+}

@@ -1,0 +1,138 @@
+import { useId, useState, type ReactNode } from "react";
+import { usePigeon } from "../context";
+import { shots } from "../pictures";
+import { day } from "../text";
+import type { Thread } from "../types.gen";
+import { usePlan } from "../use-plan";
+import { AnswerButton } from "./AnswerButton";
+import { NoteField } from "./NoteField";
+import { Pictures } from "./Pictures";
+import { Question } from "./Question";
+
+/** After this long an update isn't "just now" any more. */
+const JUST_NOW_MS = 5 * 60_000;
+
+export function MailView({ thread }: { thread: Thread }) {
+  const { state, now } = usePigeon();
+  const { mail } = thread;
+  const pictures = shots(mail);
+  const withoutPicture = mail.options.filter((option) => !option.media);
+  const changedNow = now - (state.changedAt[thread.number] ?? 0) < JUST_NOW_MS;
+
+  const { plan, page, above, list, below } = usePlan(pictures.map((shot) => shot.media));
+
+  return (
+    <>
+      <div
+        ref={page}
+        // With very large text the note and buttons need most of the window. Then all of it scrolls.
+        className="min-h-56 flex-1 overflow-y-auto px-10 small:px-5 narrow:overflow-visible"
+      >
+        <div ref={above} className="flow-root">
+          <Question>{mail.question}</Question>
+          <p className="max-w-[76ch] whitespace-pre-line">{mail.context}</p>
+          {thread.change !== null && (
+            <p className="mt-3 rounded-field bg-muted px-4 py-[11px]">
+              <b className="font-bold">{changedNow ? "Changed just now:" : "Changed:"}</b> {thread.change} Your click counts for
+              this version.
+            </p>
+          )}
+        </div>
+        {pictures.length > 0 && <Pictures ref={list} mail={mail} shots={pictures} plan={plan} />}
+        <div ref={below} className="flow-root">
+          {mail.facts.length > 0 && (
+            <dl className="mt-[15px] mb-[13px] grid max-w-[47.5rem] grid-cols-[10rem_minmax(0,1fr)] rounded-field bg-muted px-4 py-2 narrow:grid-cols-[minmax(0,1fr)]">
+              {mail.facts.map(([name, value], i) => (
+                <div key={i} className="contents">
+                  <dt className="py-1.5 pr-3 text-muted-foreground narrow:pb-0">{name}</dt>
+                  <dd className="py-1.5 narrow:pt-0">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {mail.recommend && (
+            <p className="max-w-[76ch]">
+              <b className="font-bold text-recommend">{mail.recommend.short}</b> {mail.recommend.reason}
+            </p>
+          )}
+          {mail.details && (
+            <Folded title="More details">
+              <p className="mt-1 max-w-[76ch] whitespace-pre-line">{mail.details}</p>
+            </Folded>
+          )}
+          {thread.history.length > 0 && (
+            <Folded title={thread.history.length === 1 ? "1 earlier message" : `${thread.history.length} earlier messages`}>
+              <History thread={thread} />
+            </Folded>
+          )}
+        </div>
+      </div>
+      <div className="shrink-0 px-10 pt-3 pb-6 small:px-5 small:pb-3.5">
+        <NoteField thread={thread} withPictures={pictures.length > 0} />
+        {withoutPicture.length > 0 && (
+          <div role="group" aria-label="Answers" className="mt-2.5 flex flex-wrap gap-2">
+            {withoutPicture.map((option) => (
+              <AnswerButton key={option.id} option={option} recommended={option.id === mail.recommend?.option} />
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Folded({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="mt-0.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        className="min-h-6 cursor-default rounded-[4px] text-muted-foreground hover:text-foreground"
+        onClick={() => setOpen(!open)}
+      >
+        {title}{" "}
+        <span aria-hidden className={`inline-block ${open ? "rotate-90" : ""}`}>
+          ›
+        </span>
+      </button>
+      {open && <div id={id}>{children}</div>}
+    </div>
+  );
+}
+
+function History({ thread }: { thread: Thread }) {
+  const { picture, now } = usePigeon();
+  return (
+    <ol className="mt-1.5 mb-1 rounded-field bg-muted px-4 py-1.5">
+      {thread.history.map((message, i) => (
+        <li
+          key={i}
+          className="grid grid-cols-[6.875rem_minmax(0,1fr)_auto] gap-x-3.5 py-[7px] narrow:grid-cols-[minmax(0,1fr)_auto]"
+        >
+          <b className="font-bold">{message.from === "user" ? "You" : thread.mail.session}</b>
+          <div className="narrow:order-1 narrow:col-span-2">
+            <p className="whitespace-pre-line">{message.text}</p>
+            {message.media.some((media) => media.kind === "image") && (
+              <div className="mt-[5px] flex flex-wrap gap-1.5">
+                {message.media
+                  .filter((media) => media.kind === "image")
+                  .map((media, n) => (
+                    <img
+                      key={n}
+                      src={picture(media.path)}
+                      alt={media.alt}
+                      className={`rounded-lg bg-background p-[3px] ${media.width > media.height ? "w-[78px]" : "w-[39px]"}`}
+                    />
+                  ))}
+              </div>
+            )}
+          </div>
+          <span className="text-muted-foreground">{day(message.at, now)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
