@@ -120,6 +120,10 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 
+## When something arrives
+
+It appears in the list. With the list closed, the button for it carries the same count. When Pigeon itself changes what is open (a question was withdrawn, updated or came back), answers don't count for 0.7 seconds, and the rest of a sentence never becomes keys. While ⌘ is held the numbers stay with their questions.
+
 ## Toast
 
 What was just sent appears at the bottom right, above the note field: a teal check, *Sent "Use B" to Pip's hat*, "You can take it back", and an **Undo** button with its key. After a picture its small version stands there instead of the check. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, so they never cover much; with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest.

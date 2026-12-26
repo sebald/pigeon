@@ -15,7 +15,8 @@ type Hooks = Window & { pigeon: Demo };
 export const sent = (page: Page) => page.evaluate(() => (window as unknown as Hooks).pigeon.sent);
 export const update = (page: Page, number: number, change: string, quiet = false) =>
   page.evaluate(([n, text, q]) => (window as unknown as Hooks).pigeon.update(n, text, q), [number, change, quiet] as const);
-export const arrive = (page: Page) => page.evaluate(() => (window as unknown as Hooks).pigeon.arrive());
+export const arrive = (page: Page, blocked = false) => page.evaluate((b) => (window as unknown as Hooks).pigeon.arrive(b), blocked);
+export const withdraw = (page: Page, number: number) => page.evaluate((n) => (window as unknown as Hooks).pigeon.withdraw(n), number);
 export const deliver = (page: Page, number: number) =>
   page.evaluate((n) => (window as unknown as Hooks).pigeon.deliver(n), number);
 

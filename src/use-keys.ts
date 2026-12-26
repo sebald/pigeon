@@ -6,7 +6,7 @@ import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, fullSizeShots } from "./pictures";
-import { choices, inPart, isWaiting, QUESTION, openThread, rowsOf, type State } from "./state";
+import { choices, inPart, isWaiting, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
 
 /** How far one press moves an enlarged picture. */
 const MOVE = 80;
@@ -157,11 +157,24 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           pigeon.dispatch({ type: "show", view: { ...view, refused } });
         }
       } else {
-        const row = rowsOf(state)[asked.go - 1];
-        if (row) pigeon.dispatch({ type: "select", number: row.number, place: where === "list" ? "list" : "question" });
+        const number = numbersOf(state)[asked.go - 1];
+        const there = rowsOf(state).some((row) => row.number === number);
+        if (number !== undefined && there) pigeon.dispatch({ type: "select", number, place: where === "list" ? "list" : "question" });
       }
       event.preventDefault();
       return true;
+    }
+
+    /** When the last character went into the note field. */
+    let typed = -Infinity;
+    /** The rest of a sentence whose note field went away while it was written. As keys it would answer the next question. */
+    function stray({ key, target, timeStamp, metaKey, ctrlKey }: KeyboardEvent): boolean {
+      if (["Shift", "Meta", "Control", "Alt", "Backspace"].includes(key)) return false;
+      const character = key.length === 1 && !metaKey && !ctrlKey;
+      const inNote = target instanceof Element && target.closest("[data-note]") !== null;
+      const goesOn = !inNote && timeStamp - typed < TOO_SOON_MS && (character || key === "Enter");
+      typed = goesOn || (inNote && character) ? timeStamp : -Infinity;
+      return goesOn;
     }
 
     const root = document.documentElement;
@@ -170,6 +183,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
     function onHold(event: HoldEvent) {
       const next = hold(held, event);
       if (next === held) return;
+      if ((next === "off") !== (held === "off")) pigeon.dispatch({ type: "hold", on: next !== "off" });
       held = next;
       clearTimeout(timer);
       if (held === "waiting") timer = window.setTimeout(() => onHold({ type: "time" }), HOLD_MS);
@@ -179,13 +193,18 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
     function onKeyDown(event: KeyboardEvent) {
       // The browser doesn't show the focus everywhere after a script moved it, see app.css.
       root.toggleAttribute("data-keys", true);
-      const ours = press(event);
+      const lost = stray(event);
+      if (lost) event.preventDefault();
+      const ours = lost || press(event);
       const { key, metaKey, ctrlKey, altKey, shiftKey } = event;
       onHold({ type: "down", key, ours, metaKey, ctrlKey, altKey, shiftKey });
     }
     const onLost = () => onHold({ type: "lost" });
     function onPointer(event: PointerEvent) {
-      if (event.type === "pointerdown") root.toggleAttribute("data-keys", false);
+      if (event.type === "pointerdown") {
+        root.toggleAttribute("data-keys", false);
+        typed = -Infinity;
+      }
       // Cmd was let go while another app had the keyboard.
       if (!event.metaKey && !event.ctrlKey) onLost();
     }

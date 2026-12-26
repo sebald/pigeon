@@ -4,7 +4,7 @@ import { focusTitle, LIST } from "../focus";
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
 import { firstShot, fullSizeShots, isPixelArt } from "../pictures";
 import { useLeaving, usePresence, type Shown } from "../presence";
-import { rowsOf } from "../state";
+import { numbersOf } from "../state";
 import { answerLine, initials, sender, since } from "../text";
 import type { Thread } from "../types.gen";
 import { Key } from "./Key";
@@ -13,10 +13,11 @@ import { Key } from "./Key";
 export function SidebarButton() {
   const { pigeon, state } = usePigeon();
   const open = state.settings.sidebarOpen;
+  const count = open ? 0 : (state.inbox?.waiting.length ?? 0);
   return (
     <button
       type="button"
-      aria-label="Question list"
+      aria-label={count > 0 ? `Question list, ${count} waiting` : "Question list"}
       aria-expanded={open}
       aria-controls={open ? LIST : undefined}
       aria-keyshortcuts={ariaKeys("sidebar", state.settings)}
@@ -28,6 +29,12 @@ export function SidebarButton() {
         <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.5" />
         <path d="M6.25 3v10" />
       </svg>
+      {count > 0 && (
+        // The list says it itself while it is open.
+        <span className="not-with-cmd absolute -top-1 -right-2 min-w-[1.125rem] rounded-full bg-secondary px-[5px] text-center text-tag font-bold whitespace-nowrap text-foreground">
+          {count}
+        </span>
+      )}
       <Key caps={caps("sidebar", state.settings)} className="with-cmd absolute -left-2" />
     </button>
   );
@@ -96,8 +103,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
   const { pigeon, state, now } = usePigeon();
   const { item: thread, leaving, arrived } = shown;
   const { question, answer } = thread;
-  const rows = rowsOf(state);
-  const position = leaving ? 0 : rows.findIndex((row) => row.number === thread.number) + 1;
+  const position = leaving ? 0 : numbersOf(state).indexOf(thread.number) + 1;
   const open = !leaving && state.selected === thread.number;
   const numbered = position >= 1 && position <= NUMBERED;
   // The list is one stop for Tab.

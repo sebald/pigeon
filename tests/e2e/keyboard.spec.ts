@@ -25,6 +25,7 @@ test("a note goes along with the letter, and Cmd + Return in the field sends onl
   await page.keyboard.type("bitte an der Nase"); // letters are only text here
   await page.keyboard.press("Escape");
   await page.keyboard.press("a");
+  await still(page);
   await page.keyboard.press("Meta+ArrowDown");
   await expect(title(page)).toHaveText("Which title screen?");
   await page.keyboard.press("n");

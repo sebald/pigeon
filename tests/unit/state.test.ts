@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { answerInput, draftOf, lastPart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
+import { answerInput, draftOf, numbersOf, tooSoon, lastPart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
 import { inbox, NOW, opened, option, thread, UNDO_MS } from "./fixtures";
 
 const three = () => opened(inbox([thread(1), thread(2), thread(3)]));
@@ -219,4 +219,38 @@ describe("more than one choice", () => {
     expect(answerInput(state, "change", NOW)).toBeNull();
     expect(answerInput(reduce(state, { type: "write", number: 1, note: "nicer" }), null, NOW)).toMatchObject({ option: "change", note: "nicer" });
   });
+});
+
+describe("Pigeon opens another question by itself", () => {
+  const early = NOW + TOO_SOON_MS - 1;
+  const load = (state: State, ...numbers: number[]) => reduce(state, { type: "loaded", inbox: inbox(numbers.map((n) => thread(n))), now: NOW });
+
+  test("a key for the one before doesn't answer it", () => {
+    const state = load(three(), 2, 3);
+    expect(state.selected).toBe(2);
+    expect(answerInput(state, "A", early)).toBeNull();
+    expect(answerInput(state, "A", NOW + TOO_SOON_MS)).toMatchObject({ number: 2 });
+  });
+
+  test("the same when one arrives in the empty inbox, comes back refused, or an undo was too late", () => {
+    const answered = reduce(three(), { type: "answer", option: "A", now: NOW });
+    const refused = reduce(answered, { type: "refused", thread: thread(1), note: "", error: { kind: "io", message: "" }, now: NOW });
+    const late = reduce(reduce(answered, { type: "undo", number: 1 }), { type: "tooLate", number: 1, now: NOW });
+    for (const state of [load(opened(inbox([])), 1), refused, late]) expect(tooSoon(state, early)).toBe(true);
+  });
+
+  test("after one's own answer, undo or step every key counts at once", () => {
+    const answered = reduce(three(), { type: "answer", option: "A", now: NOW });
+    const undone = reduce(answered, { type: "undo", number: 1 });
+    const stepped = reduce(load(three(), 2, 3), { type: "step", by: 1, place: "question" });
+    for (const state of [answered, load(answered, 2, 3), undone, stepped, three()]) expect(tooSoon(state, NOW)).toBe(false);
+  });
+});
+
+test("while Cmd is held the numbers stay with their questions, only one's own answer moves them", () => {
+  const held = reduce(three(), { type: "hold", on: true });
+  const loaded = reduce(held, { type: "loaded", inbox: inbox([thread(9), thread(1), thread(3)]), now: NOW });
+  expect(numbersOf(loaded)).toEqual([1, 2, 3]);
+  expect(numbersOf(reduce(loaded, { type: "hold", on: false }))).toEqual([9, 1, 3]);
+  expect(numbersOf(reduce(held, { type: "answer", option: "A", now: NOW }))).toEqual([2, 3]);
 });

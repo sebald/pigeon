@@ -43,6 +43,11 @@ export function App({ pigeon, picture, onSwipe }: Props) {
     else focusTitle();
   }, [focus]);
 
+  // Another question came by itself and took what had the focus away. In a dialog or on "Undo" it stays.
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) focusTitle();
+  }, [thread?.number, waiting]);
+
   const until = Math.min(...state.toasts.map((toast) => toast.until));
   useEffect(() => {
     if (until === Infinity) return;

@@ -1,6 +1,6 @@
 import type { Bridge } from "./bridge";
 import type { Stage } from "./departure";
-import { answerInput, CHANGE, inPart, lastPart, lastSent, openThread, reduce, start, type Action } from "./state";
+import { answerInput, CHANGE, inPart, lastPart, lastSent, openThread, reduce, start, tooSoon, type Action } from "./state";
 import { answerToCopy } from "./text";
 import type { AnswerError, Settings } from "./types.gen";
 
@@ -86,7 +86,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
     /** Takes an option. One with a confirmation opens that first. */
     choose(id: string) {
       const thread = openThread(state);
-      if (!thread || stage.covered()) return;
+      if (!thread || stage.covered() || tooSoon(state, Date.now())) return;
       if (inPart(state, thread)) return dispatch({ type: "answerPart", option: id });
       if (thread.question.several) return dispatch({ type: "toggle", option: id });
       const option = thread.question.options.find((o) => o.id === id);
@@ -98,6 +98,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
 
     /** What is written, as the answer to the open part or to the whole question. */
     sendWritten() {
+      if (stage.covered() || tooSoon(state, Date.now())) return;
       const thread = openThread(state);
       if (thread && inPart(state, thread)) dispatch({ type: "answerPart", option: null });
       else send(null);

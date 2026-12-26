@@ -1,0 +1,73 @@
+import { expect, test } from "@playwright/test";
+import { arrive, list, open, sent, title, update, withdraw } from "./helpers";
+
+test("a key right after a question was withdrawn doesn't answer the next one", async ({ page }) => {
+  await open(page, "wide");
+  await withdraw(page, 40);
+  await expect(title(page)).toHaveText("Keep the fog on the water?");
+  await page.keyboard.press("x");
+  expect(await sent(page)).toEqual([]);
+  await page.waitForTimeout(750);
+  await page.keyboard.press("x");
+  await expect.poll(() => sent(page)).toMatchObject([{ number: 39, option: "no" }]);
+});
+
+test("the rest of a sentence never answers the next question", async ({ page }) => {
+  await open(page, "wide");
+  await page.keyboard.press("n");
+  await page.keyboard.type("could you ");
+  await withdraw(page, 40);
+  await page.keyboard.type("Maybe fix the extra dark corner", { delay: 60 });
+  await page.keyboard.press("Meta+Enter");
+  await page.waitForTimeout(200);
+  expect(await sent(page)).toEqual([]);
+  await expect(title(page)).toHaveText("Keep the fog on the water?");
+});
+
+test("a key right after an update doesn't answer a part", async ({ page }) => {
+  await open(page, "kinds");
+  await page.keyboard.press("Meta+5");
+  await update(page, 75, "Shorter.");
+  await expect(page.getByText("Changed just now:")).toBeVisible();
+  await page.keyboard.press("b");
+  await expect(page.getByText("0 of 3 answered")).toBeVisible();
+});
+
+test("a question that lands in the empty inbox gets the focus, but doesn't take it from a dialog", async ({ page }) => {
+  await open(page, "empty");
+  await arrive(page);
+  await expect(title(page)).toHaveText("Did this one just arrive?");
+  await expect(title(page)).toBeFocused();
+  await open(page, "empty");
+  await page.keyboard.press("Meta+,");
+  await arrive(page);
+  await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
+});
+
+test("while Cmd is held a blocked question doesn't move the numbers", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.down("Meta");
+  await arrive(page, true);
+  await expect(list(page).getByRole("button", { name: "Did this one just arrive?" })).toBeVisible();
+  await page.keyboard.press("2");
+  await expect(title(page)).toHaveText("Merge the date picker fix?");
+});
+
+test("with the list closed its button says how many are waiting", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+b");
+  await expect(page.getByRole("button", { name: "Question list, 5 waiting" })).toHaveText(/5/);
+  await arrive(page);
+  await expect(page.getByRole("button", { name: "Question list, 6 waiting" })).toHaveText(/6/);
+});
+
+for (const [width, height] of [[700, 560], [480, 480], [1440, 480]] as const) {
+  test(`${width} x ${height}: the pigeon stays below the words`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "empty");
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    const words = (await page.getByText("New questions land here.").boundingBox())!;
+    const pigeon = (await page.locator(".leans-in").boundingBox())!;
+    expect(pigeon.y).toBeGreaterThan(words.y + words.height);
+  });
+}

@@ -3,7 +3,7 @@ import type { AnswerError, AnswerInput, Inbox, Media, Option, PartAnswer, Questi
 
 /** How long something stays that can't be undone. */
 export const TELL_MS = 10_000;
-/** A click this soon after the open question changed was meant for the old version. */
+/** An answer this soon after Pigeon itself changed what is open was meant for what was there before. */
 export const TOO_SOON_MS = 700;
 
 export type View =
@@ -47,6 +47,10 @@ export type State = {
   order: number[];
   /** When a question changed while Pigeon was open. */
   changedAt: Record<number, number>;
+  /** The question that Pigeon opened by itself, because the one before went away or an answer came back. */
+  brought: { number: number; at: number } | null;
+  /** The questions behind Cmd + 1 to 9 while Cmd is held. What arrives meanwhile doesn't move them. */
+  numbers: number[] | null;
   /** For screen readers. The count makes the same words count as new. */
   said: { text: string; count: number };
   /** Counts up when the open question, or its row in the list, should get the focus. */
@@ -68,6 +72,7 @@ export type Action =
   | { type: "undoPart" }
   | { type: "write"; number: number; note: string }
   | { type: "show"; view: View }
+  | { type: "hold"; on: boolean }
   | { type: "answer"; option: string | null; now: number }
   | { type: "refused"; thread: Thread; note: string; draft?: Draft; error: AnswerError; now: number }
   | { type: "undo"; number: number }
@@ -90,6 +95,8 @@ export function start(settings: Settings, selected: number | null = null): State
     toasts: [],
     order: [],
     changedAt: {},
+    brought: null,
+    numbers: null,
     said: { text: "", count: 0 },
     focus: { place: "question", count: 0 },
     entrance: "none",
@@ -100,6 +107,9 @@ const all = (inbox: Inbox | null) => (inbox ? [...inbox.waiting, ...inbox.notPic
 
 /** The list as it is shown, from top to bottom. */
 export const rowsOf = (state: State): Thread[] => all(state.inbox);
+
+/** What Cmd + 1 to 9 opens, as the list shows it. */
+export const numbersOf = (state: State): number[] => state.numbers ?? rowsOf(state).map((t) => t.number);
 
 export const openThread = (state: State): Thread | null =>
   all(state.inbox).find((t) => t.number === state.selected) ?? null;
@@ -135,11 +145,18 @@ export function lastPart(state: State): number | null {
   return last >= 0 ? last : null;
 }
 
+/** Pigeon itself just changed what is open. Not after the user's own answer, see covered() in departure.ts for that. */
+export function tooSoon({ selected, changedAt, brought }: State, now: number): boolean {
+  if (selected === null) return false;
+  const since = Math.max(changedAt[selected] ?? -Infinity, brought?.number === selected ? brought.at : -Infinity);
+  return now - since < TOO_SOON_MS;
+}
+
 /** The answer as it would be sent now, or null if there is nothing to send. */
 export function answerInput(state: State, option: string | null, now: number): AnswerInput | null {
   const thread = openThread(state);
   if (!thread || !isWaiting(state, thread.number)) return null;
-  if (now - (state.changedAt[thread.number] ?? -Infinity) < TOO_SOON_MS) return null;
+  if (tooSoon(state, now)) return null;
   const note = (state.notes[thread.number] ?? "").trim() || null;
   const { question } = thread;
   const input: AnswerInput = { number: thread.number, revision: thread.revision, option, options: null, parts: [], note };
@@ -294,7 +311,21 @@ function whyRefused(error: AnswerError): string {
   }
 }
 
+/** What Pigeon does without being asked. */
+const BY_ITSELF: Action["type"][] = ["loaded", "refused", "tooLate"];
+
 export function reduce(state: State, action: Action): State {
+  const next = change(state, action);
+  if (!BY_ITSELF.includes(action.type) || !("now" in action)) {
+    // The user's own answer or undo moves the numbers along.
+    return next.numbers && next.inbox !== state.inbox ? { ...next, numbers: numbersOf({ ...next, numbers: null }) } : next;
+  }
+  const { selected } = next;
+  const opened = selected !== null && isWaiting(next, selected) && !(selected === state.selected && isWaiting(state, selected));
+  return opened && state.inbox ? { ...next, brought: { number: selected, at: action.now } } : next;
+}
+
+function change(state: State, action: Action): State {
   switch (action.type) {
     case "loaded":
       return loaded(state, action);
@@ -303,7 +334,7 @@ export function reduce(state: State, action: Action): State {
       return { ...state, settings: action.settings };
 
     case "select":
-      return { ...state, selected: action.number, view: QUESTION, focus: focusOn(state, action.place), entrance: "none" };
+      return { ...state, selected: action.number, view: QUESTION, brought: null, focus: focusOn(state, action.place), entrance: "none" };
 
     case "step": {
       const list = all(state.inbox);
@@ -362,6 +393,9 @@ export function reduce(state: State, action: Action): State {
         drafts: { ...opened.drafts, [number]: { ...draft, parts: draft.parts.with(part, null) } },
       }));
     }
+
+    case "hold":
+      return { ...state, numbers: action.on ? numbersOf(state) : null };
 
     case "show":
       return { ...state, view: action.view };
