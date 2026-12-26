@@ -360,3 +360,33 @@ fn a_long_question_is_printed_completely() {
     assert!(waiting.wait().unwrap().success());
     assert!(text.contains("the end"));
 }
+
+/// The reader sleeps, so the text doesn't fit into the pipe.
+#[test]
+fn an_answer_nobody_reads_does_not_hold_up_the_others() {
+    let world = World::new();
+    let mut long = question();
+    long["details"] = json!("word ".repeat(40_000));
+    world.write("long.json", &long);
+    out(&world.run(&["ask", "long.json"]));
+    world.answer("P1", "ok", 0);
+    let mut stuck = world.pigeon(&["wait", "P1"]).spawn().unwrap();
+    sleep(Duration::from_millis(500));
+
+    world.write("question.json", &question());
+    let mut other = world.pigeon(&["ask", "question.json"]).spawn().unwrap();
+    let start = Instant::now();
+    while other.try_wait().unwrap().is_none() && start.elapsed() < Duration::from_secs(5) {
+        sleep(Duration::from_millis(20));
+    }
+    let asked = other.try_wait().unwrap().is_some();
+    // Meanwhile nobody else gets the same answer.
+    let second = asked.then(|| out(&world.run(&["answers", "--work", "pip-hat"])));
+    stuck.kill().unwrap();
+    stuck.wait().unwrap();
+    other.wait().unwrap();
+    assert!(asked, "another session had to wait for the reader");
+    assert!(second.unwrap().contains("No answers are waiting"));
+    assert_eq!(world.thread("P1").state, State::Delivered);
+    assert!(out(&world.run(&["answers", "--work", "pip-hat"])).contains("ok"));
+}

@@ -17,6 +17,11 @@ use crate::types::{AnswerError, AnswerInput, Choice, Inbox, Media, Question, Set
 /// An answer the session takes within this time never shows up as "Not picked up yet".
 const PICK_UP_GRACE: SignedDuration = SignedDuration::from_secs(5);
 
+/// Files in a question's folder that are locked by a running `pigeon wait`, and
+/// while an answer is handed over.
+const LISTENING: &str = "listening";
+const HANDOVER: &str = "handover";
+
 /// `PIGEON_HOME`, or `~/.pigeon`.
 pub fn default_home() -> Option<PathBuf> {
     match std::env::var_os("PIGEON_HOME").filter(|home| !home.is_empty()) {
@@ -52,7 +57,7 @@ impl Store {
     pub fn ask(&self, question: Question, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
         let _lock = self.lock()?;
         if let Some(number) = reply_to {
-            let before = self.load(number, now)?;
+            let before = self.load_to_change(number, now)?;
             let revision = before.revision + 1;
             self.send(number, Some(before), question, revision, now, |question| {
                 What::Asked { question, revision }
@@ -81,7 +86,7 @@ impl Store {
     ) -> Result<Thread, Error> {
         let change = needed(change, "Say in one sentence what changed.")?;
         let _lock = self.lock()?;
-        let before = self.load(number, now)?;
+        let before = self.load_to_change(number, now)?;
         let revision = before.revision + 1;
         self.send(number, Some(before), question, revision, now, |question| {
             What::Updated {
@@ -95,7 +100,7 @@ impl Store {
     pub fn withdraw(&self, number: u32, reason: &str, now: Timestamp) -> Result<Thread, Error> {
         let reason = needed(reason, "Say in one sentence why you withdraw it.")?;
         let _lock = self.lock()?;
-        let before = self.load(number, now)?;
+        let before = self.load_to_change(number, now)?;
         self.record(before, What::Withdrawn { reason }, now)
     }
 
@@ -123,7 +128,7 @@ impl Store {
         undo_seconds: u32,
     ) -> Result<Thread, Error> {
         let _lock = self.lock()?;
-        let before = self.load(input.number, now)?;
+        let before = self.load_to_change(input.number, now)?;
         let note = input
             .note
             .as_deref()
@@ -149,13 +154,13 @@ impl Store {
 
     pub fn undo(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
         let _lock = self.lock()?;
-        let before = self.load(number, now)?;
+        let before = self.load_to_change(number, now)?;
         self.record(before, What::Undone, now)
     }
 
     /// Hands a delivered answer to `hand_over` and marks it as picked up only if
-    /// that worked. Both happen under the lock, so nobody can undo an answer
-    /// that is just being printed. `hand_over` must not wait for anything.
+    /// that worked. Until then nobody can undo it or hand it over a second time.
+    /// Whoever reads it may be slow, so everything else goes on meanwhile.
     pub fn mark_picked_up(
         &self,
         number: u32,
@@ -163,11 +168,15 @@ impl Store {
         now: Timestamp,
         hand_over: impl FnOnce(&Thread) -> io::Result<()>,
     ) -> Result<Thread, Error> {
-        let _lock = self.lock()?;
-        let before = self.load(number, now)?;
+        let lock = self.lock()?;
+        let before = self.load_to_change(number, now)?;
         let event = event(What::PickedUp { session_id }, now);
         let after = apply(number, Some(before.clone()), event.clone())?;
+        let handover = self.lock_file(number, HANDOVER)?;
+        handover.lock()?;
+        drop(lock);
         hand_over(&before)?;
+        let _lock = self.lock()?;
         log::append(&self.log(number), &event)?;
         Ok(after)
     }
@@ -236,18 +245,13 @@ impl Store {
 
     /// Is a `pigeon wait` running for this question?
     pub fn listening(&self, number: u32) -> bool {
-        File::open(self.folder(number).join("listening"))
-            .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
+        self.locked(number, LISTENING)
     }
 
     /// Marks the question as listened to until the result is dropped.
     pub fn listen(&self, number: u32, now: Timestamp) -> Result<Listening, Error> {
         self.load(number, now)?;
-        let file = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(self.folder(number).join("listening"))?;
+        let file = self.lock_file(number, LISTENING)?;
         // `listening` holds the lock for a moment to look at it, so one failure means nothing.
         for _ in 0..10 {
             match file.try_lock() {
@@ -290,6 +294,30 @@ impl Store {
             .open(self.home.join("lock"))?;
         file.lock()?;
         Ok(file)
+    }
+
+    /// For everything that adds to the log. An answer that is just being read can't change.
+    fn load_to_change(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
+        let thread = self.load(number, now)?;
+        if self.locked(number, HANDOVER) {
+            return Err(Error::NotNow(format!(
+                "The answer to P{number} is just being handed over. Try again when it is picked up."
+            )));
+        }
+        Ok(thread)
+    }
+
+    fn lock_file(&self, number: u32, name: &str) -> io::Result<File> {
+        OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(self.folder(number).join(name))
+    }
+
+    fn locked(&self, number: u32, name: &str) -> bool {
+        File::open(self.folder(number).join(name))
+            .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
     }
 
     fn send(

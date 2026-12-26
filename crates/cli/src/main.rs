@@ -115,8 +115,8 @@ fn wait(store: &Store, number: u32) -> Result<(), Error> {
         match thread.state {
             State::Waiting | State::Answered => std::thread::sleep(POLL),
             State::Delivered => match pick_up(store, number, "") {
-                // Another session was faster. The next round says so.
-                Err(Error::NotNow(_)) => {}
+                // Another session was faster. A later round says so.
+                Err(Error::NotNow(_)) => std::thread::sleep(POLL),
                 result => return result,
             },
             State::Done => {

@@ -7,12 +7,13 @@
 ```
 ~/.pigeon/           PIGEON_HOME overrides it, tests always do
   counter            last number given out
-  lock               held while anything is written
+  lock               held while anything is written, never while waiting for somebody
   settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true }
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
     listening        locked (flock) by a running `pigeon wait 42`
+    handover         locked while its answer is printed, so nobody can undo it or get it twice
   crews/snowfall/  team list and handovers of a crew. Written by the sessions, Pigeon itself ignores it
 ```
 
