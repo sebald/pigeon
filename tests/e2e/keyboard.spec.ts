@@ -32,7 +32,7 @@ test("a note goes along with the letter, and Cmd + Return in the field sends onl
   await page.keyboard.type("None");
   await page.keyboard.press("Enter");
   await page.keyboard.type("of them");
-  expect(await capsOf(page.getByRole("button", { name: "Send" }))).toEqual(["⌘", "↵"]);
+  expect(await capsOf(page.getByRole("button", { name: "Send" }))).toEqual(["⌘↵"]);
   await page.keyboard.press("Meta+ArrowDown"); // belongs to the text
   await expect(title(page)).toHaveText("Which title screen?");
   await page.keyboard.press("Meta+Enter");
@@ -90,7 +90,7 @@ test("full size: options keep zoom and place, Cmd + Return takes the one that is
 
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
-  expect(await capsOf(full.getByRole("button", { name: "Use B" }))).toEqual(["⌘", "↵"]);
+  expect(await capsOf(full.getByRole("button", { name: "Use B" }))).toEqual(["⌘↵"]);
   await page.keyboard.press("Meta+Enter");
   await expect(full).toBeHidden();
   expect(await sent(page)).toMatchObject([{ option: "B" }]);

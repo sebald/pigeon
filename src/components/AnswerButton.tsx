@@ -16,7 +16,7 @@ type Props = {
 export function AnswerButton({ option, recommended, meant, className }: Props) {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
-  // As wide as with two caps, so the buttons beside it stay when Cmd + Return moves.
+  // As wide as with the key of Cmd + Return, so the buttons beside it stay when Cmd + Return moves.
   const oneCap = !meant && settings.letterKeys && settings.acceptWith === "commandReturn";
   return (
     <Button
@@ -26,7 +26,7 @@ export function AnswerButton({ option, recommended, meant, className }: Props) {
       aria-keyshortcuts={optionAriaKeys(option.id, meant, settings)}
       onClick={() => pigeon.choose(option.id)}
     >
-      <span className={cn("inline-flex items-center gap-1.5", oneCap && "mx-[0.65625rem]")}>
+      <span className={cn("inline-flex items-center gap-1.5", oneCap && "mx-2")}>
         {option.button}
         <Key caps={optionCaps(option.id, meant, settings)} where={optionWhere(meant, settings)} />
       </span>

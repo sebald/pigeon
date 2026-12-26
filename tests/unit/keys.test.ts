@@ -145,7 +145,7 @@ test("Cmd + B works while typing", () => {
 });
 
 describe("what is printed", () => {
-  test("one cap per key, letters go away when they are turned off", () => {
+  test("letters go away when they are turned off", () => {
     expect(caps("take", NO_LETTERS)).toEqual(["⌘", "↵"]);
     expect(caps("confirm", ON)).toEqual(["⌘", "⇧", "↵"]);
     expect(caps("undo", NO_LETTERS)).toEqual([]);

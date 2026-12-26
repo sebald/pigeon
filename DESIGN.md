@@ -104,7 +104,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 ### How a key looks
 
-Every key on the screen is a `<kbd>` that looks like a key: simple 1 px border, 6 px corners, no shadow, Figtree 11.5 semibold, one cap per key (⌘ and ↵ are two). On a coloured button it takes the button's text colour. Everything that has a key shows it.
+Every key on the screen is a `<kbd>` that looks like a key: simple 1 px border, 6 px corners, no shadow, Figtree 11.5 semibold, keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). On a coloured button it takes the button's text colour. Everything that has a key shows it.
 
 ## Settings
 

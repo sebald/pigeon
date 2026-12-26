@@ -21,7 +21,7 @@ type Key = {
   key: string | string[];
   where: Where[];
   with?: With;
-  /** How it is printed, one cap per key. */
+  /** How it is printed: the keys that are pressed together, on one cap. */
   caps?: string[];
   /** Its line on the key sheet. Keys with the same words share one. */
   does?: string;
@@ -166,7 +166,7 @@ const isOn = (key: Key, { letterKeys, acceptWith }: KeySettings) =>
 const first = (command: Command, settings: KeySettings) =>
   KEYS.find((k) => k.command === command && k.caps && isOn(k, settings));
 
-/** What is printed for it, one cap per key. Empty if the key is turned off. */
+/** What is printed for it, on one cap. Empty if the key is turned off. */
 export const caps = (command: Command, settings: KeySettings): string[] => first(command, settings)?.caps ?? [];
 
 /** Where it works. A key is only shown there. */
