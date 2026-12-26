@@ -440,7 +440,9 @@ impl Store {
             Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
             Err(error) => return Err(error.into()),
         };
-        let number = highest.max(counter) + 1;
+        let number = highest.max(counter).checked_add(1).ok_or_else(|| {
+            Error::Broken("There are no numbers left. Look for a folder in `questions` that isn't Pigeon's.".to_string())
+        })?;
         self.replace("counter", &number.to_string())?;
         Ok(number)
     }

@@ -211,7 +211,8 @@ fn read_vint(file: &mut File) -> io::Result<(u64, u32)> {
 
 fn read_number(file: &mut File, (from, to): Span) -> io::Result<u32> {
     file.seek(SeekFrom::Start(from))?;
-    read_bytes(file, (to - from).min(4) as usize).map(|value| value as u32)
+    // A damaged file can say that it ends before it starts.
+    read_bytes(file, to.saturating_sub(from).min(4) as usize).map(|value| value as u32)
 }
 
 /// Up to 8 bytes as one number, the biggest part first.

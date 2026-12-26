@@ -129,6 +129,15 @@ fn a_number_is_never_used_again() {
 }
 
 #[test]
+fn a_foreign_folder_with_the_highest_number_is_no_crash() {
+    let world = World::new();
+    fs::create_dir(world.temp.path().join(format!("home/questions/{}", u32::MAX))).unwrap();
+    let checked = world.check(&question()).unwrap();
+    let error = world.store.ask(checked, None, at(0)).unwrap_err();
+    assert!(error.to_string().contains("no numbers left"), "{error}");
+}
+
+#[test]
 fn the_stamp_changes_with_every_change_and_only_then() {
     let world = World::new();
     let mut last = world.store.stamp().unwrap();

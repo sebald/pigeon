@@ -263,3 +263,16 @@ fn a_picture_that_vanished_after_the_check_leaves_no_question_behind() {
     ));
     assert!(world.store.threads(at(0)).unwrap().is_empty());
 }
+
+#[test]
+fn a_video_that_ends_too_early_is_no_crash() {
+    let world = World::new();
+    let mut video = webm(50, 60);
+    // The tracks say they are shorter than what is in them.
+    let tracks = video.windows(4).position(|part| part == [0x16, 0x54, 0xAE, 0x6B]).unwrap();
+    for length in 0..20 {
+        video[tracks + 4] = 0x80 | length;
+        world.file("pip.webm", &video);
+        let _ = world.check(&with(question(), "media", picture("pip.webm")));
+    }
+}
