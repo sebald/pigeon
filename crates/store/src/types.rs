@@ -171,16 +171,41 @@ pub struct Inbox {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
-    pub delete_after_days: u32,
+    pub theme: Theme,
+    /// What takes the recommendation. Merging and the like always ask again, with other keys.
+    pub accept_with: AcceptWith,
     pub letter_keys: bool,
+    pub undo_seconds: u32,
+    /// null: never.
+    pub delete_after_days: Option<u32>,
     pub sidebar_open: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum AcceptWith {
+    CommandReturn,
+    Return,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            delete_after_days: 14,
+            theme: Theme::System,
+            accept_with: AcceptWith::CommandReturn,
             letter_keys: true,
+            undo_seconds: 10,
+            delete_after_days: Some(14),
             sidebar_open: true,
         }
     }
@@ -235,6 +260,8 @@ mod tests {
         declare::<State>(&config, &mut wanted);
         declare::<Thread>(&config, &mut wanted);
         declare::<Inbox>(&config, &mut wanted);
+        declare::<Theme>(&config, &mut wanted);
+        declare::<AcceptWith>(&config, &mut wanted);
         declare::<Settings>(&config, &mut wanted);
         declare::<AnswerInput>(&config, &mut wanted);
         declare::<AnswerError>(&config, &mut wanted);

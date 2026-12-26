@@ -30,6 +30,16 @@ listening: boolean, };
  * `waiting` is sorted: blocked first, then came back, then longest waiting.
  */
 export type Inbox = { waiting: Array<Thread>, notPickedUp: Array<Thread>, };
-export type Settings = { deleteAfterDays: number, letterKeys: boolean, sidebarOpen: boolean, };
+export type Theme = "system" | "light" | "dark";
+export type AcceptWith = "commandReturn" | "return";
+export type Settings = { theme: Theme, 
+/**
+ * What takes the recommendation. Merging and the like always ask again, with other keys.
+ */
+acceptWith: AcceptWith, letterKeys: boolean, undoSeconds: number, 
+/**
+ * null: never.
+ */
+deleteAfterDays: number | null, sidebarOpen: boolean, };
 export type AnswerInput = { number: number, revision: number, option: string | null, note: string | null, };
 export type AnswerError = { "kind": "stale" } | { "kind": "notWaiting" } | { "kind": "io", message: string, };

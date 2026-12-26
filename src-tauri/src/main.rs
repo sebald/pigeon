@@ -2,11 +2,9 @@
 
 mod watch;
 
-use pigeon_store::{AnswerError, AnswerInput, Inbox, Settings, Store, Thread, Timestamp};
-use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, SubmenuBuilder};
+use pigeon_store::{AnswerError, AnswerInput, Inbox, Settings, Store, Theme, Thread, Timestamp};
+use tauri::menu::{Menu, MenuBuilder, MenuItem, SubmenuBuilder};
 use tauri::{App, AppHandle, Emitter, Manager, RunEvent, State, WindowEvent, Wry};
-
-const UNDO_SECONDS: u32 = 10;
 
 // All commands are async, so waiting for the store's lock never freezes the window.
 
@@ -17,7 +15,8 @@ fn inbox(store: State<Store>) -> Result<Inbox, String> {
 
 #[tauri::command(async)]
 fn answer(app: AppHandle, store: State<Store>, input: AnswerInput) -> Result<Thread, AnswerError> {
-    let thread = store.answer(input, Timestamp::now(), UNDO_SECONDS)?;
+    let undo_seconds = store.settings().unwrap_or_default().undo_seconds;
+    let thread = store.answer(input, Timestamp::now(), undo_seconds)?;
     watch::refresh(&app);
     Ok(thread)
 }
@@ -35,28 +34,33 @@ fn settings(store: State<Store>) -> Result<Settings, String> {
 }
 
 #[tauri::command(async)]
-fn set_sidebar(store: State<Store>, open: bool) -> Result<Settings, String> {
-    store
-        .change_settings(|settings| settings.sidebar_open = open)
-        .map_err(|e| e.to_string())
-}
-
-struct LetterKeys(CheckMenuItem<Wry>);
-
-#[tauri::command(async)]
-fn toggle_letter_keys(app: AppHandle) -> Result<Settings, String> {
-    let settings = app
-        .state::<Store>()
-        .change_settings(|settings| settings.letter_keys = !settings.letter_keys)
+fn save_settings(
+    app: AppHandle,
+    store: State<Store>,
+    settings: Settings,
+) -> Result<Settings, String> {
+    let saved = store
+        .change_settings(|now| *now = settings)
         .map_err(|e| e.to_string())?;
-    let _ = app.state::<LetterKeys>().0.set_checked(settings.letter_keys);
-    let _ = app.emit("settings-changed", ());
-    Ok(settings)
+    apply_theme(&app, saved.theme);
+    Ok(saved)
 }
 
-fn menu(app: &App, letter_keys: &CheckMenuItem<Wry>) -> tauri::Result<Menu<Wry>> {
+/// The page follows by itself, it asks the window for light or dark.
+fn apply_theme(app: &AppHandle, theme: Theme) {
+    app.set_theme(match theme {
+        Theme::System => None,
+        Theme::Light => Some(tauri::Theme::Light),
+        Theme::Dark => Some(tauri::Theme::Dark),
+    });
+}
+
+fn menu(app: &App) -> tauri::Result<Menu<Wry>> {
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
     let pigeon = SubmenuBuilder::new(app, "Pigeon")
         .about(None)
+        .separator()
+        .item(&settings)
         .separator()
         .hide()
         .hide_others()
@@ -74,13 +78,19 @@ fn menu(app: &App, letter_keys: &CheckMenuItem<Wry>) -> tauri::Result<Menu<Wry>>
         .paste()
         .select_all()
         .build()?;
-    let view = SubmenuBuilder::new(app, "View").item(letter_keys).build()?;
     let window = SubmenuBuilder::new(app, "Window")
         .minimize()
         .fullscreen()
         .close_window()
         .build()?;
-    MenuBuilder::new(app).items(&[&pigeon, &edit, &view, &window]).build()
+    MenuBuilder::new(app).items(&[&pigeon, &edit, &window]).build()
+}
+
+fn show(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }
 
 fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
@@ -90,18 +100,16 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.asset_protocol_scope()
         .allow_directory(home.join("mails"), true)?;
 
-    let on = store.settings().unwrap_or_default().letter_keys;
-    let letter_keys =
-        CheckMenuItem::with_id(app, "letter-keys", "Letter Keys", true, on, None::<&str>)?;
-    app.set_menu(menu(app, &letter_keys)?)?;
+    apply_theme(app.handle(), store.settings().unwrap_or_default().theme);
+    app.set_menu(menu(app)?)?;
     app.on_menu_event(|app, event| {
-        if event.id() == "letter-keys" {
-            let _ = toggle_letter_keys(app.clone());
+        if event.id() == "settings" {
+            show(app);
+            let _ = app.emit("open-settings", ());
         }
     });
 
     app.manage(store);
-    app.manage(LetterKeys(letter_keys));
     app.manage(watch::Jumped::default());
     watch::start(app.handle().clone());
     Ok(())
@@ -114,8 +122,7 @@ fn main() {
             answer,
             undo,
             settings,
-            set_sidebar,
-            toggle_letter_keys
+            save_settings
         ])
         .setup(setup)
         .on_window_event(|window, event| {
@@ -128,11 +135,8 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Pigeon could not start")
         .run(|app, event| {
-            if let RunEvent::Reopen { .. } = event
-                && let Some(window) = app.get_webview_window("main")
-            {
-                let _ = window.show();
-                let _ = window.set_focus();
+            if let RunEvent::Reopen { .. } = event {
+                show(app);
             }
         });
 }

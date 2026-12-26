@@ -185,7 +185,7 @@ fn settings_have_defaults_and_keep_what_the_user_wrote() {
         .store
         .change_settings(|s| s.sidebar_open = false)
         .unwrap();
-    assert_eq!(settings.delete_after_days, 30);
+    assert_eq!(settings.delete_after_days, Some(30));
     assert!(settings.letter_keys);
     assert_eq!(world.store.settings().unwrap(), settings);
 
