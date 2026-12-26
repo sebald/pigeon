@@ -128,7 +128,7 @@ fn question() -> Value {
 fn picture_question(path: &str) -> Value {
     let mut question = question();
     question["visual"] = json!(true);
-    question["options"][0]["media"] = json!({ "path": path, "alt": "Pip with a curl" });
+    question["options"][0]["media"] = json!({ "path": path, "alt": "Pip with a scarf" });
     question
 }
 
