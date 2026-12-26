@@ -40,7 +40,7 @@ The app sends a mail back to the session if a required part is missing or too lo
 - Movement needs a video.
 - If something can't be shown yet, a rough wireframe.
 - Today's version is among the pictures if there is one. [proposed]
-- Media is copied when the mail is sent, so it can't go missing.
+- **Sessions only link their files.** They write the path into the mail, nothing else. Pigeon keeps its own version with macOS's instant copy, which takes no extra space on the same disk, so a picture can't go missing or change after the user has seen it.
 - A click opens it in the full window. There one can zoom in and move around. Arrow keys flip between options and keep the zoom and position, so the same spot can be compared.
 
 ## Answering

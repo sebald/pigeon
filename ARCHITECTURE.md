@@ -11,13 +11,15 @@
   settings.json      { "deleteAfterDays": 14, "letterKeys": true, "sidebarOpen": true }
   mails/42/
     log.jsonl        one event per line, only ever appended
-    media/r1-A.png   copied when the mail is sent, r1 = revision
+    media/r1-A.png   an APFS clone, made when the mail is sent, r1 = revision
     listening        locked (flock) by a running `pigeon wait 42`
 ```
 
 Why this and not a server inside the app: a session can ask while the app is closed, nothing is lost in a crash, nothing listens on a port. A lock on a file ends with its process, so a dead session is noticed without any heartbeat.
 
 One Rust crate (`crates/store`) reads and writes this. The command and the app both use it. **Nobody else touches the files.**
+
+Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2026-12-26: 1.4 GB in 25 ms, no space used, still there after the original was deleted. Only files on another disk are really copied.
 
 ## Parts
 
