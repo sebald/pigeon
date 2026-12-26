@@ -4,6 +4,7 @@ use std::hash::{Hash, Hasher};
 use std::io::{self, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
@@ -40,6 +41,17 @@ pub struct Store {
 #[derive(Debug)]
 pub struct Listening(#[allow(dead_code)] File);
 
+/// Copies that have no name yet. What wasn't sent is removed.
+struct Copies(Vec<PathBuf>);
+
+impl Drop for Copies {
+    fn drop(&mut self) {
+        for copy in &self.0 {
+            let _ = fs::remove_file(copy);
+        }
+    }
+}
+
 impl Store {
     pub fn open(home: impl AsRef<Path>) -> Result<Store, Error> {
         let home = std::path::absolute(home)?;
@@ -54,9 +66,10 @@ impl Store {
 
     /// Sends a question from [`crate::check_question`] and returns its number. With
     /// `reply_to` it goes into that thread.
-    pub fn ask(&self, question: Question, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
-        let _lock = self.lock()?;
+    pub fn ask(&self, mut question: Question, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
         if let Some(number) = reply_to {
+            let _copies = self.copy_pictures(number, &mut question, now)?;
+            let _lock = self.lock()?;
             let before = self.load_to_change(number, now)?;
             // It would disappear into the history without any session having read it.
             if before.state == State::Delivered {
@@ -70,11 +83,13 @@ impl Store {
             })?;
             return Ok(number);
         }
-        let number = self.next_number()?;
-        fs::create_dir(self.folder(number))?;
-        let sent = self.send(number, None, question, 1, now, |question| What::Asked {
-            question,
-            revision: 1,
+        let number = self.new_number()?;
+        let sent = self.copy_into(number, &mut question).and_then(|_copies| {
+            let _lock = self.lock()?;
+            self.send(number, None, question, 1, now, |question| What::Asked {
+                question,
+                revision: 1,
+            })
         });
         if sent.is_err() {
             // The number stays used, but nobody ever saw this question.
@@ -86,11 +101,12 @@ impl Store {
     pub fn update(
         &self,
         number: u32,
-        question: Question,
+        mut question: Question,
         change: &str,
         now: Timestamp,
     ) -> Result<Thread, Error> {
         let change = needed(change, "Say in one sentence what changed.")?;
+        let _copies = self.copy_pictures(number, &mut question, now)?;
         let _lock = self.lock()?;
         let before = self.load_to_change(number, now)?;
         let revision = before.revision + 1;
@@ -292,6 +308,36 @@ impl Store {
         Ok(settings)
     }
 
+    /// Pigeon's own pictures for a question that is about to be sent. Without the
+    /// lock, because a video from another disk takes long and answers can't wait for it.
+    fn copy_pictures(&self, number: u32, question: &mut Question, now: Timestamp) -> Result<Copies, Error> {
+        self.load(number, now)?;
+        self.copy_into(number, question)
+    }
+
+    fn copy_into(&self, number: u32, question: &mut Question) -> Result<Copies, Error> {
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let folder = self.folder(number).join("media");
+        fs::create_dir_all(&folder)?;
+        let mut copies = Copies(Vec::new());
+        for media in all_media_mut(question) {
+            inspect(&media.path)?;
+            let count = COUNT.fetch_add(1, Ordering::Relaxed);
+            let copy = folder.join(format!("new-{}-{count}", std::process::id()));
+            copies.0.push(copy.clone());
+            fs::copy(&media.path, &copy)?;
+            media.path = copy.to_string_lossy().into_owned();
+        }
+        Ok(copies)
+    }
+
+    fn new_number(&self) -> Result<u32, Error> {
+        let _lock = self.lock()?;
+        let number = self.next_number()?;
+        fs::create_dir(self.folder(number))?;
+        Ok(number)
+    }
+
     // Everything below that writes expects the caller to hold the lock.
 
     fn lock(&self) -> io::Result<File> {
@@ -344,12 +390,7 @@ impl Store {
         let folder = self.folder(number).join("media");
         fs::create_dir_all(&folder)?;
         for (source, name) in copies {
-            let copy = folder.join(name);
-            // Left over from a crash, maybe read-only.
-            if copy.exists() {
-                fs::remove_file(&copy)?;
-            }
-            fs::copy(source, copy)?;
+            fs::rename(source, folder.join(name))?;
         }
         log::append(&self.log(number), &event)?;
         Ok(self.complete(after))
@@ -459,7 +500,7 @@ fn all_media_mut(question: &mut Question) -> impl Iterator<Item = &mut Media> {
     of_options.chain(&mut question.media)
 }
 
-/// Gives every picture its name in Pigeon's folder and returns what to copy
+/// Gives every copied picture its name in Pigeon's folder and returns what to move
 /// where. The names never contain anything a session wrote.
 fn name_copies(question: &mut Question, revision: u32) -> Result<Vec<(PathBuf, String)>, Error> {
     let of_options = question.options.iter_mut().filter_map(|option| {
@@ -471,12 +512,16 @@ fn name_copies(question: &mut Question, revision: u32) -> Result<Vec<(PathBuf, S
     let mut copies = Vec::new();
     for (label, media) in of_options.chain(loose) {
         let source = PathBuf::from(&media.path);
-        let found = media::inspect(&source)
-            .map_err(|problem| Error::Question(vec![format!("\"{}\" {problem}", media.path)]))?;
+        let found = inspect(&media.path)?;
         media.path = format!("r{revision}-{label}.{}", found.extension);
         copies.push((source, media.path.clone()));
     }
     Ok(copies)
+}
+
+fn inspect(path: &str) -> Result<media::Found, Error> {
+    media::inspect(Path::new(path))
+        .map_err(|problem| Error::Question(vec![format!("\"{path}\" {problem}")]))
 }
 
 fn needed(text: &str, otherwise: &str) -> Result<String, Error> {

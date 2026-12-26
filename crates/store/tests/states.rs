@@ -249,3 +249,31 @@ fn unknown_questions_are_named() {
     let error = world.store.thread(7, at(0)).unwrap_err();
     assert_eq!(error.to_string(), "There is no question P7.");
 }
+
+/// A video from another disk can take long.
+#[test]
+fn nobody_waits_while_the_pictures_of_a_question_are_copied() {
+    let world = World::new();
+    let p = world.ask(&question(), at(0));
+    world.file("pip.png", &png(1, 1));
+    let media = serde_json::json!([{ "path": "pip.png", "alt": "Pip" }]);
+    let next = world.check(&with(question(), "media", media)).unwrap();
+
+    let lock = std::fs::File::open(world.temp.path().join("home/lock")).unwrap();
+    lock.lock().unwrap();
+    let store = world.store.clone();
+    let update = std::thread::spawn(move || store.update(p, next, "With a picture", at(1)));
+    let folder = world.temp.path().join(format!("home/questions/{p}/media"));
+    let files = || std::fs::read_dir(&folder).unwrap().count();
+    for _ in 0..100 {
+        if files() == 0 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    let copied = files();
+    lock.unlock().unwrap();
+    let updated = update.join().unwrap().unwrap();
+    assert_eq!(copied, 1, "it was only copied once it had the lock");
+    assert!(exists(&updated.question.media[0].path));
+    assert_eq!(files(), 1, "nothing is left over");
+}
