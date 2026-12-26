@@ -1,6 +1,6 @@
 # How Pigeon looks
 
-Binding for everything in the app. What the app does: `SPEC.md`. Drawings: `sketches/screens/`.
+Binding for everything in the app. What the app does: `SPEC.md`.
 
 ## Character
 
@@ -50,7 +50,7 @@ Rules:
 - If the recommendation is "no" or "keep today's", that button is violet. The colour follows the recommendation, not the "yes".
 - In the full-size view the answer button is violet only while the recommended picture is shown.
 - A colour never stands alone. There is always a word with it.
-- Every text has a contrast of at least 4.5 to 1 (WCAG 2.2), in light and dark. For APCA the target is 75 for main text and 60 for the rest (`sketches/palette/make.mjs` checks the new palettes). Checked for all pairs on 2026-12-26. Check again after changing a value.
+- Every text has a contrast of at least 4.5 to 1 (WCAG 2.2), in light and dark. For APCA the target is 75 for main text and 60 for the rest (`tests/e2e/wcag.spec.ts` checks the contrast on every screen). Checked for all pairs on 2026-12-26. Check again after changing a value.
 - A new meaning gets a grey first. A new colour only with the user's okay.
 - Keyboard focus is a glow: a flat band, 4 px thick, violet and see-through (`--focus`), right around the element (in the list just inside of the row), no gradient, no blur. Around the recommended picture it goes outside of the ring. Violet is allowed here because the glow is lighter and thicker than the ring (the user, 2026-12-26). It keeps 3 to 1 against every surface.
 
@@ -108,7 +108,7 @@ Every key on the screen is a `<kbd>` that looks like a key: simple 1 px border, 
 
 ## Settings
 
-A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Settings…". Drawing: `sketches/screens/15-settings.png`.
+A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Settings…".
 
 - One page without a side menu, 600 px wide, three small groups: Look, Answering, Cleaning up. A side menu comes only when one page no longer fits.
 - One row per setting: name and one short line on the left, the control on the right.
@@ -147,9 +147,9 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | Undo | The question settles from slightly above | about 150 ms |
 | The answered row in the list | Fades, the others close the gap | 90, 180 ms |
 | A new question | Drops into its gap and lands, the others make room. The open question doesn't move | 250, 320 ms |
-| Anything pressed | Goes down 2 px and the key printed on it 1 px more, answers and rows 1 px. Also for a key on the keyboard, if the button stays | 40 down, 160 up |
+| Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %). Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
 | An answered part | Folds into a line, the others make room, its check is stamped on when it lands. After the last one "Send all" comes up | 240, 160 ms |
-| The merge dialog | Comes up 12 px. Its keys go down one by one while they are held. A wrong try pushes it, a second one harder | 200, 130 ms |
+| The merge dialog | Comes up 12 px. Its keys get smaller one by one while they are held. A wrong try pushes it, a second one harder | 200, 130 ms |
 | List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers. Pulled too far it gives less and less | 250 ms, after a swipe 120 to 260 |
 | A choice in the settings | One soft violet weight slides there | about 200 ms |
 | Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |
@@ -205,7 +205,6 @@ An odd pigeon with a long neck, a tiny head and two huge eyes of different size 
 - Never draw or generate the pigeon again, not even "the same one". New picture: cut, turn or scale the master, nothing else. No other faces, no other colours.
 - **Every brand picture has the grain:** fine paper-coloured specks in the ink, also in coloured backgrounds. It comes from `build.mjs`, with the same settings everywhere. No dots, no other textures.
 - The grain is for brand pictures only. The app itself stays flat and clean.
-- The collar stays orange. Teal was tried on it and is hard to see in the small icon (`sketches/pigeon-teal/`).
+- The collar stays orange. Teal was tried on it and is hard to see in the small icon.
 - The pigeon is in the icon and the empty inbox, nowhere else.
 
-Prompts for the original: `sketches/pigeon-styles/prompts.md`.

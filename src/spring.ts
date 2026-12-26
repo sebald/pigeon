@@ -52,10 +52,12 @@ export const clamp = (value: number, from = 0, to = 1) => Math.min(to, Math.max(
 type Task = (seconds: number) => boolean;
 const tasks = new Set<Task>();
 let last = 0;
+/** Slower only in the playground, see .storybook/preview.tsx. */
+export const clock = { speed: 1 };
 
 function tick(now: number) {
   // After a pause it goes on where it was.
-  const seconds = Math.min(0.05, (now - last) / 1000);
+  const seconds = Math.min(0.05, (now - last) / 1000) * clock.speed;
   last = now;
   for (const task of tasks) if (!task(seconds)) tasks.delete(task);
   if (tasks.size > 0) requestAnimationFrame(tick);

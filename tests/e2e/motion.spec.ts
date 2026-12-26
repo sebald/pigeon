@@ -66,6 +66,8 @@ test("the toast flies too high, falls into its place and opens there", async ({ 
 test("every toast leaves to the right, also from behind another one, and never in front of it", async ({ page }) => {
   await page.clock.install();
   await open(page, "inbox");
+  // From here on only runFor moves it, however busy the computer is.
+  await page.clock.pauseAt(Date.now() + 2000);
   await page.keyboard.press("b");
   await page.clock.runFor(2000);
   await page.keyboard.press("x");
@@ -124,15 +126,29 @@ for (const ms of [0, 40, 90, 130, 200, 350]) {
   });
 }
 
-test("the button for a key goes down with it, and comes up with it", async ({ page }) => {
+test("the button for a key gets smaller with it, and comes back with it", async ({ page }) => {
   await open(page, "kinds");
   await page.keyboard.press("Meta+ArrowDown");
   const button = page.getByRole("checkbox", { name: /Toast covers a button/ });
   await page.keyboard.down("c");
   await expect(button).toHaveAttribute("data-down");
+  await expect(button).toHaveCSS("scale", "0.985");
   await expect(button).toBeChecked();
   await page.keyboard.up("c");
   await expect(button).not.toHaveAttribute("data-down");
+  await expect(button).toHaveCSS("scale", "none");
+});
+
+test("a pressed button gets smaller, and never moves", async ({ page }) => {
+  await open(page, "inbox");
+  const button = page.getByRole("button", { name: "Use B" }).last();
+  await button.hover();
+  await page.mouse.down();
+  await expect(button).toHaveCSS("scale", "0.97");
+  await expect(button).toHaveCSS("translate", "none");
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await expect(button).toHaveCSS("scale", "none");
 });
 
 test("the merge dialog shows which keys are held, and a wrong try pushes it", async ({ page }) => {

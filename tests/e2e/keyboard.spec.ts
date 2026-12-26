@@ -121,7 +121,7 @@ const slowly = (page: Page) => page.addStyleTag({ content: ":root { --time-grow:
 test("the picture grows out of its place in the question, the next key works while it goes back", async ({ page }) => {
   await open(page, "wide");
   await slowly(page);
-  const place = (await page.getByRole("button", { name: /fills the whole window/ }).boundingBox())!;
+  const place = (await page.getByRole("button", { name: /fills the picture/ }).boundingBox())!;
   await page.keyboard.press("Space");
   const start = await flight(page);
   expect(start.moves).toEqual(["transform"]);
@@ -132,11 +132,11 @@ test("the picture grows out of its place in the question, the next key works whi
   await expect(title(page)).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("button", { name: /once by day/ })).toBeFocused();
+  await expect(page.getByRole("button", { name: /small lighthouse/ })).toBeFocused();
   await page.addStyleTag({ content: ":root { --time-shrink: 0s !important }" });
   await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()));
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.getByRole("button", { name: /once by day/ })).toBeFocused();
+  await expect(page.getByRole("button", { name: /small lighthouse/ })).toBeFocused();
 });
 
 test("a picture that is scrolled away only fades", async ({ page }) => {
@@ -406,7 +406,7 @@ test("Tab reaches everything in the question, in reading order", async ({ page }
   expect(names).toEqual([
     expect.stringContaining("small red cap"), "Keep today's",
     expect.stringContaining("tall top hat"), "Use A",
-    expect.stringContaining("wider, fuller"), "Use B",
+    expect.stringContaining("wide straw hat"), "Use B",
     "2 earlier messages", "note", expect.anything(),
   ]);
 });

@@ -8,7 +8,7 @@ import type { Pigeon } from "./pigeon";
 import { firstShot, fullSizeShots } from "./pictures";
 import { choices, inPart, isWaiting, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
 
-/** The button for a key goes down with it, like under a finger. */
+/** The button for a key gets pressed with it, like under a finger. */
 function sink(option: string) {
   rise();
   const button = [...document.querySelectorAll<HTMLElement>("main [data-option] .pressable")].findLast(

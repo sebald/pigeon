@@ -5,3 +5,6 @@ dist/
 icon-test/*.app
 src-tauri/gen/
 test-results/
+sketches/
+storybook-static/
+debug-storybook.log

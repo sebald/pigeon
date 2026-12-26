@@ -130,16 +130,15 @@ Run on 2026-12-25 with throwaway sessions. If one fails, the spec changes first.
 
 - Ten real questions were answered, and no picture had to be opened by its path.
 - Every answer reached the right session, or was visibly still waiting.
-- The user finds it lighter than the Decision desk.
+- The user finds it lighter than the page they used before.
 
 ## Around it
 
-- Snowfall stays on its Decision desk until its trial of second opinions is over.
-- `sketches/screens/` has the 13 current drawings (from `screens.html`), still pictures and not a start of the build. Earlier ones are in `sketches/old/`.
+- The drawings and sketches are not in this repository.
 
 ## Kinds of questions
 
-Settled with the user on 2026-12-26 after going through 197 real questions. To click through: `sketches/kinds.html`. What a session has to write for each: `ARCHITECTURE.md`.
+Settled with the user on 2026-12-26 after going through 197 real questions. To click through: `pnpm storybook`. What a session has to write for each: `ARCHITECTURE.md`.
 
 1. Pictures to choose from
 2. Words to choose from, each with an explanation

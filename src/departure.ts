@@ -1,5 +1,5 @@
 import { lessMotion, time } from "./motion";
-import { clamp, run, share } from "./spring";
+import { clamp, clock, run, share } from "./spring";
 import type { AnswerInput } from "./types.gen";
 
 /**
@@ -78,7 +78,7 @@ function push(page: HTMLElement, depth: number) {
   }
 }
 
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms / clock.speed));
 
 export function createStage(): Stage {
   const depth = share(0);

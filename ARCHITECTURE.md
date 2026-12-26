@@ -121,6 +121,10 @@ In: inbox, one question with pictures, answers by click and key, note, undo, the
 
 Next: "Done", Codiff, videos, "Reopen session", start at login, deleting after 14 days, `/crew`.
 
+## Playground
+
+`pnpm storybook` (port 6060) shows the parts of the app and their motion with the questions from `src/demo.ts`. Stories: `stories/`. The toolbar slows everything down to a tenth: `clock.speed` in `src/spring.ts` for the springs, `playbackRate` for what the browser moves. Storybook's own keys are off, they would take the letters that answer a question.
+
 ## Tests
 
 | Command | What |

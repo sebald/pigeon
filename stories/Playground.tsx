@@ -1,0 +1,97 @@
+import { use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { App } from "../src/App";
+import type { FullSizeHandle } from "../src/components/FullSize";
+import { PigeonContext, usePigeon } from "../src/context";
+import { demo, type Demo, type Scene } from "../src/demo";
+import { createStage } from "../src/departure";
+import { createPigeon, type Pigeon } from "../src/pigeon";
+import { useKeys } from "../src/use-keys";
+
+export { usePigeon };
+
+const still = { away: () => () => {}, back() {}, covered: () => false };
+
+/** The real app with made-up questions. Each story gets its own. */
+async function begin(scene: Scene, whole: boolean) {
+  localStorage.setItem("sidebar", "open");
+  const bridge = demo(new URLSearchParams({ scene }));
+  const hooks = (window as unknown as { pigeon: Demo }).pigeon;
+  // Time enough to look at a toast.
+  const pigeon = createPigeon(bridge, { ...(await bridge.settings()), undoSeconds: 60 }, whole ? createStage() : still);
+  await new Promise<void>((done) => {
+    const stop = pigeon.subscribe(() => pigeon.get().inbox && (stop(), done()));
+  });
+  return { pigeon, bridge, hooks };
+}
+type Begun = Awaited<ReturnType<typeof begin>>;
+
+function useBegin(scene: Scene, whole: boolean) {
+  const [begun, setBegun] = useState<Begun | null>(null);
+  useEffect(() => {
+    let here = true;
+    void begin(scene, whole).then((next) => here && setBegun(next));
+    return () => {
+      here = false;
+      setBegun(null);
+    };
+  }, [scene, whole]);
+  return begun;
+}
+
+/** The buttons that start something. They are not part of the app. */
+export function Actions({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`flex flex-wrap gap-2 ${className}`}>{children}</div>;
+}
+export function Do({ children, onClick }: { children: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="cursor-default rounded-[8px] border border-dashed border-muted-foreground px-3 py-1.5 text-small font-semibold"
+      // The focus stays where the app has it.
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+type WholeProps = { scene: Scene; actions?: (begun: { pigeon: Pigeon; hooks: Demo }) => ReactNode };
+
+export function Whole({ scene, actions }: WholeProps) {
+  const begun = useBegin(scene, true);
+  if (!begun) return null;
+  return (
+    <>
+      <App pigeon={begun.pigeon} picture={begun.bridge.picture} onSwipe={begun.bridge.onSwipe} />
+      {actions && <Actions className="fixed top-2 right-3 z-40 bg-background">{actions(begun)}</Actions>}
+    </>
+  );
+}
+
+/** One part of the app alone, with the app's own state and keys around it. */
+export function Alone({ scene, open, children }: { scene: Scene; open?: number; children: ReactNode | ((hooks: Demo) => ReactNode) }) {
+  const begun = useBegin(scene, false);
+  if (!begun) return null;
+  return (
+    <Shared begun={begun} open={open}>
+      {typeof children === "function" ? children(begun.hooks) : children}
+    </Shared>
+  );
+}
+
+function Shared({ begun: { pigeon, bridge }, open, children }: { begun: Begun; open?: number; children: ReactNode }) {
+  const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
+  const fullSize = useRef<FullSizeHandle>(null);
+  useKeys(pigeon, fullSize);
+  useEffect(() => {
+    if (open !== undefined) pigeon.dispatch({ type: "select", number: open, place: "question" });
+  }, [pigeon, open]);
+  if (!state.inbox || (open !== undefined && state.selected !== open)) return null;
+  return <PigeonContext value={{ pigeon, state, picture: bridge.picture, now: Date.now() }}>{children}</PigeonContext>;
+}
+
+export const useOpenThread = () => {
+  const { state } = use(PigeonContext)!;
+  return state.inbox!.waiting.find((thread) => thread.number === state.selected) ?? null;
+};

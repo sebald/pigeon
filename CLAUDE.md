@@ -10,4 +10,5 @@
 - Read `ARCHITECTURE.md` before changing code.
 - Built with pstack (`/pstack:poteto-mode`). Model choices: `~/.claude/rules/pstack-models.md`. The user may want to go down to Opus on medium only, so keep an eye on usage.
 - WCAG 2.2 AA is a requirement for every screen, see `DESIGN.md`.
-- Local git only. No remote, nothing is published without the user's okay.
+- The repository is public: https://github.com/sebald/pigeon. Push only with the user's okay. No real projects, people or pictures in examples; the made-up ones come from `design/examples/make.mjs`.
+- `sketches/` stays on the user's Mac and is not in git.

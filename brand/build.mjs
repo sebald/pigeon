@@ -1,7 +1,6 @@
 // All brand pictures come from ONE drawing (master-gemini.jpeg) and ONE grain. Never redraw the pigeon.
 // node build.mjs  ->  pigeon.png (cut out, no grain), icon.png, leaning.png
-import { createRequire } from 'module'
-const sharp = createRequire('./package.json')('sharp')
+import sharp from 'sharp'
 const here = new URL('.', import.meta.url).pathname
 const VIOLET = [89, 86, 186], PAPER = [245, 241, 229], PALE = [206, 204, 230] // pale = violet thinned with paper
 

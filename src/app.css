@@ -170,26 +170,22 @@
 .switch-thumb {
   transition: translate var(--time-press) var(--ease);
 }
-.pressable {
-  /* Down at once, a finger is stronger. Up again on a spring. */
-  transition: translate var(--time-press) var(--ease-spring);
-}
-.pressable kbd,
+.pressable,
 .key-cap {
-  transition: translate var(--time-press) var(--ease-spring);
+  /* Smaller at once, a finger is stronger. Back on a spring. */
+  transition: scale var(--time-press) var(--ease-spring);
 }
 .pressable:is(:active, [data-down]):not(:disabled) {
-  translate: 0 2px;
+  scale: 0.97;
 }
+/* Large areas: the same 3 % would be a much longer way at their edges. */
 .pressable[data-heavy]:is(:active, [data-down]) {
-  translate: 0 1px;
+  scale: 0.985;
 }
-.pressable:is(:active, [data-down]) kbd,
 .key-cap[data-down] {
-  translate: 0 1px;
+  scale: 0.88;
 }
 .pressable:is(:active, [data-down]),
-.pressable:is(:active, [data-down]) kbd,
 .key-cap[data-down] {
   transition-duration: 40ms;
   transition-timing-function: var(--ease);
@@ -467,17 +463,16 @@
     opacity: 0;
   }
   .dialog,
-  .stamped {
+  .stamped,
+  .pressable,
+  .key-cap {
     scale: none !important;
   }
   .stamped:not([data-on]) {
     opacity: 0;
   }
   .dialog,
-  .pressable,
-  .key-cap,
-  .now-ready,
-  .pressable kbd {
+  .now-ready {
     translate: none !important;
   }
 }

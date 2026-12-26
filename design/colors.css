@@ -1,6 +1,6 @@
 /* Pigeon's colours. The only place where colour values are written down.
    The app uses only the names in the second part (--ink, --recommend ...), never a step of a scale. What each one is for: ../DESIGN.md
-   Made and checked (WCAG 2.2 and APCA) by ../sketches/palette/make.mjs */
+   The contrast is checked in tests/e2e/wcag.spec.ts */
 :root {
   /* gray, with a hint of violet */
   --gray-50: #f9f9fd;
