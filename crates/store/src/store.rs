@@ -17,11 +17,11 @@ use crate::types::{AnswerError, AnswerInput, Inbox, Mail, Media, Settings, State
 /// An answer the session takes within this time never shows up as "Not picked up yet".
 const PICK_UP_GRACE: SignedDuration = SignedDuration::from_secs(5);
 
-/// `PIGEON_HOME`, or the usual place in the user's Library.
+/// `PIGEON_HOME`, or `~/.pigeon`.
 pub fn default_home() -> Option<PathBuf> {
     match std::env::var_os("PIGEON_HOME").filter(|home| !home.is_empty()) {
         Some(home) => Some(home.into()),
-        None => Some(std::env::home_dir()?.join("Library/Application Support/Pigeon")),
+        None => Some(std::env::home_dir()?.join(".pigeon")),
     }
 }
 

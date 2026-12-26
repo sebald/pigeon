@@ -105,7 +105,7 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 - shadcn/ui on top of Base UI. React, Tailwind 4 and Vite.
 - The icon: an odd pigeon with a long neck on pale violet (`brand/icon.png`). The same bird leans into the empty inbox. Rules in `DESIGN.md`.
 - Nothing is reachable from outside this Mac.
-- Mails and media are plain files outside the projects.
+- Mails, media, settings and the notes of the crews are plain files in one place: `~/.pigeon`.
 
 ## Left out on purpose
 

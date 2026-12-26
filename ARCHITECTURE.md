@@ -5,7 +5,7 @@
 **Every mail is a folder with a log. The log is the truth, everything on screen is worked out from it.**
 
 ```
-~/Library/Application Support/Pigeon/      (PIGEON_HOME overrides it, tests always do)
+~/.pigeon/           PIGEON_HOME overrides it, tests always do
   counter            last number given out
   lock               held while anything is written
   settings.json      { "deleteAfterDays": 14, "letterKeys": true, "sidebarOpen": true }
@@ -13,11 +13,12 @@
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the mail is sent, r1 = revision
     listening        locked (flock) by a running `pigeon wait 42`
+  crews/snowfall/  team list and handovers of a crew. Written by the sessions, Pigeon itself ignores it
 ```
 
 Why this and not a server inside the app: a session can ask while the app is closed, nothing is lost in a crash, nothing listens on a port. A lock on a file ends with its process, so a dead session is noticed without any heartbeat.
 
-One Rust crate (`crates/store`) reads and writes this. The command and the app both use it. **Nobody else touches the files.**
+One Rust crate (`crates/store`) reads and writes this. The command and the app both use it. **Nobody else touches the files** (except `crews/`).
 
 Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2026-12-26: 1.4 GB in 25 ms, no space used, still there after the original was deleted. Only files on another disk are really copied.
 
