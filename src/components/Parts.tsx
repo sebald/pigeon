@@ -14,12 +14,11 @@ export function Parts({ thread, meant }: { thread: Thread; meant: string | null 
   const { pigeon, state } = usePigeon();
   const { parts, open } = draftOf(state, thread);
   const list = useRef<HTMLOListElement>(null);
-  const places = useRef<ReturnType<typeof fold.places>>(undefined);
+  const places = useRef<ReturnType<typeof fold.move>>(undefined);
 
   useLayoutEffect(() => {
     if (!list.current) return;
-    if (places.current) fold.move(list.current, places.current);
-    places.current = fold.places(list.current);
+    places.current = fold.move(list.current, places.current);
   }, [open, parts]);
 
   return (

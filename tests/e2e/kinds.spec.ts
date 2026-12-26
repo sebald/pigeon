@@ -144,3 +144,29 @@ test("toasts lie behind each other and fan out for the focus and the pointer", a
   await toasts(page).last().hover();
   for (const gap of apart(await tops())) expect(gap).toBeGreaterThan(50);
 });
+
+test("each answered part starts to move from where it was", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  const tops = () => page.locator("[data-part]").evaluateAll((all) => all.map((part) => Math.round(part.getBoundingClientRect().top)));
+  for (const [i, key] of ["a", "a", "b"].entries()) {
+    await still(page);
+    const before = await tops();
+    // Holds every movement at its first frame.
+    await page.evaluate(() => {
+      const { animate } = Element.prototype;
+      Element.prototype.animate = function (...how) {
+        const animation = animate.apply(this, how);
+        animation.pause();
+        return animation;
+      };
+      Object.assign(window, { goOn: () => (Element.prototype.animate = animate) });
+    });
+    await page.keyboard.press(key);
+    await expect(page.getByText(`${i + 1} of 3 answered`)).toBeVisible();
+    expect(await tops()).toEqual(before);
+    await page.evaluate(() => {
+      (window as unknown as { goOn(): void }).goOn();
+      for (const animation of document.getAnimations()) animation.finish();
+    });
+  }
+});

@@ -13,10 +13,19 @@ function places(list: HTMLElement) {
   return all;
 }
 
-/** The answer goes from its row into its line, the others make room, the next part appears. */
-function move(list: HTMLElement, before: Map<string, { left: number; top: number }>) {
+/**
+ * The answer goes from its row into its line, the others make room, the next part appears.
+ * Returns where everything belongs, for the next time. Measured before anything moves: after that it would be the old places again.
+ */
+function move(list: HTMLElement, before: Map<string, { left: number; top: number }> | undefined) {
   // Not still on its way from the last one.
   for (const animation of list.getAnimations({ subtree: true })) if (!(animation instanceof CSSTransition)) animation.cancel();
+  const now = places(list);
+  if (before) travel(list, before);
+  return now;
+}
+
+function travel(list: HTMLElement, before: Map<string, { left: number; top: number }>) {
   const fresh = list.querySelector("[data-fresh]");
   if (lessMotion()) {
     fresh?.animate({ opacity: [0, 1] }, time("--time-fade"));
@@ -46,4 +55,4 @@ function move(list: HTMLElement, before: Map<string, { left: number; top: number
   fresh?.animate({ opacity: [0, 1], transform: ["translateY(8px)", "none"] }, how);
 }
 
-export const fold = { places, move };
+export const fold = { move };
