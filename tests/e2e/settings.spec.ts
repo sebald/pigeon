@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect, test, type Page } from "@playwright/test";
 import type { Demo } from "../../src/demo";
 import { arrive, still, capsOf, open, title, sent, toasts } from "./helpers";
@@ -199,3 +200,26 @@ test("what the Mac has turned off is said, and its button doesn't turn the switc
   await notification.click();
   await expect(dialog(page).getByText("Your Mac doesn't allow Pigeon to send any")).toHaveCount(0);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`a row under the pointer differs from its group and from the dialog, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await open(page, "inbox");
+    await page.keyboard.press("Meta+,");
+    const row = page.locator("label", { hasText: "Answer with single letters" });
+    await row.scrollIntoViewIfNeeded();
+    await still(page);
+    /** How light it looks, 0 to 255. */
+    const light = async (x: number, y: number) => {
+      const { channels } = await sharp(await page.screenshot({ clip: { x, y, width: 2, height: 2 } })).removeAlpha().stats();
+      return channels.reduce((sum, { mean }) => sum + mean, 0) / 3;
+    };
+    const { x, y, height } = (await row.boundingBox())!;
+    const inRow = () => light(x + 6, y + height / 2);
+    const [group, dialog] = [await inRow(), await light(x - 10, y + height / 2)];
+    await row.hover();
+    const hovered = await inRow();
+    expect(Math.abs(hovered - group)).toBeGreaterThan(5);
+    expect(Math.abs(hovered - dialog)).toBeGreaterThan(10);
+  });
+}

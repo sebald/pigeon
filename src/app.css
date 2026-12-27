@@ -62,11 +62,16 @@
   --muted-foreground: var(--ink-soft);
   --overlay: var(--dim);
   --group: var(--surface-side); /* the areas in the settings */
+  --group-hover: color-mix(in oklab, var(--group), var(--surface-press));
+  --group-press: var(--surface-press);
   color-scheme: light;
 }
 :root.dark {
   --popover: var(--surface-side);
   --group: var(--surface);
+  /* Half as light would be the colour of the dialog, and the row would look like a hole. */
+  --group-hover: var(--surface-press);
+  --group-press: var(--secondary-hover);
   color-scheme: dark;
 }
 
@@ -89,6 +94,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-overlay: var(--overlay);
   --color-group: var(--group);
+  --color-group-hover: var(--group-hover);
+  --color-group-press: var(--group-press);
   --color-focus: var(--focus);
   --color-recommend: var(--recommend);
   --color-recommend-soft: var(--recommend-soft);

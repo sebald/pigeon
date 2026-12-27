@@ -237,7 +237,7 @@ function SwitchRow({ name, about, checked, onChange, live, children }: SwitchRow
   const names = useNames();
   return (
     <div className={LINE}>
-      <label className={`${ROW} cursor-pointer select-none hover:bg-secondary/50 active:bg-secondary`}>
+      <label className={`${ROW} cursor-pointer select-none hover:bg-group-hover active:bg-group-press`}>
         <Words name={name} about={about} names={names} live={live} />
         <Switch checked={checked} onChange={onChange} {...names} />
       </label>
