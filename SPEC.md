@@ -113,13 +113,13 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
 Asked for by the user on 2026-12-27. All three are built.
 
-1. **Pigeon updates itself, from GitHub releases.** It looks at the start and once a day, loads the new version quietly and then offers "Restart to update" at the top right of the list and in the settings. It never restarts by itself. An answer that still waits for its undo time goes out as usual. If words that aren't sent or the chance to undo would be lost, it says so first.
+1. **Pigeon updates itself, from GitHub releases.** It looks at the start, once a day and whenever the settings open, loads the new version quietly and then offers "Restart to update" at the top right of the list and in the settings. It never restarts by itself. An answer that still waits for its undo time goes out as usual. If words that aren't sent or the chance to undo would be lost, it says so first.
    - Every update is signed with our own key. Without the private key no installed Pigeon can be updated any more. **The key doesn't exist yet**, the user makes it (README, "Releases"). Until then Pigeon works without updates.
    - No Apple Developer account, the warning at the first start is fine (the user, 2026-12-27). So the app is only signed "ad hoc", and the README says how to open it the first time.
 2. **One notification when the inbox goes from empty to one question,** with the session and the question. Not for the second and the ones after it, not for one that comes back through undo or an update, not for what was there at the start, and not while Pigeon is in front. A click opens the question.
 3. **"Open at login" in the settings.** The switch shows what the Mac says, because it can also be turned off in the Mac's own settings. Off until the user turns it on. Started that way, Pigeon stays in the background without its window.
 
-All three can be turned off in the settings (the user, 2026-12-27). Without automatic updates Pigeon only looks when asked to.
+All three can be turned off in the settings (the user, 2026-12-27). Without automatic updates Pigeon only looks when "Look for updates" is clicked, not when the settings open.
 
 ## Left out on purpose
 

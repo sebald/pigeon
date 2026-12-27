@@ -132,7 +132,7 @@ pub fn update(app: AppHandle) -> Shown {
     }
 }
 
-/// Asked for by the user, so it always says how it went.
+/// Asked for by the user, or because the settings opened, so it always says how it went.
 #[tauri::command]
 pub async fn look_for_update(app: AppHandle) {
     let now = lock(&app.state::<Updates>().progress).clone();

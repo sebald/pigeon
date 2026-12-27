@@ -202,7 +202,7 @@ test("a switch is named by its title, and the line below it is its description",
   await open(page, "inbox");
   await page.keyboard.press("Meta+,");
   const control = dialog(page).getByRole("switch", { name: "Automatic updates", exact: true });
-  await expect(control).toHaveAccessibleDescription("Looks once a day and loads new versions. You decide when to restart");
+  await expect(control).toHaveAccessibleDescription("Looks once a day and when you open the settings. You decide when to restart");
 });
 
 test("open at login shows what the Mac says, and why it didn't work", async ({ page }) => {

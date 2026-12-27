@@ -1,4 +1,4 @@
-/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &undo=60, &days=21: other times than the settings offer. Not part of the built app. */
+/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed, &newer: there is one as soon as it looks. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &undo=60, &days=21: other times than the settings offer. Not part of the built app. */
 import hat0 from "../design/examples/hat-today.png";
 import hatA from "../design/examples/hat-a.png";
 import hatB from "../design/examples/hat-b.png";
@@ -278,6 +278,8 @@ export type Demo = {
   settings(): Settings;
   /** How often it was asked to restart. */
   restarts: number;
+  /** How often it looked for a new version. */
+  looks: number;
   /** As if from the trackpad. */
   swipe(swipe: Swipe): void;
   sent: unknown[];
@@ -316,6 +318,7 @@ export function demo(query: URLSearchParams): Bridge {
     skills: query.has("claude") ? { state: "missing" } : { state: "latest", version: "0.2.0" },
   };
   let updated: (update: Update) => void = () => {};
+  let version: Update | null = null;
   const next: Update = { version: "0.1.0", state: "ready", next: "0.2.0" };
   let swiped: (swipe: Swipe) => void = () => {};
 
@@ -353,6 +356,7 @@ export function demo(query: URLSearchParams): Bridge {
     },
     settings: () => settings,
     restarts: 0,
+    looks: 0,
     swipe: (swipe) => swiped(swipe),
     sent: [],
     feedback: [],
@@ -406,8 +410,8 @@ export function demo(query: URLSearchParams): Bridge {
       openQuestion = run;
     },
     onUpdate(run) {
-      updated = run;
-      run(query.has("update") ? next : { version: "0.1.0", state: "quiet" });
+      updated = (update) => run((version = update));
+      updated(query.has("update") ? next : { version: "0.1.0", state: "quiet" });
     },
     mac: async () => ({ ...mac }),
     async openAtLogin(on) {
@@ -426,8 +430,11 @@ export function demo(query: URLSearchParams): Bridge {
       inFront = run;
     },
     async lookForUpdate() {
+      // The same as in src-tauri/src/update.rs.
+      if (version && ["off", "looking", "ready"].includes(version.state)) return;
+      hooks.looks++;
       updated({ version: "0.1.0", state: "looking" });
-      setTimeout(() => updated(next), 600);
+      setTimeout(() => updated(query.has("newer") ? next : { version: "0.1.0", state: "latest" }), 600);
     },
     async restartToUpdate() {
       hooks.restarts++;

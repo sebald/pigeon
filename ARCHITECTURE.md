@@ -137,6 +137,7 @@ Tauri's updater plugin, only used from Rust (`src-tauri/src/update.rs`). It look
 - `createUpdaterArtifacts` is only set in `release.yml`. Otherwise every local build would need the private key.
 - `.github/release.mjs` stops a release if the versions differ, or if the key isn't the one that installed Pigeons know.
 
+- The page asks for a look each time the settings open (`look_for_update`), unless automatic updates are off.
 - The setting counts at once: `save_settings` wakes the thread that looks (`update::wake`).
 
 ## What only the Mac knows

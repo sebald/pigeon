@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { Command, Skills, Update } from "../bridge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogSheet } from "@/components/ui/dialog";
@@ -39,6 +39,11 @@ export function SettingsDialog() {
   const groups = useRef<HTMLDivElement>(null);
   const back = () => pigeon.dispatch({ type: "show", view: QUESTION });
   const change = (next: Partial<Settings>) => pigeon.changeSettings(next);
+
+  // Whoever opens the settings sees at once whether there is a new version.
+  useEffect(() => {
+    if (open && pigeon.get().settings.automaticUpdates) pigeon.lookForUpdate();
+  }, [open, pigeon]);
 
   return (
     // onOpenChange is only for a click beside it. Esc is in the key table.
@@ -135,7 +140,7 @@ export function SettingsDialog() {
             />
             <SwitchRow
               name="Automatic updates"
-              about="Looks once a day and loads new versions. You decide when to restart"
+              about="Looks once a day and when you open the settings. You decide when to restart"
               checked={settings.automaticUpdates}
               onChange={(automaticUpdates) => change({ automaticUpdates })}
             />

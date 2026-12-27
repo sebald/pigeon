@@ -54,23 +54,49 @@ for (const key of ["Space", "Enter"]) {
   });
 }
 
-test("from the settings: looks, says it, and asks because something is written", async ({ page }) => {
-  await open(page, "inbox");
+const looks = (page: Page) => page.evaluate(() => (window as unknown as Hooks).pigeon.looks);
+
+test("opening the settings looks at once, says it, and asks because something is written", async ({ page }) => {
+  await open(page, "inbox", "&newer");
   await page.keyboard.press("n");
   await page.keyboard.type("Half a sen");
+  expect(await looks(page)).toBe(0);
   await page.keyboard.press("Meta+,");
-  const button = settings(page).getByRole("button", { name: "Look for updates" });
-  await button.focus();
-  await page.keyboard.press("Enter");
   await expect(settings(page).getByText("Looking for a new version…")).toBeVisible();
+  // One button for both, so the focus stays on it.
+  await settings(page).getByRole("button", { name: "Look for updates" }).focus();
   await expect(settings(page).getByText("Version 0.2.0 is ready. It comes with a restart")).toBeVisible();
   await expect(settings(page).getByRole("button", { name: "Restart to update" })).toBeFocused();
+  expect(await looks(page)).toBe(1);
   await page.keyboard.press("Enter");
   await expect(ask(page)).toContainText("isn't sent yet and will be lost");
   await expect(ask(page).getByRole("button", { name: "Not now" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator("#note")).toHaveValue("Half a sen");
   expect(await restarts(page)).toBe(0);
+});
+
+test("each time the settings open it looks, but without automatic updates only when asked to", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await expect(settings(page).getByText("This is the newest version")).toBeVisible();
+  const automatic = settings(page).getByRole("switch", { name: "Automatic updates" });
+  await automatic.click();
+  await expect(automatic).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(settings(page)).toBeHidden();
+  await page.keyboard.press("Meta+,");
+  await expect(automatic).toBeVisible();
+  expect(await looks(page)).toBe(1);
+  await settings(page).getByRole("button", { name: "Look for updates" }).click();
+  expect(await looks(page)).toBe(2);
+  // One look at a time.
+  await expect(settings(page).getByText("This is the newest version")).toBeVisible();
+  await automatic.click();
+  await page.keyboard.press("Escape");
+  await expect(settings(page)).toBeHidden();
+  await page.keyboard.press("Meta+,");
+  await expect.poll(() => looks(page)).toBe(3);
 });
 
 test("if it can't be installed it says so, and everything goes on", async ({ page }) => {
