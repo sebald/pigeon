@@ -559,6 +559,14 @@
 .scrolls {
   scroll-padding-block: 3.5rem;
 }
+.scrolls:has(> [data-slot="dialog-header"]) {
+  scroll-padding-top: 7.5rem;
+}
+@media (height < 20rem) {
+  .scrolls:has(> [data-slot="dialog-header"]) {
+    scroll-padding-block: 1rem;
+  }
+}
 /* Not for "Reduce transparency": the user has it on and wants the blur, and nothing has to be read through it. */
 @media (forced-colors: active) {
   .edge > * {

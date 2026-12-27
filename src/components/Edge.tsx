@@ -7,7 +7,7 @@ const FULL = 16;
 /**
  * Where one can scroll on, what is there fades and then blurs. The first and
  * the last child of whatever scrolls. Where it doesn't scroll itself (one
- * column), it stays at the edge of the window. The look: .edge in app.css.
+ * column), it stays at the edge of the window. Below a header that stays, it starts there. The look: .edge in app.css.
  */
 export function Edge({ side, className = "" }: { side: "top" | "bottom"; className?: string }) {
   const edge = useRef<HTMLSpanElement>(null);
@@ -23,7 +23,9 @@ export function Edge({ side, className = "" }: { side: "top" | "bottom"; classNa
         ? side === "top" ? box.scrollTop : box.scrollHeight - box.clientHeight - box.scrollTop
         : side === "top" ? -top : bottom - innerHeight;
       // Sticky things stop at the padding, but the edge is outside of it.
-      element.style[side] = itself ? `-${side === "top" ? paddingTop : paddingBottom}` : "";
+      const header = side === "top" ? box.querySelector<HTMLElement>(":scope > [data-slot=dialog-header]") : null;
+      const below = header && getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+      element.style[side] = itself ? `calc(${below}px - ${side === "top" ? paddingTop : paddingBottom})` : "";
       element.style.marginLeft = `-${paddingLeft}`;
       element.style.marginRight = `-${paddingRight}`;
       const there = clamp(hidden / FULL);

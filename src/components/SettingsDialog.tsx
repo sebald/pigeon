@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import type { Command, Skills, Update } from "../bridge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogSheet, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogSheet } from "@/components/ui/dialog";
 import { Segmented, type Choice } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { usePigeon } from "../context";
@@ -47,17 +47,16 @@ export function SettingsDialog() {
     // onOpenChange is only for a click beside it. Esc is in the key table.
     <Dialog open={open} onOpenChange={(next) => !next && back()}>
       <DialogSheet
-        className="max-w-[37.5rem] px-[26px]"
+        className="max-w-[37.5rem] [--side:26px]"
         initialFocus={() => groups.current?.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ?? true}
         finalFocus={false}
       >
-        <div className="flex items-center justify-between gap-3">
-          <DialogTitle className="font-heading text-dialog font-bold">Settings</DialogTitle>
+        <DialogHeader title="Settings">
           <Button aria-keyshortcuts={ariaKeys("close", settings)} onClick={back}>
             Close
             <Key caps={caps("close", settings)} />
           </Button>
-        </div>
+        </DialogHeader>
         <div ref={groups}>
           <Group title="Look">
             <Row name="Appearance" about="System follows your Mac">

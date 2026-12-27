@@ -47,7 +47,55 @@ test("the question and a dialog fade the same way", async ({ page }) => {
   for (const side of ["top", "bottom"] as const) await expect.poll(() => edge(page, "main [data-page]", side)).toEqual(all);
   await page.keyboard.press("Meta+,");
   await scroll(page, "[role=dialog]", "middle");
-  for (const side of ["top", "bottom"] as const) await expect.poll(() => edge(page, "[role=dialog]", side)).toEqual(all);
+  const header = (await page.locator("[data-slot=dialog-header]").boundingBox())!.height;
+  await expect.poll(() => edge(page, "[role=dialog]", "top")).toEqual({ ...all, off: Math.round(header) });
+  await expect.poll(() => edge(page, "[role=dialog]", "bottom")).toEqual(all);
+});
+
+for (const [name, keys] of [["Settings", "Meta+,"], ["Keys", "?"]] as const) {
+  test(`${name}: the title and Close stay while the rest scrolls, also with the arrow keys`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 480 });
+    await open(page, "inbox");
+    await page.keyboard.press(keys);
+    await still(page);
+    const dialog = page.getByRole("dialog", { name });
+    const close = dialog.getByRole("button", { name: "Close" });
+    const before = await close.boundingBox();
+    const scrolled = () => dialog.evaluate((element) => element.scrollTop);
+    await close.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(scrolled).toBeGreaterThan(0);
+    await scroll(page, "[role=dialog]", "end");
+    expect(await close.boundingBox()).toEqual(before);
+    await close.click();
+    await expect(dialog).toBeHidden();
+  });
+}
+
+test("with the keyboard nothing in the settings stays under the title", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 480 });
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await still(page);
+  for (let i = 0; i < 14; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Shift+Tab");
+    const [top, header] = await page.evaluate(() => {
+      const focused = document.activeElement!;
+      const header = document.querySelector("[data-slot=dialog-header]")!;
+      return header.contains(focused) ? [1, 0] : [focused.getBoundingClientRect().top, header.getBoundingClientRect().bottom];
+    });
+    expect(top).toBeGreaterThanOrEqual(header!);
+  }
+});
+
+test("in a very low window the title scrolls along", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 256 });
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await scroll(page, "[role=dialog]", "middle");
+  await expect(page.locator("[data-slot=dialog-header]")).not.toBeInViewport();
+  await expect.poll(() => edge(page, "[role=dialog]", "top")).toEqual(all);
 });
 
 for (const [width, height] of [[1440, 900], [1000, 600], [500, 700]] as const) {

@@ -1,5 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Edge } from "../Edge";
 
@@ -28,7 +29,7 @@ function DialogSheet({ className, children, ...props }: DialogPrimitive.Popup.Pr
       <DialogPrimitive.Viewport className="fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)] place-items-center p-4">
         <DialogPrimitive.Popup
           data-slot="dialog-sheet"
-          className={cn("dialog scrolls max-h-full w-full max-w-[56rem] rounded-dialog overflow-y-auto bg-popover p-[22px] text-popover-foreground outline-none [--edge:var(--popover)]", className)}
+          className={cn("dialog scrolls max-h-full w-full max-w-[56rem] rounded-dialog overflow-y-auto bg-popover px-(--side) py-[22px] has-data-[slot=dialog-header]:pt-0 text-popover-foreground outline-none [--edge:var(--popover)] [--side:22px]", className)}
           {...props}
         >
           <Edge side="top" />
@@ -40,4 +41,14 @@ function DialogSheet({ className, children, ...props }: DialogPrimitive.Popup.Pr
   );
 }
 
-export { Dialog, DialogContent, DialogSheet, DialogTitle };
+/** Stays while the rest scrolls below it, so one can always close. In a window that is hardly higher than itself it scrolls along. */
+function DialogHeader({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div data-slot="dialog-header" className="sticky top-0 z-20 -mx-(--side) flex items-center justify-between gap-3 bg-popover px-(--side) pt-[22px] pb-2 [@media(height<20rem)]:static">
+      <DialogTitle className="font-heading text-dialog font-bold">{title}</DialogTitle>
+      {children}
+    </div>
+  );
+}
+
+export { Dialog, DialogContent, DialogHeader, DialogSheet, DialogTitle };

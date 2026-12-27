@@ -153,6 +153,7 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - **The control answers the pointer, never the row** (the user, 2026-12-27: some rows lit up and others didn't). With the pointer anywhere on its row a switch gets a stronger colour and a larger knob, so the whole area that can be clicked says what it does (Baymard, "List items: hover and hit area"). Choices and buttons answer only with the pointer on them. So nothing lights up that can't be clicked, and all rows look alike.
 - If the Mac itself has turned something off, the row says so and has a button to the right page there.
 - "Claude sessions" only says how things are, and has a button only when something is to do. If that button goes away because it worked, the focus stays on its row.
+- **The title and Close stay while the rest scrolls**, in every dialog (the user, 2026-12-27). What goes on above fades out below them. They stay inside what scrolls, so the arrow keys scroll while Close has the focus. Only in a window lower than 20 rem they scroll along, otherwise little would be left to read.
 - What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).
 - Each group lies on a quiet grey area with a fine line between its rows, so the eye finds the way from the name to its control. In dark, dialogs are `--surface-side` and the areas `--surface`.
 - It opens with the focus on the first setting.
