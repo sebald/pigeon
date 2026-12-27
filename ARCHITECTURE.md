@@ -122,7 +122,7 @@ Types are written once in Rust and generated for TypeScript into `src/types.gen.
 
 In: inbox, one question with pictures, answers by click and key, note, undo, the confirmation before merging and so on, full size with zoom, closing the list, empty inbox, light and dark, number and jump, "Not picked up yet" with "Copy answer".
 
-Next: "Done", Codiff, videos, "Reopen session", start at login, deleting after 14 days, `/crew`.
+Next: Codiff, videos, "Reopen session", start at login, deleting after 14 days, `/crew`.
 
 ## Playground
 

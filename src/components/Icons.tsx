@@ -7,12 +7,15 @@ import ArrowUp from "@hugeicons/core-free-icons/ArrowUp02Icon";
 import Shift from "@hugeicons/core-free-icons/ArrowUpBigIcon";
 import Cancel from "@hugeicons/core-free-icons/Cancel01Icon";
 import Chevron from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import CheckCircle from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import CheckList from "@hugeicons/core-free-icons/CheckListIcon";
 import Command from "@hugeicons/core-free-icons/CommandIcon";
 import Return from "@hugeicons/core-free-icons/CornerDownLeftIcon";
 import Signpost from "@hugeicons/core-free-icons/Directions02Icon";
 import Page from "@hugeicons/core-free-icons/File02Icon";
 import PullRequest from "@hugeicons/core-free-icons/GitPullRequestIcon";
+import Hourglass from "@hugeicons/core-free-icons/HourglassIcon";
+import Inbox from "@hugeicons/core-free-icons/InboxIcon";
 import Hand from "@hugeicons/core-free-icons/HandIcon";
 import Information from "@hugeicons/core-free-icons/InformationCircleIcon";
 import Layers from "@hugeicons/core-free-icons/Layers01Icon";
@@ -22,6 +25,7 @@ import Plus from "@hugeicons/core-free-icons/PlusSignIcon";
 import SidebarLeft from "@hugeicons/core-free-icons/SidebarLeftIcon";
 import Tick from "@hugeicons/core-free-icons/Tick02Icon";
 import type { Kind } from "../kinds";
+import type { Filter } from "../state";
 
 /** All icons of the app: Hugeicons, stroke rounded. One file each, the package has thousands. */
 const make = (icon: IconSvgElement, strokeWidth: number) =>
@@ -48,6 +52,13 @@ export const KINDS: Record<Kind, ReturnType<typeof make>> = {
   /** A pile, like the cards in the open question. */
   parts: make(Layers, 1.75),
   choice: make(Signpost, 1.75),
+};
+
+/** The three lists. */
+export const FILTER_ICONS: Record<Filter, ReturnType<typeof make>> = {
+  waiting: make(Inbox, 1.75),
+  answered: make(CheckCircle, 1.75),
+  notPickedUp: make(Hourglass, 1.75),
 };
 
 /** On a key of 11 px this is 1.1 px, exactly the lines of Geist Mono 500 beside it. */

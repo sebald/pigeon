@@ -3,11 +3,11 @@ import type { Bridge } from "./bridge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Edge } from "./components/Edge";
 import { Empty } from "./components/Empty";
+import { Finished } from "./components/Finished";
 import { FullSize, type FullSizeHandle } from "./components/FullSize";
 import { KeyPeek } from "./components/KeyPeek";
 import { KeySheet } from "./components/KeySheet";
 import { QuestionView } from "./components/QuestionView";
-import { NotPickedUp } from "./components/NotPickedUp";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar, SidebarButton } from "./components/Sidebar";
 import { StatusLine } from "./components/StatusLine";
@@ -39,7 +39,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
   // Another question came by itself and took what had the focus away. In a dialog or on "Undo" it stays.
   useLayoutEffect(() => {
     if (document.activeElement === document.body) focusQuestion();
-  }, [thread?.number, waiting]);
+  }, [thread?.number, waiting, thread?.state]);
 
   // A question that opens by itself is seen coming.
   const { brought } = state;
@@ -81,7 +81,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
           ) : waiting ? (
             <QuestionView key={thread.number} thread={thread} />
           ) : (
-            <NotPickedUp key={thread.number} thread={thread} />
+            <Finished key={thread.number} thread={thread} />
           )}
           <Edge side="bottom" />
         </main>

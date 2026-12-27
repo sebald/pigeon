@@ -10,6 +10,7 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
   { name: "thread", scene: "thread", act: (page) => page.getByRole("button", { name: "2 earlier messages" }).click() },
   { name: "updated", scene: "updated", act: (page) => page.getByText("Changed just now:").waitFor() },
   { name: "not-picked-up", scene: "not-picked-up" },
+  { name: "answered", scene: "answered" },
   { name: "empty", scene: "empty" },
   { name: "many", scene: "many" },
   {

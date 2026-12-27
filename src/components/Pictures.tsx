@@ -10,10 +10,12 @@ type Props = {
   plan: Layout | undefined;
   /** The option that Cmd + Return would take. */
   meant: string | null;
+  /** Already answered, with this one. Then it is marked, and nothing can be chosen. */
+  taken?: string | null;
   ref: React.Ref<HTMLUListElement>;
 };
 
-export function Pictures({ question, shots, plan, meant, ref }: Props) {
+export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
   const { pigeon, picture } = usePigeon();
   const full = fullSizeShots(question);
 
@@ -25,7 +27,8 @@ export function Pictures({ question, shots, plan, meant, ref }: Props) {
       style={plan && { gridTemplateColumns: `repeat(${plan.columns}, minmax(0, 1fr))`, maxWidth: plan.width }}
     >
       {shots.map(({ media, option, label }, i) => {
-        const recommended = option !== null && option.id === question.recommend?.option;
+        const recommended = taken === undefined && option !== null && option.id === question.recommend?.option;
+        const yours = option !== null && option.id === taken;
         const size = plan?.sizes[i];
         const image = size && (
           <img
@@ -39,7 +42,7 @@ export function Pictures({ question, shots, plan, meant, ref }: Props) {
           <li key={option?.id ?? `loose-${i}`} data-option={option?.id} className="min-w-0">
             <figure>
               <div
-                className={`flex rounded-picture bg-muted ${recommended ? "ringed outline-3 outline-offset-3 outline-recommend" : ""}`}
+                className={`flex rounded-picture bg-muted ${recommended ? "ringed outline-3 outline-offset-3 outline-recommend" : yours ? "outline-3 outline-offset-3 outline-answered" : ""}`}
                 style={{ height: plan?.box }}
               >
                 {media.kind === "video" ? (
@@ -59,7 +62,7 @@ export function Pictures({ question, shots, plan, meant, ref }: Props) {
                     data-shot={full.findIndex((shot) => shot.media === media)}
                     // The glow goes around the ring of the recommended one, so that both are seen.
                     data-heavy
-                    className={`pressable grid w-full cursor-zoom-in place-items-center overflow-hidden rounded-picture ${recommended ? "outline-offset-6" : ""}`}
+                    className={`pressable grid w-full cursor-zoom-in place-items-center overflow-hidden rounded-picture ${recommended || yours ? "outline-offset-6" : ""}`}
                     onClick={(event) =>
                       pigeon.dispatch({
                         type: "show",
@@ -88,7 +91,8 @@ export function Pictures({ question, shots, plan, meant, ref }: Props) {
                   ) : (
                     option.caption && <span className="text-muted-foreground">{option.caption}</span>
                   )}
-                  <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className="ml-auto" />
+                  {yours && <span className="font-bold text-answered">You chose this</span>}
+                  {taken === undefined && <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className="ml-auto" />}
                 </figcaption>
               )}
             </figure>

@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
 use std::hash::{Hash, Hasher};
@@ -232,18 +233,23 @@ impl Store {
 
     pub fn inbox(&self, now: Timestamp) -> Result<Inbox, Error> {
         let (threads, damaged) = self.read_all(now)?;
-        let (mut waiting, mut rest): (Vec<_>, Vec<_>) = threads
+        let (mut waiting, rest): (Vec<_>, Vec<_>) = threads
             .into_iter()
             .partition(|thread| thread.state == State::Waiting);
         waiting.sort_by_key(|thread| {
             let new = thread.history.is_empty();
             (!thread.question.blocked, new, thread.asked_at)
         });
-        rest.retain(|thread| overdue_at(thread).is_some_and(|at| now >= at));
-        rest.sort_by_key(overdue_at);
+        let (mut not_picked_up, mut answered): (Vec<_>, Vec<_>) = rest
+            .into_iter()
+            .partition(|thread| overdue_at(thread).is_some_and(|at| now >= at));
+        not_picked_up.sort_by_key(overdue_at);
+        answered.retain(|thread| thread.state != State::Withdrawn);
+        answered.sort_by_key(|thread| Reverse(thread.answer.as_ref().map(|answer| answer.at)));
         Ok(Inbox {
             waiting,
-            not_picked_up: rest,
+            not_picked_up,
+            answered,
             damaged,
         })
     }

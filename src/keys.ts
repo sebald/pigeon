@@ -9,7 +9,7 @@ export type KeySettings = Pick<Settings, "letterKeys" | "acceptWith">;
 export type Command =
   | "next" | "previous" | "first" | "last" | "toList" | "toQuestion"
   | "optionLeft" | "optionRight" | "optionUp" | "optionDown"
-  | "take" | "full" | "note" | "undo" | "sidebar" | "keys" | "settings" | "close"
+  | "take" | "full" | "note" | "undo" | "filter" | "inbox" | "sidebar" | "keys" | "settings" | "close"
   | "send" | "leave" | "confirm" | "nothing"
   | "right" | "left" | "moveUp" | "moveDown" | "moveLeft" | "moveRight";
 
@@ -66,6 +66,8 @@ export const KEYS: Key[] = [
   // In the note field it belongs to what was typed there, see use-keys.ts.
   { command: "undo", key: "z", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "Z"], aria: "Meta+Z", does: "Takes back the last answer" },
   { command: "sidebar", key: "b", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "B"], aria: "Meta+B", does: "Closes and opens the list" },
+  { command: "filter", key: "0", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "0"], aria: "Meta+0", does: "Inbox, answered, not picked up" },
+  { command: "inbox", key: "Escape", where: ["list"], caps: ["Esc"], does: "In the list: back to the inbox" },
   { command: "keys", key: "?", where: PLACES, caps: ["?"], does: "All keys, until you close them", letter: true },
   { command: "settings", key: ",", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", ","], aria: "Meta+,", does: "Settings" },
 
@@ -155,7 +157,7 @@ export function commandFor(press: Press, context: Context): Asked | null {
 
 function keyOf(press: Press, pressedWith: string): string {
   // On a French keyboard the digits need Shift, so there the place of the key counts.
-  const digit = pressedWith === "Mod" && press.key !== "/" && /^(?:Digit|Numpad)([1-9])$/.exec(press.code)?.[1];
+  const digit = pressedWith === "Mod" && press.key !== "/" && /^(?:Digit|Numpad)(\d)$/.exec(press.code)?.[1];
   if (digit && !/^\d$/.test(press.key)) return digit;
   return press.key.length === 1 ? press.key.toLowerCase() : press.key;
 }

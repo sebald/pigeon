@@ -72,8 +72,9 @@ listening: boolean, };
 export type Damaged = { number: number, problem: string, };
 /**
  * `waiting` is sorted: blocked first, then came back, then longest waiting.
+ * `answered` has the newest answer first, also those that can still be taken back.
  */
-export type Inbox = { waiting: Array<Thread>, notPickedUp: Array<Thread>, damaged: Array<Damaged>, };
+export type Inbox = { waiting: Array<Thread>, notPickedUp: Array<Thread>, answered: Array<Thread>, damaged: Array<Damaged>, };
 export type Theme = "system" | "light" | "dark";
 export type AcceptWith = "commandReturn" | "return";
 export type Settings = { theme: Theme, 

@@ -1,12 +1,12 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusNote, focusTitle, LIST, moveToOption, NOTE, optionAt } from "./focus";
+import { focusNote, focusTab, focusTitle, LIST, moveToOption, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { hold, HOLD_MS, PEEK_MS, type Hold, type HoldEvent } from "./hold";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, fullSizeShots } from "./pictures";
-import { choices, inPart, isWaiting, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
+import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
 
 /** The button for a key gets pressed with it, like under a finger. */
 function sink(option: string) {
@@ -47,9 +47,16 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const move = (direction: Direction) => moveToOption(direction, target, thread && choices(state, thread).recommended);
       switch (command) {
         case "next":
-        case "previous":
-          pigeon.dispatch({ type: "step", by: command === "next" ? 1 : -1, place });
+        case "previous": {
+          const by = command === "next" ? 1 : -1;
+          // The open question may be in another list. Then it goes on from the row that has the focus.
+          const rows = rowsOf(state).map((row) => row.number);
+          const on = rows.indexOf(Number(target?.closest<HTMLElement>("[data-row]")?.dataset.row));
+          const other = on >= 0 && !rows.includes(state.selected ?? NaN);
+          if (!other) pigeon.dispatch({ type: "step", by, place });
+          else if (rows[on + by] !== undefined) pigeon.dispatch({ type: "select", number: rows[on + by]!, place });
           return true;
+        }
         case "first":
         case "last": {
           const row = rowsOf(state).at(command === "first" ? 0 : -1);
@@ -92,7 +99,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           return true;
         }
         case "full": {
-          if (!thread || !isWaiting(state, thread.number)) return false;
+          if (!thread) return false;
           const shot = firstShot(thread.question);
           if (shot < 0) return false;
           pigeon.dispatch({ type: "show", view: { kind: "full", shot, from: place } });
@@ -127,6 +134,17 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           if (target?.id === NOTE && (target as HTMLTextAreaElement).dataset.typed !== undefined) return false;
           pigeon.undoLast();
           return true;
+        case "filter":
+        case "inbox": {
+          if (command === "inbox" && state.filter === "waiting") return false;
+          const to = command === "inbox" ? "waiting" : nextFilter(state);
+          const onTab = target?.closest("[role=tab]");
+          pigeon.setSidebar(true);
+          // The row that has the focus goes away.
+          pigeon.dispatch({ type: "filter", to, place: where === "list" && !onTab ? "list" : undefined });
+          if (onTab) focusTab(to);
+          return true;
+        }
         case "sidebar":
           pigeon.setSidebar(!state.settings.sidebarOpen);
           return true;
@@ -152,6 +170,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const state = pigeon.get();
       const thread = openThread(state);
       const target = event.target instanceof Element ? event.target : null;
+      // Space and Return press what has the focus, there they mean nothing else.
+      if (target?.closest("[role=tab]") && [" ", "Enter"].includes(event.key) && !event.metaKey && !event.ctrlKey) return false;
       const at = whereIs(target, state);
       // Without any text in the field, Cmd + arrows have nothing to move in there. They go through the questions.
       const free = at === "note" && target instanceof HTMLTextAreaElement && target.value === "";

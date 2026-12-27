@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePigeon } from "../context";
-import { focusQuestion, LIST } from "../focus";
+import { focusQuestion, LIST, tabOf } from "../focus";
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
 import { kindOf } from "../kinds";
 import { firstShot, fullSizeShots, isPixelArt } from "../pictures";
 import { useLeaving, usePresence, type Shown } from "../presence";
-import { numbersOf } from "../state";
-import { answerLine, sender, since } from "../text";
+import { FILTER_NAMES, numbersOf, rowsOf, type Filter } from "../state";
+import { answerLine, clock, day, sender, since } from "../text";
 import type { Thread } from "../types.gen";
 import { Count } from "./Count";
 import { Edge } from "./Edge";
-import { KINDS, ListIcon } from "./Icons";
+import { Filter as FilterBar, PANEL } from "./Filter";
+import { CheckIcon, KINDS, ListIcon } from "./Icons";
 import { Key } from "./Key";
 
 /** Always at the same place, right of the window's own buttons. */
@@ -45,12 +46,15 @@ export function SidebarButton() {
 
 const numberOf = (thread: Thread) => thread.number;
 
+const EMPTY: Record<Filter, string> = {
+  waiting: "",
+  answered: "Nothing answered yet.",
+  notPickedUp: "Every answer was picked up.",
+};
+
 export function Sidebar() {
   const { state } = usePigeon();
   const open = state.settings.sidebarOpen;
-  const { waiting, notPickedUp } = state.inbox!;
-  const [waitingRows, waitingGone] = usePresence(waiting, numberOf);
-  const [otherRows, otherGone] = usePresence(notPickedUp, numberOf);
   const nav = useRef<HTMLElement>(null);
 
   // Closing the list would take the focus along.
@@ -62,40 +66,59 @@ export function Sidebar() {
     <nav
       ref={nav}
       id={LIST}
-      aria-label="Inbox"
+      aria-label="Questions"
       data-open={open || undefined}
-      className="list flex min-h-0 min-w-0 flex-col bg-muted px-3 pt-2.5 pb-3"
+      className="list flex min-h-0 min-w-0 flex-col bg-muted px-3 pt-2.5 pb-2.5"
     >
-      <div data-tauri-drag-region className="flex h-[2.4375rem] items-start pr-2.5">
-        {waiting.length > 0 && (
-          <Count of={waiting.length} said=" waiting" className="mt-0.5 ml-auto px-[9px] py-0.5" />
-        )}
-      </div>
-      <div className="scrolls -mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1 [--edge:var(--muted)]">
-        <Edge side="top" />
-        {waitingRows.length > 0 && (
-          <ul aria-label="Waiting">
-            {waitingRows.map((row) => (
-              <Row key={row.key} shown={row} onGone={waitingGone} />
-            ))}
-          </ul>
-        )}
-        {otherRows.length > 0 && (
-          <section aria-labelledby="not-picked-up" className="mt-auto pt-6">
-            <h2 id="not-picked-up" className="px-2.5 pb-0.5 text-small font-bold text-muted-foreground">
-              Not picked up yet
-            </h2>
+      <div data-tauri-drag-region className="h-[2.4375rem] shrink-0" />
+      <Rows key={state.filter} />
+      <FilterBar />
+    </nav>
+  );
+}
+
+/** One of the three lists. Each starts at its top. */
+function Rows() {
+  const { state, now } = usePigeon();
+  const { filter } = state;
+  const [rows, onGone] = usePresence(state.inbox![filter], numberOf);
+  const days = filter === "answered" ? byDay(rows, now) : [{ name: null, rows }];
+
+  return (
+    <div
+      id={PANEL}
+      role="tabpanel"
+      aria-labelledby={tabOf(filter)}
+      className="scrolls -mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1 [--edge:var(--muted)]"
+    >
+      <Edge side="top" />
+      <div className="glides">
+        {rows.length === 0 && EMPTY[filter] && <p className="px-2.5 py-1 text-small text-muted-foreground">{EMPTY[filter]}</p>}
+        {days.map(({ name, rows }) => (
+          <section key={name} aria-label={name ?? FILTER_NAMES[filter]} className="not-first:mt-4">
+            {name && <h2 className="px-2.5 pb-0.5 text-small font-bold text-muted-foreground first-letter:uppercase">{name}</h2>}
             <ul>
-              {otherRows.map((row) => (
-                <Row key={row.key} shown={row} onGone={otherGone} />
+              {rows.map((row) => (
+                <Row key={row.key} shown={row} onGone={onGone} />
               ))}
             </ul>
           </section>
-        )}
-        <Edge side="bottom" />
+        ))}
       </div>
-    </nav>
+      <Edge side="bottom" />
+    </div>
   );
+}
+
+/** "today", "yesterday", "12 Dec", in the order the rows have. */
+function byDay(rows: Shown<Thread>[], now: number) {
+  const days: { name: string; rows: Shown<Thread>[] }[] = [];
+  for (const row of rows) {
+    const name = day(row.item.answer?.at ?? row.item.askedAt, now);
+    if (days.at(-1)?.name === name) days.at(-1)!.rows.push(row);
+    else days.push({ name, rows: [row] });
+  }
+  return days;
 }
 
 function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) => void }) {
@@ -106,7 +129,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
   const open = !leaving && state.selected === thread.number;
   const numbered = position >= 1 && position <= NUMBERED;
   // The list is one stop for Tab.
-  const stop = state.selected === null ? position === 1 : open;
+  const stop = rowsOf(state).some((t) => t.number === state.selected) ? open : position === 1;
   const item = useLeaving<HTMLLIElement>(shown.key, leaving, onGone);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -134,6 +157,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
           aria-current={open || undefined}
           aria-keyshortcuts={numbered ? goAriaKeys(position) : undefined}
           // The focus line is inside, so nothing cuts it off.
+          data-row={thread.number}
           data-heavy
           className={`pressable group mb-[3px] flex w-full gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
           onClick={() => pigeon.dispatch({ type: "select", number: thread.number, place: "question" })}
@@ -144,7 +168,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
               <span>{sender(question)}</span>
               <span className="grid min-w-10 shrink-0 text-right">
                 <span className={`col-start-1 row-start-1 ${numbered ? "not-with-cmd" : ""}`}>
-                  {since(answer ? answer.at : thread.askedAt, now)}
+                  {answer && state.filter === "answered" ? clock(answer.at) : since(answer ? answer.at : thread.askedAt, now)}
                 </span>
                 {numbered && (
                   <Key caps={goCaps(position)} className="with-cmd col-start-1 row-start-1 justify-self-end" />
@@ -153,7 +177,10 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
             </span>
             <span className="block leading-[1.35] font-semibold">{question.title}</span>
             {answer ? (
-              <span className="line-clamp-2 text-small text-muted-foreground">You: {answerLine(question, answer)}</span>
+              <span className="flex gap-1 text-small text-muted-foreground">
+                {state.filter === "answered" && <CheckIcon className="mt-0.5 size-3.5 text-answered" />}
+                <span className="line-clamp-2">You: {answerLine(question, answer)}</span>
+              </span>
             ) : (
               (question.blocked || thread.change !== null) && (
                 <span className="mt-[5px] flex flex-wrap gap-1">
@@ -175,7 +202,10 @@ function Tag({ className, children }: { className: string; children: string }) {
 
 function Thumbnail({ thread, open }: { thread: Thread; open: boolean }) {
   const { picture } = usePigeon();
-  const media = thread.answer ? undefined : fullSizeShots(thread.question)[firstShot(thread.question)]?.media;
+  const shots = fullSizeShots(thread.question);
+  // Of an answered one what was chosen, that is how one finds it again.
+  const shot = thread.answer ? shots.find(({ option }) => option && option.id === thread.answer?.option) : shots[firstShot(thread.question)];
+  const media = shot?.media;
   const look = `size-[2.875rem] shrink-0 rounded-[12px] small:hidden ${open ? "bg-background" : "bg-secondary"}`;
   if (!media) {
     const Icon = KINDS[kindOf(thread.question)];

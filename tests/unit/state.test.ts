@@ -122,9 +122,58 @@ test("the focus stays in the place where the keys were pressed, and an answer mo
   expect(answered.focus).toEqual({ place: "question", count: stepped.focus.count + 1 });
 });
 
-test("a number counts the rows as they are shown", () => {
-  const state = opened(inbox([thread(1), thread(2)], [thread(9)]));
-  expect(rowsOf(state).map((t) => t.number)).toEqual([1, 2, 9]);
+describe("the three lists", () => {
+  const full = () => opened(inbox([thread(1), thread(2)], [thread(9)], [thread(7), thread(6)]));
+  const shown = (state: State) => rowsOf(state).map((t) => t.number);
+  const show = (state: State, to: State["filter"]) => reduce(state, { type: "filter", to });
+
+  test("numbers and arrows go through the one that is shown", () => {
+    const state = full();
+    expect(shown(state)).toEqual([1, 2]);
+    expect(shown(show(state, "notPickedUp"))).toEqual([9]);
+    let old = show(state, "answered");
+    expect(numbersOf(old)).toEqual([7, 6]);
+    for (const expected of [7, 6, 6]) {
+      old = reduce(old, { type: "step", by: 1, place: "question" });
+      expect(old.selected).toBe(expected);
+    }
+  });
+
+  test("looking around leaves the open question alone, and the inbox comes back with it", () => {
+    const second = reduce(full(), { type: "select", number: 2, place: "question" });
+    const looking = show(second, "answered");
+    expect(looking.selected).toBe(2);
+    expect(answerInput(looking, "A", NOW)).toMatchObject({ number: 2 });
+    const old = reduce(looking, { type: "select", number: 6, place: "list" });
+    expect(answerInput(old, "A", NOW)).toBeNull();
+    expect(show(old, "notPickedUp").selected).toBe(6);
+    expect(show(show(old, "notPickedUp"), "waiting").selected).toBe(2);
+    // It was taken back meanwhile.
+    const later = reduce(old, { type: "loaded", inbox: inbox([thread(1)], [], [thread(6)]), now: NOW });
+    expect(later.selected).toBe(6);
+    expect(show(later, "waiting").selected).toBe(1);
+  });
+
+  test("an answer that is taken back is only in the inbox again", () => {
+    const sent = reduce(full(), { type: "answer", option: "A", now: NOW });
+    const loaded = reduce(sent, { type: "loaded", inbox: inbox([thread(2)], [], [thread(1, { state: "answered" }), thread(7)]), now: NOW });
+    const back = reduce(loaded, { type: "undo", number: 1 });
+    expect(back.inbox?.waiting.map((t) => t.number)).toEqual([1, 2]);
+    expect(back.inbox?.answered.map((t) => t.number)).toEqual([7]);
+  });
+
+  test("a question that is asked again is announced as new, not as changed", () => {
+    const state = reduce(full(), { type: "loaded", inbox: inbox([thread(1), thread(2), thread(7, { revision: 2 })], [], [thread(6)]), now: NOW });
+    expect(state.said.text).toContain("New question from Session 7");
+    expect(state.changedAt).toEqual({});
+  });
+
+  test("an answer that is picked up while one looks at it stays open", () => {
+    const stuck = reduce(show(full(), "notPickedUp"), { type: "select", number: 9, place: "question" });
+    const state = reduce(stuck, { type: "loaded", inbox: inbox([thread(1), thread(2)], [], [thread(9), thread(7)]), now: NOW });
+    expect(state.selected).toBe(9);
+    expect(state.toasts).toMatchObject([{ kind: "info", text: "Session 9 picked up your answer" }]);
+  });
 });
 
 describe("when the inbox changes", () => {
@@ -163,11 +212,9 @@ describe("when the inbox changes", () => {
   });
 });
 
-test("the arrows go through both groups and stop at the ends", () => {
-  let state = opened(inbox([thread(1)], [thread(9)]));
+test("the arrows stop at the ends", () => {
+  const state = opened(inbox([thread(1)], [thread(9)]));
   expect(reduce(state, { type: "step", by: -1, place: "question" })).toBe(state);
-  state = reduce(state, { type: "step", by: 1, place: "question" });
-  expect(state.selected).toBe(9);
   expect(reduce(state, { type: "step", by: 1, place: "question" })).toBe(state);
 });
 

@@ -19,7 +19,7 @@ It has to stay small. Plannotator was tried and removed because it did far more 
 - Blocked sessions come first, marked "Blocked". Then the longest waiting. There are no other priorities.
 - To skip a question, click another one. There is no "Later" and no snooze.
 - **The list can be closed and opened** with Cmd + B or a two-finger swipe on the trackpad, like in Rex: left closes it, right opens it. The list follows the fingers. When they lift, a flick decides by its direction, a slow swipe goes to the nearer end. A touch that starts as scrolling stays scrolling, so it never closes the list by accident. There is a button for it too, because WCAG asks for a way without a gesture. Pigeon remembers the state.
-- Below the list: a small "Not picked up yet" group and a link to "Done".
+- **Three lists**, chosen at the bottom right of the list: the inbox, what was answered (by day, newest first), and answers no session has picked up yet. An icon each, the name only for the one that is shown and the one under the pointer (the user, 2026-12-27). ⌘0 goes on to the next one, Esc in the list goes back to the inbox. Looking around leaves the open question alone; back in the inbox, the question from before is open again.
 
 ## A question
 
@@ -58,7 +58,7 @@ The app sends a question back to the session if a required part is missing or to
 - Every question has a short number that counts up across all projects: P1, P2, ... P42. Sessions and the user refer to it: "P42", or "P42 B" for an option. The thread keeps its number for good, also after updates, and a number is never used again, even after the question is deleted. "P" so it isn't mistaken for a pull request (#42). It stands small and grey next to the sender in the open question.
 - After an answer, the question leaves the inbox. If the session needs the user again, the same question comes back, with the earlier messages and pictures below. It comes back at the top, below the blocked ones. [proposed]
 - A session can update its question: "Updated", plus one sentence on what changed. If the user has it open, they see the change before a click counts.
-- A session can withdraw its question. It goes to "Done" with the reason.
+- A session can withdraw its question. Later it can be found under "Answered", with the reason.
 
 ## Getting the answer back
 
@@ -72,9 +72,9 @@ The app sends a question back to the session if a required part is missing or to
 - Extra quick answer: "See my comments". The session reads the comments on GitHub.
 - Codiff's own inbox stays unused.
 
-## Done
+## Answered
 
-- Answered and withdrawn questions, newest first, with media and answers. The chosen option is marked, not the recommended one. Read only, except that a new message can be written, for example after a change of mind.
+- Answered questions, newest first, with media and answers. The chosen option is marked, not the recommended one. Read only. Later: a new message can be written, for example after a change of mind, and withdrawn questions with their reason.
 - Everything is deleted 14 days after the last message in its thread. The number of days is in the settings.
 - Open questions and answers not picked up yet are never deleted.
 

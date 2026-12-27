@@ -66,6 +66,36 @@ fn an_answer_shows_as_not_picked_up_after_five_seconds() {
 }
 
 #[test]
+fn an_answered_question_is_in_exactly_one_list() {
+    let world = World::new();
+    let [first, second, withdrawn] = [0, 1, 2].map(|second| world.ask(&question(), at(second)));
+    let lists = |now| {
+        let inbox = world.store.inbox(now).unwrap();
+        [inbox.waiting, inbox.not_picked_up, inbox.answered].map(|threads| numbers(&threads))
+    };
+    world.store.withdraw(withdrawn, "Not needed.", at(3)).unwrap();
+    assert_eq!(lists(at(3)), [vec![first, second], vec![], vec![]]);
+
+    // At once, while it can still be taken back.
+    world.store.answer(pick(first, 1, "A"), at(4), 10).unwrap();
+    assert_eq!(lists(at(5)), [vec![second], vec![], vec![first]]);
+    world.store.undo(first, at(6)).unwrap();
+    assert_eq!(lists(at(6)), [vec![first, second], vec![], vec![]]);
+
+    world.store.answer(pick(first, 1, "A"), at(7), 0).unwrap();
+    world.store.answer(pick(second, 1, "A"), at(8), 0).unwrap();
+    assert_eq!(lists(at(9)), [vec![], vec![], vec![second, first]], "newest first");
+    assert_eq!(lists(at(20)), [vec![], vec![first, second], vec![]]);
+    world.store.mark_picked_up(first, None, at(21), |_| Ok(())).unwrap();
+    assert_eq!(lists(at(22)), [vec![], vec![second], vec![first]]);
+
+    // The session asks again in the same thread.
+    let again = world.check(&question()).unwrap();
+    world.store.ask(again, Some(first), at(30)).unwrap();
+    assert_eq!(lists(at(31)), [vec![first], vec![second], vec![]]);
+}
+
+#[test]
 fn a_line_cut_off_by_a_crash_never_happened() {
     let world = World::new();
     let p = world.ask(&question(), at(0));

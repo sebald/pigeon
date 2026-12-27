@@ -19,6 +19,10 @@ export type View =
 /** The list and the open question. One of them has the focus. */
 export type Place = "list" | "question";
 
+/** Which of the lists is shown: the inbox, what was answered, or what no session has picked up. */
+export const FILTERS = ["waiting", "answered", "notPickedUp"] as const;
+export type Filter = (typeof FILTERS)[number];
+
 /** What the user has chosen but not sent yet, in a question with more than one choice. */
 export type Draft = {
   ticked: string[];
@@ -37,6 +41,9 @@ export type State = {
   inbox: Inbox | null;
   settings: Settings;
   selected: number | null;
+  filter: Filter;
+  /** The question that was open before the user looked at an old one. The inbox comes back with it. */
+  resume: number | null;
   view: View;
   /** What the user has typed, per question. */
   notes: Record<number, string>;
@@ -65,6 +72,8 @@ export type Action =
   | { type: "select"; number: number; place: Place }
   | { type: "step"; by: 1 | -1; place: Place }
   | { type: "focus"; place: Place | "note" }
+  /** `place`: what gets the focus, if it would get lost. */
+  | { type: "filter"; to: Filter; place?: Place }
   | { type: "toggle"; option: string }
   /** Answers the open part, null: with what is in the note field. */
   | { type: "answerPart"; option: string | null }
@@ -82,6 +91,8 @@ export type Action =
   | { type: "tell"; text: string; now: number }
   | { type: "tick"; now: number };
 
+export const FILTER_NAMES: Record<Filter, string> = { waiting: "Inbox", answered: "Answered", notPickedUp: "Not picked up" };
+
 /** For when the file can't be read. The same as in crates/store. */
 export const SETTINGS: Settings = {
   theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, pigeonPopsUp: true, recommendedStandsOut: false,
@@ -95,6 +106,8 @@ export function start(settings: Settings, selected: number | null = null): State
     inbox: null,
     settings,
     selected,
+    filter: "waiting",
+    resume: null,
     view: QUESTION,
     notes: {},
     drafts: {},
@@ -109,10 +122,13 @@ export function start(settings: Settings, selected: number | null = null): State
   };
 }
 
-const all = (inbox: Inbox | null) => (inbox ? [...inbox.waiting, ...inbox.notPickedUp] : []);
+const all = (inbox: Inbox | null) => (inbox ? [...inbox.waiting, ...inbox.notPickedUp, ...inbox.answered] : []);
 
 /** The list as it is shown, from top to bottom. */
-export const rowsOf = (state: State): Thread[] => all(state.inbox);
+export const rowsOf = (state: State): Thread[] => state.inbox?.[state.filter] ?? [];
+
+/** What the next press of Cmd + 0 shows. */
+export const nextFilter = ({ filter }: State): Filter => FILTERS[(FILTERS.indexOf(filter) + 1) % FILTERS.length]!;
 
 /** What Cmd + 1 to 9 opens, as the list shows it. */
 export const numbersOf = (state: State): number[] => state.numbers ?? rowsOf(state).map((t) => t.number);
@@ -226,7 +242,7 @@ function putBack(state: State, thread: Thread, note: string, draft?: Draft): Sta
     : inbox?.waiting;
   return {
     ...state,
-    inbox: inbox && waiting ? { ...inbox, waiting } : inbox,
+    inbox: inbox && waiting ? { ...inbox, waiting, answered: inbox.answered.filter((t) => t.number !== thread.number) } : inbox,
     selected: thread.number,
     view: QUESTION,
     notes: { ...state.notes, [thread.number]: note },
@@ -253,10 +269,12 @@ function keepOrder(state: State, waiting: Thread[]): number[] {
 function loaded(state: State, action: Extract<Action, { type: "loaded" }>): State {
   const { inbox, now } = action;
   const before = new Map(all(state.inbox).map((t) => [t.number, t]));
+  // One that was answered and is asked again counts as new.
+  const waited = new Map(state.inbox?.waiting.map((t) => [t.number, t]));
   const damaged = inbox.damaged.filter((d) => !state.inbox?.damaged.some((known) => known.number === d.number));
   let next: State = { ...state, inbox, order: keepOrder(state, inbox.waiting) };
 
-  const changed = inbox.waiting.filter((t) => t.revision > (before.get(t.number)?.revision ?? Infinity));
+  const changed = inbox.waiting.filter((t) => t.revision > (waited.get(t.number)?.revision ?? Infinity));
   if (changed.length > 0) {
     // It may have other options now.
     next.drafts = Object.fromEntries(Object.entries(state.drafts).filter(([number]) => !changed.some((t) => t.number === Number(number))));
@@ -285,11 +303,15 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
       next = inform({ ...next, focus: focusOn(next, "question") }, text, now);
     }
   }
+  if (state.inbox?.notPickedUp.some((t) => t.number === state.selected) && inbox.answered.some((t) => t.number === state.selected)) {
+    next = inform(next, `${openThread(next)!.question.session} picked up your answer`, now);
+  }
   if (next.selected === null) next.selected = inbox.waiting[0]?.number ?? null;
+  if (!state.inbox) next.filter = FILTERS.find((filter) => inbox[filter].some((t) => t.number === next.selected)) ?? "waiting";
   if (!state.inbox) next.focus = focusOn(state, "question");
 
   if (state.inbox) {
-    const arrived = inbox.waiting.filter((t) => !before.has(t.number));
+    const arrived = inbox.waiting.filter((t) => !waited.has(t.number));
     if (arrived.length === 1) {
       const { question } = arrived[0]!;
       next = say(next, `New question from ${sender(question)}: ${question.title}${question.blocked ? " Blocked." : ""}`);
@@ -342,10 +364,28 @@ function change(state: State, action: Action): State {
       return { ...state, settings: action.settings };
 
     case "select":
-      return { ...state, selected: action.number, view: QUESTION, brought: null, focus: focusOn(state, action.place) };
+      return {
+        ...state,
+        selected: action.number,
+        resume: state.selected !== null && isWaiting(state, state.selected) ? state.selected : state.resume,
+        view: QUESTION,
+        brought: null,
+        focus: focusOn(state, action.place),
+      };
+
+    case "filter": {
+      if (!state.inbox || action.to === state.filter) return state;
+      const next = say({ ...state, filter: action.to }, `${FILTER_NAMES[action.to]}, ${state.inbox[action.to].length}`);
+      if (action.place) next.focus = focusOn(state, action.place);
+      // An old question may stay open while one looks around, but the inbox is for what waits.
+      if (action.to !== "waiting" || (state.selected !== null && isWaiting(state, state.selected))) return next;
+      const { waiting } = state.inbox;
+      const back = waiting.find((t) => t.number === state.resume) ?? waiting[0];
+      return { ...next, selected: back?.number ?? null, view: QUESTION };
+    }
 
     case "step": {
-      const list = all(state.inbox);
+      const list = rowsOf(state);
       const position = list.findIndex((t) => t.number === state.selected);
       const next = list[position + action.by];
       if (!next) return state;

@@ -20,7 +20,7 @@ export function thread(number: number, more: Partial<Thread> = {}, question: Par
   };
 }
 
-export const inbox = (waiting: Thread[], notPickedUp: Thread[] = []): Inbox => ({ waiting, notPickedUp, damaged: [] });
+export const inbox = (waiting: Thread[], notPickedUp: Thread[] = [], answered: Thread[] = []): Inbox => ({ waiting, notPickedUp, answered, damaged: [] });
 
 export const settings: Settings = {
   theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, pigeonPopsUp: true, recommendedStandsOut: false,

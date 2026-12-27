@@ -206,12 +206,14 @@ pub struct Damaged {
 }
 
 /// `waiting` is sorted: blocked first, then came back, then longest waiting.
+/// `answered` has the newest answer first, also those that can still be taken back.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Inbox {
     pub waiting: Vec<Thread>,
     pub not_picked_up: Vec<Thread>,
+    pub answered: Vec<Thread>,
     pub damaged: Vec<Damaged>,
 }
 

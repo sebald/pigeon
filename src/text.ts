@@ -31,6 +31,9 @@ export function day(at: string, now: number): string {
   return new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
+/** "18:05" */
+export const clock = (at: string) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
 const buttonOf = (options: Option[], id: string) => options.find((o) => o.id === id)?.button ?? id;
 const withNote = (button: string | null, note: string | null) =>
   button && note ? `${button}, "${note}"` : (button ?? note ?? "");

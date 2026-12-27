@@ -305,6 +305,47 @@
   opacity: 0.45;
 }
 
+/* The name grows out of its icon and pushes what is left of it away. */
+.filter {
+  transition: scale var(--time-press) var(--ease-key), background-color var(--time-glide) var(--ease), color var(--time-glide) var(--ease);
+}
+.filter-name,
+.filter-count {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns var(--time-glide) var(--ease-settle), opacity var(--time-glide) var(--ease);
+}
+.filter-name,
+.filter-count[data-folded] {
+  grid-template-columns: 0fr;
+  opacity: 0;
+}
+.filter-name > *,
+.filter-count > * {
+  min-width: 0;
+  overflow: clip;
+  white-space: nowrap;
+}
+.filter-name > * {
+  text-indent: 0.375rem;
+}
+/* Goes in under what is left of it. */
+.filter-count > * {
+  display: flex;
+  justify-content: flex-end;
+}
+.filter[aria-selected="true"] .filter-name {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+/* Two names need more than the list of a small window has. */
+@media (hover: hover) and ((width < 40em) or (width >= 68.75em)) {
+  .filter:hover .filter-name {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+}
+
 /* Rows: the gap opens and closes while the content moves. */
 .folds {
   display: grid;
@@ -695,6 +736,8 @@
     scale: none !important;
   }
   .tick-box path,
+  .filter-name,
+  .filter-count,
   .collapsible-trigger svg {
     transition: none !important;
   }

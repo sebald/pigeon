@@ -4,7 +4,7 @@ import { Whole } from "./Playground";
 const meta = preview.meta({
   title: "The whole app",
   component: Whole,
-  argTypes: { scene: { control: "select", options: ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "empty", "many", "kinds"] }, actions: { table: { disable: true } } },
+  argTypes: { scene: { control: "select", options: ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds"] }, actions: { table: { disable: true } } },
 });
 
 export const Inbox = meta.story({ args: { scene: "inbox" } });

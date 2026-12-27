@@ -5,7 +5,7 @@ import { usePigeon } from "../context";
 import { rowElement, useFocusBack } from "../focus";
 import { ariaKeys, caps, type Command } from "../keys";
 import { fullSizeShots, type Size } from "../pictures";
-import { QUESTION, openThread, type View } from "../state";
+import { isWaiting, QUESTION, openThread, type View } from "../state";
 import type { Thread } from "../types.gen";
 import { useFlight } from "../use-flight";
 import { useLast } from "../use-last";
@@ -143,7 +143,7 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
           </Group>
         )}
         <DialogTitle className="ml-auto text-muted-foreground">{question.title}</DialogTitle>
-        {shown.option && <AnswerButton option={shown.option} recommended={shown.option.id === question.recommend?.option} meant />}
+        {shown.option && isWaiting(state, thread.number) && <AnswerButton option={shown.option} recommended={shown.option.id === question.recommend?.option} meant />}
       </div>
       <p aria-live="polite" className="sr-only">
         {shown.label}

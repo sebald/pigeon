@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { neighbour, type Direction } from "./grid";
-import type { State } from "./state";
+import type { Filter, State } from "./state";
 
 export const TITLE = "title";
 export const NOTE = "note";
@@ -9,9 +9,15 @@ export const LIST = "list";
 
 export const titleElement = () => document.getElementById(TITLE);
 
-/** The row of the open question. If none is open, the first one. */
+/** The row of the open question. If it has none, the first one, and in an empty list what chooses the list. */
 export const rowElement = () =>
-  document.querySelector<HTMLElement>(`#${LIST} [aria-current]`) ?? document.querySelector<HTMLElement>(`#${LIST} li button`);
+  document.querySelector<HTMLElement>(`#${LIST} [aria-current]`) ??
+  document.querySelector<HTMLElement>(`#${LIST} li button`) ??
+  document.querySelector<HTMLElement>(`#${LIST} [role=tab][aria-selected=true]`);
+
+export const tabOf = (filter: Filter) => `show-${filter}`;
+/** What chooses that list. */
+export const focusTab = (filter: Filter) => document.getElementById(tabOf(filter))?.focus();
 
 export function focusTitle() {
   titleElement()?.focus();

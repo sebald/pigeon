@@ -213,13 +213,17 @@ test("the list is one stop for Tab, the arrows move in it, Cmd + arrows go there
   await expect(row(page, "Merge the date picker")).toHaveAttribute("aria-current", "true");
   await expect(title(page)).toHaveText("Merge the date picker fix?");
   await page.keyboard.press("End");
-  await expect(row(page, "Rounder corners")).toBeFocused();
+  await expect(row(page, "Is the new menu")).toBeFocused();
   await page.keyboard.press("Home");
   await page.keyboard.press("Meta+ArrowDown");
   await expect(row(page, "Merge the date picker")).toBeFocused();
 
+  // What chooses the list is another one.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("tab", { name: "Inbox" })).toBeFocused();
   await page.keyboard.press("Tab");
   expect(await list(page).evaluate((nav) => nav.contains(document.activeElement))).toBe(false);
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await expect(row(page, "Merge the date picker")).toBeFocused();
   await page.keyboard.press("Meta+ArrowRight");
@@ -245,11 +249,11 @@ test.describe("holding Cmd", () => {
     const numbers = list(page).locator("li .with-cmd");
     await expect(numbers.first()).toHaveCSS("opacity", "0");
     await page.keyboard.down("Meta");
-    await expect(numbers).toHaveText(["1", "2", "3", "4", "5", "6"]);
+    await expect(numbers).toHaveText(["1", "2", "3", "4", "5"]);
     for (const number of await numbers.all()) await expect(number).toHaveCSS("opacity", "1");
     await expect(page.getByRole("button", { name: "Question list" }).locator(".with-cmd")).toHaveCSS("opacity", "1");
-    await page.keyboard.press("6"); // "Not picked up yet" counts too
-    await expect(title(page)).toHaveText("Rounder corners on windows?");
+    await page.keyboard.press("3");
+    await expect(title(page)).toHaveText("Which title screen?");
     await expect(numbers.first()).toHaveCSS("opacity", "1");
     await page.keyboard.press("1");
     await expect(title(page)).toHaveText("Which hat should Pip get?");
@@ -454,7 +458,7 @@ test.describe("answering fast", () => {
       await page.keyboard.press(key);
       await still(page);
     }
-    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(2);
     await expect(toasts(page)).toHaveCount(3);
     expect(await capsOf(toasts(page).nth(0).getByRole("button"))).toEqual([]);
     expect(await capsOf(toasts(page).nth(2).getByRole("button"))).toEqual(["⌘Z"]);
@@ -465,7 +469,7 @@ test.describe("answering fast", () => {
     await expect(title(page)).toBeFocused();
     await page.keyboard.press("Meta+z");
     await expect(title(page)).toHaveText("Which title screen?");
-    await expect(rows(page)).toContainText(["Merge the date picker fix?", "Which title screen?", "Keep the fog", "Is the new menu", "Rounder"]);
+    await expect(rows(page)).toContainText(["Merge the date picker fix?", "Which title screen?", "Keep the fog", "Is the new menu"]);
     await expect(toasts(page)).toHaveCount(1);
     expect(await sent(page)).toMatchObject([{ number: 42 }]);
   });
@@ -496,7 +500,7 @@ test.describe("answering fast", () => {
     await page.keyboard.press("Meta+z");
     await expect(list(page).locator("li[data-leaving]")).toHaveCount(0);
     await expect(rows(page).first()).toContainText("Which hat");
-    await expect(rows(page)).toHaveCount(7);
+    await expect(rows(page)).toHaveCount(6);
     await expect(row(page, "Which hat")).toHaveAttribute("aria-current", "true");
   });
 
@@ -575,7 +579,7 @@ test("with less motion nothing travels, but everything still works", async ({ pa
   await expect(toasts(page)).toHaveCount(1);
   await expect(list(page).locator("li")).toHaveCount(5);
   await page.keyboard.press("Meta+z");
-  await expect(rows(page)).toHaveCount(6);
+  await expect(rows(page)).toHaveCount(5);
   await page.keyboard.press("Meta+b");
   await expect(list(page)).toBeHidden();
   await page.keyboard.press("Meta+b");

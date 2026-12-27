@@ -83,8 +83,12 @@ describe("Cmd and a number", () => {
     expect(commandFor(cmd("&", { code: "Digit1" }), context())).toEqual({ go: 1 });
     expect(commandFor(cmd("2", { code: "Numpad2" }), context())).toEqual({ go: 2 });
   });
-  test("not with 0, not without Cmd", () => {
-    expect(commandFor(cmd("0", { code: "Digit0" }), context())).toBeNull();
+  test("0 goes to the next list, also where the digits need Shift, but not in a dialog", () => {
+    expect(commandFor(cmd("0", { code: "Digit0" }), context())).toBe("filter");
+    expect(commandFor(cmd("à", { code: "Digit0" }), context())).toBe("filter");
+    expect(commandFor(cmd("0", { code: "Digit0" }), context({ where: "confirm" }))).toBeNull();
+  });
+  test("not without Cmd", () => {
     expect(commandFor(press("1", { code: "Digit1" }), context())).toBeNull();
   });
 });

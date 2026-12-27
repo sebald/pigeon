@@ -31,7 +31,7 @@ Almost everything is black, white and grey. The colours are the **two inks of th
 |---|---|---|---|---|
 | Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it | Links, updates, selection, decoration |
 | Orange, ink 2 | `--blocked` | "A session can't go on without you" | The "Blocked" tag, with dark text on it | Errors, warnings, deleting, text on white |
-| Teal | `--answered` | "This is what you answered" | The check at "Sent", the ring and "You chose this" in "Done" | Recommendations, "checks passed", success in general |
+| Teal | `--answered` | "This is what you answered" | The check at "Sent", the ring and "You chose this" in answered questions | Recommendations, "checks passed", success in general |
 
 The orange tag is one step lighter than the pigeon's collar: no text colour passes both WCAG and APCA on the exact ink.
 
@@ -95,6 +95,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **⌘ Z** | Takes back the last answer, or the last step in a question with several parts. In the note field it belongs to the text as soon as something was typed |
 | ⌘ B | Closes and opens the list |
 | ⌘ , | Settings |
+| ⌘0, Esc | The next of the three lists; from the list back to the inbox |
 | ? | All keys on one sheet, until it is closed. Also a button in the settings, for those without letters |
 | Esc | One step back |
 
@@ -126,6 +127,8 @@ A question without a picture has an icon in the list instead, so it says before 
 | Signpost | Everything else |
 
 The icons are decoration for screen readers: the title says it in words.
+
+The three lists have icons too: tray (inbox), check in a circle (answered), hourglass (not picked up). Their names grow out of them to the left in 200 ms, so what is under the pointer never moves away. Two names need 292 px, so in a small window (list 250 px) only the shown one has its name, the others a tooltip. The number on the hourglass is dark: an answer that doesn't arrive should be noticed.
 
 ## Where one can scroll
 
@@ -216,7 +219,7 @@ Built with the help of [transitions.dev](https://transitions.dev/skill.html), [j
 - Text can grow to 200 % and the window can be narrow without losing anything (1.4.4, 1.4.10).
 - Pictures have a description, written by the session. A question with a picture but no description is sent back (1.1.1).
 - Videos can be paused (2.2.2). With "Reduce motion" on, they don't start by themselves and nothing slides.
-- "Undo" goes away after about 10 seconds, but the answer can still be changed from "Done" (2.2.1).
+- "Undo" goes away after about 10 seconds, but the answer can later be changed from "Answered" (2.2.1).
 - New questions, "Sent" and errors are announced to screen readers without moving the focus (4.1.3).
 
 ## Text

@@ -314,7 +314,7 @@ test("an answered row leaves in teal, one that was taken back doesn't", async ({
   await page.keyboard.press("b");
   await still(page);
   expect((await seen()).length).toBeGreaterThan(3);
-  await expect(list(page).getByText("3 waiting")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Inbox, 3" })).toBeVisible();
 });
 
 test("the pigeon looks out after the toast has landed, and ducks when a question comes", async ({ page }) => {

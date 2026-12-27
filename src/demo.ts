@@ -8,9 +8,9 @@ import title2 from "../design/examples/harbor-b.png";
 import title3 from "../design/examples/harbor-c.png";
 import type { Bridge } from "./bridge";
 import type { Swipe } from "./swipe";
-import type { AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
+import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "empty", "many", "kinds"] as const;
+export const SCENES = ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -108,6 +108,11 @@ const corners = thread(
   { state: "delivered", listening: false, answer: { revision: 1, option: "A", options: null, parts: [], note: null, at: ago(45), deliverAt: ago(45) } },
 );
 
+const answeredWith = (minutes: number, more: Partial<Answer>): Partial<Thread> => ({
+  state: "done", listening: false,
+  answer: { revision: 1, option: null, options: null, parts: [], note: null, at: ago(minutes), deliverAt: ago(minutes), ...more },
+});
+
 const row = (id: string, button: string, explanation: string) => option(id, button, { explanation });
 const part = (title: string, context: string, options: Option[], recommend: Recommend): Part => ({ title, context, options, recommend });
 
@@ -199,10 +204,22 @@ const everything = question({
   details: `Line one.\nLine two, with an address: https://example.com/${"a-very-long-path/".repeat(8)}`,
 });
 
+/** What was finished, newest first. */
+const old: Thread[] = [
+  thread(36, 100, pip({ title: "Which scarf should Pip get?", context: "He looks a bit cold. I drew two." }), answeredWith(70, { option: "A", note: "but a bit shorter" })),
+  thread(35, 200, question({ ...datePicker, session: "Buttons", title: "Merge the smaller buttons?", context: "All buttons are 4 px lower now." }), answeredWith(130, { option: "yes" })),
+  thread(34, 300, kinds[2]![1], answeredWith(190, { option: "change", note: "Shorter, and say thanks first." })),
+  thread(33, 60 * 26, kinds[1]![1], answeredWith(60 * 25, { options: ["A", "C"] })),
+  thread(32, 60 * 27, kinds[0]![1], answeredWith(60 * 26, { option: "B" })),
+  thread(31, 60 * 28, kinds[4]![1], answeredWith(60 * 27, { parts: [{ option: "A", note: null }, { option: "B", note: null }, { option: null, note: "Only the Mac's" }] })),
+  thread(30, 60 * 24 * 4, menu, answeredWith(60 * 24 * 4 - 40, { note: "I looked for the contact page and found it at once." })),
+  thread(29, 60 * 24 * 5, titleScreen, answeredWith(60 * 24 * 5 - 30, { option: titleScreen.options[1]!.id })),
+];
+
 function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
   const rest = [thread(41, 12, datePicker), thread(40, 180, titleScreen), thread(39, 120, shadow), thread(43, 25, menu)];
   const hat = (more: Partial<Thread> = {}, content = pip()) => thread(42, 40, content, more);
-  const inbox = (waiting: Thread[]): Inbox => ({ waiting, notPickedUp: [corners], damaged: [] });
+  const inbox = (waiting: Thread[]): Inbox => ({ waiting, notPickedUp: [corners], answered: old, damaged: [] });
   switch (scene) {
     case "inbox":
       return { inbox: inbox([hat({ history: pipHistory }), ...rest]), first: null };
@@ -221,10 +238,12 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
     }
     case "not-picked-up":
       return { inbox: inbox([hat(), ...rest]), first: 37 };
+    case "answered":
+      return { inbox: inbox([hat(), ...rest]), first: 36 };
     case "empty":
-      return { inbox: { waiting: [], notPickedUp: [], damaged: [] }, first: null };
+      return { inbox: { waiting: [], notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "kinds":
-      return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [], damaged: [] }, first: null };
+      return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "many":
       return { inbox: inbox([thread(1042, 60 * 24 * 3, everything, { history: pipHistory }), ...rest, ...crowd()]), first: null };
   }
@@ -234,6 +253,7 @@ export type Demo = {
   update(number: number, change: string, quiet?: boolean): void;
   arrive(blocked?: boolean): void;
   withdraw(number: number): void;
+  pickUp(number: number): void;
   /** As if the 10 seconds were over: the answer can't be taken back any more. */
   deliver(number: number): void;
   /** As if chosen in the Mac's menu. */
@@ -281,6 +301,13 @@ export function demo(query: URLSearchParams): Bridge {
       inbox.waiting = inbox.waiting.filter((t) => t.number !== number);
       changed();
     },
+    /** The session of an answer nobody picked up is back. */
+    pickUp(number) {
+      const found = inbox.notPickedUp.find((t) => t.number === number)!;
+      inbox.notPickedUp = inbox.notPickedUp.filter((t) => t !== found);
+      inbox.answered = [{ ...found, state: "done" }, ...inbox.answered];
+      changed();
+    },
     deliver: (number) => void answered.delete(number),
     openSettings: () => openSettings(),
     swipe: (swipe) => swiped(swipe),
@@ -299,6 +326,8 @@ export function demo(query: URLSearchParams): Bridge {
       hooks.sent.push(input);
       answered.set(input.number, found);
       inbox.waiting = inbox.waiting.toSpliced(position, 1);
+      const { option, options, parts, note, revision } = input;
+      inbox.answered = [{ ...found, ...answeredWith(0, { option, options, parts, note, revision }), state: "answered" }, ...inbox.answered];
       changed();
     },
     async undo(number) {
@@ -306,6 +335,7 @@ export function demo(query: URLSearchParams): Bridge {
       if (!back) throw { kind: "notWaiting" } satisfies AnswerError;
       answered.delete(number);
       hooks.sent.pop();
+      inbox.answered = inbox.answered.filter((t) => t.number !== number);
       inbox.waiting = [...inbox.waiting, back].sort((a, b) => order.indexOf(a.number) - order.indexOf(b.number));
       changed();
     },
