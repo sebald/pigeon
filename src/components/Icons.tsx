@@ -28,8 +28,11 @@ export const MoreIcon = make(Chevron, 2);
 export const MinusIcon = make(Minus, 2.25);
 export const PlusIcon = make(Plus, 2.25);
 
+/** On a key of 11 px this is 1.1 px, exactly the lines of Geist Mono 500 beside it. */
+const LIKE_LETTERS = 2.42;
+
 /** The signs on keys that are drawn, not written. */
 export const SIGNS: Record<string, ReturnType<typeof make>> = {
-  "⌘": make(Command, 2), "⇧": make(Shift, 2), "↵": make(Return, 2),
-  "↑": make(ArrowUp, 2), "↓": make(ArrowDown, 2), "←": make(ArrowLeft, 2), "→": make(ArrowRight, 2),
+  "⌘": make(Command, LIKE_LETTERS), "⇧": make(Shift, LIKE_LETTERS), "↵": make(Return, LIKE_LETTERS),
+  "↑": make(ArrowUp, LIKE_LETTERS), "↓": make(ArrowDown, LIKE_LETTERS), "←": make(ArrowLeft, LIKE_LETTERS), "→": make(ArrowRight, LIKE_LETTERS),
 };

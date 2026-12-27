@@ -600,3 +600,17 @@ test("details open and close without making the pictures smaller, and come into 
   await button.click();
   await expect(page.getByText("Can I see B a bit wider?")).toHaveCount(0);
 });
+
+test("the words in the note field are in its middle, empty and written", async ({ page }) => {
+  await open(page, "pull-request");
+  const off = () =>
+    page.locator("#note").evaluate((note) => {
+      const [words, field] = [note, note.closest("[data-field]")!].map((element) => element.getBoundingClientRect());
+      return Math.abs(words!.top + words!.height / 2 - (field!.top + field!.height / 2));
+    });
+  expect(await off()).toBeLessThan(0.6);
+  await page.keyboard.press("n");
+  await page.keyboard.type("Hm");
+  await still(page);
+  expect(await off()).toBeLessThan(0.6);
+});

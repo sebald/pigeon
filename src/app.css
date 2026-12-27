@@ -13,6 +13,7 @@
 :root {
   --ease: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1); /* goes a bit too far and comes back */
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-key: linear(0, 0.046, 0.167, 0.333, 0.519, 0.704, 0.872, 1.012, 1.118, 1.188, 1.225, 1.233, 1.219, 1.188, 1.148, 1.105, 1.062, 1.024, 0.992, 0.969, 0.954, 0.947, 0.946, 0.95, 1); /* a heavy key that is let go: a real spring, up a bit too far */
   --time-leave: 180ms; /* the gap of an answered row closes, and opens again */
   --time-arrive: 250ms; /* a new row */
@@ -22,8 +23,9 @@
   --time-list: 250ms;
   --time-grow: 280ms; /* full size */
   --time-shrink: 200ms;
-  --time-dialog: 200ms;
-  --time-dialog-out: 130ms;
+  --time-dialog: 200ms; /* what is around a dialog or a large picture */
+  --time-rise: 280ms; /* the dialog itself */
+  --time-dialog-out: 110ms;
   --time-glide: 200ms; /* the way everything small appears, see .glides */
   --time-glide-out: 110ms;
   --time-press: 160ms;
@@ -104,7 +106,7 @@
   --text-tag--line-height: 1.5;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
-  --text-key: 0.78125rem; /* like the times in the list, which they stand in for */
+  --text-key: 0.6875rem; /* smaller than the words beside it, the cap itself is as high as a line of them */
   --text-key--line-height: 1;
   --text-title: 1.75rem;
   --text-title--line-height: 1.25;
@@ -151,7 +153,7 @@
   }
   /* A heading only gets the focus so that a screen reader reads it. Nothing can be done with it, so nothing is shown. */
   #title:focus,
-  [data-panel] h2:focus {
+  [data-part] h2:focus {
     outline: none;
   }
 }
@@ -236,16 +238,14 @@
   transition: stroke-dashoffset 90ms var(--ease);
 }
 /* The number of a step makes room for its tick. */
-.tick-number {
-  transition: opacity 90ms var(--ease);
-}
 .tick-box[data-on] .tick-number {
   opacity: 0;
 }
 
-/* All parts of a question lie on top of each other and only one is seen, see steps.ts. */
-.step-panel:not([data-now]) {
-  visibility: hidden;
+/* A part of a question gets darker when it is its turn. */
+.part-title,
+.tick-number {
+  transition: color var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), opacity 90ms var(--ease);
 }
 
 .collapsible {
@@ -520,8 +520,9 @@
 }
 
 .dim,
+/* Seen at once, so that one sees where it comes from: up from below. Back down is quick. */
 .dialog {
-  transition: opacity var(--time-dialog) var(--ease), scale var(--time-dialog) var(--ease), translate var(--time-dialog) var(--ease);
+  transition: opacity 100ms ease-out, scale var(--time-rise) var(--ease-settle), translate var(--time-rise) var(--ease-settle);
 }
 /* Not Base UI's data-starting-style: it isn't set when a dialog is opened for the first time. */
 @starting-style {
@@ -530,8 +531,8 @@
     opacity: 0;
   }
   .dialog {
-    scale: 0.96;
-    translate: 0 12px;
+    scale: 0.98;
+    translate: 0 32px;
   }
 }
 .dim[data-ending-style],
@@ -540,10 +541,30 @@
 }
 .dialog[data-ending-style] {
   scale: 0.98;
+  translate: 0 16px;
 }
 .dim[data-ending-style],
 .dialog[data-ending-style] {
   transition-duration: var(--time-dialog-out);
+}
+
+/* Why a key did nothing. The dialog makes room for it while it shakes, and it fades in where it stays. Both as on transitions.dev. */
+.hint {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms var(--ease-settle);
+}
+.hint > * {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 280ms ease-out;
+}
+.hint[data-on] {
+  grid-template-rows: 1fr;
+}
+.hint[data-on] > * {
+  opacity: 1;
 }
 
 /* Only its parts fade, the picture moves on its own (use-flight.ts). The popup itself has to last as long as they do. */
@@ -588,7 +609,8 @@
   .folds > * {
     translate: none !important;
   }
-  .switch-thumb {
+  .switch-thumb,
+  .hint {
     transition: none;
   }
   .list {

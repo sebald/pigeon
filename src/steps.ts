@@ -1,66 +1,62 @@
 import { lessMotion } from "./motion";
-import { clamp, run, share, Spring } from "./spring";
-
-/** px. How far the next one comes, and how far the last one goes. */
-const COMES = 40;
-const GOES = 16;
-/** Seconds. The last one is gone before the next one can be read, so two texts never lie on each other. */
-const GONE = 0.08;
-const FADE = 0.14;
+import { clamp, run, Spring } from "./spring";
 
 /**
- * From one part of a question to the next. The steps and the room below them
- * never change their size, so only two things move, and both with weight: the
- * marker slides to the next step, and what is asked slides along. On from the
- * right, back from the left. No bounce.
+ * From one part of a question to the next. All of them share one room, as high
+ * as the longest one needs. The next part takes it over from the last one, so
+ * the parts between them slide past like a heavy drawer, and everything around
+ * them stays where it is. Texts never lie on each other: what goes is covered,
+ * what comes hangs below its own title. No bounce.
  */
 export function createSteps() {
-  const y = new Spring(0, 320);
-  const height = new Spring(0, 320);
-  const there = share(1, 500);
-  const x = new Spring(0, 320);
+  /** How much of the room each part has. They are all moved the same way, so together it is always exactly one room. */
+  let shares: Spring[] = [];
   let root: HTMLElement | null = null;
   let open = -1;
-  let way = 1;
-  let since = 0;
-  let last: { panel: HTMLElement; from: number } | null = null;
+  let room = 0;
+  let heads: number[] = [];
 
-  const panels = () => [...root!.querySelectorAll<HTMLElement>("[data-panel]")];
-  const seen = () => clamp((since - GONE) / FADE);
+  const all = (name: string) => [...root!.querySelectorAll<HTMLElement>(`[${name}]`)];
 
-  function forget() {
-    if (last) Object.assign(last.panel.style, { visibility: "", opacity: "", transform: "" });
-    last = null;
+  function read() {
+    room = Math.max(...all("data-panel").map((panel) => (panel.firstElementChild as HTMLElement).offsetHeight));
+    heads = all("data-head").map((head) => head.offsetHeight);
+    // Where the open one will be when it has arrived, to scroll there: focus.ts
+    const goal = root!.querySelector<HTMLElement>("[data-goal]")!;
+    Object.assign(goal.style, { top: `${topOf(open)}px`, height: `${heads[open] ?? 0}px` });
   }
+  const topOf = (part: number) => heads.slice(0, part).reduce((sum, height) => sum + height, 0);
 
   function draw() {
-    const marker = root!.querySelector<HTMLElement>("[data-marker]")!;
-    Object.assign(marker.style, { transform: `translateY(${y.x}px)`, height: `${height.x}px`, opacity: String(there.x) });
-    const now = panels()[open];
-    if (now) Object.assign(now.style, { opacity: seen() < 1 ? String(seen()) : "", transform: x.x ? `translateX(${x.x}px)` : "" });
-    if (!last) return;
-    const gone = clamp(since / GONE);
-    if (gone === 1) return forget();
-    Object.assign(last.panel.style, { visibility: "visible", opacity: String(last.from * (1 - gone)), transform: `translateX(${-way * GOES * gone}px)` });
+    // After the last answer there is nothing left to choose, so the card goes.
+    const end = clamp(shares[heads.length]!.x);
+    const among = (value: (part: number) => number) => (end < 1 ? heads.reduce((sum, _, i) => sum + shares[i]!.x * value(i), 0) / (1 - end) : value(heads.length - 1));
+    const top = among(topOf);
+    const height = among((i) => heads[i]!) + room;
+    const card = root!.querySelector<HTMLElement>("[data-card]")!;
+    Object.assign(card.style, { transform: `translateY(${top}px)`, height: `${height}px`, opacity: String(1 - end) });
+
+    let bottom = 0;
+    all("data-panel").forEach((panel, i) => {
+      const { x } = shares[i]!;
+      bottom += (heads[i] ?? 0) + x * room;
+      // The card is still on its way down, and nothing sticks out below it.
+      const out = i < heads.length ? bottom - top - height : 0;
+      Object.assign(panel.style, {
+        height: `${x * room}px`,
+        visibility: x > 0 ? "" : "hidden",
+        overflow: x === 1 ? "" : "clip",
+        clipPath: x < 1 && out > 0 ? `inset(0 0 ${out}px)` : "",
+        opacity: x === 1 ? "" : String(clamp(x * 1.6 - 0.2)),
+      });
+    });
   }
 
   const step = (seconds: number): boolean => {
     if (!root?.isConnected) return false;
-    since += seconds;
-    const moves = [y, height, there, x].map((spring) => spring.step(seconds)).includes(true);
+    const moves = shares.map((share) => share.step(seconds)).includes(true);
     draw();
-    return moves || seen() < 1;
-  };
-
-  /** Where the marker belongs. After the last answer there is no step left to mark. */
-  function aim() {
-    const row = root!.querySelector<HTMLElement>(`[data-part="${open}"]`);
-    if (row) Object.assign(y, { to: row.offsetTop });
-    if (row) Object.assign(height, { to: row.offsetHeight });
-    there.to = row ? 1 : 0;
-  }
-  const settle = () => {
-    for (const spring of [y, height, there, x]) spring.jump(spring.to);
+    return moves;
   };
 
   return {
@@ -69,32 +65,18 @@ export function createSteps() {
       const first = next !== root;
       root = next;
       if (!first && part === open) return;
-      const before = first ? null : panels()[open];
-      const from = seen();
-      forget();
-      way = part > open ? 1 : -1;
       open = part;
-      aim();
-      if (first || lessMotion()) {
-        if (before) before.style.opacity = before.style.transform = "";
-        since = first ? 1 : GONE;
-        x.to = 0;
-        settle();
-      } else {
-        since = 0;
-        x.x = way * COMES;
-        x.v = x.to = 0;
-        if (before) last = { panel: before, from };
-      }
+      read();
+      if (first) shares = all("data-panel").map(() => new Spring(0, 320, 1, 0.0002));
+      shares.forEach((share, i) => (share.to = i === part ? 1 : 0));
+      if (first || lessMotion()) for (const share of shares) share.jump(share.to);
       draw();
       run(step);
     },
     /** The window got narrower, for example. */
     measure() {
       if (!root) return;
-      aim();
-      y.jump(y.to);
-      height.jump(height.to);
+      read();
       draw();
     },
   };

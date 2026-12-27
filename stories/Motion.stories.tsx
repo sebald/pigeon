@@ -122,7 +122,7 @@ function PartsPlay() {
   if (!thread) return <p>Sent.</p>;
   return <div className="w-full max-w-[47.5rem]"><Parts thread={thread} meant={null} /></div>;
 }
-/** Answer one part after the other: it is kept in its step, the marker slides on and the next part comes from the right. "Change" comes from the left. */
+/** Answer one part after the other: its answer stays beside it, and the next one takes over the room. */
 export const GroupedQuestions = meta.story({
   render: () => <Alone scene="kinds" open={75}><div className="grid justify-items-center p-10"><PartsPlay /></div></Alone>,
 });
@@ -144,7 +144,7 @@ function MergePlay() {
     </>
   );
 }
-/** ⌘ Return without ⇧ pushes the dialog, and it says what is missing. */
+/** ⌘ Return without ⇧ shakes the dialog, and it says what is missing. */
 export const MergeDialog = meta.story({ render: () => <Alone scene="pull-request" open={41}><MergePlay /></Alone> });
 
 function ListPlay({ arrive, withdraw }: { arrive: (blocked?: boolean) => void; withdraw: (number: number) => void }) {

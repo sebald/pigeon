@@ -16,5 +16,5 @@ function Play() {
     </div>
   );
 }
-/** The steps on top stay where they are, the room below is always as high as the longest part. */
+/** The open question is a card with its answers right below it. All of them together are always equally high. */
 export const Default = meta.story({ render: () => <Alone scene="kinds" open={75}><Play /></Alone> });

@@ -60,7 +60,7 @@ function mark({ content }: Copy, { option, options, parts }: AnswerInput) {
   for (const element of all) element.dataset.mark = chosen.has(element.dataset.option!) ? "chosen" : "quiet";
   if (all.some((element) => element.dataset.mark === "chosen")) return;
   for (const element of all) delete element.dataset.mark;
-  for (const element of content.querySelectorAll<HTMLElement>(parts.length > 0 ? "[data-part] > button" : "[data-field]")) {
+  for (const element of content.querySelectorAll<HTMLElement>(parts.length > 0 ? "[data-part] h2 > button" : "[data-field]")) {
     element.dataset.mark = "chosen";
   }
 }

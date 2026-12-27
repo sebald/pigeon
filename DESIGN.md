@@ -106,7 +106,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 ### How a key looks
 
-Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, a simple 1 px border, no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, and its letters as large, like the times in the list it stands in for (the user, 2026-12-27). Letters in Geist Mono 12.5 medium, ⌘ ⇧ ↵ and arrows are icons. Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, between text and hints. On violet it takes the colour of the words, a bit quieter. Everything that has a key shows it.
+Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, a simple 1 px border, no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, like the times in the list it stands in for. Letters in Geist Mono 11 medium, ⌘ ⇧ ↵ and arrows are icons, 11 px like the letters and with lines of the same thickness (1.1 px, stroke 2.42), but only 65 % strong (the user, 2026-12-27). Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, between text and hints. On violet it takes the colour of the words, a bit quieter. Everything that has a key shows it.
 
 ## Icons
 
@@ -160,13 +160,14 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | The answered row in the list | Turns teal while the question is pressed in, then fades, the others close the gap. One that a session took back leaves without teal | 100, 90, 180 ms |
 | A new question | Glides into its gap from the right, 64 px, the others make room, its grey fades only when it has arrived. If it opens by itself, the question glides in too | 250, 380, 900 ms |
 | Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %), and darker, as if pushed in. Up again on a spring of its own that goes a bit too far, that is its weight. The ring of the recommended one goes along. Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
-| Parts of a question | The steps on top never change their size or place, and below them there is always as much room as the longest part needs. A tick is drawn and the answer appears in its step, the marker slides to the next one, and what is asked slides along: on from the right, back from the left. The old one is gone before the next can be read. Heavy, no bounce | a spring, about 300 ms |
+| Parts of a question | The open one is a grey card: the question in Outfit 18 and right below it its answers, as one piece (the user, 2026-12-27). The others are one line each, above and below, with their answers, all of it in `--ink-soft` (the user, 2026-12-27). All parts share one room, as high as the longest needs, so the whole never changes its size. A tick is drawn, the answer appears beside its question, and the next one takes over the room: it slides up like a heavy drawer with its answers below it, and covers the last ones. Nothing lies on top of each other, no bounce | a spring, about 300 ms |
 | Details, earlier messages | Unfold and push along what is below, the arrow turns. Pictures keep their size | 200, 130 ms |
 | How many are waiting | The new number glides in | 200 ms |
 | A tick | Drawn in one stroke, wiped away quicker | 200, 90 ms |
 | A toast that goes to the back | Only when the new one has landed. Its right edge never moves to the right, its words go while the new one closes over it | about 250 ms |
 | Toasts that fan out | Dealt one after the other from behind the front one, all at least as wide as that one | 45 ms apart |
-| The merge dialog | Comes up 12 px. A wrong try pushes it hard, a second one harder, and it grows for the sentence that glides in | 200, 130 ms |
+| Dialogs | Come up 32 px and are seen at once, so one sees the way. Back down 16 px, quicker (the user, 2026-12-27) | 280, 110 ms |
+| The merge dialog | Comes up like every dialog. A wrong try shakes it like the "Invite" field on transitions.dev: 6 px right, left, 4 px right, back. Meanwhile it grows for the sentence, which fades in where it stays. No red (the user, 2026-12-27) | shake 280 ms, room 300 ms |
 | List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers. Pulled too far it gives less and less | 250 ms, after a swipe 120 to 260 |
 | A choice in the settings | One soft violet weight slides there | about 200 ms |
 | Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |

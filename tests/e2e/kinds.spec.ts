@@ -145,45 +145,64 @@ test("toasts lie behind each other and fan out for the focus and the pointer", a
   for (const gap of apart(await tops())) expect(gap).toBeGreaterThan(50);
 });
 
-test("from part to part nothing changes its size or place, only the marker and what is asked move", async ({ page }) => {
+test("the open part is one card with its answers right below the question, and from part to part only the room moves on", async ({ page }) => {
   await page.clock.install();
   await goTo(page, "kinds", 4);
   await page.clock.pauseAt(Date.now() + 2000);
   await page.clock.runFor(1000);
   const look = () =>
     page.evaluate(() => {
-      const box = (element: Element) => {
-        const { left, top, width, height } = element.getBoundingClientRect();
-        return [left, top, width, height].map(Math.round).join();
-      };
-      const panels = [...document.querySelectorAll<HTMLElement>("[data-panel]")];
+      const box = (element: Element) => element.getBoundingClientRect();
+      const heads = [...document.querySelectorAll<HTMLElement>("[data-head]")];
+      const card = box(document.querySelector("[data-card]")!);
       return {
-        steps: [...document.querySelectorAll("[data-part]")].map(box).join(" "),
-        titles: [...document.querySelectorAll("[data-part] [data-title]")].map(box).join(" "),
-        room: panels[0]!.parentElement!.offsetHeight,
-        // How many can be read at the same time.
-        read: panels.filter((panel) => getComputedStyle(panel).visibility === "visible" && Number(getComputedStyle(panel).opacity) > 0.02).length,
-        marker: document.querySelector("[data-marker]")!.getBoundingClientRect().top,
-        slid: Number(/translateX\((-?[\d.]+)/.exec(document.querySelector<HTMLElement>("[data-panel][data-now]")!.style.transform)?.[1] ?? 0),
+        size: Math.round(box(heads[0]!.closest("ol")!.parentElement!).height),
+        heads: heads.map((head) => [head.offsetWidth, head.offsetHeight].join()).join(" "),
+        titles: heads.map((head) => { const { left, width } = box(head.querySelector("[data-title]")!); return [left, width].map(Math.round).join(); }).join(" "),
+        tops: heads.map((head) => box(head).top),
+        card: { top: card.top, bottom: card.bottom },
+        // What can be seen of the answers, from top to bottom.
+        panels: [...document.querySelectorAll<HTMLElement>("li > [data-panel]")].map((panel) => {
+          const { top, bottom } = box(panel);
+          return { top, bottom: bottom - Number(/inset\(0px 0px ([\d.]+)px/.exec(panel.style.clipPath)?.[1] ?? 0) };
+        }),
       };
     });
-  const { steps, titles, room, marker } = await look();
-  for (const [key, way, frames] of [["a", 1, 45], ["b", 1, 45], ["b", 1, 45], ["Meta+z", -1, 45], ["Meta+z", -1, 5], ["Meta+z", -1, 45]] as const) {
-    await page.keyboard.press(key);
+  const start = await look();
+  const { size, heads, titles } = start;
+  expect(start.panels[0]!.top).toBeCloseTo(start.tops[0]! + Number(heads.split(" ")[0]!.split(",")[1]), 0);
+  // The number of what is open afterwards. Three are all, then only the end is left.
+  for (const [key, open, frames] of [["a", 1, 45], ["b", 2, 45], ["b", 3, 45], ["Meta+z", 2, 45], ["Meta+z", 1, 5], ["Meta+z", 0, 45]] as const) {
     let last = await look();
-    expect(last.slid * way).toBeGreaterThan(0);
+    await page.keyboard.press(key);
+    const way = last.tops.map((top, i) => (i <= open ? -1 : 1) * top);
     for (let i = 0; i < frames; i++) {
       await page.clock.runFor(17);
       const now = await look();
-      expect(now).toMatchObject({ steps, titles, room });
-      expect(now.read).toBeLessThanOrEqual(1);
-      // Heavy, and without going too far.
-      expect(now.slid * way).toBeGreaterThanOrEqual(-0.5);
-      expect(now.slid * way).toBeLessThanOrEqual(last.slid * way);
+      expect(now).toMatchObject({ size, heads, titles });
+      now.panels.forEach((panel, n) => {
+        // Never below the next question, never out of the card.
+        if (n < 2) expect(panel.bottom).toBeLessThanOrEqual(now.tops[n + 1]! + 0.5);
+        if (open < 3 && panel.bottom - panel.top > 1) expect(panel.bottom).toBeLessThanOrEqual(now.card.bottom + 0.5);
+      });
+      if (frames === 45 && i === 44 && open < 3) expect(now.card.top).toBeCloseTo(now.tops[open]!, 0);
+      // Each title goes one way only, without going too far.
+      if (frames === 45 && key !== "Meta+z") now.tops.forEach((top, n) => expect(way[n]! <= 0 ? top : -top).toBeLessThanOrEqual((way[n]! <= 0 ? last.tops[n]! : -last.tops[n]!) + 0.5));
       last = now;
     }
   }
-  expect((await look()).marker).toBeCloseTo(marker, 0);
+  expect((await look()).tops).toEqual(start.tops);
+});
+
+test("in a low window the next part ends up in sight, question first", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 420 });
+  await goTo(page, "kinds", 4);
+  for (const [key, name] of [["a", "How long should it be?"], ["a", "Which keys should it show?"], ["Meta+z", "How long should it be?"]] as const) {
+    await page.keyboard.press(key);
+    await expect(page.getByRole("heading", { name })).toBeFocused();
+    await still(page);
+    await expect(page.getByRole("heading", { name })).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test("a question that needs words has its field ready, and says what it asks", async ({ page }) => {

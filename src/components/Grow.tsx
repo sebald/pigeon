@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
+import { cn } from "@/lib/utils";
 import { lessMotion } from "../motion";
 import { run, Spring } from "../spring";
 
@@ -43,7 +44,7 @@ export function Grow({ side = "height", as: Tag = "div", className, inner, child
 
   return (
     <Tag ref={outer as Ref<never>} className={className} {...rest}>
-      <Tag className={`${side === "height" ? "flow-root" : "block w-max"} ${inner ?? ""}`}>{children}</Tag>
+      <Tag className={cn(side === "height" ? "flow-root" : "block w-max", inner)}>{children}</Tag>
     </Tag>
   );
 }

@@ -27,8 +27,10 @@ export function focusQuestion() {
 /** The open part of a question, or what sends all of them. */
 export function focusPart() {
   const part = document.querySelector<HTMLElement>("main [data-part-now]");
-  part?.focus();
-  part?.scrollIntoView({ block: "nearest" });
+  // It is still on its way, so not to where it is now, but to where it will be.
+  part?.focus({ preventScroll: true });
+  const goal = part?.closest("[data-part]") ? document.querySelector("main [data-goal]") : part;
+  goal?.scrollIntoView({ block: "nearest" });
 }
 
 export function focusNote(): boolean {

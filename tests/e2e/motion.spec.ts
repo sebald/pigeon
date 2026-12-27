@@ -268,7 +268,7 @@ test("a new question glides into the list from the right", async ({ page }) => {
   expect(await list(page).evaluate((nav) => [...nav.querySelectorAll("div")].every((div) => div.scrollLeft === 0))).toBe(true);
 });
 
-test("a wrong try pushes the merge dialog, and it makes room for the reason instead of jumping", async ({ page }) => {
+test("a wrong try shakes the merge dialog, and it makes room for the reason instead of jumping", async ({ page }) => {
   await open(page, "pull-request");
   await page.keyboard.press("Meta+Enter");
   await still(page);
@@ -285,7 +285,13 @@ test("a wrong try pushes the merge dialog, and it makes room for the reason inst
   await expect(dialog.getByRole("alert")).toHaveText("Almost! Hold Shift ⇧ as well.");
   await still(page);
   const lefts = (await seen()).map((frame) => frame.value);
-  expect(lefts[0]! - Math.min(...lefts)).toBeGreaterThan(10);
+  // First to the right, then to the left, 6 px each.
+  const [right, left] = [Math.max(...lefts), Math.min(...lefts)];
+  expect(right - lefts[0]!).toBeGreaterThan(4);
+  expect(right - lefts[0]!).toBeLessThanOrEqual(6.1);
+  expect(lefts[0]! - left).toBeGreaterThan(4);
+  expect(lefts[0]! - left).toBeLessThanOrEqual(6.1);
+  expect(lefts.indexOf(right)).toBeLessThan(lefts.indexOf(left));
   expect(lefts.at(-1)).toBeCloseTo(lefts[0]!, 0);
   const large = (await dialog.boundingBox())!;
   expect(large.height - small.height).toBeGreaterThan(20);
@@ -373,4 +379,27 @@ test("an update while a toast is there changes nothing about it", async ({ page 
   await update(page, 41, "One more file.");
   await still(page);
   expect(await place(page)).toEqual({ right: 1400, bottom: 884 });
+});
+
+test("a dialog comes up from below while one can see it, and goes back down", async ({ page }) => {
+  await open(page, "inbox");
+  // How far below its place it is, as soon as it is at least half there.
+  const look = () => {
+    const dialog = document.querySelector<HTMLElement>(".dialog");
+    if (!dialog) return null;
+    const { opacity, translate } = getComputedStyle(dialog);
+    return Number(opacity) < 0.5 ? null : Number.parseFloat(translate.split(" ")[1] ?? "0");
+  };
+  const coming = await watch(page, look);
+  await page.keyboard.press("Meta+,");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await still(page);
+  const up = (await coming()).map(({ value }) => value);
+  expect(up[0]).toBeGreaterThan(3);
+  for (let i = 1; i < up.length; i++) expect(up[i]).toBeLessThanOrEqual(up[i - 1]!);
+  expect(up.at(-1)).toBe(0);
+  const going = await watch(page, look);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(Math.max(...(await going()).map(({ value }) => value))).toBeGreaterThan(2);
 });

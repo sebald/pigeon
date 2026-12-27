@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -12,10 +12,13 @@ import { useFocusBack } from "../focus";
 import { ariaKeys, caps } from "../keys";
 import { QUESTION, openThread } from "../state";
 import { lessMotion } from "../motion";
-import { run, Spring } from "../spring";
+import { clock } from "../spring";
 import { useLast } from "../use-last";
-import { Grow } from "./Grow";
 import { Key } from "./Key";
+
+/** The "Error state shake" of transitions.dev, with its own numbers: 6 px to the right, to the left, 4 px, back. */
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const SHAKE = [[0, 0], [6, 80], [-6, 160], [4, 220], [0, 280]].map(([x, at]) => ({ transform: `translateX(${x}px)`, offset: at! / 280, easing: EASE }));
 
 const HELD: Record<string, string> = { "⌘": "Command ⌘", "⇧": "Shift ⇧" };
 
@@ -26,21 +29,15 @@ export function ConfirmDialog() {
   const view = state.view.kind === "confirm" ? state.view : null;
   const cancel = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
-  const push = useRef(new Spring(0, 900, 0.3));
-  const shake = useCallback((seconds: number) => {
-    const moves = push.current.step(seconds);
-    if (popup.current) popup.current.style.transform = moves ? `translateX(${push.current.x}px)` : "";
-    return moves;
-  }, []);
   const refused = view?.refused;
   const count = refused?.count ?? 0;
   // The shake says no, the sentence says why and stays.
   useLayoutEffect(() => {
     if (count === 0 || lessMotion()) return;
-    // One push. A second one adds to the speed it still has.
-    push.current.v -= 700;
-    run(shake);
-  }, [count, shake]);
+    const shake = popup.current?.animate(SHAKE, 280);
+    if (shake) shake.playbackRate = clock.speed;
+    return () => shake?.cancel();
+  }, [count]);
   const thread = useLast(view && openThread(state));
   const id = useLast(view)?.option;
   useFocusBack(view !== null, (opener) => (state.selected === thread?.number ? opener : null));
@@ -74,15 +71,16 @@ export function ConfirmDialog() {
             <Key caps={caps("confirm", settings)} />
           </Button>
         </AlertDialogFooter>
-        <Grow className="text-right text-small">
+        <div className="hint text-right text-small" data-on={missing.length > 0 || undefined}>
           <div role="alert">
             {missing.length > 0 && (
-              <p key={count} className="glides pt-2.5">
+              // Again with every try, so that it is read again.
+              <p key={count} className="pt-2.5">
                 Almost! Hold {missing.map((cap) => HELD[cap]).join(" and ")} as well.
               </p>
             )}
           </div>
-        </Grow>
+        </div>
       </AlertDialogContent>
     </AlertDialog>
   );
