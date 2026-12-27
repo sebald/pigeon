@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { capsOf, field, list, open, pickUp, row, rows, sent, still, title, toasts } from "./helpers";
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
-/** How wide its name is right now. */
-const nameOf = (page: Page, name: string) => tab(page, name).locator("[data-unfolds=name]").evaluate((element) => Math.round(element.getBoundingClientRect().width));
+/** The names one can read right now. */
+const names = (page: Page) =>
+  page.locator("[data-name-of]").evaluateAll((all) => all.filter((name) => getComputedStyle(name).opacity !== "0").map((name) => name.textContent));
 
 test("the three lists: the inbox first, answered ones by day, and the ones nobody picked up", async ({ page }) => {
   await open(page, "inbox");
@@ -111,34 +112,62 @@ test("what is written stays while one looks something up", async ({ page }) => {
   await expect(field(page)).toHaveValue("The contact page");
 });
 
-test("the name grows out of its icon to the left, under a pointer that stays on it", async ({ page }) => {
+test("the icons never move, whatever the pointer does", async ({ page }) => {
   await open(page, "inbox");
-  expect(await nameOf(page, "Inbox")).toBeGreaterThan(20);
-  expect(await nameOf(page, "Answered")).toBe(0);
-  const before = (await tab(page, "Answered").boundingBox())!;
-  await tab(page, "Answered").hover();
-  await still(page);
-  expect(await nameOf(page, "Answered")).toBeGreaterThan(40);
-  const after = (await tab(page, "Answered").boundingBox())!;
-  expect(after.x + after.width).toBeCloseTo(before.x + before.width, 0);
-  expect(after.x).toBeLessThan(before.x - 40);
-
-  // The two longest at once: nothing is cut off.
-  await tab(page, "Not picked up").click();
-  await tab(page, "Answered").hover();
-  await still(page);
-  const bar = await page.getByRole("tablist").evaluate((element) => {
-    const [first, box] = [element.firstElementChild!.getBoundingClientRect(), element.getBoundingClientRect()];
-    return first.left >= box.left && [...element.querySelectorAll("[data-unfolds=name] > span")].every((name) => name.parentElement!.clientWidth === 0 || name.clientWidth <= name.parentElement!.clientWidth + 1);
-  });
-  expect(bar).toBe(true);
+  const places = () => page.getByRole("tab").evaluateAll((all) => all.map((tab) => [tab.getBoundingClientRect().left, tab.clientWidth]));
+  const before = await places();
+  for (const name of ["Answered", "Not picked up", "Answered", "Inbox"]) {
+    await tab(page, name).hover();
+    expect(await places()).toEqual(before);
+    await tab(page, name).click();
+    await still(page);
+    expect(await places()).toEqual(before);
+  }
 });
 
-test("in a small window only the shown one has its name", async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 700 });
+for (const width of [1440, 900, 500]) {
+  test(`a name is only there for the icon under the pointer or with the focus, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await open(page, "inbox");
+    expect(await names(page)).toEqual([]);
+    const ends = [];
+    for (const name of ["Not picked up", "Answered", "Inbox"]) {
+      await tab(page, name).hover();
+      await still(page);
+      expect(await names(page)).toEqual([name]);
+      const [own, icons] = [(await page.locator("[data-name-of]", { hasText: name }).boundingBox())!, (await page.getByRole("tablist").boundingBox())!];
+      ends.push(Math.round(own.x + own.width));
+      expect(own.x + own.width).toBeLessThan(icons.x);
+      expect(own.x).toBeGreaterThan(0);
+    }
+    // Always at the same place.
+    expect(new Set(ends).size).toBe(1);
+    await page.mouse.move(5, 5);
+    await expect.poll(() => names(page)).toEqual([]);
+
+    await tab(page, "Inbox").focus();
+    await page.keyboard.press("ArrowRight");
+    await still(page);
+    expect(await names(page)).toEqual(["Answered"]);
+  });
+}
+
+test("the whole corner can be pressed, down to the edge of the window", async ({ page }) => {
   await open(page, "inbox");
-  await tab(page, "Not picked up").hover();
-  await still(page);
-  expect(await nameOf(page, "Not picked up")).toBe(0);
-  await expect(tab(page, "Not picked up")).toHaveAttribute("title", "Not picked up");
+  const { height } = page.viewportSize()!;
+  const list = (await page.locator("#list").boundingBox())!;
+  await page.mouse.click(list.x + list.width - 2, height - 2);
+  await expect(tab(page, "Not picked up")).toHaveAttribute("aria-selected", "true");
+  const icon = (await tab(page, "Answered").boundingBox())!;
+  await page.mouse.click(icon.x + 1, height - 2);
+  await expect(tab(page, "Answered")).toHaveAttribute("aria-selected", "true");
+});
+
+test("the numbers sit on the corner of their icon and don't touch the next one", async ({ page }) => {
+  await open(page, "many");
+  await expect(tab(page, "Inbox")).toContainText(/\d\d/);
+  const badge = (await tab(page, "Inbox").locator(".filter-badge").boundingBox())!;
+  const next = (await tab(page, "Answered").locator("svg").first().boundingBox())!;
+  expect(badge.x + badge.width).toBeLessThan(next.x);
+  await expect(tab(page, "Answered").locator(".filter-badge")).toHaveCount(0);
 });
