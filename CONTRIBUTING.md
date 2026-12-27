@@ -4,6 +4,8 @@ Thank you for wanting to help! Pigeon is small, and it should stay that way.
 
 **Found a bug, or have an idea?** [Open an issue](https://github.com/sebald/pigeon/issues/new/choose). Please leave out names, questions and pictures from your own work: issues are public.
 
+**Found a security problem?** Please report it privately, see [SECURITY.md](SECURITY.md).
+
 **Want to change something?** For anything larger than a small fix, open an issue first, so nobody builds something for nothing.
 
 1. Read `SPEC.md` (what it does), `DESIGN.md` (how it looks and moves) and `ARCHITECTURE.md` (how it is built).
