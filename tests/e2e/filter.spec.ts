@@ -174,9 +174,7 @@ test("the numbers sit on the corner of their icon and don't touch the next one",
 
 test("an empty list says why, in its middle, and for how long answers stay", async ({ page }) => {
   await open(page, "empty");
-  // The main window says it already.
-  await expect(page.getByRole("tabpanel")).toHaveText("");
-  for (const [name, text] of [["Answered", "Your answers stay here for 14 days."], ["Not picked up", "Every answer reached its session."]] as const) {
+  for (const [name, text] of [["Inbox", "You're all caught up."], ["Answered", "Your answers stay here for 14 days."], ["Not picked up", "Every answer reached its session."]] as const) {
     await tab(page, name).click();
     const panel = page.getByRole("tabpanel");
     await expect(panel).toContainText(text);

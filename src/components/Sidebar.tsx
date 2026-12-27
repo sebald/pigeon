@@ -47,11 +47,13 @@ export function SidebarButton() {
 
 const numberOf = (thread: Thread) => thread.number;
 
-/** An empty list: its own icon and why there is nothing. That nobody is waiting stands in the main window already. */
-function EmptyList({ of }: { of: Exclude<Filter, "waiting"> }) {
+/** An empty list: its own icon and why there is nothing. */
+function EmptyList({ of }: { of: Filter }) {
   const { deleteAfterDays } = usePigeon().state.settings;
   const Icon = FILTER_ICONS[of];
   const [title, about] = {
+    // Not the words of the main window, both are often seen together.
+    waiting: ["No open questions", "You're all caught up."],
     answered: ["Nothing answered yet", `Your answers stay here${deleteAfterDays === null ? "" : ` for ${deleteAfterDays} days`}.`],
     notPickedUp: ["All picked up", "Every answer reached its session."],
   }[of];
@@ -106,7 +108,7 @@ function Rows() {
       className="scrolls -mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1 [--edge:var(--muted)]"
     >
       <Edge side="top" />
-      {rows.length === 0 && filter !== "waiting" && <EmptyList of={filter} />}
+      {rows.length === 0 && <EmptyList of={filter} />}
       <div className="glides">
         {days.map(({ name, rows }) => (
           <section key={name} aria-label={name ?? FILTER_NAMES[filter]} className="not-first:mt-4">

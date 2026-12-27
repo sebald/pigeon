@@ -136,7 +136,7 @@ The three lists have icons too: tray (inbox), check in a circle (answered), hour
 - **The name only on hover or with the focus** (the user, 2026-12-27), left of the icons and always at the same place.
 - **Numbers on the corner of the icon**, with a 2 px gap around them, like badges on the Mac. White on the inbox, where a number is normal, dark on the hourglass: an answer that doesn't arrive should be noticed. None on "answered".
 - Each button is 40 by 36 px, but the whole corner can be pressed, down to the edge of the window. The grey behind the shown one glides to the next.
-- **An empty list** shows its own icon, 32 px and grey, in the middle, with a bold line and a small one: "Nothing answered yet", "All picked up". No pigeon there: these lists are often empty beside an open question, and the joke would wear off (the user, 2026-12-27). The empty inbox list stays blank, the main window says it.
+- **An empty list** shows its own icon, 32 px and grey, in the middle, with a bold line and a small one: "No open questions", "Nothing answered yet", "All picked up". No pigeon there: these lists are often empty beside an open question, and the joke would wear off (the user, 2026-12-27). The inbox has it too, in other words than the main window: blank it looked broken (the user, 2026-12-27).
 
 ## Where one can scroll
 
