@@ -52,7 +52,7 @@ Rules:
 - A colour never stands alone. There is always a word with it.
 - Every text has a contrast of at least 4.5 to 1 (WCAG 2.2), in light and dark. For APCA the target is 75 for main text and 60 for the rest (`tests/e2e/wcag.spec.ts` checks the contrast on every screen). Checked for all pairs on 2026-12-26. Check again after changing a value.
 - A new meaning gets a grey first. A new colour only with the user's okay.
-- Keyboard focus is a glow: a flat band, 4 px thick, violet and see-through (`--focus`), right around the element (in the list just inside of the row), no gradient, no blur. Around the recommended picture it goes outside of the ring. Violet is allowed here because the glow is lighter and thicker than the ring (the user, 2026-12-26). It keeps 3 to 1 against every surface.
+- Keyboard focus is a glow: a flat band, 4 px thick, violet and see-through (`--focus`), right around the element (in the list just inside of the row), no gradient, no blur. Around the recommended picture it goes outside of the ring. Violet is allowed here because the glow is lighter and thicker than the ring (the user, 2026-12-26). It keeps 3 to 1 against every surface. **Only for the keyboard** (the user, 2026-12-27): it goes as soon as the pointer moves or presses, and is back with the next key, at the same place. Only the note field shows it for the pointer too, so one sees where one writes.
 
 The red number on the Dock icon comes from macOS.
 
@@ -154,7 +154,7 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - Tried and removed: only rows with a switch answered (looked like the others were broken), and only the switch answered (looked odd).
 - If the Mac itself has turned something off, the row says so and has a button to the right page there.
 - "Claude sessions" only says how things are, and has a button only when something is to do. If that button goes away because it worked, the focus stays on its row.
-- **The title and Close stay while the rest scrolls**, in every dialog (the user, 2026-12-27). What goes on above fades out below them. They stay inside what scrolls, so the arrow keys scroll while Close has the focus. Only in a window lower than 20 rem they scroll along, otherwise little would be left to read.
+- **The title and Close stay while the rest scrolls**, in every dialog (the user, 2026-12-27). What goes on above fades out below them. They stay inside what scrolls, so the arrow keys scroll while Close has the focus. Only in a window lower than 20 rem they scroll along, otherwise little would be left to read. Close is only an ×, without a word or its key: everybody knows it (the user, 2026-12-27). Esc closes too, and screen readers hear "Close".
 - What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).
 - Each group lies on a quiet grey area with a fine line between its rows, so the eye finds the way from the name to its control. In dark, dialogs are `--surface-side` and the areas `--surface`.
 - It opens with the focus on the first setting.

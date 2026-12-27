@@ -337,3 +337,41 @@ test("the keys are a setting like the others", async ({ page }) => {
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("the focus is only shown for the keyboard: it goes with the pointer and is back with the next key", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await still(page);
+  /** Everything on the page that has a ring now. */
+  const rings = () => page.evaluate(() => [...document.querySelectorAll("*")].filter((element) => {
+    const { outlineStyle, outlineWidth } = getComputedStyle(element);
+    return outlineStyle !== "none" && outlineWidth === "4px" && element.matches(":focus, :focus-within");
+  }).length);
+  expect(await rings()).toBe(1);
+  await dialog(page).getByText("Appearance", { exact: true }).hover();
+  await dialog(page).getByText("Time to undo", { exact: true }).hover();
+  expect(await rings()).toBe(0);
+  for (const name of ["Time to undo", "Answer with single letters", "The pigeon pops up"]) {
+    await dialog(page).getByText(name, { exact: true }).click();
+    expect(await rings(), name).toBe(0);
+  }
+  await dialog(page).getByRole("radio", { name: "Dark" }).click();
+  expect(await rings()).toBe(0);
+  await page.keyboard.press("Tab");
+  expect(await rings()).toBe(1);
+  // Closed with the pointer: neither the question nor anything on it.
+  await dialog(page).getByRole("button", { name: "Close" }).click();
+  await expect(dialog(page)).toBeHidden();
+  expect(await rings()).toBe(0);
+});
+
+test("Close is only an x, with its name for screen readers", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await still(page);
+  const close = dialog(page).getByRole("button", { name: "Close" });
+  await expect(close).toHaveText("");
+  await expect(close).toHaveAttribute("aria-keyshortcuts", "Escape");
+  const { width, height } = (await close.boundingBox())!;
+  expect([width, height]).toEqual([36, 36]);
+});

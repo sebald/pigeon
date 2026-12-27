@@ -35,6 +35,9 @@ function kindOf(control: Element) {
   return control.matches("[data-stop]") ? "option" : "control";
 }
 
+/** How far the pointer goes until it counts as used. */
+const MOVED_PX = 12;
+
 export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | null>) {
   // Before anything is painted: what one sees already has its keys.
   useLayoutEffect(() => {
@@ -246,9 +249,16 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       }
     }
 
+    /** Who shows the focus, see app.css: with the pointer nobody has to look for it. */
+    let moved = 0;
+    function use(keys: boolean) {
+      moved = 0;
+      root.toggleAttribute("data-keys", keys);
+      root.toggleAttribute("data-pointer", !keys);
+    }
+
     function onKeyDown(event: KeyboardEvent) {
-      // The browser doesn't show the focus everywhere after a script moved it, see app.css.
-      root.toggleAttribute("data-keys", true);
+      use(true);
       const lost = stray(event);
       if (lost) event.preventDefault();
       const ours = lost || press(event);
@@ -261,8 +271,12 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
     };
     function onPointer(event: PointerEvent) {
       if (event.type === "pointerdown") {
-        root.toggleAttribute("data-keys", false);
+        use(false);
         typed = -Infinity;
+      } else {
+        // Not when somebody only bumps into the table.
+        moved += Math.hypot(event.movementX, event.movementY);
+        if (moved > MOVED_PX && !root.hasAttribute("data-pointer")) use(false);
       }
       // Cmd was let go while another app had the keyboard.
       if (!event.metaKey && !event.ctrlKey) onLost();

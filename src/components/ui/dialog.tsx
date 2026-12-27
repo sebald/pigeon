@@ -1,8 +1,10 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 
-import type { ReactNode } from "react";
+import type { Ref } from "react";
 import { cn } from "@/lib/utils";
 import { Edge } from "../Edge";
+import { CloseIcon } from "../Icons";
+import { Button } from "./button";
 
 // From shadcn/ui (base-nova). How they open and close: .full and .dialog in app.css.
 const Dialog = DialogPrimitive.Root;
@@ -41,12 +43,16 @@ function DialogSheet({ className, children, ...props }: DialogPrimitive.Popup.Pr
   );
 }
 
+type DialogHeaderProps = { title: string; onClose: () => void; shortcut?: string; closeRef?: Ref<HTMLButtonElement> };
+
 /** Stays while the rest scrolls below it, so one can always close. In a window that is hardly higher than itself it scrolls along. */
-function DialogHeader({ title, children }: { title: string; children: ReactNode }) {
+function DialogHeader({ title, onClose, shortcut, closeRef }: DialogHeaderProps) {
   return (
     <div data-slot="dialog-header" className="sticky top-0 z-20 -mx-(--side) flex items-center justify-between gap-3 bg-popover px-(--side) pt-[22px] pb-2 [@media(height<20rem)]:static">
       <DialogTitle className="font-heading text-dialog font-bold">{title}</DialogTitle>
-      {children}
+      <Button ref={closeRef} aria-label="Close" aria-keyshortcuts={shortcut} onClick={onClose} className="w-9 px-0 small:px-0">
+        <CloseIcon className="size-5" />
+      </Button>
     </div>
   );
 }

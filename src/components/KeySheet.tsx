@@ -1,9 +1,8 @@
 import { useRef } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogSheet } from "@/components/ui/dialog";
 import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
-import { ariaKeys, caps, sheet } from "../keys";
+import { ariaKeys, sheet } from "../keys";
 import { QUESTION } from "../state";
 import { Key } from "./Key";
 
@@ -26,12 +25,7 @@ export function KeySheet() {
     // onOpenChange is only for a click beside it. Esc is in the key table.
     <Dialog open={open} onOpenChange={(next) => !next && back()}>
       <DialogSheet initialFocus={close} finalFocus={false}>
-        <DialogHeader title="Keys">
-          <Button ref={close} aria-keyshortcuts={ariaKeys("close", settings)} onClick={back}>
-            Close
-            <Key caps={caps("close", settings)} />
-          </Button>
-        </DialogHeader>
+        <DialogHeader title="Keys" onClose={back} shortcut={ariaKeys("close", settings)} closeRef={close} />
         <KeyLists />
         <p className="mt-2 text-small text-muted-foreground">
           Single letters, and what takes the recommendation, can be changed in the settings.

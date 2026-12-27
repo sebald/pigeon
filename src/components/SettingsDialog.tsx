@@ -6,7 +6,7 @@ import { Segmented, type Choice } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
-import { ariaKeys, caps } from "../keys";
+import { ariaKeys } from "../keys";
 import { QUESTION } from "../state";
 import type { AcceptWith, Settings, Theme } from "../types.gen";
 import { Key } from "./Key";
@@ -51,12 +51,7 @@ export function SettingsDialog() {
         initialFocus={() => groups.current?.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ?? true}
         finalFocus={false}
       >
-        <DialogHeader title="Settings">
-          <Button aria-keyshortcuts={ariaKeys("close", settings)} onClick={back}>
-            Close
-            <Key caps={caps("close", settings)} />
-          </Button>
-        </DialogHeader>
+        <DialogHeader title="Settings" onClose={back} shortcut={ariaKeys("close", settings)} />
         <div ref={groups}>
           <Group title="Look">
             <Row name="Appearance" about="System follows your Mac">
