@@ -8,7 +8,7 @@
 ~/.pigeon/           PIGEON_HOME overrides it, tests always do
   counter            last number given out
   lock               held while anything is written, never while waiting for somebody
-  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "pigeonPopsUp": true }
+  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "pigeonPopsUp": true, "recommendedStandsOut": false }
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision

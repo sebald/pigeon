@@ -1,6 +1,7 @@
 import preview from "../../.storybook/preview";
 import { Rows } from "../../src/components/Rows";
 import { draftOf } from "../../src/state";
+import { PigeonContext } from "../../src/context";
 import { Alone, usePigeon, useThread } from "../Playground";
 
 const meta = preview.meta({ title: "Question/Rows", component: Rows });
@@ -15,5 +16,11 @@ function Play({ of }: { of: number }) {
 }
 /** One of them is the answer. */
 export const One = meta.story({ render: () => <Alone scene="kinds" open={71}><Play of={71} /></Alone> });
+function StandsOut() {
+  const { state, ...shared } = usePigeon();
+  return <PigeonContext value={{ ...shared, state: { ...state, settings: { ...state.settings, recommendedStandsOut: true } } }}><Play of={71} /></PigeonContext>;
+}
+/** With "Highlight the recommendation" in the settings. */
+export const Highlighted = meta.story({ render: () => <Alone scene="kinds" open={71}><StandsOut /></Alone> });
 /** Any number of them, the recommended ones are ticked. */
 export const Several = meta.story({ render: () => <Alone scene="kinds" open={72}><Play of={72} /></Alone> });

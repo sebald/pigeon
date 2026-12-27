@@ -147,8 +147,8 @@ test("a pressed button gets smaller, and never moves", async ({ page }) => {
   await expect(button).toHaveCSS("scale", "none");
 });
 
-test("the ring of the recommended one gets smaller with it, as one piece", async ({ page }) => {
-  for (const scene of ["inbox", "kinds"] as const) {
+test("the ring of the recommended picture gets smaller with it, as one piece", async ({ page }) => {
+  for (const scene of ["inbox", "wide"] as const) {
     await open(page, scene);
     const ringed = page.locator(".ringed").first();
     await ringed.hover();

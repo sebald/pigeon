@@ -19,6 +19,8 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("switch", { name: "The pigeon pops up" })).toBeChecked();
   await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("switch", { name: "Highlight the recommendation" })).not.toBeChecked();
+  await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowRight");
   await expect(dialog(page).getByRole("radio", { name: "Return", exact: true })).toBeChecked();
   await page.keyboard.press("Tab");
@@ -99,4 +101,19 @@ test("without the pigeon popping up it is simply there, and simply gone", async 
   await page.keyboard.press("Meta+Enter");
   await expect(title(page)).toHaveText("Nobody is waiting");
   expect(await page.locator(".neck").evaluate((neck) => neck.style.transform)).toBe("");
+});
+
+test("the recommended row looks like the others until one wants it to stand out", async ({ page }) => {
+  await open(page, "kinds");
+  await still(page);
+  const colours = () => page.locator("main li[data-option] > button").evaluateAll((all) => all.map((row) => getComputedStyle(row).backgroundColor));
+  const [first, ...others] = await colours();
+  expect(new Set([first, ...others]).size).toBe(1);
+  await expect(page.locator("main").getByText("Recommended", { exact: true })).toHaveCount(1);
+  await page.keyboard.press("Meta+,");
+  await dialog(page).getByRole("switch", { name: "Highlight the recommendation" }).click();
+  await page.keyboard.press("Escape");
+  await still(page);
+  expect(new Set(await colours()).size).toBe(2);
+  await expect(page.locator("main").getByText("Recommended", { exact: true })).toHaveCount(1);
 });

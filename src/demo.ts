@@ -254,6 +254,7 @@ export function demo(query: URLSearchParams): Bridge {
     undoSeconds: 10,
     deleteAfterDays: 14,
     pigeonPopsUp: true,
+    recommendedStandsOut: false,
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
   const answered = new Map<number, Thread>();

@@ -84,7 +84,7 @@ export type Action =
 
 /** For when the file can't be read. The same as in crates/store. */
 export const SETTINGS: Settings = {
-  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, pigeonPopsUp: true,
+  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, pigeonPopsUp: true, recommendedStandsOut: false,
 };
 export const QUESTION: View = { kind: "question" };
 /** This option needs a note that says what. */

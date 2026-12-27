@@ -229,6 +229,8 @@ pub struct Settings {
     pub sidebar_open: bool,
     /// In the empty inbox. false: it is simply there.
     pub pigeon_pops_up: bool,
+    /// The recommended row in a list of options is tinted, not only labelled.
+    pub recommended_stands_out: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -258,6 +260,7 @@ impl Default for Settings {
             delete_after_days: Some(14),
             sidebar_open: true,
             pigeon_pops_up: true,
+            recommended_stands_out: false,
         }
     }
 }

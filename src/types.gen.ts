@@ -88,6 +88,10 @@ deleteAfterDays: number | null, sidebarOpen: boolean,
 /**
  * In the empty inbox. false: it is simply there.
  */
-pigeonPopsUp: boolean, };
+pigeonPopsUp: boolean, 
+/**
+ * The recommended row in a list of options is tinted, not only labelled.
+ */
+recommendedStandsOut: boolean, };
 export type AnswerInput = { number: number, revision: number, option: string | null, options: Array<string> | null, parts: Array<PartAnswer>, note: string | null, };
 export type AnswerError = { "kind": "stale" } | { "kind": "notWaiting" } | { "kind": "io", message: string, };

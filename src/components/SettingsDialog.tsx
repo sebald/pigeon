@@ -68,6 +68,15 @@ export function SettingsDialog() {
                 <Switch checked={settings.pigeonPopsUp} onChange={(pigeonPopsUp) => change({ pigeonPopsUp })} {...names} />
               )}
             </Row>
+            <Row name="Highlight the recommendation" about="In lists: the whole row is tinted, not only labelled">
+              {(names) => (
+                <Switch
+                  checked={settings.recommendedStandsOut}
+                  onChange={(recommendedStandsOut) => change({ recommendedStandsOut })}
+                  {...names}
+                />
+              )}
+            </Row>
           </Group>
           <Group title="Answering">
             <Row name="Take the recommendation with" about="Merging and deleting always ask again">

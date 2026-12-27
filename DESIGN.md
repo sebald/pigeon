@@ -29,7 +29,7 @@ Almost everything is black, white and grey. The colours are the **two inks of th
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
-| Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The ring around the recommended option, the word "Recommended", "I'd take B.", the button for it | Links, updates, selection, decoration |
+| Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it | Links, updates, selection, decoration |
 | Orange, ink 2 | `--blocked` | "A session can't go on without you" | The "Blocked" tag, with dark text on it | Errors, warnings, deleting, text on white |
 | Teal | `--answered` | "This is what you answered" | The check at "Sent", the ring and "You chose this" in "Done" | Recommendations, "checks passed", success in general |
 
@@ -124,6 +124,7 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - It opens with the focus on the first setting.
 - With Return chosen, Return in the list still goes to the question and on other buttons still presses them. The printed key is hidden while it would do something else.
 - Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
+- "Highlight the recommendation" tints the whole recommended row and fills its pill. Off by default: a row with a ring looked as if it had the focus, and a tinted one looks a bit as if it were chosen already (the user, 2026-12-27).
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 
 ## When something arrives

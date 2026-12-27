@@ -60,6 +60,9 @@
   --surface-press: var(--gray-200); /* selected row, plain buttons, count */
   --recommend: var(--violet-600); /* the recommendation, nothing else */
   --on-recommend: #ffffff;
+  --recommend-soft: color-mix(in oklab, var(--recommend) 14%, var(--surface)); /* behind the word "Recommended" */
+  --recommend-tint: color-mix(in oklab, var(--recommend) 12%, var(--surface)); /* the whole row, if the user wants it to stand out */
+  --recommend-tint-hover: color-mix(in oklab, var(--recommend) 20%, var(--surface));
   --blocked: var(--orange-400); /* blocked, nothing else */
   --on-blocked: var(--orange-950);
   --answered: var(--teal-600); /* what the user answered, nothing else */
@@ -85,6 +88,9 @@
   --surface-press: var(--gray-700);
   --recommend: var(--violet-300);
   --on-recommend: var(--gray-950);
+  --recommend-soft: color-mix(in oklab, var(--recommend) 24%, var(--surface));
+  --recommend-tint: color-mix(in oklab, var(--recommend) 30%, var(--surface));
+  --recommend-tint-hover: color-mix(in oklab, var(--recommend) 38%, var(--surface));
   --blocked: var(--orange-400);
   --on-blocked: var(--orange-950);
   --answered: var(--teal-300);

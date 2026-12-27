@@ -91,6 +91,9 @@
   --color-group: var(--group);
   --color-focus: var(--focus);
   --color-recommend: var(--recommend);
+  --color-recommend-soft: var(--recommend-soft);
+  --color-recommend-tint: var(--recommend-tint);
+  --color-recommend-tint-hover: var(--recommend-tint-hover);
   --color-blocked: var(--blocked);
   --color-on-blocked: var(--on-blocked);
   --color-answered: var(--answered);

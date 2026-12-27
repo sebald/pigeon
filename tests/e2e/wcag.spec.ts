@@ -46,6 +46,15 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
     },
   })),
   {
+    name: "highlighted recommendation", scene: "kinds",
+    act: async (page) => {
+      await page.keyboard.press("Meta+,");
+      await page.getByRole("switch", { name: "Highlight the recommendation" }).click();
+      await page.keyboard.press("Escape");
+      for (let n = 0; n < 4; n++) await page.keyboard.press("Meta+ArrowDown");
+    },
+  },
+  {
     name: "parts, all answered", scene: "kinds",
     act: async (page) => {
       for (let n = 0; n < 4; n++) await page.keyboard.press("Meta+ArrowDown");
