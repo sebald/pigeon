@@ -148,6 +148,18 @@ export function SettingsDialog() {
                 {(names) => state.update?.state !== "off" && <UpdateButton about={names["aria-describedby"]} />}
               </Row>
             )}
+            <Row name="Feedback" about="Opens a public issue on GitHub">
+              {(names) => (
+                <span className="flex flex-wrap gap-2">
+                  <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.giveFeedback("bug")}>
+                    Report a bug
+                  </Button>
+                  <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.giveFeedback("idea")}>
+                    Share an idea
+                  </Button>
+                </span>
+              )}
+            </Row>
           </Group>
           {mac && (
             <Group title="Claude sessions">

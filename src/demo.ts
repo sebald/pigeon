@@ -281,6 +281,8 @@ export type Demo = {
   /** As if from the trackpad. */
   swipe(swipe: Swipe): void;
   sent: unknown[];
+  /** The forms it was asked to open. */
+  feedback: string[];
 };
 
 export function demo(query: URLSearchParams): Bridge {
@@ -353,6 +355,7 @@ export function demo(query: URLSearchParams): Bridge {
     restarts: 0,
     swipe: (swipe) => swiped(swipe),
     sent: [],
+    feedback: [],
   };
   Object.assign(window, { pigeon: hooks });
 
@@ -412,6 +415,9 @@ export function demo(query: URLSearchParams): Bridge {
       mac.openAtLogin = on && !mac.loginBlocked;
     },
     openMacSettings: async () => {},
+    async giveFeedback(what) {
+      hooks.feedback.push(what);
+    },
     async linkCommand() {
       if (refused) throw refused;
       mac.command = "linked";

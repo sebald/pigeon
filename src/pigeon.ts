@@ -166,6 +166,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
       if (state.mac) dispatch({ type: "mac", mac: { ...state.mac, openAtLogin: on }, loginProblem: null });
       await askMac({ loginProblem: await bridge.openAtLogin(on).then(() => null, words) });
     },
+    giveFeedback: (what: "bug" | "idea") => void bridge.giveFeedback(what),
     async linkCommand() {
       await askMac({ commandProblem: await bridge.linkCommand().then(() => null, words) });
     },

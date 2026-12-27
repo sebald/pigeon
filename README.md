@@ -79,6 +79,10 @@ Until the public key is there, Pigeon works as usual but doesn't look for update
 3. GitHub builds it for Apple silicon and Intel and makes a draft (`.github/workflows/release.yml`). Download the `.dmg` from it and try it.
 4. Publish the draft. From then on every Pigeon finds it within a day.
 
+## Feedback
+
+Something is broken, or you miss something? [Open an issue](https://github.com/sebald/pigeon/issues/new/choose). In Pigeon: the settings, "Feedback", or the menu "Help". That only opens the form in your browser, with the versions of Pigeon and macOS filled in.
+
 ## Read more
 
 - [SPEC.md](SPEC.md): what it does

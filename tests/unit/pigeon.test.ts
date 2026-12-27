@@ -37,6 +37,7 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     openAtLogin: async () => {},
     openMacSettings: async () => {},
     linkCommand: async () => {},
+    giveFeedback: async () => {},
     onInFront() {},
     lookForUpdate: async () => {},
     restartToUpdate: async () => {},

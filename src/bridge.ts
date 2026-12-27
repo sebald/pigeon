@@ -46,6 +46,8 @@ export type Bridge = {
   /** Rejects with the reason, if the Mac doesn't want to. */
   openAtLogin(on: boolean): Promise<unknown>;
   openMacSettings(page: "login" | "notifications"): Promise<unknown>;
+  /** Opens the form for an issue on GitHub in the browser. */
+  giveFeedback(what: "bug" | "idea"): Promise<unknown>;
   /** Makes the command in the app the one that sessions use. Rejects with the reason. */
   linkCommand(): Promise<unknown>;
   /** The window has the keyboard again. */
@@ -80,6 +82,7 @@ const app: Bridge = {
   mac: () => invoke<Mac>("mac"),
   openAtLogin: (on) => invoke("open_at_login", { on }),
   openMacSettings: (page) => invoke("open_mac_settings", { page }),
+  giveFeedback: (what) => invoke("give_feedback", { what }),
   linkCommand: () => invoke("link_command"),
   onInFront: (run) => void listen("in-front", run),
   lookForUpdate: () => invoke("look_for_update"),

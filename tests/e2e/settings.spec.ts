@@ -266,3 +266,12 @@ test.describe("Claude sessions", () => {
     await expect(group(page)).toContainText("Version 0.3.0, up to date");
   });
 });
+
+test("feedback opens the right form, and the settings stay open", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await dialog(page).getByRole("button", { name: "Report a bug" }).click();
+  await dialog(page).getByRole("button", { name: "Share an idea" }).click();
+  expect(await page.evaluate(() => (window as unknown as Hooks).pigeon.feedback)).toEqual(["bug", "idea"]);
+  await expect(dialog(page)).toBeVisible();
+});

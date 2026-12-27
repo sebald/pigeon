@@ -1,12 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod claude;
+mod feedback;
 mod mac;
 mod notify;
 mod swipe;
 mod update;
 mod watch;
 
+use feedback::Feedback;
 use pigeon_store::{AnswerError, AnswerInput, Inbox, Settings, Store, Theme, Thread, Timestamp};
 use tauri::menu::{Menu, MenuBuilder, MenuItem, SubmenuBuilder};
 use tauri::{App, AppHandle, Emitter, Manager, RunEvent, State, WindowEvent, Wry};
@@ -89,7 +91,11 @@ fn menu(app: &App) -> tauri::Result<Menu<Wry>> {
         .fullscreen()
         .close_window()
         .build()?;
-    MenuBuilder::new(app).items(&[&pigeon, &edit, &window]).build()
+    let help = SubmenuBuilder::new(app, "Help")
+        .text("bug", "Report a Bug…")
+        .text("idea", "Share an Idea…")
+        .build()?;
+    MenuBuilder::new(app).items(&[&pigeon, &edit, &window, &help]).build()
 }
 
 fn show(app: &AppHandle) {
@@ -109,10 +115,17 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     apply_theme(app.handle(), store.settings().unwrap_or_default().theme);
     app.set_menu(menu(app)?)?;
     app.on_menu_event(|app, event| {
-        if event.id() == "settings" {
-            show(app);
-            let _ = app.emit("open-settings", ());
-        }
+        let feedback = match event.id().as_ref() {
+            "settings" => {
+                show(app);
+                let _ = app.emit("open-settings", ());
+                return;
+            }
+            "bug" => Feedback::Bug,
+            "idea" => Feedback::Idea,
+            _ => return,
+        };
+        let _ = feedback::give_feedback(app.clone(), feedback);
     });
 
     app.manage(store);
@@ -142,6 +155,7 @@ fn main() {
             save_settings,
             mac::mac,
             claude::link_command,
+            feedback::give_feedback,
             mac::open_at_login,
             mac::open_mac_settings,
             notify::clicked,
