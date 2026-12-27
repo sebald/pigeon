@@ -70,6 +70,13 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
       await expect(page.locator("li .with-cmd").first()).toHaveCSS("opacity", "1");
     },
   },
+  {
+    name: "an option made of words, pressed", scene: "kinds",
+    act: async (page) => {
+      await page.getByRole("button", { name: "Beside the field" }).hover();
+      await page.mouse.down();
+    },
+  },
   { name: "video", scene: "video" },
   { name: "key sheet", scene: "inbox", act: (page) => page.keyboard.press("?") },
   { name: "settings", scene: "inbox", act: (page) => page.keyboard.press("Meta+,") },

@@ -37,7 +37,7 @@ export function Rows({ options, recommended, meant, ticked, label, onCard, given
               data-stop={id}
               aria-keyshortcuts={optionAriaKeys(id, !ticked && id === meant, settings)}
               data-heavy
-              className={`pressable flex w-full items-start gap-3 rounded-field px-4 py-3 text-left ${tinted ? "bg-recommend-tint hover:bg-recommend-tint-hover" : `${onCard ? "bg-background" : "bg-muted"} hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover`}`}
+              className={`group/option pressable flex w-full items-start gap-3 rounded-field px-4 py-3 text-left ${tinted ? "bg-recommend-tint hover:bg-recommend-tint-hover" : `${onCard ? "bg-background" : "bg-muted"} hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover`}`}
               onClick={() => pigeon.choose(id)}
             >
               {ticked ? <Box on={on ?? false} /> : letter}
@@ -49,7 +49,8 @@ export function Rows({ options, recommended, meant, ticked, label, onCard, given
                   {best && <span className={`rounded-full px-2.5 font-bold ${tinted ? "bg-primary text-primary-foreground" : "bg-recommend-soft text-recommend"}`}>Recommended</span>}
                   {!ticked && id === meant && <Key caps={caps("take", settings)} where={whereOf("take")} />}
                 </span>
-                {explanation && <span className="block text-pretty text-muted-foreground">{explanation}</span>}
+                {/* Pressed, the row is too dark for grey words. */}
+                {explanation && <span className="block text-pretty text-muted-foreground group-active/option:text-foreground group-data-down/option:text-foreground">{explanation}</span>}
               </span>
               {ticked && letter}
             </button>
