@@ -96,7 +96,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 | ⌘ B | Closes and opens the list |
 | ⌘ , | Settings |
 | ⌘0, Esc | The next of the three lists; from the list back to the inbox |
-| ? | All keys on one sheet, until it is closed. Also a button in the settings, for those without letters |
+| ? | All keys on one sheet, until it is closed. Also a row in the settings, for those without letters |
 | Esc | One step back |
 
 - **Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
@@ -149,7 +149,8 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - One page without a side menu, 600 px wide, five small groups: Look, Answering, Cleaning up, Pigeon, Claude sessions. A side menu comes only when one page no longer fits.
 - One row per setting: name and one short line on the left, the control on the right.
 - All choices are visible at once, as a segmented control (a radio group: arrows move, Tab goes to the next row). On and off is a switch: on is filled violet, off only an outline, so it never looks switched on in dark. No dropdowns.
-- **A click anywhere on a row with a switch turns it** (the user, 2026-12-27). The row is the label of its switch, gets darker under the pointer, and is still one stop for Tab. A button that belongs to it stands below, outside of the label. Rows with several choices don't do that.
+- **A click anywhere on a row with a switch turns it** (the user, 2026-12-27). The row is the label of its switch, and still one stop for Tab. A button that belongs to it stands below, outside of the label. Rows with several choices don't do that.
+- **The control answers the pointer, never the row** (the user, 2026-12-27: some rows lit up and others didn't). With the pointer anywhere on its row a switch gets a stronger colour and a larger knob, so the whole area that can be clicked says what it does (Baymard, "List items: hover and hit area"). Choices and buttons answer only with the pointer on them. So nothing lights up that can't be clicked, and all rows look alike.
 - If the Mac itself has turned something off, the row says so and has a button to the right page there.
 - "Claude sessions" only says how things are, and has a button only when something is to do. If that button goes away because it worked, the focus stays on its row.
 - What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).

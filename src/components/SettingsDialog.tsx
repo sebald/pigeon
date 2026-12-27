@@ -105,6 +105,13 @@ export function SettingsDialog() {
                 />
               )}
             </Row>
+            <Row name="Keyboard shortcuts" about="You can also hold ⌘ to see them">
+              {(names) => (
+                <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.dispatch({ type: "show", view: { kind: "keys" } })}>
+                  Show all keys
+                </Button>
+              )}
+            </Row>
           </Group>
           <Group title="Cleaning up">
             <Row name="Delete finished questions after" about="Open questions are never deleted">
@@ -168,9 +175,6 @@ export function SettingsDialog() {
             </Group>
           )}
         </div>
-        <Button className="mt-4" onClick={() => pigeon.dispatch({ type: "show", view: { kind: "keys" } })}>
-          All keys
-        </Button>
       </DialogSheet>
     </Dialog>
   );
@@ -277,7 +281,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The line between two rows, from edge to edge like the colour under the pointer. */
+/** The line between two rows, from edge to edge. */
 const LINE = "relative not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:h-px not-first:before:bg-secondary";
 const ROW = "flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-[11px]";
 
@@ -316,12 +320,12 @@ function Row({ ref, name, about, live, children }: RowProps) {
 /** `live`: it can change while one looks at it, then it is read out. */
 type SwitchRowProps = { name: string; about: string; checked: boolean; onChange: (checked: boolean) => void; live?: boolean; children?: ReactNode };
 
-/** A click anywhere on it counts, it is the label of its switch. `children` is a button below, outside of that. */
+/** A click anywhere on it counts, it is the label of its switch. The switch answers the pointer, not the row: then all rows look alike. `children` is a button below, outside of that. */
 function SwitchRow({ name, about, checked, onChange, live, children }: SwitchRowProps) {
   const names = useNames();
   return (
     <div className={LINE}>
-      <label className={`${ROW} cursor-pointer select-none hover:bg-group-hover active:bg-group-press`}>
+      <label className={`group/switch ${ROW} cursor-pointer select-none`}>
         <Words name={name} about={about} names={names} live={live} />
         <Switch checked={checked} onChange={onChange} {...names} />
       </label>

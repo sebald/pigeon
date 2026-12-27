@@ -1,5 +1,4 @@
-import sharp from "sharp";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { Demo } from "../../src/demo";
 import { arrive, still, capsOf, open, title, sent, toasts } from "./helpers";
 
@@ -36,6 +35,8 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowLeft");
   await expect(dialog(page).getByRole("radio", { name: "5 seconds" })).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("button", { name: "Show all keys" })).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
@@ -202,25 +203,27 @@ test("what the Mac has turned off is said, and its button doesn't turn the switc
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`a row under the pointer differs from its group and from the dialog, ${colorScheme}`, async ({ page }) => {
+  test(`under the pointer the control answers and the row stays as it is, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await open(page, "inbox");
     await page.keyboard.press("Meta+,");
-    const row = page.locator("label", { hasText: "Answer with single letters" });
-    await row.scrollIntoViewIfNeeded();
     await still(page);
-    /** How light it looks, 0 to 255. */
-    const light = async (x: number, y: number) => {
-      const { channels } = await sharp(await page.screenshot({ clip: { x, y, width: 2, height: 2 } })).removeAlpha().stats();
-      return channels.reduce((sum, { mean }) => sum + mean, 0) / 3;
-    };
-    const { x, y, height } = (await row.boundingBox())!;
-    const inRow = () => light(x + 6, y + height / 2);
-    const [group, dialog] = [await inRow(), await light(x - 10, y + height / 2)];
-    await row.hover();
-    const hovered = await inRow();
-    expect(Math.abs(hovered - group)).toBeGreaterThan(5);
-    expect(Math.abs(hovered - dialog)).toBeGreaterThan(10);
+    const colour = (of: Locator) => of.evaluate((element) => getComputedStyle(element).backgroundColor);
+    for (const name of ["The pigeon pops up", "Highlight the recommendation"]) {
+      const row = page.locator("label", { hasText: name });
+      const control = row.getByRole("switch");
+      await dialog(page).getByRole("heading", { name: "Settings" }).hover();
+      const [rowBefore, before] = [await colour(row), await colour(control)];
+      await dialog(page).getByText(name, { exact: true }).hover(); // far away from the switch
+      await expect.poll(() => colour(control)).not.toBe(before);
+      expect(await colour(row)).toBe(rowBefore);
+    }
+    const choice = dialog(page).getByRole("radio", { name: "Dark" });
+    const before = await colour(choice);
+    await dialog(page).getByText("Appearance", { exact: true }).hover();
+    expect(await colour(choice)).toBe(before);
+    await choice.hover();
+    await expect.poll(() => colour(choice)).not.toBe(before);
   });
 }
 
@@ -290,4 +293,14 @@ test("the line between two rows goes from edge to edge", async ({ page }) => {
     { left: "0px", missing: 0 },
     { left: "0px", missing: 0 },
   ]);
+});
+
+test("the keys are a setting like the others", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  const show = dialog(page).getByRole("region", { name: "Answering" }).getByRole("button", { name: "Show all keys" });
+  await expect(show).toHaveAccessibleDescription("You can also hold ⌘ to see them");
+  await show.click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toBeVisible();
 });
