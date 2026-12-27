@@ -20,17 +20,14 @@ const ACCEPT_WITH: Choice<AcceptWith>[] = [
   { value: "commandReturn", label: <Key caps={["⌘", "↵"]} />, spoken: "Command Return" },
   { value: "return", label: <Key caps={["↵"]} />, spoken: "Return" },
 ];
-const UNDO_SECONDS: Choice<number>[] = [5, 10, 20, 30].map((value) => ({
-  value,
-  label: `${value} s`,
-  spoken: `${value} seconds`,
-}));
-const DELETE_AFTER: Choice<number | null>[] = [
-  { value: 7, label: "7 days" },
-  { value: 14, label: "14 days" },
-  { value: 30, label: "30 days" },
-  { value: null, label: "Never" },
-];
+const seconds = (value: number): Choice<number> => ({ value, label: `${value} s`, spoken: `${value} seconds` });
+const days = (value: number | null): Choice<number | null> => ({ value, label: value === null ? "Never" : value === 1 ? "1 day" : `${value} days` });
+
+/** One is always chosen: a number that somebody wrote into the settings file is a choice too, at its place. */
+function choicesOf<Value extends number | null>(offered: Value[], now: Value, choice: (value: Value) => Choice<Value>) {
+  const all = offered.includes(now) ? offered : [...offered, now].sort((a, b) => (a ?? Infinity) - (b ?? Infinity));
+  return all.map(choice);
+}
 
 /** Everything applies at once, so there is nothing to save. */
 export function SettingsDialog() {
@@ -93,7 +90,7 @@ export function SettingsDialog() {
               {(names) => (
                 <Segmented
                   value={settings.undoSeconds}
-                  choices={UNDO_SECONDS}
+                  choices={choicesOf([5, 10, 20, 30], settings.undoSeconds, seconds)}
                   onChange={(undoSeconds) => change({ undoSeconds })}
                   {...names}
                 />
@@ -112,7 +109,7 @@ export function SettingsDialog() {
               {(names) => (
                 <Segmented
                   value={settings.deleteAfterDays}
-                  choices={DELETE_AFTER}
+                  choices={choicesOf([7, 14, 30, null], settings.deleteAfterDays, days)}
                   onChange={(deleteAfterDays) => change({ deleteAfterDays })}
                   {...names}
                 />

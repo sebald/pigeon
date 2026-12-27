@@ -17,8 +17,7 @@ async function begin(scene: Scene, whole: boolean) {
   localStorage.setItem("sidebar", "open");
   const bridge = demo(new URLSearchParams({ scene }));
   const hooks = (window as unknown as { pigeon: Demo }).pigeon;
-  // Time enough to look at a toast.
-  const pigeon = createPigeon(bridge, { ...(await bridge.settings()), undoSeconds: 60 }, whole ? createStage() : still);
+  const pigeon = createPigeon(bridge, await bridge.settings(), whole ? createStage() : still);
   await new Promise<void>((done) => {
     const stop = pigeon.subscribe(() => pigeon.get().inbox && (stop(), done()));
   });

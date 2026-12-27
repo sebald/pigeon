@@ -1,4 +1,4 @@
-/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. Not part of the built app. */
+/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &undo=60, &days=21: other times than the settings offer. Not part of the built app. */
 import hat0 from "../design/examples/hat-today.png";
 import hatA from "../design/examples/hat-a.png";
 import hatB from "../design/examples/hat-b.png";
@@ -293,8 +293,8 @@ export function demo(query: URLSearchParams): Bridge {
     theme: "system",
     acceptWith: query.get("accept") === "return" ? "return" : "commandReturn",
     letterKeys: query.get("letters") !== "off",
-    undoSeconds: 10,
-    deleteAfterDays: 14,
+    undoSeconds: Number(query.get("undo") ?? 10),
+    deleteAfterDays: Number(query.get("days") ?? 14),
     pigeonPopsUp: true,
     recommendedStandsOut: false,
     notifications: true,

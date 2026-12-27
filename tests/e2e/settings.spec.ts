@@ -380,3 +380,20 @@ for (const [where, key] of [["Settings", "Meta+,"], ["Keys", "?"], ["the full-si
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+for (const [what, more, chosen] of [
+  ["the defaults", "", ["System", "Command Return", "10 seconds", "14 days"]],
+  ["numbers from the settings file that aren't offered", "&undo=60&days=21", ["System", "Command Return", "60 seconds", "21 days"]],
+] as const) {
+  test(`in every group of choices one is chosen: ${what}`, async ({ page }) => {
+    await open(page, "inbox", more);
+    await page.keyboard.press("Meta+,");
+    await still(page);
+    const groups = dialog(page).getByRole("radiogroup");
+    await expect(groups).toHaveCount(chosen.length);
+    for (const [i, name] of chosen.entries()) {
+      await expect(groups.nth(i).getByRole("radio", { name, exact: true })).toBeChecked();
+      await expect(groups.nth(i).getByRole("radio", { checked: true })).toHaveCount(1);
+    }
+  });
+}
