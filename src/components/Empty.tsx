@@ -3,7 +3,8 @@ import { Title } from "./Title";
 
 export function Empty() {
   return (
-    <div className="flex flex-1 flex-col text-center">
+    // The pigeon goes on below the ground. Cut off, not only hidden, otherwise one could scroll there.
+    <div className="flex flex-1 flex-col overflow-clip text-center">
       <div className="flex-2" />
       <div className="relative z-10 pb-6">
         <Title>Nobody is waiting</Title>

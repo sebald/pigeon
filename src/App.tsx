@@ -68,12 +68,13 @@ export function App({ pigeon, picture, onSwipe }: Props) {
   return (
     <PigeonContext value={{ pigeon, state, picture, now }}>
       <div data-tauri-drag-region className="fixed inset-x-0 top-0 h-5" />
-      <div className="relative h-dvh overflow-clip bg-background narrow:h-auto narrow:overflow-visible">
+      <div className="relative h-dvh overflow-clip bg-background narrow:flex narrow:h-auto narrow:min-h-dvh narrow:flex-col narrow:overflow-visible">
         <SidebarButton />
         <Sidebar />
         <main
           data-list-open={sidebarOpen || undefined}
-          className="question relative flex min-h-0 min-w-0 flex-col scrolls overflow-y-auto bg-background wide:h-full narrow:min-h-dvh narrow:overflow-visible"
+          // In one column a question gets the whole window below the list, the empty inbox only what is left.
+          className={`question relative flex min-h-0 min-w-0 flex-col scrolls overflow-y-auto bg-background wide:h-full narrow:overflow-visible ${thread ? "narrow:min-h-dvh" : "narrow:flex-1"}`}
         >
           <Edge side="top" />
           <StatusLine thread={thread} waiting={waiting} />

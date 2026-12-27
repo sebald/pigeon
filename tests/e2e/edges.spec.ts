@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { open } from "./helpers";
+import { open, still } from "./helpers";
 
 /** How much of the fade is there, and whether it lies exactly on the edge. */
 const edge = (page: Page, box: string, side: "top" | "bottom") =>
@@ -48,6 +48,19 @@ test("the question and a dialog fade the same way", async ({ page }) => {
   await scroll(page, "[role=dialog]", "middle");
   for (const side of ["top", "bottom"] as const) await expect.poll(() => edge(page, "[role=dialog]", side)).toEqual(all);
 });
+
+for (const [width, height] of [[1440, 900], [1000, 600], [500, 700]] as const) {
+  test(`the empty inbox doesn't scroll, ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "empty");
+    const further = () => page.evaluate(() => [document.querySelector("main")!, document.documentElement].map((box) => box.scrollHeight - box.clientHeight));
+    expect(await further()).toEqual([0, 0]);
+    // Also while the pigeon comes up.
+    await still(page);
+    expect(await further()).toEqual([0, 0]);
+    await expect.poll(() => edge(page, "main", "bottom")).toMatchObject({ there: 0 });
+  });
+}
 
 test("in one column the fade is at the edge of the window", async ({ page }) => {
   await page.setViewportSize({ width: 500, height: 600 });
