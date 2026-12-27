@@ -186,7 +186,7 @@ fn the_stamp_changes_with_every_change_and_only_then() {
     };
     let p = world.ask(&question(), at(0));
     changed("ask");
-    let listening = world.store.listen(p, at(0)).unwrap();
+    let listening = world.store.listen(p, "", at(0)).unwrap();
     changed("a session listens");
     drop(listening);
     changed("the session is gone");
@@ -205,18 +205,18 @@ fn only_one_session_can_listen() {
     let p = world.ask(&question(), at(0));
     assert!(!world.store.thread(p, at(0)).unwrap().listening);
 
-    let first = world.store.listen(p, at(0)).unwrap();
+    let first = world.store.listen(p, "", at(0)).unwrap();
     assert!(world.store.thread(p, at(0)).unwrap().listening);
     assert!(matches!(
-        world.store.listen(p, at(0)),
+        world.store.listen(p, "", at(0)),
         Err(Error::AlreadyListening(1))
     ));
 
     drop(first);
     assert!(!world.store.listening(p));
-    world.store.listen(p, at(0)).unwrap();
+    world.store.listen(p, "", at(0)).unwrap();
     assert!(matches!(
-        world.store.listen(5, at(0)),
+        world.store.listen(5, "", at(0)),
         Err(Error::NoSuchQuestion(5))
     ));
 }

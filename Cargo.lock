@@ -2452,7 +2452,9 @@ name = "pigeon-cli"
 version = "0.2.0"
 dependencies = [
  "clap",
+ "libc",
  "pigeon-store",
+ "serde",
  "serde_json",
  "tempfile",
 ]

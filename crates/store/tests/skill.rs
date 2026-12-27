@@ -30,8 +30,9 @@ fn every_example_in_the_skill_is_a_question_pigeon_takes() {
     }
     let video = common::mp4(b"isom", 640, 360, false);
     std::fs::write(folder.path().join("before-after.mp4"), video).unwrap();
-    let all = [examples("SKILL.md"), examples("kinds.md")].concat();
-    assert!(all.len() >= 7, "only {} examples found", all.len());
+    let files = ["SKILL.md", "final.md", "parts.md", "text.md"].map(examples);
+    assert!(files.iter().all(|found| !found.is_empty()), "a file without an example");
+    let all = files.concat();
     for example in all {
         let mut question = json!({
             "session": "Test", "project": "Test", "work": "test", "title": "Test?", "context": "Test.",

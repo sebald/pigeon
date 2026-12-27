@@ -13,7 +13,7 @@
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
-    listening        locked (flock) by a running `pigeon wait 42`
+    listening        locked (flock) by a running `pigeon wait 42`, names the process of its session
     handover         locked while its answer is printed, so nobody can undo it or get it twice
   deleted/42/        on its way out. The highest one stays as an empty folder, so its number stays used
 ```
@@ -32,7 +32,7 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 | `crates/cli` | The command `pigeon` for sessions | store |
 | `src-tauri` | The Mac app: window, Dock number, jump, menu | store |
 | `src` | The page: React, Base UI, Tailwind | `src/bridge.ts` only |
-| `plugin` | Skills for Claude Code | the command |
+| `plugin` | The skill and the hook for Claude Code | the command |
 
 ## Events
 
@@ -107,14 +107,32 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 
 | Command | Does |
 |---|---|
-| `pigeon ask question.json` | Checks it, prints `P42`. Everything that is wrong at once, each with what to do. `--reply-to P42` puts it into an existing thread |
-| `pigeon wait P42` | Blocks until the answer is there, prints it with the whole question, exits 0. A session runs it in the background |
+| `pigeon ask question.json` | Checks it, prints `P42`. Everything that is wrong at once, each with what to do. `-` reads it from stdin. `--reply-to P42` puts it into an existing thread |
+| `pigeon wait P42` | Blocks until the answer is there, prints it, exits 0. A session runs it in the background |
 | `pigeon update P42 question.json --change "..."` | New revision |
 | `pigeon withdraw P42 --reason "..."` | |
 | `pigeon show P42` | The thread as text |
-| `pigeon answers --work pip-hat` | Answers nobody has picked up |
+| `pigeon answers --work pip-hat` | Answers nobody has picked up, with the whole question. Then, one line each, the last 5 that were |
+| `pigeon session-start` | Only for the hook of the plugin, see below |
 
 `pigeon wait` marks the answer as picked up only after it was printed completely.
+
+## How an answer finds its session
+
+What could go wrong, and what is done about it. Each has a test in `crates/cli/tests/connection.rs`.
+
+1. **The session is killed while it waits.** `pigeon wait` lives on and would take an answer that nobody reads. So it remembers the first process above it that isn't a shell (`crates/cli/src/session.rs`), looks every half second whether that one still runs, and ends with it. If there is no such process or the system doesn't tell, it waits as long as it can.
+2. **The answer was printed, but the session died before it read it.** `answers` also names the last answers that were picked up. A session that comes back hears of an answer that isn't in its transcript.
+3. **Two projects call their work the same.** `answers` hands out nothing and asks for `--project`.
+4. **`answers` while another session waits.** The one that waits gets it.
+5. **`ask` was cut off, and the session sends it again.** The same words and pictures from the same session (`sessionId`) get the number they already have, until that answer is picked up.
+6. **An update of Pigeon while a session waits.** If a running `wait` can't understand the log and its own file was replaced, it goes on as the new version, in the same process.
+7. **The tab was closed, or the Mac restarted.** Nobody can be woken then. The hook tells the session when it comes back.
+8. **`/clear`.** The session has a new id and forgot the question, but `wait` runs on. The hook finds it through the process named in `listening`.
+
+**The hook** (`plugin/hooks/hooks.json`) runs `pigeon session-start` whenever a session starts, comes back, was cleared or compacted. It prints nothing if nothing is open, because every session pays for each word. An older command doesn't know it and stays silent too.
+
+**What it costs:** `wait` gives the session that asked only the answer, and says how to see the question again. Any other session gets the whole question with it. The skill has the common kinds in one line each. What can't be taken back, texts and `parts` are files of their own, read only when needed.
 
 ## The page and the app
 

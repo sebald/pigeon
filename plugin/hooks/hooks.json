@@ -1,0 +1,8 @@
+{
+  "description": "Tells a session that starts, comes back or was cleared which of its questions in Pigeon are still open. Prints nothing if there are none.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "{ pigeon session-start || true; } 2>/dev/null", "timeout": 5 }] }
+    ]
+  }
+}

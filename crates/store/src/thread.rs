@@ -5,7 +5,7 @@ use jiff::Timestamp;
 
 use crate::error::Error;
 use crate::log::{Event, What};
-use crate::types::{Answer, Author, Choice, Question, Message, State, Thread};
+use crate::types::{Answer, Author, Choice, Question, Message, PickedUp, State, Thread};
 
 /// `None` for a log without a complete event: the question was never sent.
 pub(crate) fn replay(
@@ -108,13 +108,14 @@ pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result
             thread.state = State::Waiting;
             thread.answer = None;
         }
-        What::PickedUp { .. } => {
+        What::PickedUp { session_id } => {
             if thread.state != State::Delivered {
                 return Err(Error::NotNow(format!(
                     "P{number} has no answer that is waiting to be picked up."
                 )));
             }
             thread.state = State::Done;
+            thread.picked_up = Some(PickedUp { at, session_id });
         }
     }
     Ok(thread)
@@ -131,6 +132,7 @@ fn first(number: u32, question: Question, at: Timestamp) -> Thread {
         answer: None,
         history: Vec::new(),
         listening: false,
+        picked_up: None,
     }
 }
 
@@ -166,7 +168,7 @@ fn remember(thread: &mut Thread) {
 }
 
 /// `Use A`, `Use A, "a bit darker"` or `Neither, start over`, like the page does it.
-pub(crate) fn answer_in_words(question: &Question, answer: &Answer) -> String {
+pub fn answer_in_words(question: &Question, answer: &Answer) -> String {
     if !answer.parts.is_empty() {
         let parts = question.parts.iter().zip(&answer.parts);
         let mut lines: Vec<String> = parts

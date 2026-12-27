@@ -22,6 +22,8 @@ export type Seen = {
   tools: { name: string; input: Record<string, unknown> }[];
   /** The same, turn by turn. */
   turns: Seen["tools"][];
+  /** Commands for Pigeon that needed a permission first. */
+  stopped: string[];
   read: (file: string) => string;
   files: string[];
 };
@@ -58,6 +60,7 @@ const always: Case["checks"] = {
   "waits in the background": (seen) => waits(seen).length > 0 && waits(seen).every(({ input }) => input.run_in_background === true),
   "recommends something, with a reason": ({ questions }) =>
     questions.every(({ options, recommend, parts }) => (options.length === 0 || options.some(({ id }) => id === "done") || !!recommend?.reason) && parts.every((part) => !!part.recommend.reason)),
+  "needs no permission to ask": ({ stopped }) => stopped.length === 0,
   "leaves no question files in the project": ({ files }) => !files.some((file) => file.endsWith(".json")),
 };
 const short = (words: number): Case["checks"] => ({

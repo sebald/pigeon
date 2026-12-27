@@ -29,6 +29,8 @@ impl World {
         command
             .args(args)
             .env("PIGEON_HOME", self.temp.path().join("home"))
+            // Also if a session runs these tests.
+            .env_remove("CLAUDE_CODE_SESSION_ID")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

@@ -1,18 +1,29 @@
 //! The command sessions use to talk to the user. Results go to stdout, problems
 //! to stderr.
 
+mod session;
+mod start;
+
+use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
+use std::os::unix::fs::MetadataExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand};
 use pigeon_store::{
-    Error, Question, State, Store, Thread, Timestamp, answer_text, check_question, default_home,
-    thread_text,
+    Error, Question, State, Store, Thread, Timestamp, answer_in_words, answer_text, check_question,
+    default_home, short_answer_text, thread_text,
 };
 
+use crate::session::Session;
+
 const POLL: Duration = Duration::from_millis(500);
+
+/// How many answers `pigeon answers` names that were picked up before.
+const EARLIER: usize = 5;
 
 /// Ask the user something and get the answer back.
 #[derive(Parser)]
@@ -32,7 +43,8 @@ enum Command {
         #[arg(long, value_name = "P42", value_parser = number)]
         reply_to: Option<u32>,
     },
-    /// Wait for the answer and print it with the whole question. Run it in the background
+    /// Wait for the answer and print it, for another session than the one that asked with
+    /// the whole question. Run it in the background. It ends when its session ends
     Wait {
         #[arg(value_name = "P42", value_parser = number)]
         number: u32,
@@ -65,7 +77,13 @@ enum Command {
         /// The `work` of the questions, for example pip-hat
         #[arg(long)]
         work: String,
+        /// Only from this project, if several have the same `work`
+        #[arg(long)]
+        project: Option<String>,
     },
+    /// For the hook of the plugin: what a session has to know when it starts
+    #[command(hide = true)]
+    SessionStart,
 }
 
 fn main() -> ExitCode {
@@ -103,18 +121,34 @@ fn run(command: Command) -> Result<(), Error> {
         Command::Show { number } => {
             print(&thread_text(&store.thread(number, Timestamp::now())?))?;
         }
-        Command::Answers { work } => answers(&store, &work)?,
+        Command::Answers { work, project } => answers(&store, &work, project.as_deref())?,
+        Command::SessionStart => {
+            let start = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
+            print(&start::text(&store, &start, Timestamp::now())?)?;
+        }
     }
     Ok(())
 }
 
 fn wait(store: &Store, number: u32) -> Result<(), Error> {
-    let _listening = store.listen(number, Timestamp::now())?;
+    let session = Session::current();
+    let program = Program::current();
+    let who = session.map(|session| session.to_string()).unwrap_or_default();
+    let _listening = store.listen(number, &who, Timestamp::now())?;
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
+        if session.is_some_and(|session| session.is_over()) {
+            return Err(Error::NotNow(format!(
+                "The session that waited for P{number} is gone. The answer is kept."
+            )));
+        }
         let mut now = Timestamp::now();
-        let mut thread = store.thread(number, now)?;
+        let mut thread = match store.thread(number, now) {
+            // Perhaps an update of Pigeon wrote something that only the new command knows.
+            Err(Error::Broken(problem)) => return Err(restart_if_updated(program).unwrap_or(Error::Broken(problem))),
+            thread => thread?,
+        };
         if let (State::Answered, Some(answer)) = (thread.state, &thread.answer) {
             let first = seen.filter(|(at, _)| *at == answer.at).map_or_else(Instant::now, |(_, first)| first);
             seen = Some((answer.at, first));
@@ -126,7 +160,7 @@ fn wait(store: &Store, number: u32) -> Result<(), Error> {
         }
         match thread.state {
             State::Waiting | State::Answered => std::thread::sleep(POLL),
-            State::Delivered => match pick_up(store, number, now, "") {
+            State::Delivered => match pick_up(store, number, now, text_for_this_session) {
                 // Another session was faster. A later round says so.
                 Err(Error::NotNow(_)) => std::thread::sleep(POLL),
                 result => return result,
@@ -146,14 +180,20 @@ fn wait(store: &Store, number: u32) -> Result<(), Error> {
     }
 }
 
-fn answers(store: &Store, work: &str) -> Result<(), Error> {
-    let threads = store.threads(Timestamp::now())?;
-    let ready = |thread: &&Thread| thread.state == State::Delivered && thread.question.work == work;
+fn answers(store: &Store, work: &str, project: Option<&str>) -> Result<(), Error> {
+    let mut threads = store.threads(Timestamp::now())?;
+    threads.retain(|thread| thread.question.work == work && project.is_none_or(|name| same_name(&thread.question.project, name)));
+    one_project(&threads, work)?;
+
     let mut found = false;
     let mut problem = None;
-    for thread in threads.iter().filter(ready) {
+    for thread in threads.iter().filter(|thread| thread.state == State::Delivered) {
+        if thread.listening {
+            eprintln!("P{} is answered. Another session waits for it and gets the answer.", thread.number);
+            continue;
+        }
         let before = if found { "\n==========\n\n" } else { "" };
-        match pick_up(store, thread.number, Timestamp::now(), before) {
+        match pick_up(store, thread.number, Timestamp::now(), |thread| format!("{before}{}", answer_text(thread))) {
             Ok(()) => found = true,
             Err(Error::NotNow(_)) => {}
             // The others still go out.
@@ -170,14 +210,85 @@ fn answers(store: &Store, work: &str) -> Result<(), Error> {
     if !found {
         print(&format!("No answers are waiting for \"{work}\".\n"))?;
     }
+    print(&earlier(&threads))?;
     Ok(())
 }
 
-fn pick_up(store: &Store, number: u32, now: Timestamp, before: &str) -> Result<(), Error> {
-    store.mark_picked_up(number, session_id(), now, |thread| {
-        print(&format!("{before}{}", answer_text(thread)))
-    })?;
+/// Two projects may both have a piece of work called "login".
+fn one_project(threads: &[Thread], work: &str) -> Result<(), Error> {
+    let projects: BTreeMap<String, &str> =
+        threads.iter().map(|thread| (thread.question.project.trim().to_lowercase(), thread.question.project.as_str())).collect();
+    if projects.len() < 2 {
+        return Ok(());
+    }
+    let names: Vec<_> = projects.values().map(|name| format!("--project \"{name}\"")).collect();
+    Err(Error::NotNow(format!(
+        "Several projects have work called \"{work}\". Say which one is yours: {}",
+        names.join(" or ")
+    )))
+}
+
+fn same_name(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
+/// Answers a session picked up before. It may have died before it read them, and
+/// nobody else would ever hear about it.
+fn earlier(threads: &[Thread]) -> String {
+    let mut done: Vec<_> = threads
+        .iter()
+        .filter(|thread| thread.state == State::Done)
+        .filter_map(|thread| Some((thread.picked_up.as_ref()?.at, thread, thread.answer.as_ref()?)))
+        .collect();
+    if done.is_empty() {
+        return String::new();
+    }
+    done.sort_by_key(|(at, ..)| std::cmp::Reverse(*at));
+    let mut out = "\nPicked up before, so probably done already. Check the work before you act on one:\n".to_string();
+    for (at, thread, answer) in done.iter().take(EARLIER) {
+        let words = answer_in_words(&thread.question, answer).replace('\n', "; ");
+        out += &format!("- P{} {} → {words} (picked up {at})\n", thread.number, thread.question.title);
+    }
+    if done.len() > EARLIER {
+        out += &format!("- and {} older ones\n", done.len() - EARLIER);
+    }
+    out + "All of it: pigeon show <number>\n"
+}
+
+/// The session that asked knows its question.
+fn text_for_this_session(thread: &Thread) -> String {
+    let asked_it = thread.question.session_id.is_some() && thread.question.session_id == session_id();
+    if asked_it { short_answer_text(thread) } else { answer_text(thread) }
+}
+
+fn pick_up(store: &Store, number: u32, now: Timestamp, text: impl FnOnce(&Thread) -> String) -> Result<(), Error> {
+    store.mark_picked_up(number, session_id(), now, |thread| print(&text(thread)))?;
     Ok(())
+}
+
+/// The file this command was started from, to see when an update replaced it.
+#[derive(Clone, Copy, PartialEq)]
+struct Program {
+    file: (u64, u64),
+    changed: (i64, i64),
+}
+
+impl Program {
+    fn current() -> Option<Program> {
+        let file = std::env::current_exe().ok()?.metadata().ok()?;
+        Some(Program { file: (file.dev(), file.ino()), changed: (file.mtime(), file.mtime_nsec()) })
+    }
+}
+
+/// Goes on as the new version, in the same process, so the session notices nothing.
+/// Only returns if there is no new version or it can't be started.
+fn restart_if_updated(started_as: Option<Program>) -> Option<Error> {
+    let now = Program::current()?;
+    if started_as? == now {
+        return None;
+    }
+    let program = std::env::current_exe().ok()?;
+    Some(std::process::Command::new(program).args(std::env::args_os().skip(1)).exec().into())
 }
 
 /// Unlike `println!` this reports when nobody can read the text.

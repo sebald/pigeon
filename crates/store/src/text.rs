@@ -5,15 +5,52 @@ use std::fmt::Write;
 use crate::thread::{answer_in_words, button};
 use crate::types::{Author, Choice, Media, Recommend, State, Thread};
 
-/// The answer first, then the whole question it belongs to. `pigeon wait` prints
-/// this and "Copy answer" copies it. Empty if there is no answer.
+/// How every printed answer starts. Different for each answer in a thread, so a
+/// session's transcript shows whether it was read.
+pub fn answer_title(thread: &Thread) -> String {
+    match thread.revision {
+        1 => format!("The user answered P{}: ", thread.number),
+        revision => format!("The user answered P{}, version {revision}: ", thread.number),
+    }
+}
+
+/// For the session that asked: it knows the question. Empty if there is no answer.
+pub fn short_answer_text(thread: &Thread) -> String {
+    let mut out = given(thread);
+    if !out.is_empty() {
+        let _ = writeln!(out, "The whole question, if you no longer know it: pigeon show P{}", thread.number);
+    }
+    out
+}
+
+/// The answer first, then the whole question it belongs to, for a session that didn't
+/// ask it. "Copy answer" copies it. Empty if there is no answer.
 pub fn answer_text(thread: &Thread) -> String {
     let Some(answer) = &thread.answer else {
         return String::new();
     };
     let p = format!("P{}", thread.number);
     let question = &thread.question;
-    let mut out = format!("The user answered {p}: {}\n\n", question.title);
+    let mut out = given(thread);
+    line(&mut out, "Answered at", &answer.at.to_string());
+    out.push_str("\nThis answer covers exactly this question and nothing else.\n");
+    let _ = writeln!(
+        out,
+        "Go on with the piece of work \"{}\". If you need the user again, use the same thread: pigeon ask question.json --reply-to {p}",
+        question.work
+    );
+    out.push_str("\n--- The question that was answered ---\n\n");
+    describe(&mut out, thread);
+    out
+}
+
+/// What the user chose and wrote.
+fn given(thread: &Thread) -> String {
+    let Some(answer) = &thread.answer else {
+        return String::new();
+    };
+    let question = &thread.question;
+    let mut out = format!("{}{}\n\n", answer_title(thread), question.title);
     if let Some(id) = &answer.option {
         chosen(&mut out, "Chosen", &question.options, id);
     }
@@ -43,15 +80,6 @@ pub fn answer_text(thread: &Thread) -> String {
         };
         line(&mut out, label, note);
     }
-    line(&mut out, "Answered at", &answer.at.to_string());
-    out.push_str("\nThis answer covers exactly this question and nothing else.\n");
-    let _ = writeln!(
-        out,
-        "Go on with the piece of work \"{}\". If you need the user again, use the same thread: pigeon ask question.json --reply-to {p}",
-        question.work
-    );
-    out.push_str("\n--- The question that was answered ---\n\n");
-    describe(&mut out, thread);
     out
 }
 
