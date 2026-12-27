@@ -193,7 +193,7 @@ test("a click on a row with a button presses it once, and without a control noth
   await dialog(page).getByText("Found a bug?").click();
   expect(await page.evaluate(() => (window as unknown as Hooks).pigeon.feedback)).toEqual(["bug"]);
   await expect(dialog(page).getByRole("button", { name: "Report a bug" })).toBeFocused();
-  await expect(rowOf(page, "Command pigeon")).not.toHaveClass(/does/);
+  await expect(rowOf(page, "Connection to Claude")).not.toHaveClass(/does/);
   await dialog(page).getByText("Keyboard shortcuts").click();
   await expect(page.getByRole("dialog", { name: "Keys" })).toBeVisible();
 });
@@ -266,7 +266,7 @@ test.describe("Claude sessions", () => {
   test("when all is well it only says so", async ({ page }) => {
     await open(page, "inbox");
     await page.keyboard.press("Meta+,");
-    await expect(group(page)).toContainText("Comes with the app and is updated with it");
+    await expect(group(page)).toContainText("Claude sessions can send you questions");
     await expect(group(page)).toContainText("Version 0.2.0, up to date");
     await expect(group(page).getByRole("button")).toHaveCount(0);
   });
@@ -274,19 +274,19 @@ test.describe("Claude sessions", () => {
   test("the command is set up with one press, and the focus stays there", async ({ page }) => {
     await open(page, "inbox", "&claude");
     await page.keyboard.press("Meta+,");
-    await group(page).getByRole("button", { name: "Set up" }).focus();
+    await group(page).getByRole("button", { name: "Connect" }).focus();
     await page.keyboard.press("Enter");
-    await expect(group(page)).toContainText("Comes with the app and is updated with it");
-    await expect(group(page).getByRole("group", { name: "Command pigeon" })).toBeFocused();
+    await expect(group(page)).toContainText("Claude sessions can send you questions");
+    await expect(group(page).getByRole("group", { name: "Connection to Claude" })).toBeFocused();
   });
 
   test("says why the command couldn't be set up, and offers it again", async ({ page }) => {
     await open(page, "inbox", "&claude");
     await page.keyboard.press("Meta+,");
     await changeMac(page, { command: "other", refuses: "the folder is locked" });
-    await group(page).getByRole("button", { name: "Use the app's" }).click();
+    await group(page).getByRole("button", { name: "Keep up to date" }).click();
     await expect(group(page)).toContainText("That didn't work: the folder is locked");
-    await expect(group(page).getByRole("button", { name: "Use the app's" })).toBeFocused();
+    await expect(group(page).getByRole("button", { name: "Keep up to date" })).toBeFocused();
   });
 
   test("old skills: hands over the line for the terminal, and notices when they are new", async ({ page, context }) => {

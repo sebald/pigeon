@@ -204,12 +204,13 @@ function UpdateButton({ about }: { about: string }) {
   );
 }
 
+/** Whether sessions can run `pigeon`, in words that need no knowledge of a command. */
 const COMMAND: Record<Command, string> = {
-  off: "This copy of Pigeon doesn't have it in it",
+  off: "This copy of Pigeon can't connect to Claude sessions",
   homeless: "Move Pigeon into your Applications folder first",
-  missing: "Sessions need it to ask you. It goes into ~/.local/bin",
-  other: "It isn't the one from the app, so updates don't reach it",
-  linked: "Comes with the app and is updated with it",
+  missing: "Claude sessions can't send you questions yet",
+  other: "Works, but isn't updated with the app",
+  linked: "Claude sessions can send you questions",
 };
 
 function CommandRow({ command, problem }: { command: Command; problem: string | null }) {
@@ -221,11 +222,11 @@ function CommandRow({ command, problem }: { command: Command; problem: string | 
     if (!row.current?.querySelector("button")) row.current?.focus();
   }
   return (
-    <Row ref={row} name="Command pigeon" about={problem ? `That didn't work: ${problem}` : COMMAND[command]} live>
+    <Row ref={row} name="Connection to Claude" about={problem ? `That didn't work: ${problem}` : COMMAND[command]} live>
       {(names) =>
         (command === "missing" || command === "other") && (
           <Button aria-describedby={names["aria-describedby"]} onClick={() => void link()}>
-            {command === "missing" ? "Set up" : "Use the app's"}
+            {command === "missing" ? "Connect" : "Keep up to date"}
           </Button>
         )
       }

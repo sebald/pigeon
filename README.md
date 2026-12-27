@@ -43,7 +43,7 @@ Pigeon is a Claude Code plugin too. It brings one skill:
 /plugin install pigeon --marketplace sebald/pigeon
 ```
 
-The sessions also need the command `pigeon`. It is inside the app: open the settings (⌘ ,) and click "Set up" under "Claude sessions". That makes `~/.local/bin/pigeon` point to it, so every update of the app brings the new command along. `~/.local/bin` has to be on your `PATH`. If you built the command yourself before, the button says "Use the app's", and your own is kept as `pigeon-before`.
+The sessions also need the command `pigeon`. It is inside the app: open the settings (⌘ ,) and click "Connect" under "Claude sessions". That makes `~/.local/bin/pigeon` point to it, so every update of the app brings the new command along. `~/.local/bin` has to be on your `PATH`. If you built the command yourself before, the button says "Keep up to date", and your own is kept as `pigeon-before`.
 
 The settings also say whether the skill is up to date, and hand you the line that updates it.
 
