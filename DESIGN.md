@@ -128,7 +128,13 @@ A question without a picture has an icon in the list instead, so it says before 
 
 The icons are decoration for screen readers: the title says it in words.
 
-The three lists have icons too: tray (inbox), check in a circle (answered), hourglass (not picked up). Their names grow out of them to the left in 200 ms, so what is under the pointer never moves away. Two names need 292 px, so in a small window (list 250 px) only the shown one has its name, the others a tooltip. The number on the hourglass is dark: an answer that doesn't arrive should be noticed.
+The three lists have icons too: tray (inbox), check in a circle (answered), hourglass (not picked up). Two names need nearly all of the list, so in a small window (list 250 px) only the shown one has its name, the others a tooltip. The number on the hourglass is dark: an answer that doesn't arrive should be noticed.
+
+How the names come (the user, 2026-12-27; `src/reach.ts`):
+- They come towards the pointer. Its way is looked at 120 ms ahead, as in ForesightJS, so a name starts to open before the pointer is there. If it passes by or stops, it closes again.
+- On a spring, about 0.4 s, and it takes over the speed of the pointer: quick when that is quick, calm when it is slow. It never goes too far.
+- What the pointer is on stays under it, like in the Dock. The words stand still while the icon moves away from them.
+- Each pill is 36 px, but the whole corner can be pressed, down to the edge of the window: at least 36 by 54 px.
 
 ## Where one can scroll
 

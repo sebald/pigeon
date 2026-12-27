@@ -1,7 +1,8 @@
-import type { KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { usePigeon } from "../context";
 import { focusTab, tabOf } from "../focus";
 import { ariaKeys, caps } from "../keys";
+import { createReach } from "../reach";
 import { FILTER_NAMES, FILTERS, nextFilter } from "../state";
 import { Count } from "./Count";
 import { FILTER_ICONS } from "./Icons";
@@ -13,13 +14,27 @@ const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
 
 /**
  * Which list is shown. Small, in the corner: an icon each, and the name only of
- * the one that is shown and the one under the pointer or with the focus. They
- * grow to the left, so what the pointer is on never moves away from it.
+ * the one that is shown and the one the pointer goes to. How they open, and why
+ * they never move away from the pointer: reach.ts. The whole corner of the
+ * list belongs to them, so one can't miss.
  */
 export function Filter() {
   const { pigeon, state } = usePigeon();
   const { filter, settings } = state;
   const next = nextFilter(state);
+  const bar = useRef<HTMLDivElement>(null);
+  const [reach] = useState(createReach);
+
+  // Also when a number comes or goes.
+  useLayoutEffect(() => reach.show(bar.current!, FILTERS.indexOf(filter)));
+  useEffect(() => reach.listen(), [reach]);
+
+  /** Under the pointer is what it went to, also if something else lies there while they still move. */
+  function onClick(event: MouseEvent) {
+    const near = reach.near();
+    const pointed = event.detail > 0 && near !== null ? FILTERS[near] : (event.target as Element).closest<HTMLElement>("[data-name]")?.dataset.filter;
+    if (pointed) pigeon.dispatch({ type: "filter", to: pointed as (typeof FILTERS)[number] });
+  }
 
   function onKeyDown(event: KeyboardEvent) {
     const step = STEPS[event.key];
@@ -31,7 +46,14 @@ export function Filter() {
   }
 
   return (
-    <div role="tablist" aria-label="Show" className="mt-2 flex shrink-0 justify-end gap-0.5" onKeyDown={onKeyDown}>
+    <div
+      ref={bar}
+      role="tablist"
+      aria-label="Show"
+      className="-mx-3 -mb-2.5 flex shrink-0 justify-end gap-0.5 px-3 pt-2 pb-2.5"
+      onKeyDown={onKeyDown}
+      onClick={onClick}
+    >
       {FILTERS.map((name) => {
         const Icon = FILTER_ICONS[name];
         const shown = name === filter;
@@ -48,19 +70,18 @@ export function Filter() {
             aria-controls={PANEL}
             aria-label={`${FILTER_NAMES[name]}, ${count}`}
             aria-keyshortcuts={name === next ? ariaKeys("filter", settings) : undefined}
-            // In a small window there is only room for the name of the shown one.
-            title={shown ? undefined : FILTER_NAMES[name]}
+            data-filter={name}
+            data-name={FILTER_NAMES[name]}
             tabIndex={shown ? 0 : -1}
-            className={`filter pressable relative flex h-8 shrink-0 items-center rounded-button px-2 text-small font-semibold ${shown ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"}`}
-            onClick={() => pigeon.dispatch({ type: "filter", to: name })}
+            className={`filter pressable relative flex h-9 shrink-0 items-center rounded-button px-[9px] text-small font-semibold ${shown ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
           >
             <span className={`flex items-center ${name === next ? "not-with-cmd" : ""}`}>
               <Icon className="size-[1.125rem]" />
-              <span className="filter-name">
-                <span>{FILTER_NAMES[name]}</span>
+              <span data-unfolds="name" className="unfolds">
+                <span className="pl-1.5">{FILTER_NAMES[name]}</span>
               </span>
               {count > 0 && name !== "answered" && (
-                <span className="filter-count" data-folded={!numbered || undefined}>
+                <span data-unfolds="count" data-open={numbered || undefined} className="unfolds">
                   <span>
                     <Count
                       of={count}

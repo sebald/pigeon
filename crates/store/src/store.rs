@@ -24,6 +24,16 @@ const PICK_UP_GRACE: SignedDuration = SignedDuration::from_secs(5);
 const LISTENING: &str = "listening";
 const HANDOVER: &str = "handover";
 
+/// Folders with one folder per number: what everybody sees, and what is on its way out.
+const QUESTIONS: &str = "questions";
+const DELETED: &str = "deleted";
+
+/// When [`Store::delete_finished`] last ran.
+const LAST_CLEANUP: &str = "last-cleanup";
+
+/// After a longer break than this the clock has to prove itself first.
+const CLOCK_JUMP: SignedDuration = SignedDuration::from_hours(24);
+
 /// `PIGEON_HOME`, or `~/.pigeon`.
 pub fn default_home() -> Option<PathBuf> {
     match std::env::var_os("PIGEON_HOME").filter(|home| !home.is_empty()) {
@@ -61,7 +71,7 @@ impl Store {
             .recursive(true)
             .mode(0o700)
             .create(&home)?;
-        fs::create_dir_all(home.join("questions"))?;
+        fs::create_dir_all(home.join(QUESTIONS))?;
         Ok(Store { home })
     }
 
@@ -210,6 +220,100 @@ impl Store {
         self.load(number, now)
     }
 
+    /// Deletes every finished question whose last event is as many days ago as the
+    /// settings say. Whatever is in doubt stays. A problem with one question doesn't
+    /// stop the others, the last one is returned.
+    pub fn delete_finished(&self, now: Timestamp) -> Result<(), Error> {
+        let mut problem = self.remove_deleted().err();
+        if self.clock_is_steady(now)? {
+            for number in self.numbers()? {
+                if let Err(error) = self.delete_if_due(number, now) {
+                    problem = Some(error);
+                }
+            }
+            problem = self.remove_deleted().err().or(problem);
+        }
+        problem.map_or(Ok(()), Err)
+    }
+
+    /// Not if the clock jumped since the last time: it may be wrong, and what is
+    /// deleted is gone. If it still says the same at the next run, it counts.
+    fn clock_is_steady(&self, now: Timestamp) -> Result<bool, Error> {
+        let _lock = self.lock()?;
+        let last = fs::read_to_string(self.home.join(LAST_CLEANUP)).ok();
+        let last = last.and_then(|text| text.trim().parse::<Timestamp>().ok());
+        self.replace(LAST_CLEANUP, &now.to_string())?;
+        Ok(last.is_some_and(|last| now.duration_since(last).abs() <= CLOCK_JUMP))
+    }
+
+    fn delete_if_due(&self, number: u32, now: Timestamp) -> Result<(), Error> {
+        // First without the lock, so nobody waits while all the logs are read.
+        if !self.is_due(number, now)? {
+            return Ok(());
+        }
+        let _lock = self.lock()?;
+        // A session may just have asked again, or the user changed the setting.
+        if !self.is_due(number, now)? {
+            return Ok(());
+        }
+        let deleted = self.home.join(DELETED);
+        if !is_real_folder(&deleted) {
+            // Fails if it is a link, then the question stays.
+            fs::create_dir(&deleted)?;
+        }
+        // In one step, so there is never half a question.
+        fs::rename(self.folder(number), deleted.join(number.to_string()))?;
+        // Written to the disk before any of its files goes.
+        File::open(&deleted)?.sync_all()?;
+        Ok(())
+    }
+
+    fn is_due(&self, number: u32, now: Timestamp) -> Result<bool, Error> {
+        let Some(days) = self.settings()?.delete_after_days else {
+            return Ok(false);
+        };
+        // A link leads to something that isn't Pigeon's.
+        if !is_real_folder(&self.home.join(QUESTIONS)) || !is_real_folder(&self.folder(number)) {
+            return Ok(false);
+        }
+        // What can't be read, or is just being handed over, stays.
+        let Ok(thread) = self.load_to_change(number, now) else {
+            return Ok(false);
+        };
+        if !matches!(thread.state, State::Done | State::Withdrawn) || thread.listening {
+            return Ok(false);
+        }
+        // The latest, not the last line: the clock may have been set back in between.
+        let events = log::read(&self.log(number))?;
+        let last = events.iter().map(|event| event.at).max();
+        let days = SignedDuration::from_hours(24 * i64::from(days));
+        Ok(last.is_some_and(|last| now.duration_since(last) >= days))
+    }
+
+    /// Removes the files of deleted questions, also what a crash left over. The folder
+    /// of the highest number stays, empty: it keeps the number used without `counter`.
+    fn remove_deleted(&self) -> Result<(), Error> {
+        let deleted = self.home.join(DELETED);
+        if !is_real_folder(&deleted) {
+            return Ok(());
+        }
+        let mut problem = None;
+        let numbers = self.numbers_in(DELETED)?;
+        for number in &numbers {
+            let folder = deleted.join(number.to_string());
+            if !is_real_folder(&folder) {
+                continue;
+            }
+            let removed = if Some(number) == numbers.last() {
+                remove_content(&folder)
+            } else {
+                fs::remove_dir_all(&folder)
+            };
+            problem = removed.err().or(problem);
+        }
+        problem.map_or(Ok(()), |error| Err(error.into()))
+    }
+
     /// All threads by number. Leaves out what can't be read, [`Store::inbox`] names it.
     pub fn threads(&self, now: Timestamp) -> Result<Vec<Thread>, Error> {
         Ok(self.read_all(now)?.0)
@@ -330,13 +434,21 @@ impl Store {
     /// lock, because a video from another disk takes long and answers can't wait for it.
     fn copy_pictures(&self, number: u32, question: &mut Question, now: Timestamp) -> Result<Copies, Error> {
         self.load(number, now)?;
-        self.copy_into(number, question)
+        self.copy_into(number, question).or_else(|error| {
+            // If the question was deleted meanwhile, that is what the session has to know.
+            self.load(number, now)?;
+            Err(error)
+        })
     }
 
     fn copy_into(&self, number: u32, question: &mut Question) -> Result<Copies, Error> {
         static COUNT: AtomicU32 = AtomicU32::new(0);
         let folder = self.folder(number).join("media");
-        fs::create_dir_all(&folder)?;
+        // Never the question's own folder: it may just have been deleted.
+        match fs::create_dir(&folder) {
+            Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error.into()),
+            _ => {}
+        }
         let mut copies = Copies(Vec::new());
         for media in all_media_mut(question) {
             inspect(&media.path)?;
@@ -448,7 +560,11 @@ impl Store {
     }
 
     fn next_number(&self) -> Result<u32, Error> {
-        let highest = self.numbers()?.last().copied().unwrap_or(0);
+        let deleted = match self.numbers_in(DELETED) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+            numbers => numbers?,
+        };
+        let highest = self.numbers()?.into_iter().chain(deleted).max().unwrap_or(0);
         let counter = match fs::read_to_string(self.home.join("counter")) {
             Ok(text) => text.trim().parse().map_err(|_| {
                 Error::Broken(format!(
@@ -465,10 +581,14 @@ impl Store {
         Ok(number)
     }
 
-    /// Sorted. Ignores everything that isn't a question folder.
     fn numbers(&self) -> io::Result<Vec<u32>> {
+        self.numbers_in(QUESTIONS)
+    }
+
+    /// Sorted. Ignores everything that isn't named like a question folder.
+    fn numbers_in(&self, folder: &str) -> io::Result<Vec<u32>> {
         let mut numbers = Vec::new();
-        for entry in fs::read_dir(self.home.join("questions"))? {
+        for entry in fs::read_dir(self.home.join(folder))? {
             let name = entry?.file_name();
             let number = name.to_str().and_then(|name| name.parse().ok());
             numbers.extend(number.filter(|number: &u32| *name == *number.to_string()));
@@ -487,12 +607,30 @@ impl Store {
     }
 
     fn folder(&self, number: u32) -> PathBuf {
-        self.home.join("questions").join(number.to_string())
+        self.home.join(QUESTIONS).join(number.to_string())
     }
 
     fn log(&self, number: u32) -> PathBuf {
         self.folder(number).join("log.jsonl")
     }
+}
+
+/// A folder itself, not a link to one.
+fn is_real_folder(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|file| file.is_dir())
+}
+
+/// Of a link only the link goes, never what it leads to.
+fn remove_content(folder: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            fs::remove_dir_all(entry.path())?;
+        } else {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
 }
 
 fn event(what: What, now: Timestamp) -> Event {

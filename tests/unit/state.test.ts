@@ -168,6 +168,15 @@ describe("the three lists", () => {
     expect(state.changedAt).toEqual({});
   });
 
+  test("an old question that is deleted while one looks at it says so", () => {
+    const old = reduce(show(full(), "answered"), { type: "select", number: 6, place: "question" });
+    const state = reduce(old, { type: "loaded", inbox: inbox([thread(1), thread(2)], [thread(9)], [thread(7)]), now: NOW });
+    expect(state.selected).toBe(1);
+    expect(state.toasts).toMatchObject([{ kind: "info", text: "P6 was old and is deleted now" }]);
+    // One that isn't open goes without a word.
+    expect(reduce(full(), { type: "loaded", inbox: inbox([thread(1), thread(2)], [thread(9)], [thread(7)]), now: NOW }).toasts).toEqual([]);
+  });
+
   test("an answer that is picked up while one looks at it stays open", () => {
     const stuck = reduce(show(full(), "notPickedUp"), { type: "select", number: 9, place: "question" });
     const state = reduce(stuck, { type: "loaded", inbox: inbox([thread(1), thread(2)], [], [thread(9), thread(7)]), now: NOW });

@@ -296,8 +296,10 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
     };
     if (gone && inbox.damaged.some((d) => d.number === gone.number)) next.focus = focusOn(next, "question");
     else if (gone) {
-      const text =
-        position < 0
+      const old = state.inbox?.answered.includes(gone);
+      const text = old
+        ? `P${gone.number} was old and is deleted now`
+        : position < 0
           ? `${gone.question.session} picked up your answer`
           : `${gone.question.session} took its question back`;
       next = inform({ ...next, focus: focusOn(next, "question") }, text, now);

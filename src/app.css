@@ -305,45 +305,34 @@
   opacity: 0.45;
 }
 
-/* The name grows out of its icon and pushes what is left of it away. */
+/* One of the three lists. How the names come: reach.ts. Each can be pressed as far as the edges around it and the next one. */
 .filter {
-  transition: scale var(--time-press) var(--ease-key), background-color var(--time-glide) var(--ease), color var(--time-glide) var(--ease);
+  transition: scale var(--time-press) var(--ease-key), background-color var(--time-list) var(--ease), color var(--time-list) var(--ease);
 }
-.filter-name,
-.filter-count {
-  display: grid;
-  grid-template-columns: 1fr;
-  transition: grid-template-columns var(--time-glide) var(--ease-settle), opacity var(--time-glide) var(--ease);
+.filter::before {
+  content: "";
+  position: absolute;
+  inset: -0.5rem -1px -0.625rem;
 }
-.filter-name,
-.filter-count[data-folded] {
-  grid-template-columns: 0fr;
-  opacity: 0;
+.filter:first-child::before {
+  left: -0.75rem;
 }
-.filter-name > *,
-.filter-count > * {
-  min-width: 0;
-  overflow: clip;
-  white-space: nowrap;
+.filter:last-child::before {
+  right: -0.75rem;
 }
-.filter-name > * {
-  text-indent: 0.375rem;
+.filter[data-near]:not([aria-selected="true"]) {
+  background: color-mix(in oklab, var(--secondary) 50%, transparent);
+  color: var(--foreground);
 }
-/* Goes in under what is left of it. */
-.filter-count > * {
+/* The words stand still, the icon moves away from them. */
+.unfolds {
   display: flex;
   justify-content: flex-end;
+  overflow: clip;
 }
-.filter[aria-selected="true"] .filter-name {
-  grid-template-columns: 1fr;
-  opacity: 1;
-}
-/* Two names need more than the list of a small window has. */
-@media (hover: hover) and ((width < 40em) or (width >= 68.75em)) {
-  .filter:hover .filter-name {
-    grid-template-columns: 1fr;
-    opacity: 1;
-  }
+.unfolds > * {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* Rows: the gap opens and closes while the content moves. */
@@ -736,8 +725,6 @@
     scale: none !important;
   }
   .tick-box path,
-  .filter-name,
-  .filter-count,
   .collapsible-trigger svg {
     transition: none !important;
   }

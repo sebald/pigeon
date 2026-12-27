@@ -1,10 +1,12 @@
 //! Notices new questions and answers and shows them on the Dock icon.
 use std::collections::HashSet;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pigeon_store::{Inbox, Store, Timestamp};
 use tauri::{AppHandle, Emitter, Manager, UserAttentionType};
+
+const CLEANUP_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// A question that was asked: an undo or an update doesn't make it a new one.
 type Asked = (u32, Timestamp);
@@ -18,6 +20,7 @@ pub fn start(app: AppHandle) {
         let store = app.state::<Store>();
         let mut seen = None;
         let mut next = None;
+        let mut cleaned: Option<Instant> = None;
         loop {
             let now = Timestamp::now();
             let stamp = store.stamp().ok();
@@ -25,6 +28,11 @@ pub fn start(app: AppHandle) {
                 seen = stamp;
                 refresh(&app);
                 next = store.next_change(now).ok().flatten();
+            }
+            // The next round sees what is gone. What didn't work is tried again in an hour.
+            if cleaned.is_none_or(|at| at.elapsed() >= CLEANUP_EVERY) {
+                let _ = store.delete_finished(Timestamp::now());
+                cleaned = Some(Instant::now());
             }
             std::thread::sleep(Duration::from_secs(1));
         }

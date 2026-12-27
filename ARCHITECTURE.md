@@ -8,12 +8,14 @@
 ~/.pigeon/           PIGEON_HOME overrides it, tests always do
   counter            last number given out
   lock               held while anything is written, never while waiting for somebody
+  last-cleanup       when finished questions were last looked through
   settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "pigeonPopsUp": true, "recommendedStandsOut": false }
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
     listening        locked (flock) by a running `pigeon wait 42`
     handover         locked while its answer is printed, so nobody can undo it or get it twice
+  deleted/42/        on its way out. The highest one stays as an empty folder, so its number stays used
   crews/snowfall/  team list and handovers of a crew. Written by the sessions, Pigeon itself ignores it
 ```
 
@@ -53,6 +55,15 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 `waiting` → `answered` (undo still possible) → `delivered` (after `deliverAt`, not picked up) → `done` (picked up). Also `withdrawn`. `undone` goes back to `waiting`. A new `asked` on a `done` question goes back to `waiting`. On a `delivered` one it is refused, the answer has to be read first (older logs may still have it). Anything else is an error, never silently ignored.
 
 "Not picked up yet" is `delivered`, once 5 seconds have passed since `deliverAt`.
+
+## Deleting
+
+Only `done` and `withdrawn` questions are deleted, `deleteAfterDays` after the latest event in their log. The app looks at its start and then every hour (`Store::delete_finished`). Everything in doubt stays: a damaged question, one a session listens to, a link, all of them if the settings can't be read.
+
+- **Never half a question.** Under the lock it is checked again and moved to `deleted/` in one step, then its files are removed. What a crash leaves there goes at the next run.
+- **Asking again at the same moment** either comes first and the question stays, or the session is told that there is no such question.
+- **A number is never used again**, even if `counter` is lost: `deleted/` keeps the highest one.
+- **A wrong clock:** if it is more than a day away from `last-cleanup`, nothing is deleted in that run. If the next run finds the same time, it counts. So after a few days without the app, deleting starts an hour later. A question with an event in the future stays.
 
 ## A question, as a session sends it
 
@@ -122,7 +133,7 @@ Types are written once in Rust and generated for TypeScript into `src/types.gen.
 
 In: inbox, one question with pictures, answers by click and key, note, undo, the confirmation before merging and so on, full size with zoom, closing the list, empty inbox, light and dark, number and jump, "Not picked up yet" with "Copy answer".
 
-Next: Codiff, videos, "Reopen session", start at login, deleting after 14 days, `/crew`.
+Next: Codiff, videos, "Reopen session", start at login, `/crew`.
 
 ## Playground
 

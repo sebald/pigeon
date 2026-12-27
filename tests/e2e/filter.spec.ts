@@ -3,7 +3,7 @@ import { capsOf, field, list, open, pickUp, row, rows, sent, still, title, toast
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 /** How wide its name is right now. */
-const nameOf = (page: Page, name: string) => tab(page, name).locator(".filter-name").evaluate((element) => Math.round(element.getBoundingClientRect().width));
+const nameOf = (page: Page, name: string) => tab(page, name).locator("[data-unfolds=name]").evaluate((element) => Math.round(element.getBoundingClientRect().width));
 
 test("the three lists: the inbox first, answered ones by day, and the ones nobody picked up", async ({ page }) => {
   await open(page, "inbox");
@@ -129,7 +129,7 @@ test("the name grows out of its icon to the left, under a pointer that stays on 
   await still(page);
   const bar = await page.getByRole("tablist").evaluate((element) => {
     const [first, box] = [element.firstElementChild!.getBoundingClientRect(), element.getBoundingClientRect()];
-    return first.left >= box.left && [...element.querySelectorAll(".filter-name > span")].every((name) => name.clientWidth === 0 || name.scrollWidth <= name.clientWidth);
+    return first.left >= box.left && [...element.querySelectorAll("[data-unfolds=name] > span")].every((name) => name.parentElement!.clientWidth === 0 || name.clientWidth <= name.parentElement!.clientWidth + 1);
   });
   expect(bar).toBe(true);
 });
