@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Demo } from "../../src/demo";
 import { arrive, capsOf, field, list, open, pickUp, row, rows, sent, still, title, toasts, withdraw } from "./helpers";
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
@@ -19,7 +20,7 @@ test("the three lists: the inbox first, answered ones by day, and the ones nobod
   // Only looked around.
   await expect(title(page)).toHaveText("Which hat should Pip get?");
 
-  await tab(page, "Not picked up").click();
+  await tab(page, "Unclaimed").click();
   await expect(rows(page)).toHaveCount(1);
   await row(page, "Rounder corners").click();
   await expect(page.getByRole("button", { name: "Copy answer" })).toBeVisible();
@@ -87,8 +88,8 @@ test("by keyboard: Cmd + 0 goes on, arrows between the names, Esc back to the in
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
-  await expect(tab(page, "Not picked up")).toBeFocused();
-  await expect(tab(page, "Not picked up")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Unclaimed")).toBeFocused();
+  await expect(tab(page, "Unclaimed")).toHaveAttribute("aria-selected", "true");
 });
 
 test("Cmd + 0 in an empty list keeps the focus in there, and opens a closed list", async ({ page }) => {
@@ -116,7 +117,7 @@ test("the icons never move, whatever the pointer does", async ({ page }) => {
   await open(page, "inbox");
   const places = () => page.getByRole("tab").evaluateAll((all) => all.map((tab) => [tab.getBoundingClientRect().left, tab.clientWidth]));
   const before = await places();
-  for (const name of ["Answered", "Not picked up", "Answered", "Inbox"]) {
+  for (const name of ["Answered", "Unclaimed", "Answered", "Inbox"]) {
     await tab(page, name).hover();
     expect(await places()).toEqual(before);
     await tab(page, name).click();
@@ -131,7 +132,7 @@ for (const width of [1440, 900, 500]) {
     await open(page, "inbox");
     expect(await names(page)).toEqual([]);
     const ends = [];
-    for (const name of ["Not picked up", "Answered", "Inbox"]) {
+    for (const name of ["Unclaimed", "Answered", "Inbox"]) {
       await tab(page, name).hover();
       await still(page);
       expect(await names(page)).toEqual([name]);
@@ -157,7 +158,7 @@ test("the whole corner can be pressed, down to the edge of the window", async ({
   const { height } = page.viewportSize()!;
   const list = (await page.locator("#list").boundingBox())!;
   await page.mouse.click(list.x + list.width - 2, height - 2);
-  await expect(tab(page, "Not picked up")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Unclaimed")).toHaveAttribute("aria-selected", "true");
   const icon = (await tab(page, "Answered").boundingBox())!;
   await page.mouse.click(icon.x + 1, height - 2);
   await expect(tab(page, "Answered")).toHaveAttribute("aria-selected", "true");
@@ -174,7 +175,7 @@ test("the numbers sit on the corner of their icon and don't touch the next one",
 
 test("an empty list says why, in its middle, and for how long answers stay", async ({ page }) => {
   await open(page, "empty");
-  for (const [name, text] of [["Inbox", "You're all caught up."], ["Answered", "Your answers stay here for 14 days."], ["Not picked up", "Every answer reached its session."]] as const) {
+  for (const [name, text] of [["Inbox", "You're all caught up."], ["Answered", "Your answers stay here for 14 days."], ["Unclaimed", "Every answer reached its session."]] as const) {
     await tab(page, name).click();
     const panel = page.getByRole("tabpanel");
     await expect(panel).toContainText(text);
@@ -200,23 +201,52 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.goto("/?scene=empty");
     const tray = tab(page, "Inbox").locator(".tray");
     const seen = () =>
-      tray.evaluate((icon) => ["upper", "front", "back"].filter((part) => getComputedStyle(icon.querySelector(`.tray-${part}`)!).opacity === "1"));
+      tray.evaluate((icon) => ["upper", "front", "back"].filter((part) => getComputedStyle(icon.querySelector(`g > .tray-${part}`)!).opacity === "1"));
     await expect(tab(page, "Inbox, 0")).toBeVisible();
     expect(await seen()).toEqual(["upper"]);
 
     await arrive(page);
     await expect(tab(page, "Inbox, 1")).toBeVisible();
-    await expect.poll(seen).toEqual(["front", "back"]);
+    await expect.poll(seen).toEqual(["upper", "front", "back"]);
     await still(page);
     // The second one changes nothing.
     await arrive(page);
     await expect(tab(page, "Inbox, 2")).toBeVisible();
-    expect(await seen()).toEqual(["front", "back"]);
+    expect(await seen()).toEqual(["upper", "front", "back"]);
 
     for (const number of [99, 100]) await withdraw(page, number);
     await expect(tab(page, "Inbox, 0")).toBeVisible();
     await expect.poll(seen).toEqual(["upper"]);
     // The list below stays an empty tray too.
     await expect(list(page).locator(".tray[data-full]")).toHaveCount(0);
+  });
+}
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`the hourglass turns once for every new answer nobody picks up${reducedMotion === "reduce" ? ", but not with less motion" : ""}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await open(page, "not-picked-up");
+    const glass = tab(page, "Unclaimed").locator(".hourglass-glass");
+    const turns = () => glass.evaluate((group) => group.getAnimations().length);
+    await still(page);
+    // Not when the app starts.
+    expect(await turns()).toBe(0);
+    const started = await page.evaluate(async () => {
+      (window as unknown as { pigeon: Demo }).pigeon.unclaimed();
+      for (let frame = 0; frame < 30; frame++) {
+        await new Promise(requestAnimationFrame);
+        if (document.querySelector(".filters .hourglass-glass")!.getAnimations().length) return true;
+      }
+      return false;
+    });
+    expect(started).toBe(reducedMotion === "no-preference");
+    await expect(tab(page, "Unclaimed, 2")).toBeVisible();
+    // It comes to rest by itself.
+    await still(page);
+    expect(await turns()).toBe(0);
+
+    for (const number of [37, 99]) await pickUp(page, number);
+    await expect(tab(page, "Unclaimed, 0")).toBeVisible();
+    await expect(tab(page, "Unclaimed").locator("[data-full]")).toHaveCount(0);
   });
 }

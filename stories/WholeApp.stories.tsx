@@ -16,7 +16,7 @@ export const PullRequest = meta.story({ name: "Pull request", args: { scene: "pu
 /** The session changed its question while it was open. */
 export const Updated = meta.story({ args: { scene: "updated" } });
 export const Answered = meta.story({ args: { scene: "answered" } });
-export const NotPickedUp = meta.story({ name: "Not picked up", args: { scene: "not-picked-up" } });
+export const NotPickedUp = meta.story({ name: "Unclaimed", args: { scene: "not-picked-up" } });
 /** Long names, long texts and more questions than fit. */
 export const ManyQuestions = meta.story({ name: "Many questions", args: { scene: "many" } });
 export const Empty = meta.story({ args: { scene: "empty" } });

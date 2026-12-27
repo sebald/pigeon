@@ -10,4 +10,4 @@ function Play({ list }: { list: "answered" | "notPickedUp" }) {
 /** What was chosen is marked, nothing can be answered any more. */
 export const Answered = meta.story({ render: () => <Alone scene="answered"><div className="flex h-dvh pt-8"><Play list="answered" /></div></Alone> });
 /** The session was closed before it got the answer. */
-export const NotPickedUp = meta.story({ name: "Not picked up", render: () => <Alone scene="not-picked-up"><div className="flex h-dvh pt-8"><Play list="notPickedUp" /></div></Alone> });
+export const NotPickedUp = meta.story({ name: "Unclaimed", render: () => <Alone scene="not-picked-up"><div className="flex h-dvh pt-8"><Play list="notPickedUp" /></div></Alone> });

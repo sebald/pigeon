@@ -16,7 +16,7 @@ export const EveryKind = meta.story({ name: "Every kind", render: () => <List sc
 export const ManyQuestions = meta.story({ name: "Many questions", render: () => <List scene="many" /> });
 /** By day, with what was answered. */
 export const Answered = meta.story({ render: () => <List scene="answered" /> });
-export const NotPickedUp = meta.story({ name: "Not picked up", render: () => <List scene="not-picked-up" /> });
+export const NotPickedUp = meta.story({ name: "Unclaimed", render: () => <List scene="not-picked-up" /> });
 export const Empty = meta.story({ name: "No open questions", render: () => <List scene="empty" /> });
 
 function EmptyList({ of }: { of: Filter }) {

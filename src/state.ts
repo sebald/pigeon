@@ -108,7 +108,7 @@ export type Action =
   | { type: "tell"; tone: Tone; text: string; now: number }
   | { type: "tick"; now: number };
 
-export const FILTER_NAMES: Record<Filter, string> = { waiting: "Inbox", answered: "Answered", notPickedUp: "Not picked up" };
+export const FILTER_NAMES: Record<Filter, string> = { waiting: "Inbox", answered: "Answered", notPickedUp: "Unclaimed" };
 
 /** For when the file can't be read. The same as in crates/store. */
 export const SETTINGS: Settings = {

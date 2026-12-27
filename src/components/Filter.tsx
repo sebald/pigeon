@@ -69,7 +69,7 @@ export function Filter() {
               onClick={() => pigeon.dispatch({ type: "filter", to: name })}
             >
               <span className={`relative ${name === next ? "not-with-cmd" : ""}`}>
-                <Icon full={count > 0} className={`size-[1.1875rem] ${numbered ? "filter-cut" : ""}`} />
+                <Icon count={count} className={`size-[1.1875rem] ${numbered ? "filter-cut" : ""}`} />
                 {numbered && (
                   <Count
                     of={count}

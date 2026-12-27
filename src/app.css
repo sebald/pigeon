@@ -353,10 +353,11 @@
 /*
  * The first question drops two sheets into the empty tray: the straight one,
  * then the other slips in behind it and tilts. After the last answer they leave
- * the other way round, quicker. Units are those of the icon, 24 to a side.
+ * the other way round, quicker. The back of the tray goes down behind its front
+ * and comes up again. Units are those of the icon, 24 to a side.
  */
 .tray-upper {
-  transition: opacity 90ms 110ms var(--ease);
+  transition: transform var(--time-glide) 130ms var(--ease);
 }
 .tray-front,
 .tray-back {
@@ -373,8 +374,8 @@
 }
 .tray[data-full] {
   & .tray-upper {
-    opacity: 0;
-    transition-delay: 0s;
+    transform: translateY(5px);
+    transition: transform var(--time-arrive) var(--ease);
   }
   & .tray-front,
   & .tray-back {
@@ -388,6 +389,23 @@
   & .tray-back {
     transform: rotate(-14deg);
     transition-delay: 200ms;
+  }
+}
+
+/* The turn is in Hourglass.tsx. When the last answer is gone, the sand runs out. */
+.hourglass-glass {
+  transform-origin: 12px 12px;
+}
+.sand-above,
+.sand-below {
+  transition: transform var(--time-arrive) var(--ease);
+}
+.hourglass:not([data-full]) {
+  & .sand-above {
+    transform: translateY(6px);
+  }
+  & .sand-below {
+    transform: translateY(5px);
   }
 }
 
@@ -811,6 +829,10 @@
   }
   .tray :is(.tray-upper, .tray-front, .tray-back) {
     transition: opacity var(--time-fade) var(--ease) !important;
+  }
+  .sand-above,
+  .sand-below {
+    transition: none;
   }
   .folds {
     transition: none;

@@ -14,7 +14,6 @@ import Return from "@hugeicons/core-free-icons/CornerDownLeftIcon";
 import Exclamation from "@hugeicons/core-free-icons/ExclamationMarkIcon";
 import Page from "@hugeicons/core-free-icons/File02Icon";
 import PullRequest from "@hugeicons/core-free-icons/GitPullRequestIcon";
-import Hourglass from "@hugeicons/core-free-icons/HourglassIcon";
 import Hand from "@hugeicons/core-free-icons/HandIcon";
 import Layers from "@hugeicons/core-free-icons/Layers01Icon";
 import Message from "@hugeicons/core-free-icons/MessageQuestionIcon";
@@ -27,6 +26,7 @@ import Tick from "@hugeicons/core-free-icons/Tick02Icon";
 import type { ReactElement } from "react";
 import type { Kind } from "../kinds";
 import type { Filter } from "../state";
+import { HourglassIcon } from "./Hourglass";
 import { TrayIcon } from "./Tray";
 
 /** All icons of the app: Hugeicons, stroke rounded. One file each, the package has thousands. */
@@ -60,11 +60,11 @@ export const KINDS: Record<Kind, ReturnType<typeof make>> = {
   choice: make(Split, 1.75, "rotate-90"),
 };
 
-/** The three lists. Only the inbox looks different with something in it. */
-export const FILTER_ICONS: Record<Filter, (props: { className?: string; full?: boolean }) => ReactElement> = {
+/** The three lists. Two of them look different with something in them. */
+export const FILTER_ICONS: Record<Filter, (props: { className?: string; count?: number }) => ReactElement> = {
   waiting: TrayIcon,
   answered: make(CheckCircle, 1.75),
-  notPickedUp: make(Hourglass, 1.75),
+  notPickedUp: HourglassIcon,
 };
 
 /** On a key of 11 px this is 1.1 px, exactly the lines of Geist Mono 500 beside it. */

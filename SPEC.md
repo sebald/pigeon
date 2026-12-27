@@ -63,7 +63,7 @@ The app sends a question back to the session if a required part is missing or to
 ## Getting the answer back
 
 - Normally the session wakes up with the answer and carries on.
-- If it can't be reached (closed, cleared), the answer is saved and shown as "Not picked up yet", with a "Copy answer" button. A session that starts or takes over the work checks for waiting answers. For this, each question names the piece of work it belongs to.
+- If it can't be reached (closed, cleared), the answer is saved and shown under "Unclaimed", with a "Copy answer" button. A session that starts or takes over the work checks for waiting answers. For this, each question names the piece of work it belongs to.
 - After 30 minutes, a "Reopen session" button appears. Pigeon never reopens a session without that click.
 
 ## Pull requests

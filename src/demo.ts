@@ -266,6 +266,7 @@ export type Demo = {
   update(number: number, change: string, quiet?: boolean): void;
   arrive(blocked?: boolean): void;
   withdraw(number: number): void;
+  unclaimed(): void;
   pickUp(number: number): void;
   /** As if the 10 seconds were over: the answer can't be taken back any more. */
   deliver(number: number): void;
@@ -336,6 +337,11 @@ export function demo(query: URLSearchParams): Bridge {
     },
     withdraw(number) {
       inbox.waiting = inbox.waiting.filter((t) => t.number !== number);
+      changed();
+    },
+    /** One more answer that no session picks up. */
+    unclaimed() {
+      inbox.notPickedUp = [...inbox.notPickedUp, { ...inbox.notPickedUp[0]!, number: ++newest }];
       changed();
     },
     /** The session of an answer nobody picked up is back. */
