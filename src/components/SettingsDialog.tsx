@@ -277,8 +277,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The line between two rows ends before the edges, what lies under the pointer doesn't. */
-const LINE = "relative not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-secondary";
+/** The line between two rows, from edge to edge like the colour under the pointer. */
+const LINE = "relative not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:h-px not-first:before:bg-secondary";
 const ROW = "flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-[11px]";
 
 type Names = { "aria-labelledby": string; "aria-describedby": string };

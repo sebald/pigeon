@@ -275,3 +275,19 @@ test("feedback opens the right form, and the settings stay open", async ({ page 
   expect(await page.evaluate(() => (window as unknown as Hooks).pigeon.feedback)).toEqual(["bug", "idea"]);
   await expect(dialog(page)).toBeVisible();
 });
+
+test("the line between two rows goes from edge to edge", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  const lines = await dialog(page).getByRole("region", { name: "Look" }).evaluate((group) => {
+    const box = group.querySelector("h3 + div")!;
+    return [...box.children].slice(1).map((row) => {
+      const line = getComputedStyle(row, "::before");
+      return { left: line.left, missing: box.clientWidth - parseFloat(line.width) };
+    });
+  });
+  expect(lines).toEqual([
+    { left: "0px", missing: 0 },
+    { left: "0px", missing: 0 },
+  ]);
+});
