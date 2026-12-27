@@ -12,3 +12,10 @@ test("every component has its own story", () => {
     .map((file) => basename(file));
   expect(missing).toEqual([]);
 });
+
+test("every story is written out, Storybook leaves out what a helper function returns", () => {
+  const hidden = globSync("stories/**/*.stories.tsx").flatMap((file) =>
+    [...readFileSync(file, "utf8").matchAll(/^export const (\w+) = (?!meta\.story\()/gm)].map(([, name]) => `${basename(file)}: ${name}`),
+  );
+  expect(hidden).toEqual([]);
+});

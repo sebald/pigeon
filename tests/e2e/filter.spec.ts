@@ -27,7 +27,7 @@ test("the three lists: the inbox first, answered ones by day, and the ones nobod
   await expect(toasts(page)).toContainText("Blip UI picked up your answer");
   await expect(title(page)).toHaveText("Rounder corners on windows?");
   await expect(page.getByRole("button", { name: "Copy answer" })).toBeHidden();
-  await expect(list(page)).toContainText("Every answer was picked up.");
+  await expect(list(page)).toContainText("Every answer reached its session.");
 });
 
 test("an old question shows what was chosen and can't be answered again", async ({ page }) => {
@@ -96,7 +96,7 @@ test("Cmd + 0 in an empty list keeps the focus in there, and opens a closed list
   await page.keyboard.press("Meta+b");
   await page.keyboard.press("Meta+0");
   await expect(list(page)).toBeVisible();
-  await expect(list(page)).toContainText("Nothing answered yet.");
+  await expect(list(page)).toContainText("Nothing answered yet");
   await tab(page, "Answered").focus();
   await page.keyboard.press("Escape");
   await expect(tab(page, "Inbox")).toBeFocused();
@@ -170,4 +170,28 @@ test("the numbers sit on the corner of their icon and don't touch the next one",
   const next = (await tab(page, "Answered").locator("svg").first().boundingBox())!;
   expect(badge.x + badge.width).toBeLessThan(next.x);
   await expect(tab(page, "Answered").locator(".filter-badge")).toHaveCount(0);
+});
+
+test("an empty list says why, in its middle, and for how long answers stay", async ({ page }) => {
+  await open(page, "empty");
+  // The main window says it already.
+  await expect(page.getByRole("tabpanel")).toHaveText("");
+  for (const [name, text] of [["Answered", "Your answers stay here for 14 days."], ["Not picked up", "Every answer reached its session."]] as const) {
+    await tab(page, name).click();
+    const panel = page.getByRole("tabpanel");
+    await expect(panel).toContainText(text);
+    await still(page);
+    const off = await panel.evaluate((panel) => {
+      const middle = (box: DOMRect) => box.top + box.height / 2;
+      return Math.abs(middle(panel.getBoundingClientRect()) - middle(panel.querySelector("p")!.parentElement!.getBoundingClientRect()));
+    });
+    expect(off).toBeLessThan(4);
+    expect(await panel.evaluate((panel) => panel.scrollHeight - panel.clientHeight)).toBe(0);
+  }
+
+  await page.keyboard.press("Meta+,");
+  await page.getByRole("radio", { name: "Never" }).click();
+  await page.keyboard.press("Escape");
+  await tab(page, "Answered").click();
+  await expect(page.getByRole("tabpanel")).toContainText("Your answers stay here.");
 });

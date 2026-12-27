@@ -11,7 +11,7 @@ import type { Thread } from "../types.gen";
 import { Count } from "./Count";
 import { Edge } from "./Edge";
 import { Filter as FilterBar, PANEL } from "./Filter";
-import { CheckIcon, KINDS, ListIcon } from "./Icons";
+import { CheckIcon, FILTER_ICONS, KINDS, ListIcon } from "./Icons";
 import { Key } from "./Key";
 import { UpdatePill } from "./UpdatePill";
 
@@ -47,11 +47,22 @@ export function SidebarButton() {
 
 const numberOf = (thread: Thread) => thread.number;
 
-const EMPTY: Record<Filter, string> = {
-  waiting: "",
-  answered: "Nothing answered yet.",
-  notPickedUp: "Every answer was picked up.",
-};
+/** An empty list: its own icon and why there is nothing. That nobody is waiting stands in the main window already. */
+function EmptyList({ of }: { of: Exclude<Filter, "waiting"> }) {
+  const { deleteAfterDays } = usePigeon().state.settings;
+  const Icon = FILTER_ICONS[of];
+  const [title, about] = {
+    answered: ["Nothing answered yet", `Your answers stay here${deleteAfterDays === null ? "" : ` for ${deleteAfterDays} days`}.`],
+    notPickedUp: ["All picked up", "Every answer reached its session."],
+  }[of];
+  return (
+    <div className="glides m-auto px-1 py-6 text-center text-balance">
+      <Icon className="mx-auto mb-3 size-8 text-muted-foreground" />
+      <p className="font-semibold">{title}</p>
+      <p className="mt-0.5 text-small text-muted-foreground">{about}</p>
+    </div>
+  );
+}
 
 export function Sidebar() {
   const { state } = usePigeon();
@@ -95,8 +106,8 @@ function Rows() {
       className="scrolls -mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1 [--edge:var(--muted)]"
     >
       <Edge side="top" />
+      {rows.length === 0 && filter !== "waiting" && <EmptyList of={filter} />}
       <div className="glides">
-        {rows.length === 0 && EMPTY[filter] && <p className="px-2.5 py-1 text-small text-muted-foreground">{EMPTY[filter]}</p>}
         {days.map(({ name, rows }) => (
           <section key={name} aria-label={name ?? FILTER_NAMES[filter]} className="not-first:mt-4">
             {name && <h2 className="px-2.5 pb-0.5 text-small font-bold text-muted-foreground first-letter:uppercase">{name}</h2>}
