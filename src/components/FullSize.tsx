@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { CloseButton, Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePigeon } from "../context";
 import { rowElement, useFocusBack } from "../focus";
 import { ariaKeys, caps, type Command } from "../keys";
@@ -99,15 +99,12 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
           className={`absolute max-w-none origin-top-left select-none ${at.scale > 1 ? "[image-rendering:pixelated]" : ""}`}
         />
       </div>
-      <Button
+      <CloseButton
         // The focus line stays on the button, because the picture can have any colour.
         className="fades absolute top-3.5 right-3.5 -outline-offset-4"
         aria-keyshortcuts={ariaKeys("close", settings)}
         onClick={() => pigeon.dispatch({ type: "show", view: QUESTION })}
-      >
-        Close
-        <Key caps={caps("close", settings)} />
-      </Button>
+      />
       <div className="fades relative flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 bg-background px-4 py-2">
         {shots.length > 1 && (
           <Group label="Pictures">

@@ -365,13 +365,18 @@ test("the focus is only shown for the keyboard: it goes with the pointer and is 
   expect(await rings()).toBe(0);
 });
 
-test("Close is only an x, with its name for screen readers", async ({ page }) => {
-  await open(page, "inbox");
-  await page.keyboard.press("Meta+,");
-  await still(page);
-  const close = dialog(page).getByRole("button", { name: "Close" });
-  await expect(close).toHaveText("");
-  await expect(close).toHaveAttribute("aria-keyshortcuts", "Escape");
-  const { width, height } = (await close.boundingBox())!;
-  expect([width, height]).toEqual([36, 36]);
-});
+for (const [where, key] of [["Settings", "Meta+,"], ["Keys", "?"], ["the full-size view", "Space"]] as const) {
+  test(`Close is only an x, with its name for screen readers: ${where}`, async ({ page }) => {
+    await open(page, "inbox");
+    await page.keyboard.press(key);
+    const close = page.getByRole("dialog").getByRole("button", { name: "Close" });
+    await expect(close).toBeVisible();
+    await still(page);
+    await expect(close).toHaveText("");
+    await expect(close).toHaveAttribute("aria-keyshortcuts", "Escape");
+    const { width, height } = (await close.boundingBox())!;
+    expect([width, height]).toEqual([36, 36]);
+    await close.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
