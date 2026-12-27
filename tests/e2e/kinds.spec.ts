@@ -150,6 +150,7 @@ test("the open part is one card with its answers right below the question, and f
   await goTo(page, "kinds", 4);
   await page.clock.pauseAt(Date.now() + 2000);
   await page.clock.runFor(1000);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const look = () =>
     page.evaluate(() => {
       const box = (element: Element) => element.getBoundingClientRect();
@@ -192,6 +193,24 @@ test("the open part is one card with its answers right below the question, and f
     }
   }
   expect((await look()).tops).toEqual(start.tops);
+});
+
+test("the next part has the focus, and its whole card shows it, not only the question", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  const card = page.locator("[data-card]");
+  await expect(card).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("a");
+  await expect(page.getByRole("heading", { name: "How long should it be?" })).toBeFocused();
+  await expect(card).toHaveCSS("outline-width", "4px");
+  await expect(card).toHaveCSS("outline-style", "solid");
+  // On an answer only the answer.
+  await page.keyboard.press("ArrowDown");
+  await expect(card).toHaveCSS("outline-style", "none");
+  // Back to the first one, and a click on what is open already.
+  await page.getByRole("button", { name: /What does the tutorial start with.*Change/ }).press("Enter");
+  await expect(page.getByRole("heading", { name: "What does the tutorial start with?" })).toBeFocused();
+  await expect(card).toHaveCSS("outline-style", "solid");
+  await expect(page.locator("[data-part-now], [data-part-now] > button").first()).toHaveCSS("outline-style", "none");
 });
 
 test("in a low window the next part ends up in sight, question first", async ({ page }) => {

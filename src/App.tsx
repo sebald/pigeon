@@ -12,7 +12,7 @@ import { Sidebar, SidebarButton } from "./components/Sidebar";
 import { StatusLine } from "./components/StatusLine";
 import { Toaster } from "./components/Toaster";
 import { PigeonContext } from "./context";
-import { focusNote, focusPart, focusQuestion, rowElement } from "./focus";
+import { focusQuestion, useFocusWhereItBelongs } from "./focus";
 import type { Pigeon } from "./pigeon";
 import { isWaiting, openThread } from "./state";
 import { glide } from "./glide";
@@ -33,17 +33,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
   useKeys(pigeon, fullSize);
   useSwipe(pigeon, onSwipe);
 
-  const { focus } = state;
-  const focused = useRef(0);
-  // At once, so that the next key already finds the new place. And only once each.
-  useLayoutEffect(() => {
-    if (focus.count === focused.current) return;
-    focused.current = focus.count;
-    if (focus.place === "list") rowElement()?.focus();
-    else if (focus.place === "part") focusPart();
-    else if (focus.place === "note") focusNote();
-    else focusQuestion();
-  }, [focus]);
+  useFocusWhereItBelongs(state.focus);
 
   // Another question came by itself and took what had the focus away. In a dialog or on "Undo" it stays.
   useLayoutEffect(() => {

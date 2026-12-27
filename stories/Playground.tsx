@@ -4,6 +4,7 @@ import type { FullSizeHandle } from "../src/components/FullSize";
 import { PigeonContext, usePigeon } from "../src/context";
 import { demo, type Demo, type Scene } from "../src/demo";
 import { createStage } from "../src/departure";
+import { useFocusWhereItBelongs } from "../src/focus";
 import { createPigeon, type Pigeon } from "../src/pigeon";
 import { useKeys } from "../src/use-keys";
 
@@ -82,10 +83,12 @@ export function Alone({ scene, open, children }: { scene: Scene; open?: number; 
   );
 }
 
+/** In a <main>, because that is where the focus and the arrow keys look. */
 function Shared({ begun: { pigeon, bridge }, open, children }: { begun: Begun; open?: number; children: ReactNode }) {
   const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
   const fullSize = useRef<FullSizeHandle>(null);
   useKeys(pigeon, fullSize);
+  useFocusWhereItBelongs(state.focus);
   useEffect(() => {
     if (open !== undefined && pigeon.get().selected !== open) pigeon.dispatch({ type: "select", number: open, place: "question" });
   }, [pigeon, open]);
@@ -93,7 +96,7 @@ function Shared({ begun: { pigeon, bridge }, open, children }: { begun: Begun; o
   const [ready, setReady] = useState(open === undefined);
   if (!ready && state.selected === open) setReady(true);
   if (!state.inbox || !ready) return null;
-  return <PigeonContext value={{ pigeon, state, picture: bridge.picture, now: Date.now() }}>{children}</PigeonContext>;
+  return <PigeonContext value={{ pigeon, state, picture: bridge.picture, now: Date.now() }}><main className="contents">{children}</main></PigeonContext>;
 }
 
 export const useThread = (number: number) => {

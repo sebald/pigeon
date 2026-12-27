@@ -64,9 +64,8 @@ describe("a slow store", () => {
     pigeon.undo();
     pigeon.send("B");
     pigeon.send("A");
-    await new Promise((done) => setTimeout(done, 60));
-    expect(calls).toEqual(["answer 1 A", "undo 1", "answer 1 B", "answer 2 A"]);
-    expect(waiting(pigeon)).toEqual([3]);
+    await expect.poll(() => calls).toEqual(["answer 1 A", "undo 1", "answer 1 B", "answer 2 A"]);
+    await expect.poll(() => waiting(pigeon)).toEqual([3]);
   });
 
   test("an inbox read before an answer doesn't bring the question back", async () => {

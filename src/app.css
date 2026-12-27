@@ -156,14 +156,20 @@
   }
   /* A heading only gets the focus so that a screen reader reads it. Nothing can be done with it, so nothing is shown. */
   #title:focus,
-  [data-part] h2:focus {
+  [data-part] h2:focus,
+  [data-part] h2 > [aria-expanded="true"]:focus {
     outline: none;
+  }
+  /* The open part of a question is one card, so all of it has the focus. */
+  :has(> ol [data-part-now]:is(:focus-visible, :has(:focus-visible))) > [data-card],
+  [data-keys] :has(> ol [data-part-now]:focus-within) > [data-card] {
+    outline: 4px solid var(--focus);
   }
 }
 
-/* On violet a key takes the colour of the words beside it, a bit quieter. */
+/* On violet a key takes the colour of the words beside it. */
 :is(.bg-primary, [role="radio"][data-checked]) kbd {
-  color: color-mix(in srgb, currentColor 80%, transparent);
+  color: inherit;
 }
 
 /* A key is only shown where it works right now. */

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { neighbour, type Direction } from "./grid";
+import type { State } from "./state";
 
 export const TITLE = "title";
 export const NOTE = "note";
@@ -61,6 +62,19 @@ export function moveToOption(direction: Direction, target: Element | null, recom
   if (direction === "down") return focusNote();
   if (direction === "up") focusTitle();
   return direction === "up";
+}
+
+/** Follows the state. At once, so that the next key already finds the new place. And only once each. */
+export function useFocusWhereItBelongs(focus: State["focus"]) {
+  const focused = useRef(0);
+  useLayoutEffect(() => {
+    if (focus.count === focused.current) return;
+    focused.current = focus.count;
+    if (focus.place === "list") rowElement()?.focus();
+    else if (focus.place === "part") focusPart();
+    else if (focus.place === "note") focusNote();
+    else focusQuestion();
+  }, [focus]);
 }
 
 /**

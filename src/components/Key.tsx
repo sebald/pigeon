@@ -10,7 +10,7 @@ type Props = {
   className?: string;
 };
 
-/** A key as it is printed on a button. Screen readers get it from aria-keyshortcuts instead. */
+/** A key as it is printed on a button. The border is only seen with the forced colours of a system, which take the background away. Screen readers get it from aria-keyshortcuts instead. */
 export function Key({ caps, where, className }: Props) {
   if (caps.length === 0) return null;
   return (
@@ -18,7 +18,7 @@ export function Key({ caps, where, className }: Props) {
       aria-hidden
       data-where={where?.join(" ")}
       className={cn(
-        "inline-grid h-[1.171875rem] min-w-[1.171875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-0.5 rounded-key border-2 border-current/25 px-0.5 font-mono text-key font-medium text-key-ink",
+        "inline-grid h-[1.171875rem] min-w-[1.171875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-0.5 rounded-key border border-transparent bg-current/12 px-[3px] font-mono text-key font-medium text-key-ink",
         className,
       )}
     >
