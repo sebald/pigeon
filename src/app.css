@@ -350,6 +350,47 @@
   mask-image: radial-gradient(circle at 1.3125rem 0, transparent 0.6rem, black 0.64rem);
 }
 
+/*
+ * The first question drops two sheets into the empty tray: the straight one,
+ * then the other slips in behind it and tilts. After the last answer they leave
+ * the other way round, quicker. Units are those of the icon, 24 to a side.
+ */
+.tray-upper {
+  transition: opacity 90ms 110ms var(--ease);
+}
+.tray-front,
+.tray-back {
+  opacity: 0;
+  transform-origin: 12px 14px;
+  transition: opacity 90ms var(--ease), transform var(--time-glide-out) var(--ease);
+}
+.tray-front {
+  transform: translateY(-6px);
+  transition-delay: 60ms;
+}
+.tray-back {
+  transform: translateY(-5px);
+}
+.tray[data-full] {
+  & .tray-upper {
+    opacity: 0;
+    transition-delay: 0s;
+  }
+  & .tray-front,
+  & .tray-back {
+    opacity: 1;
+    transition: opacity 90ms var(--ease), transform var(--time-arrive) var(--ease-settle);
+  }
+  & .tray-front {
+    transform: none;
+    transition-delay: 60ms;
+  }
+  & .tray-back {
+    transform: rotate(-14deg);
+    transition-delay: 200ms;
+  }
+}
+
 /* The name comes out from the icons, and waits a moment before it goes: the pointer may only be on its way to the next one. */
 [data-name-of] {
   opacity: 0;
@@ -767,6 +808,9 @@
     --time-shrink: var(--time-fade);
     --time-dialog: var(--time-fade);
     --time-dialog-out: var(--time-fade);
+  }
+  .tray :is(.tray-upper, .tray-front, .tray-back) {
+    transition: opacity var(--time-fade) var(--ease) !important;
   }
   .folds {
     transition: none;

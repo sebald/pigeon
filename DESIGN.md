@@ -132,6 +132,7 @@ The split is turned to the side, from left to right. Upright it looked too much 
 The icons are decoration for screen readers: the title says it in words.
 
 The three lists have icons too: tray (inbox), check in a circle (answered), hourglass (not picked up).
+- **The tray fills** (the user, 2026-12-27): with a question in it, two sheets of paper stick out, the back one tilted to the left, away from the number. Hugeicons has nothing like it, so the sheets are ours, on its tray. They drop in with the first question and leave after the last one, never in between.
 - **They never move.** An icon that grows pushes the next one away from where the pointer is going, the known weak spot of the Mac's Dock (McGuffin and Balakrishnan, "Fitts' law and expanding targets"). Opening names were tried and removed (the user, 2026-12-27).
 - **The name only on hover or with the focus** (the user, 2026-12-27), left of the icons and always at the same place.
 - **Numbers on the corner of the icon**, with a 2 px gap around them, like badges on the Mac. White on the inbox, where a number is normal, dark on the hourglass: an answer that doesn't arrive should be noticed. None on "answered".

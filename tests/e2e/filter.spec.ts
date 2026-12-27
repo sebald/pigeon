@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { capsOf, field, list, open, pickUp, row, rows, sent, still, title, toasts } from "./helpers";
+import { arrive, capsOf, field, list, open, pickUp, row, rows, sent, still, title, toasts, withdraw } from "./helpers";
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 /** The names one can read right now. */
@@ -193,3 +193,30 @@ test("an empty list says why, in its middle, and for how long answers stay", asy
   await tab(page, "Answered").click();
   await expect(page.getByRole("tabpanel")).toContainText("Your answers stay here.");
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`the tray has paper in it as long as a question waits${reducedMotion === "reduce" ? ", with less motion" : ""}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/?scene=empty");
+    const tray = tab(page, "Inbox").locator(".tray");
+    const seen = () =>
+      tray.evaluate((icon) => ["upper", "front", "back"].filter((part) => getComputedStyle(icon.querySelector(`.tray-${part}`)!).opacity === "1"));
+    await expect(tab(page, "Inbox, 0")).toBeVisible();
+    expect(await seen()).toEqual(["upper"]);
+
+    await arrive(page);
+    await expect(tab(page, "Inbox, 1")).toBeVisible();
+    await expect.poll(seen).toEqual(["front", "back"]);
+    await still(page);
+    // The second one changes nothing.
+    await arrive(page);
+    await expect(tab(page, "Inbox, 2")).toBeVisible();
+    expect(await seen()).toEqual(["front", "back"]);
+
+    for (const number of [99, 100]) await withdraw(page, number);
+    await expect(tab(page, "Inbox, 0")).toBeVisible();
+    await expect.poll(seen).toEqual(["upper"]);
+    // The list below stays an empty tray too.
+    await expect(list(page).locator(".tray[data-full]")).toHaveCount(0);
+  });
+}

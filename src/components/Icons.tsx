@@ -15,7 +15,6 @@ import Exclamation from "@hugeicons/core-free-icons/ExclamationMarkIcon";
 import Page from "@hugeicons/core-free-icons/File02Icon";
 import PullRequest from "@hugeicons/core-free-icons/GitPullRequestIcon";
 import Hourglass from "@hugeicons/core-free-icons/HourglassIcon";
-import Inbox from "@hugeicons/core-free-icons/InboxIcon";
 import Hand from "@hugeicons/core-free-icons/HandIcon";
 import Layers from "@hugeicons/core-free-icons/Layers01Icon";
 import Message from "@hugeicons/core-free-icons/MessageQuestionIcon";
@@ -25,8 +24,10 @@ import SidebarLeft from "@hugeicons/core-free-icons/SidebarLeftIcon";
 import Split from "@hugeicons/core-free-icons/SplitIcon";
 import Thumbs from "@hugeicons/core-free-icons/ThumbsUpDownIcon";
 import Tick from "@hugeicons/core-free-icons/Tick02Icon";
+import type { ReactElement } from "react";
 import type { Kind } from "../kinds";
 import type { Filter } from "../state";
+import { TrayIcon } from "./Tray";
 
 /** All icons of the app: Hugeicons, stroke rounded. One file each, the package has thousands. */
 const make = (icon: IconSvgElement, strokeWidth: number, turned = "") =>
@@ -59,9 +60,9 @@ export const KINDS: Record<Kind, ReturnType<typeof make>> = {
   choice: make(Split, 1.75, "rotate-90"),
 };
 
-/** The three lists. */
-export const FILTER_ICONS: Record<Filter, ReturnType<typeof make>> = {
-  waiting: make(Inbox, 1.75),
+/** The three lists. Only the inbox looks different with something in it. */
+export const FILTER_ICONS: Record<Filter, (props: { className?: string; full?: boolean }) => ReactElement> = {
+  waiting: TrayIcon,
   answered: make(CheckCircle, 1.75),
   notPickedUp: make(Hourglass, 1.75),
 };
