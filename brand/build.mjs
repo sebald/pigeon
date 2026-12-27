@@ -1,5 +1,6 @@
 // All brand pictures come from ONE drawing (master-gemini.jpeg) and ONE grain. Never redraw the pigeon.
-// node build.mjs  ->  pigeon.png (cut out, no grain), icon.png, peeking.png
+// Its closed eyes for a blink are the one exception, see 5.
+// node build.mjs  ->  pigeon.png (cut out, no grain), icon.png, peeking.png, lids.png
 import sharp from 'sharp'
 const here = new URL('.', import.meta.url).pathname
 const VIOLET = [89, 86, 186], PAPER = [245, 241, 229], PALE = [206, 204, 230] // pale = violet thinned with paper
@@ -66,9 +67,27 @@ const BW = box.info.width; console.log('master', W, H, 'bird', BW, box.info.heig
   await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: round, left: 100, top: 100 }]).png().toFile(here + 'icon.png') }
 
 // 4. peeking up from below, for the empty inbox: the same bird, a little tilted, cut off below its collar. 2x size
-{ const t = await sharp(box.data).rotate(9, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
+async function peek(png) {
+  const t = await sharp(png).rotate(9, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
   const whole = await sharp(t).trim().png().toBuffer({ resolveWithObject: true })
   const cutOff = await sharp(whole.data).extract({ left: 0, top: 0, width: whole.info.width, height: Math.round(whole.info.height * .6) }).png().toBuffer()
-  const r = await sharp(cutOff).trim().resize({ height: 1000 }).png().toBuffer({ resolveWithObject: true })
-  console.log('peeking', r.info.width, r.info.height)
-  await sharp(await grain(r.data, { size: 1, amount: .34 })).toFile(here + 'peeking.png') }
+  return grain(await sharp(cutOff).trim().resize({ height: 1000 }).png().toBuffer(), { size: 1, amount: .34 })
+}
+const open = await peek(box.data)
+await sharp(open).toFile(here + 'peeking.png')
+
+// 5. its lids, to lay over peeking.png when it blinks. From blink-gemini.jpeg, the same drawing with closed eyes,
+// only the two eyes are taken, in our violet and paper. Everything else stays see-through
+{ const g = await sharp(here + 'blink-gemini.jpeg').removeAlpha().raw().toBuffer(), closed = Buffer.from(bird)
+  for (const [cx, cy, r] of [[623, 740, 158], [1039, 666, 158]])
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { if (Math.hypot(x - cx, y - cy) > r) continue
+      const p = y * W + x, paper = Math.max(0, Math.min(1, (g[p * 3] - 120) / 90))
+      closed.set(VIOLET.map((v, i) => Math.round(v + (PAPER[i] - v) * paper)), p * 4) }
+  const shut = await sharp(await sharp(closed, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer()).trim().png().toBuffer()
+  const raw = png => sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const [{ data: a }, { data: b, info }] = await Promise.all([raw(open), raw(await peek(shut))])
+  let top = info.height, bottom = 0
+  for (let q = 0; q < b.length; q += 4) { if (a[q] === b[q] && a[q + 1] === b[q + 1] && a[q + 2] === b[q + 2] && a[q + 3] === b[q + 3]) { b.fill(0, q, q + 4); continue }
+    const y = Math.floor(q / 4 / info.width); top = Math.min(top, y); bottom = Math.max(bottom, y) }
+  console.log('peeking', info.width, info.height, 'lids from', top, 'to', bottom)
+  await sharp(b, { raw: info }).png({ compressionLevel: 9 }).toFile(here + 'lids.png') }

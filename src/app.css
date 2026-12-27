@@ -643,6 +643,10 @@
 .neck {
   transform-origin: 50% 100%;
 }
+/* Up, out of sight. Only a blink brings them down. */
+.lids {
+  clip-path: inset(0 0 100% 0);
+}
 /* Cut off at the ground, with room above for when it comes up a bit too far. */
 .peeks {
   clip-path: inset(-4rem 0 0);

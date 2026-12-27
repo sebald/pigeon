@@ -412,3 +412,62 @@ test("a dialog comes up from below while one can see it, and shrinks away withou
   expect(Math.min(...sizes)).toBeLessThan(0.97);
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(0.95);
 });
+
+test.describe("the pigeon blinks", () => {
+  type Blinks = Window & { blinks: number[] };
+  const count = (page: Page) => page.evaluate(() => (window as unknown as Blinks).blinks);
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      Math.random = () => 0; // the shortest wait, 3 seconds
+      const blinks = ((window as unknown as Blinks).blinks = [] as number[]);
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...how) {
+        if (this.matches(".lids")) blinks.push(performance.now());
+        return animate.apply(this, how);
+      };
+    }),
+  );
+
+  test("again and again, its eyes are open in between, and no longer once it is gone", async ({ page }) => {
+    await open(page, "empty");
+    await still(page);
+    const bird = page.locator("main .neck");
+    await expect.poll(() => bird.evaluate((neck) => neck.style.transform)).toBe("");
+    const awake = await bird.screenshot();
+    // The second one, held where they are shut.
+    await page.waitForFunction(
+      () => {
+        const blink = document.querySelector(".lids")!.getAnimations()[0];
+        if (!blink || (window as unknown as Blinks).blinks.length < 2) return false;
+        blink.pause();
+        blink.currentTime = 100;
+        return true;
+      },
+      null,
+      { polling: "raf", timeout: 9000 },
+    );
+    expect((await bird.screenshot()).equals(awake)).toBe(false);
+    await page.evaluate(() => document.querySelector(".lids")!.getAnimations()[0]!.finish());
+    expect((await bird.screenshot()).equals(awake)).toBe(true);
+    await arrive(page);
+    const before = (await count(page)).length;
+    await page.waitForTimeout(3500);
+    expect((await count(page)).length).toBe(before);
+  });
+
+  test("not with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "empty");
+    await page.waitForTimeout(3700);
+    expect(await count(page)).toEqual([]);
+  });
+
+  test("not when it doesn't pop up either", async ({ page }) => {
+    await open(page, "empty");
+    await page.keyboard.press("Meta+,");
+    await page.getByRole("switch", { name: "The pigeon pops up" }).click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(3700);
+    expect(await count(page)).toEqual([]);
+  });
+});

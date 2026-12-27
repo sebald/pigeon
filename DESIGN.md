@@ -268,9 +268,11 @@ An odd pigeon with a long neck, a tiny head and two huge eyes of different size 
 |---|---|
 | `brand/icon.png` | The app icon, on calm pale violet |
 | `brand/peeking.png` | The empty inbox, light and dark: the same bird, a little tilted, cut off below its collar, looking up from below |
+| `brand/lids.png` | Its closed eyes, laid over `peeking.png` for a blink |
 | `brand/pigeon.png` | The bird alone, to make new pictures from |
 
-- Never draw or generate the pigeon again, not even "the same one". New picture: cut, turn or scale the master, nothing else. No other faces, no other colours.
+- Never draw or generate the pigeon again, not even "the same one". New picture: cut, turn or scale the master, nothing else. No other faces, no other colours. The one exception are its closed eyes (the user, 2026-12-27): Gemini drew them on the master (`brand/blink-gemini.jpeg`), and only the two eyes are taken from there.
+- **It blinks in the empty inbox,** every 3 to 8 seconds, never in the same rhythm, now and then twice. The lids come down like lids, a quarter of a second in all. Not with reduced motion, and not when "The pigeon pops up" is off: that is also the way to stop it (WCAG 2.2.2).
 - **Every brand picture has the grain:** fine paper-coloured specks in the ink, also in coloured backgrounds. It comes from `build.mjs`, with the same settings everywhere. No dots, no other textures.
 - The grain is for brand pictures only. The app itself stays flat and clean.
 - The collar stays orange. Teal was tried on it and is hard to see in the small icon.

@@ -67,7 +67,7 @@ export function SettingsDialog() {
             </Row>
             <SwitchRow
               name="The pigeon pops up"
-              about="When the inbox is empty. Off: it is simply there"
+              about="When the inbox is empty, and blinks. Off: it is simply there"
               checked={settings.pigeonPopsUp}
               onChange={(pigeonPopsUp) => change({ pigeonPopsUp })}
             />
