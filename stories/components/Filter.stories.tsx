@@ -35,5 +35,5 @@ function Filling({ of: Icon, more, last }: { of: typeof TrayIcon; more: string; 
 /** The inbox's icon: empty, or with paper in it. */
 export const Tray = meta.story({ name: "The tray fills", render: () => <Filling of={TrayIcon} more="A question arrives" last="Answer them all" /> });
 
-/** It turns once for every answer that is added, and never by itself. */
+/** It turns once for every answer that is added, when you point at it, and when you come back to the window (at most every 3 minutes). */
 export const Hourglass = meta.story({ name: "The hourglass turns", render: () => <Filling of={HourglassIcon} more="An answer isn't picked up" last="All picked up" /> });

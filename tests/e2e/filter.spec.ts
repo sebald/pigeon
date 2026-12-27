@@ -249,4 +249,49 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(tab(page, "Unclaimed, 0")).toBeVisible();
     await expect(tab(page, "Unclaimed").locator("[data-full]")).toHaveCount(0);
   });
+
+  test(`the hourglass turns when one comes back or points at it${reducedMotion === "reduce" ? ", but not with less motion" : ""}`, async ({ page }) => {
+    const start = new Date("2026-12-27T12:00:00Z").getTime();
+    await page.clock.setFixedTime(start);
+    await page.emulateMedia({ reducedMotion });
+    await open(page, "not-picked-up");
+    const glass = tab(page, "Unclaimed").locator(".hourglass-glass");
+    const turns = () => glass.evaluate((group) => group.getAnimations().length);
+    // The turn starts in the listener itself, so it can be read right after the event.
+    const send = (...types: string[]) =>
+      glass.evaluate((group, all) => {
+        for (const type of all) window.dispatchEvent(new Event(type));
+        return group.getAnimations().length;
+      }, types);
+    const once = reducedMotion === "no-preference" ? 1 : 0;
+    await still(page);
+
+    // Getting the focus without having been away is not coming back.
+    expect(await send("focus")).toBe(0);
+    expect(await send("blur", "focus")).toBe(once);
+    await still(page);
+    await page.clock.setFixedTime(start + 2 * 60_000);
+    expect(await send("blur", "focus")).toBe(0);
+    await page.clock.setFixedTime(start + 4 * 60_000);
+    expect(await send("blur", "focus")).toBe(once);
+    await still(page);
+    expect(await turns()).toBe(0);
+
+    // Pointing at it works at any time.
+    await glass.evaluate((group) => {
+      const seen = window as unknown as { turned: number };
+      seen.turned = 0;
+      group.closest("button")!.addEventListener("pointerenter", () => (seen.turned = group.getAnimations().length));
+    });
+    await tab(page, "Unclaimed").hover();
+    expect(await page.evaluate(() => (window as unknown as { turned: number }).turned)).toBe(once);
+    await still(page);
+
+    // Nothing to remind of.
+    await pickUp(page, 37);
+    await expect(tab(page, "Unclaimed, 0")).toBeVisible();
+    await still(page);
+    await page.clock.setFixedTime(start + 20 * 60_000);
+    expect(await send("blur", "focus")).toBe(0);
+  });
 }
