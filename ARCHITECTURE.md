@@ -126,6 +126,16 @@ What is pressed in after an answer (`src/departure.ts`) is only a copy of the qu
 
 **An answer never counts for something the user hasn't seen:** the store refuses an old revision, and the page ignores answers for 0.7 seconds after it changed the open question by itself (`tooSoon` in `src/state.ts`), and the rest of a sentence whose note field went away.
 
+## What was looked at
+
+The rules are in `src/looked.ts`, pure and part of the state. Per question it keeps the **revision** that was looked at. A question is new if it has a later one, so an update or being asked again makes it new without anybody having to think of it.
+
+- **What the user does with a question is read from the actions in the state** (`isDeed` in `src/state.ts`): ticking, answering a part, writing, full size. So it doesn't matter whether it came from a key, a click, dictation or a screen reader.
+- What isn't an action comes from `src/use-looking.ts`: the second in front of the user, scrolling, clicks, and the keys that move through a question. Those keys are passed on by `src/use-keys.ts` **before** they do anything. 
+- Neither counts in the first 0.7 seconds after Pigeon opened or updated a question. The rest of a sentence never does, however long it is: only after a pause of 0.7 seconds is it a new one. Keys that are held down don't count either.
+- It is kept in `looked-at.json` in the app's own folder (`~/Library/Application Support/me.sebald.pigeon`), not in `~/.pigeon` (`src-tauri/src/looked.rs`). The store doesn't know it, and no command shows it: sessions never learn what the user has looked at. With `PIGEON_HOME` it lies there, because the numbers are other ones.
+- What is gone for good is forgotten at the next start. If the file can't be read, every question is new once more. That does no harm, so nothing is said.
+
 ## Updates
 
 Tauri's updater plugin, only used from Rust (`src-tauri/src/update.rs`). It looks at the start and once a day, and after an hour again if that didn't work. The new version is loaded into memory, and that checks its signature. It is put in place only by `restart_to_update`, in one step, so there is never half an app. If anything fails, the old one is still there. The page is told how far it is (`Update` in `src/bridge.ts`) and says nothing about a look the user didn't ask for.

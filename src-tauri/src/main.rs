@@ -2,6 +2,7 @@
 
 mod claude;
 mod feedback;
+mod looked;
 mod mac;
 mod notify;
 mod swipe;
@@ -129,6 +130,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     });
 
     app.manage(store);
+    app.manage(looked::open(app)?);
     app.manage(watch::Jumped::default());
     app.manage(watch::Seen::default());
     app.manage(notify::Clicked::default());
@@ -153,6 +155,8 @@ fn main() {
             undo,
             settings,
             save_settings,
+            looked::looked,
+            looked::save_looked,
             mac::mac,
             claude::link_command,
             feedback::give_feedback,

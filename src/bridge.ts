@@ -1,6 +1,7 @@
 /** The only file that knows Tauri. */
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { Looked } from "./looked";
 import type { Swipe } from "./swipe";
 import type { AnswerInput, Inbox, Settings } from "./types.gen";
 
@@ -30,6 +31,9 @@ export type Bridge = {
   undo(number: number): Promise<unknown>;
   settings(): Promise<Settings>;
   saveSettings(settings: Settings): Promise<unknown>;
+  /** Which questions the user has looked at. Only for the app, sessions never learn about it. */
+  looked(): Promise<Looked>;
+  saveLooked(looked: Looked): Promise<unknown>;
   /** The address of a picture, from the path in a question. */
   picture(path: string): string;
   copy(text: string): Promise<void>;
@@ -65,6 +69,8 @@ const app: Bridge = {
   undo: (number) => invoke("undo", { number }),
   settings: () => invoke<Settings>("settings"),
   saveSettings: (settings) => invoke("save_settings", { settings }),
+  looked: () => invoke<Looked>("looked"),
+  saveLooked: (looked) => invoke("save_looked", { looked }),
   picture: (path) => convertFileSrc(path),
   copy: (text) => navigator.clipboard.writeText(text),
   // Once more as soon as it listens: nobody tells what changed before.

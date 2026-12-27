@@ -19,6 +19,20 @@ export const Answered = meta.story({ render: () => <List scene="answered" /> });
 export const NotPickedUp = meta.story({ name: "Unclaimed", render: () => <List scene="not-picked-up" /> });
 export const Empty = meta.story({ name: "No open questions", render: () => <List scene="empty" /> });
 
+function SomeLookedAt() {
+  const { pigeon } = usePigeon();
+  useEffect(() => {
+    for (const number of [40, 39]) {
+      pigeon.dispatch({ type: "select", number, place: "list" });
+      pigeon.dispatch({ type: "seen" });
+    }
+    pigeon.dispatch({ type: "select", number: 42, place: "list" });
+  }, [pigeon]);
+  return <div className="h-dvh w-(--list-width) *:h-full"><Sidebar /></div>;
+}
+/** The dot goes once the user has looked at a question. Two of them were looked at. */
+export const NewAndLookedAt = meta.story({ name: "New and looked at", render: () => <Alone scene="inbox"><SomeLookedAt /></Alone> });
+
 function EmptyList({ of }: { of: Filter }) {
   const { pigeon } = usePigeon();
   useEffect(() => pigeon.dispatch({ type: "filter", to: of }), [pigeon, of]);

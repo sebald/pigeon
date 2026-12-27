@@ -1,7 +1,8 @@
 import type { Bridge } from "./bridge";
 import type { Stage } from "./departure";
-import { answerInput, CHANGE, inPart, isWaiting, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
+import { answerInput, CHANGE, inPart, isDeed, isWaiting, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
 import { answerToCopy } from "./text";
+import type { Looked } from "./looked";
 import type { AnswerError, Settings } from "./types.gen";
 
 export type Pigeon = ReturnType<typeof createPigeon>;
@@ -13,14 +14,16 @@ export async function openPigeon(bridge: Bridge, stage: Stage) {
     problem = words(error);
     return SETTINGS;
   });
-  const pigeon = createPigeon(bridge, settings, stage);
+  // Without it every question is new, that does no harm.
+  const looked = await bridge.looked().catch(() => ({}));
+  const pigeon = createPigeon(bridge, settings, stage, looked);
   if (problem !== null) pigeon.dispatch({ type: "tell", tone: "problem", text: `Can't read the settings: ${problem}`, now: Date.now() });
   return pigeon;
 }
 
 /** Ties the pure state to the bridge. Everything that talks to the store is here. */
-export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
-  let state = start(settings, bridge.first);
+export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, looked: Looked = {}) {
+  let state = start(settings, bridge.first, looked);
   const listeners = new Set<() => void>();
   // One thing at a time, in the order it was done.
   let queue: Promise<unknown> = Promise.resolve();
@@ -32,9 +35,16 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
   let restarting = false;
 
   function dispatch(action: Action) {
+    const before = state.looked;
     state = reduce(state, action);
+    if (isDeed(action)) state = reduce(state, { type: "touched", now: Date.now(), writes: action.type === "write" });
+    if (state.looked !== before) saveLooked(state.looked);
     for (const run of listeners) run();
     if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, commandProblem: null });
+  }
+  /** In the queue, so a restart waits for it. If it fails, a question is new once more: nothing to bother the user with. */
+  function saveLooked(looked: Looked) {
+    queue = queue.then(() => bridge.saveLooked(looked)).catch(() => {});
   }
   /** Every time anew: the user may have changed it in the Mac's own settings. */
   async function askMac(problems: { loginProblem?: string | null; commandProblem?: string | null } = {}) {

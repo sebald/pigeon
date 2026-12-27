@@ -7,6 +7,7 @@ import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, fullSizeShots } from "./pictures";
 import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
+import { touchedByKey } from "./use-looking";
 
 /** The button for a key gets pressed with it, like under a finger. */
 function sink(option: string) {
@@ -261,6 +262,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       use(true);
       const lost = stray(event);
       if (lost) event.preventDefault();
+      else touchedByKey(pigeon, event);
       const ours = lost || press(event);
       const { key, metaKey, ctrlKey, altKey, shiftKey } = event;
       onHold({ type: "down", key, ours, metaKey, ctrlKey, altKey, shiftKey });

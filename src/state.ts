@@ -1,4 +1,5 @@
 import type { Mac, Update } from "./bridge";
+import { enough, follow, isNew, mark, prune, touch, type Looked, type Looking } from "./looked";
 import { partWords, sender } from "./text";
 import type { AnswerError, AnswerInput, Inbox, Media, Option, PartAnswer, Question, Settings, Thread } from "./types.gen";
 
@@ -70,6 +71,9 @@ export type State = {
   changedAt: Record<number, number>;
   /** The question that Pigeon opened by itself, because the one before went away or an answer came back. */
   brought: { number: number; at: number } | null;
+  /** What the user has looked at, see looked.ts. */
+  looked: Looked;
+  looking: Looking | null;
   /** The questions behind Cmd + 1 to 9 while Cmd is held. What arrives meanwhile doesn't move them. */
   numbers: number[] | null;
   /** Cmd is held a bit longer: all keys are shown. */
@@ -100,6 +104,10 @@ export type Action =
   | { type: "show"; view: View }
   | { type: "hold"; on: boolean }
   | { type: "peek"; on: boolean }
+  /** The user did something with the open question. `writes`: a sentence may still go on that was meant for the one before. */
+  | { type: "touched"; now: number; writes?: boolean }
+  /** The open question was in front for long enough. */
+  | { type: "seen" }
   | { type: "answer"; option: string | null; now: number }
   | { type: "refused"; thread: Thread; note: string; draft?: Draft; error: AnswerError; now: number }
   | { type: "undo"; number: number }
@@ -119,7 +127,7 @@ export const QUESTION: View = { kind: "question" };
 /** This option needs a note that says what. */
 export const CHANGE = "change";
 
-export function start(settings: Settings, selected: number | null = null): State {
+export function start(settings: Settings, selected: number | null = null, looked: Looked = {}): State {
   return {
     inbox: null,
     settings,
@@ -137,6 +145,8 @@ export function start(settings: Settings, selected: number | null = null): State
     order: [],
     changedAt: {},
     brought: null,
+    looked,
+    looking: null,
     numbers: null,
     peek: false,
     said: { text: "", count: 0 },
@@ -160,6 +170,12 @@ export const openThread = (state: State): Thread | null =>
 
 export const isWaiting = (state: State, number: number) =>
   state.inbox?.waiting.some((t) => t.number === number) ?? false;
+
+/** Marked in the list: it waits, and the user hasn't looked at it as it is now. */
+export const isUnseen = (state: State, thread: Thread) => state.filter === "waiting" && isNew(state.looked, thread);
+
+/** Nothing lies over the open question that has nothing to do with it. */
+export const inFront = ({ view }: State) => !["keys", "settings", "restart"].includes(view.kind);
 
 const newDraft = ({ options, recommend, parts }: Question): Draft => ({
   ticked: options.filter((o) => recommend?.options.includes(o.id)).map((o) => o.id),
@@ -346,6 +362,7 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
   if (next.selected === null) next.selected = inbox.waiting[0]?.number ?? null;
   if (!state.inbox) next.filter = FILTERS.find((filter) => inbox[filter].some((t) => t.number === next.selected)) ?? "waiting";
   if (!state.inbox) next.focus = focusOn(state, "question");
+  if (!state.inbox) next.looked = prune(state.looked, [...all(inbox), ...inbox.damaged].map(({ number }) => number));
 
   if (state.inbox) {
     const arrived = inbox.waiting.filter((t) => !waited.has(t.number));
@@ -381,8 +398,25 @@ function whyRefused(error: AnswerError): string {
 /** What Pigeon does without being asked. */
 const BY_ITSELF: Action["type"][] = ["loaded", "refused", "tooLate"];
 
+const DEEDS: Action["type"][] = ["toggle", "answerPart", "openPart", "undoPart", "write"];
+/** With these the user does something with the open question, whichever way it was done: a key, a click, dictation, a screen reader. */
+export const isDeed = (action: Action) =>
+  DEEDS.includes(action.type) || (action.type === "show" && ["full", "confirm"].includes(action.view.kind));
+
+/** Keeps up which question is being looked at. */
+function look(state: State, next: State, action: Action): State {
+  const { type } = action;
+  const thread = openThread(next);
+  const open = thread && isWaiting(next, thread.number) ? thread : null;
+  const chosen = type === "select" || (type === "step" && next.selected !== state.selected);
+  // At the start there was none before.
+  const now = state.inbox && "now" in action ? action.now : -Infinity;
+  const { looked, looking } = follow(next, open, chosen, now);
+  return looked === next.looked && looking === next.looking ? next : { ...next, looked, looking };
+}
+
 export function reduce(state: State, action: Action): State {
-  const next = change(state, action);
+  const next = look(state, change(state, action), action);
   if (!BY_ITSELF.includes(action.type) || !("now" in action)) {
     // The user's own answer or undo moves the numbers along.
     return next.numbers && next.inbox !== state.inbox ? { ...next, numbers: numbersOf({ ...next, numbers: null }) } : next;
@@ -502,6 +536,17 @@ function change(state: State, action: Action): State {
     case "show":
       return { ...state, view: action.view };
 
+    case "touched": {
+      const { looking } = state;
+      if (!looking || looking.yours || !inFront(state)) return state;
+      if (action.now - looking.since >= TOO_SOON_MS) return { ...state, ...touch(state) };
+      // Right after Pigeon opened it, that was meant for the one before: a double click, a key pressed twice, the rest of a sentence.
+      return action.writes ? { ...state, looking: { ...looking, since: action.now } } : state;
+    }
+
+    case "seen":
+      return state.looking?.long === false ? { ...state, ...enough(state) } : state;
+
     case "answer": {
       const input = answerInput(state, action.option, action.now);
       const thread = openThread(state);
@@ -525,6 +570,7 @@ function change(state: State, action: Action): State {
       };
       return {
         ...said,
+        looked: mark(state.looked, thread),
         inbox: { ...state.inbox, waiting },
         selected: next?.number ?? null,
         view: QUESTION,

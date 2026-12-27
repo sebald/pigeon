@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { Bridge, Mac } from "../../src/bridge";
 import type { Stage } from "../../src/departure";
 import { createPigeon, openPigeon } from "../../src/pigeon";
-import { reduce, SETTINGS } from "../../src/state";
-import type { AnswerInput, Inbox } from "../../src/types.gen";
-import { inbox, NOW, opened, settings, thread } from "./fixtures";
+import { reduce, SETTINGS, type Action } from "../../src/state";
+import type { AnswerInput, Inbox, Question } from "../../src/types.gen";
+import { inbox, NOW, opened, option, settings, thread } from "./fixtures";
 
 const stage: Stage = { away: () => () => {}, back() {}, covered: () => false };
 const settle = () => new Promise((done) => setTimeout(done, 5));
@@ -26,6 +26,8 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     },
     settings: async () => settings,
     saveSettings: async () => {},
+    looked: async () => ({}),
+    saveLooked: async () => {},
     picture: (path) => path,
     copy: async () => {},
     onChanged: (run) => void (changed = run),
@@ -57,6 +59,66 @@ describe("the settings can't be read", () => {
     expect(waiting(pigeon)).toEqual([1]);
     expect(pigeon.get().settings).toEqual(SETTINGS);
     expect(pigeon.get().toasts).toMatchObject([{ kind: "info", tone: "problem", text: "Can't read the settings: settings.json can't be understood" }]);
+  });
+});
+
+describe("what was looked at", () => {
+  test("is kept, and only written when it changes", async () => {
+    const saved: unknown[] = [];
+    const { bridge } = store([1, 2], { looked: async () => ({ 2: 1 }), saveLooked: async (looked) => void saved.push(looked) });
+    const pigeon = await openPigeon(bridge, stage);
+    await settle();
+    expect(saved).toEqual([]);
+    pigeon.dispatch({ type: "seen" });
+    pigeon.dispatch({ type: "touched", now: Infinity });
+    pigeon.dispatch({ type: "touched", now: Infinity });
+    await settle();
+    expect(saved).toEqual([{ 1: 1, 2: 1 }]);
+  });
+
+  test("everything that is done with a question counts, whichever way it was done", async () => {
+    const recommend = { option: "A", options: [], short: "", reason: "" };
+    const parts = ["Color?", "Size?"].map((title) => ({ title, context: null, options: [option("A"), option("B")], recommend }));
+    const deeds: [Action, Partial<Question>][] = [
+      [{ type: "write", number: 1, note: "hm" }, {}],
+      [{ type: "toggle", option: "A" }, { several: true }],
+      [{ type: "answerPart", option: "A" }, { parts, options: [] }],
+      [{ type: "openPart", part: 1 }, { parts, options: [] }],
+      [{ type: "show", view: { kind: "full", shot: 0, from: "picture" } }, {}],
+      [{ type: "show", view: { kind: "confirm", option: "A" } }, {}],
+    ];
+    for (const [deed, content] of deeds) {
+      const { bridge } = store([1], { inbox: async () => inbox([thread(1, {}, content)]) });
+      const pigeon = createPigeon(bridge, settings, stage);
+      await settle();
+      pigeon.dispatch({ type: "seen" });
+      expect(pigeon.get().looked).toEqual({});
+      pigeon.dispatch(deed);
+      expect(pigeon.get().looked, deed.type).toEqual({ 1: 1 });
+    }
+  });
+
+  test("can't be read or written: everything is new, and the questions work all the same", async () => {
+    const { bridge, calls } = store([1, 2], { looked: () => Promise.reject("damaged"), saveLooked: () => Promise.reject("disk full") });
+    const pigeon = await openPigeon(bridge, stage);
+    await settle();
+    expect(pigeon.get().looked).toEqual({});
+    pigeon.send("A");
+    await settle();
+    pigeon.send("A");
+    await settle();
+    expect(calls).toEqual(["answer 1 A", "answer 2 A"]);
+    expect(pigeon.get().toasts.filter((toast) => toast.kind !== "sent")).toEqual([]);
+  });
+
+  test("a session never learns about it: the answer says nothing", async () => {
+    const answers: AnswerInput[] = [];
+    const { bridge } = store([1], { answer: async (input) => void answers.push(input) });
+    const pigeon = createPigeon(bridge, settings, stage);
+    await settle();
+    pigeon.send("A");
+    await settle();
+    expect(Object.keys(answers[0]!).sort()).toEqual(["note", "number", "option", "options", "parts", "revision"]);
   });
 });
 

@@ -131,6 +131,8 @@ The split is turned to the side, from left to right. Upright it looked too much 
 
 The icons are decoration for screen readers: the title says it in words.
 
+**What is new has a dot** (the user, 2026-12-27), 8 px in `--ink`, on the top left corner of its picture or icon, with a 2 px gap around it like the numbers on the three lists. No colour: violet, orange and teal already mean something else. In a small window, where the picture is left out, it stands in the margin beside the first line. It never changes the height of a row, and it goes without moving. Screen readers hear "New:" before the title. When a question counts as looked at: `SPEC.md`, "The inbox".
+
 The three lists have icons too: tray (inbox), check in a circle (answered), hourglass (unclaimed: answered, but no session has picked it up).
 - **The tray fills** (the user, 2026-12-27): with a question in it, two sheets of paper stick out, the back one tilted to the left, away from the number. Hugeicons has nothing like it, so the sheets are ours, on its tray. They drop in with the first question and leave after the last one, never in between. The back of the tray only goes down a bit, it never disappears (the user).
 - **The hourglass has sand in it** as long as an answer is unclaimed. It turns over once for every answer that is added, when you come back to Pigeon (at most every 3 minutes), and when you point at it. When the last one is picked up, the rest of the sand flows down, and then the lower half empties. It doesn't run all the time: something that never stops moving pulls the eye away from the question, and WCAG 2.2.2 would ask for a way to stop it.

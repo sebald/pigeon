@@ -18,6 +18,13 @@ It has to stay small. Plannotator was tried and removed because it did far more 
 - Each row: a small preview of the picture, or an icon for what the question asks (the user, 2026-12-27), sender, question, how long it has been waiting. The sender is the session name plus the project: "Pip's hat · Snowfall".
 - Blocked sessions come first, marked "Blocked". Then the longest waiting. There are no other priorities.
 - To skip a question, click another one. There is no "Later" and no snooze.
+- **A dot marks what is new** (the user, 2026-12-27), so one sees what one has already looked at without deciding.
+  - Looked at means: it was open in front of the user for a second, and they opened it themselves or did something with it (scrolled, clicked, typed, went on to another one). What Pigeon opens by itself stays new until then. The key that answered the question before doesn't count.
+  - An update, or being asked again, makes it new again. Being blocked doesn't.
+  - Pigeon still knows it after a restart and after an undo.
+  - Nothing else follows from it: the order, the three lists, the number on the Dock icon and the notification stay as they are. A question that was looked at is still waiting.
+  - Sessions never learn what was looked at.
+  - No "mark as new again": nothing goes away by looking, so there is little to repair. Comes in only if it is missed.
 - **The list can be closed and opened** with Cmd + B or a two-finger swipe on the trackpad, like in Rex: left closes it, right opens it. The list follows the fingers. When they lift, a flick decides by its direction, a slow swipe goes to the nearer end. A touch that starts as scrolling stays scrolling, so it never closes the list by accident. There is a button for it too, because WCAG asks for a way without a gesture. Pigeon remembers the state.
 - **Three lists**, chosen at the bottom right of the list: the inbox, what was answered (by day, newest first), and answers no session has picked up yet. An icon each, the name only for the one that is shown and the one under the pointer (the user, 2026-12-27). ⌘0 goes on to the next one, Esc in the list goes back to the inbox. Looking around leaves the open question alone; back in the inbox, the question from before is open again.
 

@@ -1,4 +1,4 @@
-/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed, &newer: there is one as soon as it looks. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &undo=60, &days=21: other times than the settings offer. Not part of the built app. */
+/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed, &newer: there is one as soon as it looks. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &undo=60, &days=21: other times than the settings offer. &looked=42,40: those were looked at before. &remember: a reload is like a restart, what was looked at stays. Not part of the built app. */
 import hat0 from "../design/examples/hat-today.png";
 import hatA from "../design/examples/hat-a.png";
 import hatB from "../design/examples/hat-b.png";
@@ -397,6 +397,14 @@ export function demo(query: URLSearchParams): Bridge {
     async saveSettings(next) {
       Object.assign(settings, next);
       localStorage.setItem("sidebar", next.sidebarOpen ? "open" : "closed");
+    },
+    async looked() {
+      const before = query.has("remember") && sessionStorage.getItem("looked");
+      if (before) return JSON.parse(before);
+      return Object.fromEntries((query.get("looked") ?? "").split(",").filter(Boolean).map((number) => [number, 1]));
+    },
+    async saveLooked(looked) {
+      if (query.has("remember")) sessionStorage.setItem("looked", JSON.stringify(looked));
     },
     picture: (path) => path,
     copy: (text) => navigator.clipboard.writeText(text),

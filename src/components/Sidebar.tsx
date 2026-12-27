@@ -5,7 +5,7 @@ import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
 import { kindOf } from "../kinds";
 import { firstShot, fullSizeShots, isPixelArt } from "../pictures";
 import { useLeaving, usePresence, type Shown } from "../presence";
-import { FILTER_NAMES, numbersOf, rowsOf, type Filter } from "../state";
+import { FILTER_NAMES, isUnseen, numbersOf, rowsOf, type Filter } from "../state";
 import { answerLine, clock, day, sender, since } from "../text";
 import type { Thread } from "../types.gen";
 import { Count } from "./Count";
@@ -143,6 +143,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
   const { question, answer } = thread;
   const position = leaving ? 0 : numbersOf(state).indexOf(thread.number) + 1;
   const open = !leaving && state.selected === thread.number;
+  const fresh = isUnseen(state, thread);
   const numbered = position >= 1 && position <= NUMBERED;
   // The list is one stop for Tab.
   const stop = rowsOf(state).some((t) => t.number === state.selected) ? open : position === 1;
@@ -175,10 +176,16 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
           // The focus line is inside, so nothing cuts it off.
           data-row={thread.number}
           data-heavy
-          className={`pressable group mb-[3px] flex w-full gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
+          className={`pressable group relative mb-[3px] flex w-full gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
           onClick={() => pigeon.dispatch({ type: "select", number: thread.number, place: "question" })}
         >
-          <Thumbnail thread={thread} open={open} />
+          {/* Without room for the picture it is in the margin, beside the first line. There it takes no room from the words. */}
+          {fresh && <span aria-hidden data-new className="absolute top-[0.96rem] -left-[0.5625rem] hidden size-2 rounded-full bg-foreground small:block" />}
+          <span className="relative shrink-0 self-start small:hidden">
+            <Thumbnail thread={thread} open={open} />
+            {/* The gap around it is the row showing through, like at the numbers on the three lists. */}
+            {fresh && <span aria-hidden data-new className={`absolute -top-[0.1875rem] -left-[0.1875rem] size-3 rounded-full border-2 bg-foreground ${open ? "border-secondary" : "border-muted"}`} />}
+          </span>
           <span className="min-w-0 flex-1">
             <span className="flex justify-between gap-2 text-small text-muted-foreground">
               <span>{sender(question)}</span>
@@ -191,7 +198,10 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
                 )}
               </span>
             </span>
-            <span className="block leading-[1.35] font-semibold">{question.title}</span>
+            <span className="block leading-[1.35] font-semibold">
+              {fresh && <span className="sr-only">New: </span>}
+              {question.title}
+            </span>
             {answer ? (
               <span className="flex gap-1 text-small text-muted-foreground">
                 {state.filter === "answered" && <CheckIcon className="mt-0.5 size-3.5 text-answered" />}
@@ -222,7 +232,7 @@ function Thumbnail({ thread, open }: { thread: Thread; open: boolean }) {
   // Of an answered one what was chosen, that is how one finds it again.
   const shot = thread.answer ? shots.find(({ option }) => option && option.id === thread.answer?.option) : shots[firstShot(thread.question)];
   const media = shot?.media;
-  const look = `size-[2.875rem] shrink-0 rounded-[12px] small:hidden ${open ? "bg-background" : "bg-secondary"}`;
+  const look = `size-[2.875rem] rounded-[12px] ${open ? "bg-background" : "bg-secondary"}`;
   if (!media) {
     const Icon = KINDS[kindOf(thread.question)];
     return (

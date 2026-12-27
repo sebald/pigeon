@@ -19,6 +19,7 @@ import type { Pigeon } from "./pigeon";
 import { isWaiting, openThread } from "./state";
 import { glide } from "./glide";
 import { useKeys } from "./use-keys";
+import { useLooking } from "./use-looking";
 import { useSwipe } from "./use-swipe";
 
 type Props = { pigeon: Pigeon; picture: Bridge["picture"]; onSwipe: Bridge["onSwipe"] };
@@ -34,6 +35,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
 
   useKeys(pigeon, fullSize);
   useSwipe(pigeon, onSwipe);
+  useLooking(pigeon, state);
 
   useFocusWhereItBelongs(state.focus);
 
