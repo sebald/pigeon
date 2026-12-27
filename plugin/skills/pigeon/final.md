@@ -2,6 +2,8 @@
 
 The button names the action, and that option needs `confirm`, so that Pigeon asks once more: what exactly happens, and whether it can be undone. Never hide such an action in another question.
 
+One change per question. Is there more than one in the pull request that the user could want without the others? Split it first, then ask about each.
+
 The user can't read every change, so give them the evidence: before and after, what you ran, what you did **not** check, what is hardest to undo. Only what you really ran and measured. For a small fix, `facts` like Checks, Size and Visible change are enough. Nothing to see? Leave out `media`.
 
 ```json

@@ -2,7 +2,9 @@
 
 The fields that are not shown (`session`, `project`, `work`, `context`, `blocked`, `visual`) are needed too.
 
-They are asked one after the other and sent together. No `options`, `several` or `recommend` beside `parts`. If one of them has to be answered before the others, or could be answered on another day, send it as its own question.
+Only if the answers depend on each other, so that it makes no sense to decide one without the others. The same topic or the same piece of work isn't enough: what can be answered by itself is its own question, however small. So is one that has to be answered before the others.
+
+They are asked one after the other and sent together. No `options`, `several` or `recommend` beside `parts`.
 
 ```json
 "title": "Three things about the tutorial video",

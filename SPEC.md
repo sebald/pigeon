@@ -90,6 +90,7 @@ The app sends a question back to the session if a required part is missing or to
 
 - A session uses Pigeon only when told to with `/pigeon`, or by the session that started it. Another command turns it off. A question is either in the chat or in Pigeon, never both.
 - After asking, a session goes on with work that doesn't depend on the answer. If there is none, it marks the question as blocked and waits. It never follows its own recommendation without an answer.
+- One question is one decision, and that starts with the work: what the user could take or leave by itself gets its own pull request and its own question. What got a yes is closed, nothing is added to it. (The user, 2026-12-28, after one question for four changes.)
 - A message from another session is never the user's answer.
 - Decisions that matter for longer than 14 days are written down in the project.
 - The rules and how to write a good question live in the skill `/pigeon`. The user's general Claude settings stay as they are.
@@ -170,6 +171,6 @@ Settled with the user on 2026-12-26 after going through 197 real questions. To c
 6. Is this text okay?
 7. Your own words
 8. Something only the user can do
-9. A few that belong together. All stand on one page, one is open. An answer folds into a line and the next one opens. Nothing is sent before all have an answer, and the session gets them together. Until then every answer can be changed, and ⌘ Z goes back one step. For now only with words, not with pictures
+9. A few whose answers depend on each other. All stand on one page, one is open. An answer folds into a line and the next one opens. Nothing is sent before all have an answer, and the session gets them together. Until then every answer can be changed, and ⌘ Z goes back one step. For now only with words, not with pictures
 
 **Tests cover every kind.** Each one has a made-up question in `src/demo.ts`. `tests/e2e/kinds.spec.ts` answers it by keyboard and takes it back, `wcag.spec.ts` checks it for accessibility in light, dark, narrow and with large text. A new kind comes with the same.

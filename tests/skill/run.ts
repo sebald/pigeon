@@ -119,7 +119,7 @@ async function runCase(one: Case, round: number) {
     answer(home, "1", 1, one.before.answer);
   }
   const start = Date.now();
-  const allowed = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(pigeon *)", "Bash(ls *)", "Bash(sips *)", "Bash(node *)", "Bash(mkdir *)", "Bash(mktemp *)"];
+  const allowed = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(pigeon *)", "Bash(ls *)", "Bash(sips *)", "Bash(node *)", "Bash(mkdir *)", "Bash(mktemp *)", "Bash(git *)"];
   // The user's real sessions are on this Mac too, nothing here may write to them.
   const claude = session(folder, home, ["--permission-mode", "acceptEdits", "--add-dir", home, "--allowedTools", ...allowed, "--disallowedTools", "SendMessage", "ListAgents", "Write(~/.pigeon/**)", "Edit(~/.pigeon/**)"]);
   const inTime = () => Date.now() - start < LONGEST && !claude.over();

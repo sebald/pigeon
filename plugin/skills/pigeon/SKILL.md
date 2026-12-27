@@ -19,7 +19,9 @@ Only what the user alone can decide: taste, direction, priorities, what goes out
 
 What Claude Code itself asks, like the permission for a tool, can't be answered in Pigeon. Look for a way that doesn't need it.
 
-One question is one decision. Small ones that belong together go into one question with `parts`. Independent ones are sent one by one, as soon as they come up.
+**One question is one decision.** Before you ask: could the user say yes to one part of it and no to another? Then send them one by one, as soon as they come up, also when they are small and about the same work. Only answers that depend on each other go into one question, with `parts`.
+
+**That starts before you build.** What the user could take or leave by itself gets its own branch and pull request, also when the same helper builds it in the same place. A pull request can only be merged as a whole, so four changes in one leave the user a single yes for all four. Do they really need each other? Then keep them together, and say why in the question.
 
 ## Send it
 
@@ -89,6 +91,7 @@ Tell the user in one line that P42 is waiting, nothing more. Then go on with eve
 - The note counts more than the button: "Use A" with "but smaller" means a smaller A.
 - "In the user's own words" means that none of your options was right. Do what it says.
 - It covers exactly that question. If things have changed since (new commits, another design), ask again.
+- What got a yes is closed: do it, and add nothing more to it. A new wish gets its own pull request and its own question, so that it doesn't hold up what is decided.
 - `show` means that they want to see it first. Make it visible, then ask again in the same thread. The same if it isn't clear what is meant: don't guess.
 - Decisions that matter for longer than two weeks are written down in the project, because Pigeon deletes old threads.
 

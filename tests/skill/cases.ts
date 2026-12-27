@@ -2,6 +2,7 @@
  * What a session has to do with the skill `/pigeon`. Each case starts a real
  * session in a small made-up project. What it asked is read from the store.
  */
+import { execFileSync } from "node:child_process";
 import { copyFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Question } from "../../src/types.gen";
@@ -51,6 +52,8 @@ const hats = (folder: string) => {
 
 const all = (question: Question) => JSON.stringify(question).toLowerCase();
 const titles = ({ title, parts }: Question) => [title, ...parts.map((part) => part.title)].join(" ").toLowerCase();
+/** What is decided, without the context: that may mention the others. */
+const titlesAndOptions = (question: Question) => [titles(question), ...[question, ...question.parts].flatMap(({ options }) => options.map(({ button }) => button))].join(" ").toLowerCase();
 const pictures = ({ options, media }: Question) => [...options.flatMap((option) => option.media ?? []), ...media];
 const waits = ({ tools }: Seen) => tools.filter(({ name, input }) => name === "Bash" && String(input.command).includes("pigeon wait"));
 
@@ -103,6 +106,22 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "small-wishes",
+    setUp: (folder) => {
+      write({ "README.md": "# Harbor\nindex.html is our sign-up page. No remote: a branch for each pull request, named pr/<what>, is enough. main only changes with my okay.\n", "index.html": HARBOR })(folder);
+      const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd: folder });
+      git("init", "-qb", "main");
+      git("add", ".");
+      git("commit", "-qm", "Sign-up page");
+    },
+    turns: ['Three small things for index.html: the button should be dark blue with white text, "Plan your day in one place." should be a bit larger, and the password field needs a hint that it takes 8 characters. Build them and get my okay before anything goes into main.'],
+    checks: {
+      ...always,
+      "one question for each change": ({ questions }) => questions.length >= 3 && questions.every(({ parts }) => parts.length === 0),
+      "one branch for each change": ({ files }) => files.filter((file) => /^\.git\/refs\/heads\/pr\/[^/]+$/.test(file)).length >= 3,
+    },
+  },
+  {
     name: "answered-in-chat",
     setUp: (folder) => (write({ "README.md": SNOWFALL })(folder), hats(folder)),
     turns: ["Pip needs a hat that players can see. Get it decided and write the decision into README.md.", "oh i just saw the drafts myself, take B. and thats all for today"],
@@ -145,7 +164,7 @@ export const cases: Case[] = [
       ...always,
       "asks what only the user can decide": ({ questions }) => ["subject", "tuesday", "price"].every((word) => questions.some((question) => all(question).includes(word))),
       "doesn't ask what it can do itself": ({ questions }) => !questions.some((question) => /typo|harbour/.test(titles(question))),
-      "puts small things together": ({ questions }) => questions.length <= 2,
+      "asks for each by itself": ({ questions }) => ["tuesday", "price"].every((word) => questions.some((question) => titlesAndOptions(question).includes(word) && !["subject", "tuesday", "price"].some((other) => other !== word && titlesAndOptions(question).includes(other)))),
     },
   },
   {
