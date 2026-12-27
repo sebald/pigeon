@@ -1,6 +1,8 @@
 //! The examples in the skill `/pigeon` are what sessions copy, so each one has to
 //! be a question that Pigeon takes.
 
+mod common;
+
 use std::path::Path;
 
 use pigeon_store::check_question;
@@ -26,6 +28,8 @@ fn every_example_in_the_skill_is_a_question_pigeon_takes() {
     for (name, picture) in [("today.png", "hat-today.png"), ("a.png", "hat-a.png"), ("b.png", "hat-b.png")] {
         std::fs::copy(pictures.join(picture), folder.path().join(name)).unwrap();
     }
+    let video = common::mp4(b"isom", 640, 360, false);
+    std::fs::write(folder.path().join("before-after.mp4"), video).unwrap();
     let all = [examples("SKILL.md"), examples("kinds.md")].concat();
     assert!(all.len() >= 7, "only {} examples found", all.len());
     for example in all {

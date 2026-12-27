@@ -34,6 +34,30 @@ Merging, publishing, deleting, sending to other people, spending money. The butt
 - The yes counts for exactly what was there when you asked. After new commits, update the question or ask again.
 - `facts`: at most 6 rows, name and value, both text.
 
+### After a big piece of work
+
+The user can't read every change, so give them the evidence instead: before and after, what you ran, what you did **not** check, and what is hardest to undo. Only what you really ran and measured. If there is nothing to see, leave out `media` and let the numbers speak.
+
+```json
+"title": "Merge the faster checkout?",
+"context": "The checkout now opens in 1.6 seconds on a cheap phone, the goal was 2. The payment code is unchanged. Not checked: a real iPhone.",
+"media": [{ "path": "before-after.mp4", "alt": "Old and new checkout loading side by side, the new one is done first" }],
+"facts": [
+  ["Opens in", "4.2 s before, 1.6 s now"],
+  ["Ran", "All 212 tests, 20 test orders"],
+  ["Checked by", "A fresh Claude that tried to break it"],
+  ["Not checked", "A real iPhone, slow hotel wifi"],
+  ["Hardest to undo", "Saved addresses move to a new format"]
+],
+"pullRequest": "https://github.com/owner/repo/pull/34",
+"options": [
+  { "id": "yes", "button": "Yes, merge it", "confirm": { "title": "Merge #34 into main?", "text": "I merge it right away. The code can be taken back, the new address format only by hand." } },
+  { "id": "no", "button": "Not yet" },
+  { "id": "comments", "button": "See my comments" }
+],
+"recommend": { "option": "yes", "short": "I'd merge it.", "reason": "It beats the goal, and a second check found nothing that breaks." }
+```
+
 ## Several answers
 
 Any number of the options, also none. `recommend` has `options` instead of `option`, and those are ticked already. `[]` means none.
