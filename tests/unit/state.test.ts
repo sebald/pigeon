@@ -50,7 +50,7 @@ describe("answering", () => {
     expect(state.inbox?.waiting.map((t) => t.number)).toEqual([1, 2, 3]);
     expect(state.notes[1]).toBe("hm");
     expect(state.said.text).toMatch(/^Not sent/);
-    expect(state.toasts).toMatchObject([{ kind: "info", text: state.said.text }]);
+    expect(state.toasts).toMatchObject([{ kind: "info", tone: "problem", text: state.said.text }]);
   });
 });
 
@@ -86,14 +86,14 @@ describe("several answers in a row", () => {
   });
 
   test("a short message doesn't push away an undo, and there is only one at a time", () => {
-    let state = reduce(answer(three()), { type: "tell", text: "Copied", now: NOW });
-    state = reduce(state, { type: "tell", text: "Copied again", now: NOW });
+    let state = reduce(answer(three()), { type: "tell", tone: "info", text: "Copied", now: NOW });
+    state = reduce(state, { type: "tell", tone: "info", text: "Copied again", now: NOW });
     expect(state.toasts.map((t) => t.text)).toEqual(['Sent "Use A"', "Copied again"]);
     expect(new Set(state.toasts.map((t) => t.id)).size).toBe(2);
   });
 
   test("a closed one is out of the way but can still be taken back, a message is simply gone", () => {
-    let state = reduce(answer(answer(three())), { type: "tell", text: "Copied", now: NOW });
+    let state = reduce(answer(answer(three())), { type: "tell", tone: "info", text: "Copied", now: NOW });
     const [, second, message] = state.toasts;
     state = reduce(state, { type: "closeToast", id: message!.id });
     expect(state.toasts).toHaveLength(2);
@@ -110,7 +110,7 @@ describe("several answers in a row", () => {
     const state = reduce(back, { type: "tooLate", number: 1, now: NOW });
     expect(numbers(state)).toEqual([2, 3]);
     expect(state.selected).toBe(2);
-    expect(state.toasts).toMatchObject([{ kind: "info", text: "Too late to undo, the answer is already on its way" }]);
+    expect(state.toasts).toMatchObject([{ kind: "info", tone: "problem", text: "Too late to undo, the answer is already on its way" }]);
     expect(state.said.text).toMatch(/^Too late to undo/);
   });
 });
@@ -172,7 +172,7 @@ describe("the three lists", () => {
     const old = reduce(show(full(), "answered"), { type: "select", number: 6, place: "question" });
     const state = reduce(old, { type: "loaded", inbox: inbox([thread(1), thread(2)], [thread(9)], [thread(7)]), now: NOW });
     expect(state.selected).toBe(1);
-    expect(state.toasts).toMatchObject([{ kind: "info", text: "P6 was old and is deleted now" }]);
+    expect(state.toasts).toMatchObject([{ kind: "info", tone: "info", text: "P6 was old and is deleted now" }]);
     // One that isn't open goes without a word.
     expect(reduce(full(), { type: "loaded", inbox: inbox([thread(1), thread(2)], [thread(9)], [thread(7)]), now: NOW }).toasts).toEqual([]);
   });
@@ -181,7 +181,7 @@ describe("the three lists", () => {
     const stuck = reduce(show(full(), "notPickedUp"), { type: "select", number: 9, place: "question" });
     const state = reduce(stuck, { type: "loaded", inbox: inbox([thread(1), thread(2)], [], [thread(9), thread(7)]), now: NOW });
     expect(state.selected).toBe(9);
-    expect(state.toasts).toMatchObject([{ kind: "info", text: "Session 9 picked up your answer" }]);
+    expect(state.toasts).toMatchObject([{ kind: "info", tone: "good", text: "Session 9 picked up your answer" }]);
   });
 });
 

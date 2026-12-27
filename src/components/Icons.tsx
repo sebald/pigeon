@@ -11,31 +11,34 @@ import CheckCircle from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import CheckList from "@hugeicons/core-free-icons/CheckListIcon";
 import Command from "@hugeicons/core-free-icons/CommandIcon";
 import Return from "@hugeicons/core-free-icons/CornerDownLeftIcon";
-import Signpost from "@hugeicons/core-free-icons/Directions02Icon";
+import Exclamation from "@hugeicons/core-free-icons/ExclamationMarkIcon";
 import Page from "@hugeicons/core-free-icons/File02Icon";
 import PullRequest from "@hugeicons/core-free-icons/GitPullRequestIcon";
 import Hourglass from "@hugeicons/core-free-icons/HourglassIcon";
 import Inbox from "@hugeicons/core-free-icons/InboxIcon";
 import Hand from "@hugeicons/core-free-icons/HandIcon";
-import Information from "@hugeicons/core-free-icons/InformationCircleIcon";
 import Layers from "@hugeicons/core-free-icons/Layers01Icon";
+import Message from "@hugeicons/core-free-icons/MessageQuestionIcon";
 import Minus from "@hugeicons/core-free-icons/MinusSignIcon";
-import Pencil from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import Plus from "@hugeicons/core-free-icons/PlusSignIcon";
 import SidebarLeft from "@hugeicons/core-free-icons/SidebarLeftIcon";
+import Split from "@hugeicons/core-free-icons/SplitIcon";
+import Thumbs from "@hugeicons/core-free-icons/ThumbsUpDownIcon";
 import Tick from "@hugeicons/core-free-icons/Tick02Icon";
 import type { Kind } from "../kinds";
 import type { Filter } from "../state";
 
 /** All icons of the app: Hugeicons, stroke rounded. One file each, the package has thousands. */
-const make = (icon: IconSvgElement, strokeWidth: number) =>
+const make = (icon: IconSvgElement, strokeWidth: number, turned = "") =>
   function Icon({ className = "size-4" }: { className?: string }) {
-    return <HugeiconsIcon icon={icon} strokeWidth={strokeWidth} aria-hidden className={`shrink-0 ${className}`} />;
+    return <HugeiconsIcon icon={icon} strokeWidth={strokeWidth} aria-hidden className={`shrink-0 ${turned} ${className}`} />;
   };
 
 export const CheckIcon = make(Tick, 2.75);
 export const CloseIcon = make(Cancel, 2.25);
-export const InfoIcon = make(Information, 2);
+/** An exclamation mark upside down: the set has no "i" without a circle. */
+export const InfoIcon = make(Exclamation, 2.25, "rotate-180");
+export const ProblemIcon = make(Exclamation, 2.25);
 export const ListIcon = make(SidebarLeft, 1.75);
 export const MoreIcon = make(Chevron, 2);
 export const MinusIcon = make(Minus, 2.25);
@@ -47,11 +50,13 @@ export const KINDS: Record<Kind, ReturnType<typeof make>> = {
   final: make(Alert, 1.75),
   text: make(Page, 1.75),
   onlyYou: make(Hand, 1.75),
-  ownWords: make(Pencil, 1.75),
+  ownWords: make(Message, 1.75),
   several: make(CheckList, 1.75),
   /** A pile, like the cards in the open question. */
   parts: make(Layers, 1.75),
-  choice: make(Signpost, 1.75),
+  yesNo: make(Thumbs, 1.75),
+  /** From left to right. Upright it looks like a pull request. */
+  choice: make(Split, 1.75, "rotate-90"),
 };
 
 /** The three lists. */

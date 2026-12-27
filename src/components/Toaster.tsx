@@ -5,10 +5,17 @@ import { focusQuestion } from "../focus";
 import { ariaKeys, caps, whereOf } from "../keys";
 import { isPixelArt } from "../pictures";
 import { usePresence, type Shown } from "../presence";
-import { lastPart, lastSent, type Toast } from "../state";
+import { lastPart, lastSent, type Toast, type Tone } from "../state";
 import { ToastStack } from "../toast-stack";
-import { CheckIcon, CloseIcon, InfoIcon } from "./Icons";
+import { CheckIcon, CloseIcon, InfoIcon, ProblemIcon } from "./Icons";
 import { Key } from "./Key";
+
+/** The circle is ours and has the colour, the sign lies in it. */
+const SIGNS: Record<Tone, { Icon: typeof CheckIcon; look: string }> = {
+  good: { Icon: CheckIcon, look: "bg-answered text-background" },
+  info: { Icon: InfoIcon, look: "bg-muted-foreground text-background" },
+  problem: { Icon: ProblemIcon, look: "bg-blocked text-on-blocked" },
+};
 
 const idOf = (toast: Toast) => toast.id;
 
@@ -74,20 +81,21 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
   const ref = useToast(stack, key, leaving, onGone);
   const text = `toast-${toast.id}`;
   const sent = toast.kind === "sent";
+  const { Icon, look } = SIGNS[sent ? "good" : toast.tone];
 
   return (
     <li ref={ref} inert={leaving} data-leaving={leaving || undefined} className="toast">
-      <span data-toast-icon className={`toast-icon ${sent ? "text-answered" : "text-muted-foreground"}`}>
+      <span data-toast-icon className="toast-icon">
         {sent && toast.picture ? (
           <img
             src={picture(toast.picture.path)}
             alt=""
             className={`toast-sign size-10.5 rounded-full bg-muted object-cover object-top ${isPixelArt(toast.picture) ? "[image-rendering:pixelated]" : ""}`}
           />
-        ) : sent ? (
-          <CheckIcon className="toast-sign size-6" />
         ) : (
-          <InfoIcon className="toast-sign size-6" />
+          <span data-tone={sent ? "good" : toast.tone} className={`toast-sign grid size-10.5 place-items-center rounded-full ${look}`}>
+            <Icon className="size-6" />
+          </span>
         )}
       </span>
       <div data-toast-content className="toast-content">

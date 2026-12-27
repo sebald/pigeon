@@ -54,7 +54,7 @@ describe("the settings can't be read", () => {
     await settle();
     expect(waiting(pigeon)).toEqual([1]);
     expect(pigeon.get().settings).toEqual(SETTINGS);
-    expect(pigeon.get().toasts).toMatchObject([{ kind: "info", text: "Can't read the settings: settings.json can't be understood" }]);
+    expect(pigeon.get().toasts).toMatchObject([{ kind: "info", tone: "problem", text: "Can't read the settings: settings.json can't be understood" }]);
   });
 });
 

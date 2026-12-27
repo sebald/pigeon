@@ -37,7 +37,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PLACEHOLDER, see \"Releases\" in README.md",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJCMTRENTA5QTc1MkM2NEIKUldSTHhsS25DZFVVS3hYY3dmZWk1cUN6cjNIcEpBUVpKQ0J3NGozSEJET3I0U1V4bXlOb3d1VHEK",
       "endpoints": ["https://github.com/sebald/pigeon/releases/latest/download/latest.json"],
       "requireSignedVersion": true
     }

@@ -1,6 +1,6 @@
 import type { Question } from "./types.gen";
 
-export type Kind = "pullRequest" | "final" | "text" | "onlyYou" | "ownWords" | "several" | "parts" | "choice";
+export type Kind = "pullRequest" | "final" | "text" | "onlyYou" | "ownWords" | "several" | "parts" | "yesNo" | "choice";
 
 /**
  * What a question asks of the user, read from the question itself: the sessions
@@ -13,5 +13,6 @@ export function kindOf({ pullRequest, options, text, several, parts }: Question)
   if (options.some((option) => option.id === "done")) return "onlyYou";
   if (parts.length > 0) return "parts";
   if (options.length === 0) return "ownWords";
-  return several ? "several" : "choice";
+  if (several) return "several";
+  return ["yes", "no"].every((id) => options.some((option) => option.id === id)) ? "yesNo" : "choice";
 }

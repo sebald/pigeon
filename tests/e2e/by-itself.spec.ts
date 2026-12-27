@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { arrive, field, list, open, sent, still, title, update, withdraw } from "./helpers";
+import { arrive, deliver, field, list, open, sent, still, title, toasts, update, withdraw } from "./helpers";
 
 test("a key right after a question was withdrawn doesn't answer the next one", async ({ page }) => {
   await open(page, "wide");
@@ -82,4 +82,22 @@ test("a key that is still held down after an answer never lands in the next fiel
   await expect(field(page)).toHaveValue("");
   await page.keyboard.type("Yes");
   await expect(field(page)).toHaveValue("Yes");
+});
+
+test("a toast says by its circle whether it is good, just news or a problem", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const tone = () => toasts(page).locator("[data-tone]").getAttribute("data-tone");
+  await open(page, "not-picked-up");
+  await page.getByRole("button", { name: "Copy answer" }).click();
+  await expect.poll(tone).toBe("good");
+
+  await open(page, "inbox");
+  await withdraw(page, 42);
+  await expect.poll(tone).toBe("info");
+
+  await open(page, "inbox");
+  await page.keyboard.press("a");
+  await deliver(page, 42);
+  await page.keyboard.press("Meta+z");
+  await expect.poll(tone).toBe("problem");
 });

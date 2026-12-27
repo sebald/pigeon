@@ -30,8 +30,8 @@ Almost everything is black, white and grey. The colours are the **two inks of th
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
 | Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it | Links, updates, selection, decoration |
-| Orange, ink 2 | `--blocked` | "A session can't go on without you" | The "Blocked" tag, with dark text on it | Errors, warnings, deleting, text on white |
-| Teal | `--answered` | "This is what you answered" | The check at "Sent", the ring and "You chose this" in answered questions | Recommendations, "checks passed", success in general |
+| Orange, ink 2 | `--blocked` | "This needs you" | The "Blocked" tag and the circle of a toast that says what didn't work, with dark signs on it | Deleting, warnings, text on white |
+| Teal | `--answered` | "This is what you answered", "it worked" | The circle of a toast, the ring and "You chose this" in answered questions | Recommendations, "checks passed" |
 
 The orange tag is one step lighter than the pigeon's collar: no text colour passes both WCAG and APCA on the exact ink.
 
@@ -122,9 +122,12 @@ A question without a picture has an icon in the list instead, so it says before 
 | Page | A text to check |
 | Hand | Only the user can do it |
 | Pile of cards | A few that belong together |
-| Pencil | Answered in own words |
+| Bubble with a question mark | Answered in own words |
 | Checklist | Several answers |
-| Signpost | Everything else |
+| Thumbs up and down | Yes or no |
+| One way that splits | Everything else: A, B or C |
+
+The split is turned to the side, from left to right. Upright it looked too much like a pull request (the user, 2026-12-27).
 
 The icons are decoration for screen readers: the title says it in words.
 
@@ -166,6 +169,14 @@ It appears in the list. With the list closed, the button for it carries the same
 It only asks before the restart if something would be lost, and then says what: words that aren't sent, or the chance to undo. "Not now" has the focus. A look by itself that didn't work is never mentioned, one the user asked for always is.
 
 ## Toast
+
+**Its sign lies in a circle of ours** (the user, 2026-12-27), 42 px like the picture it stands in for, filled with the colour of what it says. So the icons themselves have no circle:
+
+| Says | Circle | Sign |
+|---|---|---|
+| It worked: sent, picked up, copied | Teal | Check |
+| Good to know | Grey (`--ink-soft`) | i |
+| It didn't work | Orange (`--blocked`) | ! |
 
 What was just sent appears at the bottom right: a teal check or the small version of the chosen picture, *Sent "Use B"*, below it *to Pip's hat*, and an **Undo** button with its key. 56 px high, fully round, as wide as its words. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest. Other short messages ("Copied") use the same place.
 

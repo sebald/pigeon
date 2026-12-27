@@ -34,10 +34,13 @@ export type Draft = {
   open: number;
 };
 
+/** Something worked, is simply good to know, or went wrong. */
+export type Tone = "good" | "info" | "problem";
+
 /** At the bottom right: what was just sent, or something the user should know. `closed`: out of the way, but Cmd + Z still takes that answer back. */
 export type Toast =
   | { id: number; kind: "sent"; thread: Thread; note: string; draft: Draft; picture: Media | null; text: string; until: number; closed?: true }
-  | { id: number; kind: "info"; text: string; until: number };
+  | { id: number; kind: "info"; tone: Tone; text: string; until: number };
 export type Sent = Extract<Toast, { kind: "sent" }>;
 
 export type State = {
@@ -100,7 +103,7 @@ export type Action =
   | { type: "undo"; number: number }
   | { type: "tooLate"; number: number; now: number }
   | { type: "closeToast"; id: number }
-  | { type: "tell"; text: string; now: number }
+  | { type: "tell"; tone: Tone; text: string; now: number }
   | { type: "tick"; now: number };
 
 export const FILTER_NAMES: Record<Filter, string> = { waiting: "Inbox", answered: "Answered", notPickedUp: "Not picked up" };
@@ -244,10 +247,10 @@ export const lastSent = (state: State): Sent | undefined => state.toasts.findLas
 const say = (state: State, text: string): State => ({ ...state, said: { text, count: state.said.count + 1 } });
 
 /** Shows it and says it. One message at a time, it never pushes away an undo. */
-function inform(state: State, text: string, now: number): State {
+function inform(state: State, tone: Tone, text: string, now: number): State {
   const next = say(state, text);
   const toasts = state.toasts.filter((toast) => toast.kind !== "info");
-  return { ...next, toasts: [...toasts, { id: next.said.count, kind: "info", text, until: now + TELL_MS }] };
+  return { ...next, toasts: [...toasts, { id: next.said.count, kind: "info", tone, text, until: now + TELL_MS }] };
 }
 
 const withoutSent = (toasts: Toast[], number: number) =>
@@ -331,11 +334,11 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
         : position < 0
           ? `${gone.question.session} picked up your answer`
           : `${gone.question.session} took its question back`;
-      next = inform({ ...next, focus: focusOn(next, "question") }, text, now);
+      next = inform({ ...next, focus: focusOn(next, "question") }, !old && position < 0 ? "good" : "info", text, now);
     }
   }
   if (state.inbox?.notPickedUp.some((t) => t.number === state.selected) && inbox.answered.some((t) => t.number === state.selected)) {
-    next = inform(next, `${openThread(next)!.question.session} picked up your answer`, now);
+    next = inform(next, "good", `${openThread(next)!.question.session} picked up your answer`, now);
   }
   if (next.selected === null) next.selected = inbox.waiting[0]?.number ?? null;
   if (!state.inbox) next.filter = FILTERS.find((filter) => inbox[filter].some((t) => t.number === next.selected)) ?? "waiting";
@@ -350,7 +353,7 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
       next = say(next, `${arrived.length} new questions`);
     }
   }
-  if (damaged.length > 0) next = inform(next, damaged.map((d) => `P${d.number} can't be shown. ${d.problem}`).join(" "), now);
+  if (damaged.length > 0) next = inform(next, "problem", damaged.map((d) => `P${d.number} can't be shown. ${d.problem}`).join(" "), now);
   return next;
 }
 
@@ -525,7 +528,7 @@ function change(state: State, action: Action): State {
     }
 
     case "refused":
-      return inform(putBack(state, action.thread, action.note, action.draft), whyRefused(action.error), action.now);
+      return inform(putBack(state, action.thread, action.note, action.draft), "problem", whyRefused(action.error), action.now);
 
     case "undo": {
       const sent = state.toasts.find((toast) => toast.kind === "sent" && toast.thread.number === action.number);
@@ -544,7 +547,7 @@ function change(state: State, action: Action): State {
           next = { ...next, selected, view: QUESTION, focus: focusOn(state, "question") };
         }
       }
-      return inform(next, "Too late to undo, the answer is already on its way", action.now);
+      return inform(next, "problem", "Too late to undo, the answer is already on its way", action.now);
     }
 
     case "closeToast":
@@ -554,7 +557,7 @@ function change(state: State, action: Action): State {
       };
 
     case "tell":
-      return inform(state, action.text, action.now);
+      return inform(state, action.tone, action.text, action.now);
 
     case "tick": {
       const toasts = state.toasts.filter((toast) => toast.until > action.now);

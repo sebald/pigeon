@@ -8,6 +8,9 @@ const final = option("yes", { confirm: { title: "Merge?", text: "It can't be und
 
 test("the icon follows from what the question asks for", () => {
   expect(kind({})).toBe("choice");
+  expect(kind({ options: [option("yes"), option("no")] })).toBe("yesNo");
+  expect(kind({ options: [option("yes"), option("no"), option("show")] })).toBe("yesNo");
+  expect(kind({ options: [option("A"), option("no")] })).toBe("choice");
   expect(kind({ several: true })).toBe("several");
   expect(kind({ options: [] })).toBe("ownWords");
   expect(kind({ options: [], parts: [{ title: "", context: null, options: [option("A"), option("B")], recommend: { option: "A", options: [], short: "", reason: "" } }] })).toBe("parts");

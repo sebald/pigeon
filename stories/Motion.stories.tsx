@@ -50,7 +50,7 @@ function ToastPlay() {
   const add = (kind: "sent" | "picture" | "info") =>
     setToasts((before) => {
       const base = { id: ++id.current, until: Infinity };
-      if (kind === "info") return [...before, { ...base, kind, text: "Copied" }];
+      if (kind === "info") return [...before, { ...base, kind, tone: "good", text: "Copied" }];
       const thread = all.find(({ question }) => question.visual === (kind === "picture"))!;
       const media = kind === "picture" ? (thread.question.options[2]?.media ?? null) : null;
       return [...before, { ...base, kind: "sent", thread, note: "", draft: { ticked: [], parts: [], open: 0 }, picture: media, text: 'Sent "Use B"' }];

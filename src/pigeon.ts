@@ -14,7 +14,7 @@ export async function openPigeon(bridge: Bridge, stage: Stage) {
     return SETTINGS;
   });
   const pigeon = createPigeon(bridge, settings, stage);
-  if (problem !== null) pigeon.dispatch({ type: "tell", text: `Can't read the settings: ${problem}`, now: Date.now() });
+  if (problem !== null) pigeon.dispatch({ type: "tell", tone: "problem", text: `Can't read the settings: ${problem}`, now: Date.now() });
   return pigeon;
 }
 
@@ -48,7 +48,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
         const inbox = await bridge.inbox();
         if (before === deeds) dispatch({ type: "loaded", inbox, now: Date.now() });
       } catch (error) {
-        dispatch({ type: "tell", text: `Can't read the questions: ${words(error)}`, now: Date.now() });
+        dispatch({ type: "tell", tone: "problem", text: `Can't read the questions: ${words(error)}`, now: Date.now() });
       }
     });
   }
@@ -85,7 +85,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
       try {
         await bridge.saveSettings(next);
       } catch (error) {
-        dispatch({ type: "tell", text: `Couldn't save the settings: ${words(error)}`, now: Date.now() });
+        dispatch({ type: "tell", tone: "problem", text: `Couldn't save the settings: ${words(error)}`, now: Date.now() });
       }
     });
   }
@@ -178,7 +178,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
       // What was sent before is written down first.
       void queue.then(bridge.restartToUpdate).catch((error) => {
         restarting = false;
-        dispatch({ type: "tell", text: `Not updated. ${words(error)}`, now: Date.now() });
+        dispatch({ type: "tell", tone: "problem", text: `Not updated. ${words(error)}`, now: Date.now() });
       });
     },
 
@@ -190,11 +190,8 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
     async copyAnswer() {
       const thread = openThread(state);
       if (!thread) return;
-      const text = await bridge.copy(answerToCopy(thread)).then(
-        () => "Copied",
-        () => "Couldn't copy the answer",
-      );
-      dispatch({ type: "tell", text, now: Date.now() });
+      const copied = await bridge.copy(answerToCopy(thread)).then(() => true, () => false);
+      dispatch({ type: "tell", ...(copied ? { tone: "good", text: "Copied" } : { tone: "problem", text: "Couldn't copy the answer" }), now: Date.now() });
     },
   };
 }
