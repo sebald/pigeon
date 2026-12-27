@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { RestartDialog } from "../../src/components/RestartDialog";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "App/Restart", component: RestartDialog });
+const meta = preview.meta({ title: "Dialogs and toasts/Restart", component: RestartDialog });
 
 function Play() {
   const { pigeon } = usePigeon();
@@ -14,4 +14,4 @@ function Play() {
   return <RestartDialog />;
 }
 /** Only shown if something would be lost. */
-export const Default = meta.story({ render: () => <Alone scene="inbox"><Play /></Alone> });
+export const Default = meta.story({ name: "Restart", render: () => <Alone scene="inbox"><Play /></Alone> });

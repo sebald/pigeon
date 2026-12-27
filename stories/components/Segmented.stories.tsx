@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Segmented } from "../../src/components/ui/segmented";
 import { Key } from "../../src/components/Key";
 
-const meta = preview.meta({ title: "Basics/Segmented", component: Segmented });
+const meta = preview.meta({ title: "Building blocks/Segmented", component: Segmented });
 
 function Play({ keys = false }) {
   const [value, setValue] = useState("a");

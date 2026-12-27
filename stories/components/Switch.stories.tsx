@@ -2,7 +2,7 @@ import preview from "../../.storybook/preview";
 import { useState } from "react";
 import { Switch } from "../../src/components/ui/switch";
 
-const meta = preview.meta({ title: "Basics/Switch", component: Switch });
+const meta = preview.meta({ title: "Building blocks/Switch", component: Switch });
 
 function Play({ on }: { on: boolean }) {
   const [checked, setChecked] = useState(on);

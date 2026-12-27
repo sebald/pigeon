@@ -166,7 +166,7 @@ Next: Codiff, videos, "Reopen session", `/crew`.
 
 ## Playground
 
-`pnpm storybook` (port 6060) shows the parts of the app and their motion with the questions from `src/demo.ts`. Stories: `stories/`. The toolbar slows everything down to a tenth: `clock.speed` in `src/spring.ts` for the springs, `playbackRate` for what the browser moves. Storybook's own keys are off, they would take the letters that answer a question.
+`pnpm storybook` (port 6060) shows the parts of the app and their motion with the questions from `src/demo.ts`. Stories: `stories/`, in five groups from the whole to its parts: the whole app, the list, the question, dialogs and toasts, building blocks. The order is in `.storybook/main.ts`. What has to be started to be seen moving is the story "In motion" of its part. Write every story as `meta.story({ ... })` itself: Storybook leaves out what a helper function returns. The toolbar slows everything down to a tenth: `clock.speed` in `src/spring.ts` for the springs, `playbackRate` for what the browser moves. Storybook's own keys are off, they would take the letters that answer a question.
 
 ## Tests
 

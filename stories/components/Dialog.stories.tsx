@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogSheet, DialogTitle } from "../../src/components/ui/dialog";
 import { Button } from "../../src/components/ui/button";
 
-const meta = preview.meta({ title: "Basics/Dialog", component: Dialog });
+const meta = preview.meta({ title: "Building blocks/Dialog", component: Dialog });
 
 function Play({ full = false }) {
   const [open, setOpen] = useState(true);
@@ -24,4 +24,4 @@ function Play({ full = false }) {
 /** On the dimmed window, for the settings and the keys. */
 export const Sheet = meta.story({ render: () => <Play /> });
 /** Fills the window, for pictures. */
-export const FullWindow = meta.story({ render: () => <Play full /> });
+export const FullWindow = meta.story({ name: "Full window", render: () => <Play full /> });

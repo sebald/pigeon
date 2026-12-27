@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Grow } from "../../src/components/Grow";
 import { Do } from "../Playground";
 
-const meta = preview.meta({ title: "Small parts/Grow", component: Grow });
+const meta = preview.meta({ title: "Building blocks/Grow", component: Grow });
 
 function Play() {
   const [lines, setLines] = useState(1);
@@ -16,4 +16,4 @@ function Play() {
   );
 }
 /** Whatever changes its size goes there instead of jumping. */
-export const Height = meta.story({ render: () => <Play /> });
+export const Height = meta.story({ name: "Grow", render: () => <Play /> });

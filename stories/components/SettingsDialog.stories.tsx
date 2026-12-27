@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { SettingsDialog } from "../../src/components/SettingsDialog";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "App/Settings", component: SettingsDialog });
+const meta = preview.meta({ title: "Dialogs and toasts/Settings", component: SettingsDialog });
 
 function Play() {
   const { pigeon } = usePigeon();
@@ -11,4 +11,4 @@ function Play() {
   return <SettingsDialog />;
 }
 /** Everything applies at once. */
-export const Default = meta.story({ render: () => <Alone scene="inbox"><Play /></Alone> });
+export const Default = meta.story({ name: "Settings", render: () => <Alone scene="inbox"><Play /></Alone> });

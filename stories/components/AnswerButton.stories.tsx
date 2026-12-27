@@ -2,7 +2,7 @@ import preview from "../../.storybook/preview";
 import { AnswerButton } from "../../src/components/AnswerButton";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "Question/Answer button", component: AnswerButton });
+const meta = preview.meta({ title: "The question/Answer buttons", component: AnswerButton });
 
 function Play() {
   const thread = useThread(41);
@@ -13,4 +13,4 @@ function Play() {
   );
 }
 /** The recommended one is violet and shows the key that takes it, the others their letter. */
-export const All = meta.story({ render: () => <Alone scene="pull-request" open={41}><Play /></Alone> });
+export const All = meta.story({ name: "Answer buttons", render: () => <Alone scene="pull-request" open={41}><Play /></Alone> });

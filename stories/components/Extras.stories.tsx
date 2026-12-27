@@ -2,7 +2,7 @@ import preview from "../../.storybook/preview";
 import { Behind, Draft, Facts } from "../../src/components/Extras";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "Question/Extras" });
+const meta = preview.meta({ title: "The question/Extras" });
 
 function Play() {
   const thread = useThread(42);
@@ -10,6 +10,7 @@ function Play() {
 }
 /** What a question can bring along: a text to check, facts, details and earlier messages. */
 export const All = meta.story({
+  name: "Extras",
   render: () => (
     <Alone scene="inbox">
       <div className="p-8">

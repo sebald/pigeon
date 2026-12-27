@@ -4,7 +4,7 @@ import { shots } from "../../src/pictures";
 import { usePlan } from "../../src/use-plan";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "Question/Pictures", component: Pictures });
+const meta = preview.meta({ title: "The question/Pictures", component: Pictures });
 
 function Play({ of }: { of: number }) {
   const question = useThread(of)?.question;
@@ -20,5 +20,5 @@ function Play({ of }: { of: number }) {
   );
 }
 /** As large as the window allows. */
-export const ThreeInARow = meta.story({ render: () => <Alone scene="inbox" open={42}><Play of={42} /></Alone> });
-export const TwoByTwo = meta.story({ render: () => <Alone scene="wide" open={40}><Play of={40} /></Alone> });
+export const ThreeInARow = meta.story({ name: "Three in a row", render: () => <Alone scene="inbox" open={42}><Play of={42} /></Alone> });
+export const TwoByTwo = meta.story({ name: "Two by two", render: () => <Alone scene="wide" open={40}><Play of={40} /></Alone> });

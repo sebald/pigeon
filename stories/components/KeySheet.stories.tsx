@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { KeySheet } from "../../src/components/KeySheet";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "App/All keys", component: KeySheet });
+const meta = preview.meta({ title: "Dialogs and toasts/All keys", component: KeySheet });
 
 function Play() {
   const { pigeon } = usePigeon();
@@ -11,4 +11,4 @@ function Play() {
   return <KeySheet />;
 }
 /** With "?", or from the settings. */
-export const Default = meta.story({ render: () => <Alone scene="inbox"><Play /></Alone> });
+export const Default = meta.story({ name: "All keys", render: () => <Alone scene="inbox"><Play /></Alone> });
