@@ -12,6 +12,7 @@ export default defineMain({
         "The question", ["Every kind", "Answered question", "Status line", "Title", "Pictures", "Rows", "Parts", "Extras", "Folded", "Note field", "Answer buttons", "Hints"],
         "Dialogs and toasts", ["Full size", "Confirmation", "Restart", "Settings", "All keys", "All keys while held", "Toasts"],
         "Building blocks", ["Button", "Segmented", "Switch", "Key", "Icons", "Dialog", "Alert dialog", "Collapsible", "Edge", "Grow"],
+        "Foundations", ["Palettes", "Colour roles", "Contrast", "Typography", "Shapes", "Motion"],
       ],
     },
   ],
