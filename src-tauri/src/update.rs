@@ -1,5 +1,8 @@
 //! Looks for a new version at the start and once a day and loads it quietly. It is
 //! only put in place when the user says so.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::thread::Thread;
 use std::time::{Duration, SystemTime};
@@ -49,6 +52,8 @@ pub struct Updates {
     busy: tauri::async_runtime::Mutex<()>,
     /// What looks once a day. It sleeps most of the time.
     daily: OnceLock<Thread>,
+    /// The new version is in place and Pigeon is about to close for it.
+    installed: AtomicBool,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -154,7 +159,36 @@ pub fn restart_to_update(app: AppHandle) -> Result<(), String> {
     let ready = lock(&updates.ready);
     let (update, bytes) = ready.as_ref().ok_or("There is no update to install.")?;
     update.install(bytes).map_err(|error| words(&error))?;
+    updates.installed.store(true, Ordering::Relaxed);
     app.restart()
+}
+
+/// Called when Pigeon closes. Tauri's restart opens the new version behind all other windows,
+/// so this one goes first. If it doesn't work, it returns and Tauri's still follows.
+pub fn reopen_in_front(app: &AppHandle) {
+    if !app.state::<Updates>().installed.load(Ordering::Relaxed) {
+        return;
+    }
+    let Some(bundle) = tauri::process::current_binary(&app.env()).ok().and_then(|at| bundle(&at)) else {
+        return;
+    };
+    if open(&bundle).status().is_ok_and(|status| status.success()) {
+        app.cleanup_before_exit();
+        std::process::exit(0);
+    }
+}
+
+/// Pigeon.app, from Pigeon.app/Contents/MacOS/pigeon-app.
+fn bundle(binary: &Path) -> Option<PathBuf> {
+    let bundle = binary.ancestors().nth(3)?;
+    bundle.extension().is_some_and(|kind| kind == "app").then(|| bundle.into())
+}
+
+/// `-n`: this one still runs. Never with `-g`, that means in the background.
+fn open(bundle: &Path) -> Command {
+    let mut open = Command::new("/usr/bin/open");
+    open.arg("-n").arg(bundle);
+    open
 }
 
 fn words(error: &Error) -> String {
@@ -200,6 +234,14 @@ mod tests {
         assert!(!is_due(Some(start), start + EVERY - Duration::from_secs(1)));
         assert!(is_due(Some(start), start + EVERY));
         assert!(is_due(Some(start), start - Duration::from_secs(60)), "the clock was set back");
+    }
+
+    #[test]
+    fn comes_back_in_front_after_an_update() {
+        let app = bundle(Path::new("/Applications/Pigeon.app/Contents/MacOS/pigeon-app")).unwrap();
+        assert_eq!(app, Path::new("/Applications/Pigeon.app"));
+        assert!(open(&app).get_args().eq(["-n", "/Applications/Pigeon.app"]));
+        assert_eq!(bundle(Path::new("/code/pigeon/target/debug/pigeon-app")), None);
     }
 
     #[test]

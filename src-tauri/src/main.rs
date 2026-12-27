@@ -177,9 +177,9 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("Pigeon could not start")
-        .run(|app, event| {
-            if let RunEvent::Reopen { .. } = event {
-                show(app);
-            }
+        .run(|app, event| match event {
+            RunEvent::Reopen { .. } => show(app),
+            RunEvent::Exit => update::reopen_in_front(app),
+            _ => {}
         });
 }
