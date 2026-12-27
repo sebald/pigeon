@@ -69,8 +69,8 @@ The app sends a question back to the session if a required part is missing or to
 
 ## Getting the answer back
 
-- Normally the session wakes up with the answer and carries on.
-- If it can't be reached (closed, cleared), the answer is saved and shown under "Unclaimed", with a "Copy answer" button. A session that starts or takes over the work checks for waiting answers. For this, each question names the piece of work it belongs to.
+- Normally the session wakes up with the answer and carries on. It gets only the answer, because it knows the question. Every other session gets the whole question with it.
+- If it can't be reached (closed, cleared), the answer is saved and shown under "Unclaimed", with a "Copy answer" button. A session that starts, comes back or was cleared is told what is still open for it, and one that takes over the work checks for waiting answers. For this, each question names the piece of work it belongs to.
 - After 30 minutes, a "Reopen session" button appears. Pigeon never reopens a session without that click.
 
 ## Pull requests
@@ -98,6 +98,7 @@ The app sends a question back to the session if a required part is missing or to
 Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
 - `/pigeon` (built, `plugin/skills/pigeon/`): how a session asks, waits, updates, withdraws, and what a good question looks like. Claude never starts it by itself, but another session may ask for it. It stays lean: only the messages, and those have to work flawlessly.
+- A hook that tells a session at its start which of its questions are still open (`plugin/hooks/`). Silent if there are none.
 
 `/crew`, the way the user works with several sessions, was part of it for a day and is now a skill of the user's own (2026-12-27): it uses Pigeon, but Pigeon doesn't need it.
 
@@ -138,8 +139,8 @@ Run on 2026-12-25 with throwaway sessions. If one fails, the spec changes first.
 
 1. **Waking up: works.** An answer reached the waiting session right away and it carried on.
    - After an hour: works, within seconds.
-   - After `/clear`: the waiting command survives and wakes the cleared session, but that session no longer knows what the question was. So **an answer always carries the whole question with it**: title, options, context, piece of work.
-   - Closed tab: the waiting command ends too, so Pigeon can tell that nobody is listening.
+   - After `/clear`: the waiting command survives and wakes the cleared session, but that session no longer knows what the question was. So an answer always says how to see the whole question, and a cleared session is told what it waits for (2026-12-27, before that every answer carried the whole question).
+   - Closed tab: the waiting command ends too, so Pigeon can tell that nobody is listening. A killed session used to leave it running, now it ends with its session (2026-12-27).
 2. **Sending pictures from another folder without a permission prompt: works** in auto mode, the user's default. Other modes not tested.
 3. **A click as the user's okay: worked** for a push to a throwaway local repository, in a session told beforehand that answers come this way. Not tested on a real merge, a publish or a delete. If Claude Code blocks one, the session says so in the chat.
 4. **Number and jump on the Dock icon: works.** The user saw both in a tiny Tauri test app (`icon-test/`), also with the window closed.

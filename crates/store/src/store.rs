@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
 use std::hash::{Hash, Hasher};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -76,11 +76,16 @@ impl Store {
     }
 
     /// Sends a question from [`crate::check_question`] and returns its number. With
-    /// `reply_to` it goes into that thread.
+    /// `reply_to` it goes into that thread. A session that sends the same question
+    /// again, because it never saw the number, gets the number it already has.
     pub fn ask(&self, mut question: Question, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
         if let Some(number) = reply_to {
             let _copies = self.copy_pictures(number, &mut question, now)?;
             let _lock = self.lock()?;
+            let before = self.load(number, now)?;
+            if before.state.is_open() && same_question(&before.question, &question) {
+                return Ok(number);
+            }
             let before = self.load_to_change(number, now)?;
             // It would disappear into the history without any session having read it.
             if before.state == State::Delivered {
@@ -94,19 +99,37 @@ impl Store {
             })?;
             return Ok(number);
         }
+        if let Some(number) = self.sent_before(&question, now)? {
+            return Ok(number);
+        }
         let number = self.new_number()?;
         let sent = self.copy_into(number, &mut question).and_then(|_copies| {
             let _lock = self.lock()?;
+            // The first try may have finished meanwhile.
+            if let Some(before) = self.sent_before(&question, now)? {
+                return Ok(before);
+            }
             self.send(number, None, question, 1, now, |question| What::Asked {
                 question,
                 revision: 1,
-            })
+            })?;
+            Ok(number)
         });
-        if sent.is_err() {
+        if !matches!(sent, Ok(used) if used == number) {
             // The number stays used, but nobody ever saw this question.
             let _ = fs::remove_dir_all(self.folder(number));
         }
-        sent.map(|_| number)
+        sent
+    }
+
+    /// The same question from the same session, if its answer wasn't picked up yet.
+    fn sent_before(&self, question: &Question, now: Timestamp) -> Result<Option<u32>, Error> {
+        if question.session_id.is_none() {
+            return Ok(None);
+        }
+        let threads = self.threads(now)?;
+        let same = |thread: &&Thread| thread.state.is_open() && same_question(&thread.question, question);
+        Ok(threads.iter().find(same).map(|thread| thread.number))
     }
 
     pub fn update(
@@ -280,7 +303,7 @@ impl Store {
         let Ok(thread) = self.load_to_change(number, now) else {
             return Ok(false);
         };
-        if !matches!(thread.state, State::Done | State::Withdrawn) || thread.listening {
+        if thread.state.is_open() || thread.listening {
             return Ok(false);
         }
         // The latest, not the last line: the clock may have been set back in between.
@@ -394,14 +417,25 @@ impl Store {
         self.locked(number, LISTENING)
     }
 
-    /// Marks the question as listened to until the result is dropped.
-    pub fn listen(&self, number: u32, now: Timestamp) -> Result<Listening, Error> {
+    /// What the running `pigeon wait` said about who it waits for, see [`Store::listen`].
+    pub fn listener(&self, number: u32) -> Option<String> {
+        let who = fs::read_to_string(self.folder(number).join(LISTENING)).ok()?;
+        (self.listening(number) && !who.is_empty()).then_some(who)
+    }
+
+    /// Marks the question as listened to until the result is dropped. `who` names the
+    /// session it is for, so that session can find it again. May be empty.
+    pub fn listen(&self, number: u32, who: &str, now: Timestamp) -> Result<Listening, Error> {
         self.load(number, now)?;
-        let file = self.lock_file(number, LISTENING)?;
+        let mut file = self.lock_file(number, LISTENING)?;
         // `listening` holds the lock for a moment to look at it, so one failure means nothing.
         for _ in 0..10 {
             match file.try_lock() {
-                Ok(()) => return Ok(Listening(file)),
+                Ok(()) => {
+                    file.set_len(0)?;
+                    file.write_all(who.as_bytes())?;
+                    return Ok(Listening(file));
+                }
                 Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(20)),
                 Err(TryLockError::Error(error)) => return Err(error.into()),
             }
@@ -612,6 +646,39 @@ impl Store {
 
     fn log(&self, number: u32) -> PathBuf {
         self.folder(number).join("log.jsonl")
+    }
+}
+
+/// Sent by the same session, word for word, with the same pictures. Only a session
+/// that says who it is can be recognised.
+fn same_question(sent: &Question, new: &Question) -> bool {
+    let without_files = |question: &Question| {
+        let mut question = question.clone();
+        all_media_mut(&mut question).for_each(|media| media.path.clear());
+        question.cwd = None;
+        question
+    };
+    new.session_id.is_some()
+        && sent.session_id == new.session_id
+        && without_files(sent) == without_files(new)
+        && sent.all_media().zip(new.all_media()).all(|(a, b)| same_file(&a.path, &b.path).unwrap_or(false))
+}
+
+fn same_file(a: &str, b: &str) -> io::Result<bool> {
+    let (mut a, mut b) = (File::open(a)?, File::open(b)?);
+    if a.metadata()?.len() != b.metadata()?.len() {
+        return Ok(false);
+    }
+    let (mut left, mut right) = (vec![0; 1 << 16], vec![0; 1 << 16]);
+    loop {
+        let read = a.read(&mut left)?;
+        if read == 0 {
+            return Ok(true);
+        }
+        b.read_exact(&mut right[..read])?;
+        if left[..read] != right[..read] {
+            return Ok(false);
+        }
     }
 }
 

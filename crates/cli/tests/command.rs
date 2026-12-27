@@ -1,5 +1,7 @@
 //! The real command, one process per call, like sessions use it.
 
+mod common;
+
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -8,6 +10,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use common::{number, out, problems, until};
 use pigeon_store::*;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -30,15 +33,15 @@ impl World {
     }
 
     fn pigeon(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_pigeon"));
+        let mut command = common::command(env!("CARGO_BIN_EXE_pigeon"), &self.temp.path().join("home"));
+        command.args(args).current_dir(self.desk()).env("CLAUDE_CODE_SESSION_ID", "session-1");
         command
-            .args(args)
-            .current_dir(self.desk())
-            .env("PIGEON_HOME", self.temp.path().join("home"))
-            .env("CLAUDE_CODE_SESSION_ID", "session-1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+    }
+
+    /// The same as another session, that didn't ask the questions here.
+    fn other(&self, args: &[&str]) -> Command {
+        let mut command = self.pigeon(args);
+        command.env("CLAUDE_CODE_SESSION_ID", "session-2");
         command
     }
 
@@ -82,31 +85,10 @@ impl World {
     }
 }
 
-fn number(p: &str) -> u32 {
-    p[1..].parse().unwrap()
-}
-
-fn out(output: &Output) -> String {
-    assert!(output.status.success(), "{}", problems(output));
-    String::from_utf8(output.stdout.clone()).unwrap()
-}
-
-fn problems(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stderr).into_owned()
-}
-
 fn refused(output: &Output) -> String {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     problems(output)
-}
-
-fn until(mut done: impl FnMut() -> bool) {
-    let start = Instant::now();
-    while !done() {
-        assert!(start.elapsed() < Duration::from_secs(10), "waited too long");
-        sleep(Duration::from_millis(20));
-    }
 }
 
 fn question() -> Value {
@@ -138,11 +120,12 @@ fn png() -> Vec<u8> {
 }
 
 #[test]
-fn wait_wakes_up_with_the_whole_question_and_picks_it_up() {
+fn wait_wakes_up_another_session_with_the_whole_question() {
     let world = World::new();
     let p = world.ask();
     assert_eq!(p, "P1");
-    let mut waiting = world.wait(&p);
+    let mut waiting = world.other(&["wait", &p]).spawn().unwrap();
+    until(|| world.thread(&p).listening);
     sleep(Duration::from_millis(700));
     assert!(waiting.try_wait().unwrap().is_none());
 
@@ -171,6 +154,25 @@ fn wait_wakes_up_with_the_whole_question_and_picks_it_up() {
 
     let again = refused(&world.run(&["wait", &p]));
     assert!(again.contains("already been picked up"), "{again}");
+}
+
+#[test]
+fn wait_gives_the_session_that_asked_only_the_answer() {
+    let world = World::new();
+    let p = world.ask();
+    let waiting = world.wait(&p);
+    world.answer(&p, "but a bit darker", 0);
+    let text = out(&waiting.wait_with_output().unwrap());
+    let expected = "The user answered P1: Which hat should Pip get?\n\nChosen: Use A (option A)\n\
+        Note from the user: but a bit darker\nThe whole question, if you no longer know it: pigeon show P1\n";
+    assert_eq!(text, expected);
+    assert_eq!(world.thread(&p).state, State::Done);
+
+    out(&world.run(&["ask", "question.json", "--reply-to", &p]));
+    world.answer(&p, "again", 0);
+    let text = out(&world.run(&["wait", &p]));
+    assert!(text.starts_with("The user answered P1, version 2: "), "{text}");
+    assert!(!text.contains("darker"), "what came before isn't repeated: {text}");
 }
 
 #[test]
@@ -250,7 +252,7 @@ fn twenty_sessions_at_once_get_twenty_numbers() {
     fs::write(world.desk().join("pip.png"), png()).unwrap();
     world.write("question.json", &picture_question("pip.png"));
     let asking: Vec<Child> = (0..20)
-        .map(|_| world.pigeon(&["ask", "question.json"]).spawn().unwrap())
+        .map(|i| world.pigeon(&["ask", "question.json"]).env("CLAUDE_CODE_SESSION_ID", format!("session-{i}")).spawn().unwrap())
         .collect();
     let mut numbers: Vec<u32> = asking
         .into_iter()
@@ -278,7 +280,9 @@ fn pictures_are_relative_to_the_json_file_or_to_the_folder_for_stdin() {
             .stdin(Stdio::piped())
             .spawn()
             .unwrap();
-        let question = picture_question(path).to_string();
+        let mut question = picture_question(path);
+        question["title"] = json!("And from stdin?");
+        let question = question.to_string();
         child
             .stdin
             .take()
@@ -349,7 +353,7 @@ fn a_long_question_is_printed_completely() {
     world.write("question.json", &long);
     out(&world.run(&["ask", "question.json"]));
     world.answer("P1", "ok", 0);
-    let mut waiting = world.pigeon(&["wait", "P1"]).spawn().unwrap();
+    let mut waiting = world.other(&["wait", "P1"]).spawn().unwrap();
     sleep(Duration::from_millis(300));
     let mut text = String::new();
     waiting
@@ -371,7 +375,7 @@ fn an_answer_nobody_reads_does_not_hold_up_the_others() {
     world.write("long.json", &long);
     out(&world.run(&["ask", "long.json"]));
     world.answer("P1", "ok", 0);
-    let mut stuck = world.pigeon(&["wait", "P1"]).spawn().unwrap();
+    let mut stuck = world.other(&["wait", "P1"]).spawn().unwrap();
     sleep(Duration::from_millis(500));
 
     world.write("question.json", &question());
@@ -396,7 +400,10 @@ fn an_answer_nobody_reads_does_not_hold_up_the_others() {
 fn an_answer_that_can_not_be_marked_is_not_printed_and_does_not_stop_the_others() {
     let world = World::new();
     for note in ["first", "second"] {
-        let p = world.ask();
+        let mut question = question();
+        question["title"] = json!(note);
+        world.write("question.json", &question);
+        let p = out(&world.run(&["ask", "question.json"])).trim().to_string();
         world.answer(&p, note, 0);
     }
     let log = world.temp.path().join("home/questions/1/log.jsonl");

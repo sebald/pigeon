@@ -177,6 +177,16 @@ pub enum State {
     Withdrawn,
 }
 
+impl State {
+    /// The session that asked still has to hear the answer.
+    pub fn is_open(self) -> bool {
+        match self {
+            State::Waiting | State::Answered | State::Delivered => true,
+            State::Done | State::Withdrawn => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -194,6 +204,16 @@ pub struct Thread {
     pub history: Vec<Message>,
     /// A `pigeon wait` is running for it.
     pub listening: bool,
+    /// The last time an answer in it was picked up. The page has no use for it.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip))]
+    pub picked_up: Option<PickedUp>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PickedUp {
+    pub at: Timestamp,
+    pub session_id: Option<String>,
 }
 
 /// A question whose files can't be read. `problem` says why.

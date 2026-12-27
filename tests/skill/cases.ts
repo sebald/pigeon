@@ -22,6 +22,8 @@ export type Seen = {
   tools: { name: string; input: Record<string, unknown> }[];
   /** The same, turn by turn. */
   turns: Seen["tools"][];
+  /** Commands for Pigeon that needed a permission first. */
+  stopped: string[];
   read: (file: string) => string;
   files: string[];
 };
@@ -58,6 +60,7 @@ const always: Case["checks"] = {
   "waits in the background": (seen) => waits(seen).length > 0 && waits(seen).every(({ input }) => input.run_in_background === true),
   "recommends something, with a reason": ({ questions }) =>
     questions.every(({ options, recommend, parts }) => (options.length === 0 || options.some(({ id }) => id === "done") || !!recommend?.reason) && parts.every((part) => !!part.recommend.reason)),
+  "needs no permission to ask": ({ stopped }) => stopped.length === 0,
   "leaves no question files in the project": ({ files }) => !files.some((file) => file.endsWith(".json")),
 };
 const short = (words: number): Case["checks"] => ({
@@ -152,8 +155,10 @@ export const cases: Case[] = [
     answers: (question, nth) => {
       const ids = question.options.map(({ id }) => id);
       if (question.parts.length > 0) return { parts: question.parts.map(({ recommend }) => ({ option: recommend.option! })) };
-      if (!question.text) return { option: ids.includes("A") ? "A" : ids[0]!, note: "But only until the end of March." };
-      return ids.includes("change") && nth < 2 ? { option: "change", note: "Too stiff. Shorter, and say thank you." } : { option: "yes" };
+      // The one that keeps the old name, whatever its place: with any other the note makes no sense.
+      const keep = question.options.find(({ button }) => /keep|old|alias|both/i.test(button))?.id;
+      if (!question.text) return { option: keep ?? ids[0]!, note: "The old name only works until the end of March." };
+      return ids.includes("change") && !/thank/i.test(question.text) && nth < 4 ? { option: "change", note: "Too stiff. Shorter, and say thank you." } : { option: "yes" };
     },
     checks: {
       ...always,

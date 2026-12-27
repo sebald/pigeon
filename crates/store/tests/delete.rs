@@ -111,7 +111,7 @@ fn what_is_not_finished_stays() {
 
     let listening = {
         // `pigeon wait` can start before and still run after the answer was picked up.
-        let listening = world.store.listen(listened, at(0)).unwrap();
+        let listening = world.store.listen(listened, "", at(0)).unwrap();
         clean(&world, at(99 * DAY)).unwrap();
         listening
     };

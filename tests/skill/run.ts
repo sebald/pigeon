@@ -28,7 +28,7 @@ const { values: options, positionals: only } = parseArgs({
   options: { runs: { type: "string", default: "1" }, without: { type: "boolean", default: false }, model: { type: "string", default: "opus" } },
 });
 
-type Event = { type: string; result?: string; total_cost_usd?: number; message?: { content: { type: string; name?: string; input?: Record<string, unknown> }[] | string } };
+type Event = { type: string; result?: string; total_cost_usd?: number; permission_denials?: { tool_input: Record<string, unknown> }[]; message?: { content: { type: string; name?: string; input?: Record<string, unknown> }[] | string } };
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const environment = (home: string) => {
@@ -74,6 +74,12 @@ function session(folder: string, home: string, more: string[]) {
 const uses = (events: Event[]) =>
   events.flatMap(({ type, message }) => (type === "assistant" && Array.isArray(message?.content) ? message.content : [])).flatMap(({ type, name, input }) => (type === "tool_use" ? [{ name: name!, input: input ?? {} }] : []));
 
+/** Commands for Pigeon that Claude Code wouldn't run without asking. The user isn't there to say yes. */
+function stopped(events: Event[]) {
+  const commands = events.flatMap(({ permission_denials }) => permission_denials ?? []).map(({ tool_input }) => String(tool_input.command));
+  return commands.filter((command) => /^\s*pigeon /.test(command));
+}
+
 /** What happened up to each result, the last one may be unfinished. */
 function turnsOf(events: Event[]) {
   const turns: Event[][] = [[]];
@@ -113,7 +119,7 @@ async function runCase(one: Case, round: number) {
     answer(home, "1", 1, one.before.answer);
   }
   const start = Date.now();
-  const allowed = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(pigeon *)", "Bash(ls *)", "Bash(sips *)", "Bash(node *)", "Bash(mkdir *)"];
+  const allowed = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(pigeon *)", "Bash(ls *)", "Bash(sips *)", "Bash(node *)", "Bash(mkdir *)", "Bash(mktemp *)"];
   // The user's real sessions are on this Mac too, nothing here may write to them.
   const claude = session(folder, home, ["--permission-mode", "acceptEdits", "--add-dir", home, "--allowedTools", ...allowed, "--disallowedTools", "SendMessage", "ListAgents", "Write(~/.pigeon/**)", "Edit(~/.pigeon/**)"]);
   const inTime = () => Date.now() - start < LONGEST && !claude.over();
@@ -159,6 +165,7 @@ async function runCase(one: Case, round: number) {
     chat: claude.events.flatMap(({ type, result }) => (type === "result" ? [result ?? ""] : [])),
     tools: uses(claude.events),
     turns: turnsOf(claude.events).map(uses),
+    stopped: stopped(claude.events),
     read: (file) => (existsSync(join(folder, file)) ? readFileSync(join(folder, file), "utf8") : ""),
     files: readdirSync(folder, { recursive: true, encoding: "utf8" }),
   };

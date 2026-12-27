@@ -35,9 +35,10 @@ npx @tauri-apps/cli@2 build --debug --bundles app --config src-tauri/bundle.conf
 
 ## For your Claude sessions
 
-Pigeon is a Claude Code plugin too. It brings one skill:
+Pigeon is a Claude Code plugin too. It brings one skill and one hook:
 
 - `/pigeon`: type it in a session, and from then on that session asks you in Pigeon instead of in the chat.
+- The hook tells a session that starts, comes back or was cleared which of its questions are still open. If there are none, it says nothing.
 
 ```
 /plugin install pigeon --marketplace sebald/pigeon
