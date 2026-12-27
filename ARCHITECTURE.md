@@ -162,7 +162,7 @@ In: inbox, one question with pictures, answers by click and key, note, undo, the
 
 Added since: updates, the notification, open at login.
 
-Next: Codiff, videos, "Reopen session", `/crew`.
+Next: Codiff, videos, "Reopen session".
 
 ## Playground
 

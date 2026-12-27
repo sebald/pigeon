@@ -35,7 +35,10 @@ npx @tauri-apps/cli@2 build --debug --bundles app   # the Mac app
 
 ## For your Claude sessions
 
-Pigeon is a Claude Code plugin too. It brings the skill `/pigeon`: type it in a session, and from then on that session asks you in Pigeon instead of in the chat.
+Pigeon is a Claude Code plugin too. It brings two skills:
+
+- `/pigeon`: type it in a session, and from then on that session asks you in Pigeon instead of in the chat.
+- `/crew <a big job>`: finds out goal, limit and proof with you, then suggests a small crew of sessions that work on their own and check each other. The tabs need [Rex](https://www.superlogical.com/rex/docs). `/crew goal <a big job>` does the same without a crew.
 
 ```
 /plugin install pigeon --marketplace sebald/pigeon
@@ -49,7 +52,7 @@ The sessions also need the command `pigeon`. Until there is a release, build it 
 pnpm test        # rules of the page
 pnpm test:e2e    # keyboard, motion and accessibility, in Chrome
 pnpm test:rust   # storage and the command `pigeon`
-pnpm test:skill  # the skill, with real Claude sessions. Costs usage, about $2 a run
+pnpm test:skill  # the skills, with real Claude sessions. Costs usage, about $4 a run
 ```
 
 ## Releases

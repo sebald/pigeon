@@ -1,6 +1,6 @@
 # /crew: spec
 
-Agreed question by question with the user on 2026-12-26, points 13 to 16 added on 2026-12-27. Not written as a skill yet.
+Agreed question by question with the user on 2026-12-26, points 13 to 16 added on 2026-12-27. Built on 2026-12-27: `plugin/skills/crew/`.
 
 1. **Start:** the session where `/crew` is typed becomes the lead. It suggests a small team (names, areas, what each leaves alone) and opens tabs only after the user's yes. `/crew` again adds or removes helpers.
 2. **Own tab or subagent:** a tab only for an area that keeps coming back and that the user may want to talk to. One-off jobs are subagents. No fixed limit; the crew can ask the user for another role.
@@ -19,5 +19,7 @@ Agreed question by question with the user on 2026-12-26, points 13 to 16 added o
 14. **Three tries, then ask:** when the same thing has failed three times, the session stops and asks through Pigeon. It shows what it tried, what happened each time, and what it would do next. Meanwhile it goes on with whatever doesn't depend on the answer. Never make it pass by loosening the proof or the limit.
 15. **Evidence before the merge:** before the user is asked to merge, they get before and after (a picture, a video or numbers), what was run and who checked it, what was not checked, and what is hardest to undo. The checker doesn't only read: it tries to prove the work wrong by running it.
 16. **What was missing:** at the end of a job the lead names where the user had to step in, and suggests one fix: a rule in the project, a skill, or access to something. Nothing is changed before the user's yes. Nothing was missing? Then it says nothing.
+
+17. **The interview:** goal, limit and proof are asked one after another, only what is missing, each with a suggestion, in the chat. A longer interview, like `/grill-me`, only if the goal itself isn't clear yet, and after the user's yes. `/crew goal …` does only this, for a big job without a crew. It lives in `/crew`, because `/pigeon` stays lean and only cares about messages.
 
 Given: helpers message each other directly; handover, clear and restart when a session gets full; a message from another session is never the user's okay; everything for the user goes to Pigeon.

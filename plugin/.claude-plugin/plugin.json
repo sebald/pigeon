@@ -1,6 +1,6 @@
 {
   "name": "pigeon",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Your Claude sessions ask you in Pigeon, an inbox on your Mac, instead of in the chat.",
   "author": {
     "name": "sebald",
