@@ -97,7 +97,7 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
 ## How it runs
 
-- A real Mac app with a Dock icon, not a page in the browser. It starts at login and keeps running when its window is closed.
+- A real Mac app with a Dock icon, not a page in the browser. It can start at login (a setting) and keeps running when its window is closed.
 - **The icon shows the number of waiting questions.** This matters a lot to the user.
 - **The icon jumps once when a blocked question arrives.** All other questions only raise the number. It never keeps jumping, and there are no sounds and no pop-ups.
 - Built with Tauri: a web page inside a small Mac app. Rust is installed.
@@ -108,9 +108,18 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 - **Settings (⌘ ,)** in a dialog in the main window, also in the Mac menu. Only these: appearance (**system**, light, dark), take the recommendation with (**⌘ Return**, Return), answer with single letters (**on**, off), time to undo (5, **10**, 20, 30 seconds), delete finished questions after (7, **14**, 30 days, never). Bold is the default. Merging, publishing, deleting and spending always need ⌘ ⇧ Return.
 - Questions, media, settings and the notes of the crews are plain files in one place: `~/.pigeon`.
 
+## Before the first release
+
+Asked for by the user on 2026-12-27. Researched that day, nothing of it is built or tried yet.
+
+1. **Pigeon updates itself, from GitHub releases.** Tauri's own updater plugin does this: `createUpdaterArtifacts`, a public key in the app, and `releases/latest/download/latest.json` as the address. Every update is signed with our own key; without the private key no installed Pigeon can be updated any more, so it needs a safe backup. It has to fit Pigeon: look at the start and once a day, download quietly, then offer "Restart" in a calm place, never in the middle of an answer. An answer that still waits for its undo time is sent or kept before the restart.
+   - Open, the user decides: an Apple Developer account. Without it macOS warns at the first start, and whether updates then run without a warning has to be tried.
+2. **One notification when the inbox goes from empty to one question.** Not for the second and the ones after it. Only a new question counts, not one that comes back through undo, and not while Pigeon is in front. A click opens the question. Official notification plugin; whether the click works on macOS has to be tried, the notes of 2.6 say so for desktops.
+3. **"Open at login" in the settings.** Official autostart plugin. The switch shows what the system says, because it can also be turned off in the Mac's own settings. Off until the user turns it on. Started that way, Pigeon stays in the background without its window.
+
 ## Left out on purpose
 
-Search, folders, tags, filters, a full keymap, notifications, live chat, code inside questions, accounts, sharing, phone. Something from this list comes in only after it was missed in real use.
+Search, folders, tags, filters, a full keymap, live chat, code inside questions, accounts, sharing, phone. Something from this list comes in only after it was missed in real use.
 
 ## Tests before building
 
