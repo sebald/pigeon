@@ -73,7 +73,7 @@ Until the public key is there, Pigeon works as usual but doesn't look for update
 
 **Every time:**
 
-1. Raise the version in `package.json` and `Cargo.toml`, and run `cargo check`, so that `Cargo.lock` follows.
+1. Choose the number by [Semantic Versioning](https://semver.org) (the rules for Pigeon are in `CLAUDE.md`, "Versions"). Raise the version in `package.json` and `Cargo.toml`, and run `cargo check`, so that `Cargo.lock` follows.
 2. Commit, then `git tag v0.2.0` and `git push origin main v0.2.0`.
 3. GitHub builds it for Apple silicon and Intel and makes a draft (`.github/workflows/release.yml`). Download the `.dmg` from it and try it.
 4. Publish the draft. From then on every Pigeon finds it within a day.

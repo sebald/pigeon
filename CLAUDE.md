@@ -12,3 +12,21 @@
 - WCAG 2.2 AA is a requirement for every screen, see `DESIGN.md`.
 - The repository is public: https://github.com/sebald/pigeon. Push only with the user's okay. No real projects, people or pictures in examples; the made-up ones come from `design/examples/make.mjs`.
 - `sketches/` stays on the user's Mac and is not in git.
+
+## Versions
+
+Pigeon follows [Semantic Versioning](https://semver.org). What others rely on, so what counts as breaking: the `pigeon` command (its options, output and exit codes), the data in `~/.pigeon`, and the oldest macOS it runs on.
+
+| What is in the release | Before 1.0.0 | From 1.0.0 |
+|---|---|---|
+| Something breaks: an option is gone, older data can't be read, a newer macOS is needed | minor: 0.1.2 → 0.2.0 | major: 1.4.2 → 2.0.0 |
+| Something new, or something looks or works differently | minor: 0.1.2 → 0.2.0 | minor: 1.4.2 → 1.5.0 |
+| Only fixes | patch: 0.1.2 → 0.1.3 | patch: 1.4.2 → 1.4.3 |
+
+- The biggest change since the last tag decides: read `git log <last tag>..HEAD` before suggesting a number, and say why it is that one.
+- Changes only to docs, tests or Storybook need no release.
+- 1.0.0 is the user's decision, never a side effect.
+- A published version is never changed or built again. A mistake in it gets a new number.
+- Something breaking is named first in the release notes, with what to do about it.
+- The app and the command always have the same number. The plugin has its own (`plugin/.claude-plugin/plugin.json`), by the same rules: it goes up with every change to the skill.
+- Raising the version and pushing a tag need the user's okay. The steps are in `README.md`, "Releases".
