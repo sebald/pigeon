@@ -89,3 +89,7 @@ Something is broken, or you miss something? [Open an issue](https://github.com/s
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it is built
 
 The pictures in the example questions are made up, see `design/examples/make.mjs`.
+
+## License
+
+[MIT](LICENSE). What Pigeon is built with, and its licenses: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). Both are also inside the app. Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).

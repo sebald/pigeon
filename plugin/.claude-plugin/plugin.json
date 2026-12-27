@@ -6,5 +6,6 @@
     "name": "sebald",
     "url": "https://github.com/sebald"
   },
-  "repository": "https://github.com/sebald/pigeon"
+  "repository": "https://github.com/sebald/pigeon",
+  "license": "MIT"
 }

@@ -33,6 +33,7 @@
     "active": true,
     "targets": ["app"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"],
+    "resources": { "../LICENSE": "LICENSE", "../THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt" },
     "macOS": { "signingIdentity": "-", "minimumSystemVersion": "13.0" }
   },
   "plugins": {
