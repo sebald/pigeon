@@ -1,0 +1,52 @@
+# Only a pushed tag like v0.2.0 starts it. What comes out is a draft: nobody gets it before it is published by hand.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # By commit, because what runs here gets close to the signing key.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Versions agree, and there is a key
+        run: node .github/release.mjs check "$TAG"
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+
+      - run: pnpm install --frozen-lockfile
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      # One app for Apple silicon and Intel, so nobody has to know which Mac they have.
+      - name: Build and sign
+        run: >
+          npx --yes @tauri-apps/cli@2.13.1 build --ci
+          --target universal-apple-darwin --bundles app,dmg
+          --config '{"bundle":{"createUpdaterArtifacts":true}}'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Draft of the release
+        run: |
+          bundle=target/universal-apple-darwin/release/bundle
+          node .github/release.mjs latest "$TAG" "$bundle/macos/Pigeon.app.tar.gz"
+          gh release create "$TAG" --draft --verify-tag --title "Pigeon ${TAG#v}" --generate-notes \
+            "$bundle"/dmg/*.dmg "$bundle/macos/Pigeon.app.tar.gz" "$bundle/macos/Pigeon.app.tar.gz.sig" latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}

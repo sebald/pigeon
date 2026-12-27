@@ -97,7 +97,7 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
 ## How it runs
 
-- A real Mac app with a Dock icon, not a page in the browser. It can start at login (a setting) and keeps running when its window is closed.
+- A real Mac app with a Dock icon, not a page in the browser. It can open at login (a setting) and keeps running when its window is closed.
 - **The icon shows the number of waiting questions.** This matters a lot to the user.
 - **The icon jumps once when a blocked question arrives.** All other questions only raise the number. It never keeps jumping, and there are no sounds. The only notification: see "Before the first release".
 - Built with Tauri: a web page inside a small Mac app. Rust is installed.
@@ -105,17 +105,20 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 - shadcn/ui on top of Base UI. React, Tailwind 4 and Vite.
 - The icon: an odd pigeon with a long neck on pale violet (`brand/icon.png`). The same bird leans into the empty inbox. Rules in `DESIGN.md`.
 - Nothing is reachable from outside this Mac.
-- **Settings (⌘ ,)** in a dialog in the main window, also in the Mac menu. Only these: appearance (**system**, light, dark), take the recommendation with (**⌘ Return**, Return), answer with single letters (**on**, off), time to undo (5, **10**, 20, 30 seconds), delete finished questions after (7, **14**, 30 days, never). Bold is the default. Merging, publishing, deleting and spending always need ⌘ ⇧ Return.
+- **Settings (⌘ ,)** in a dialog in the main window, also in the Mac menu. Only these: appearance (**system**, light, dark), take the recommendation with (**⌘ Return**, Return), answer with single letters (**on**, off), time to undo (5, **10**, 20, 30 seconds), delete finished questions after (7, **14**, 30 days, never). Then open at login (off), a notification for the first question (**on**), automatic updates (**on**), and the version with "Look for updates". Bold is the default. Merging, publishing, deleting and spending always need ⌘ ⇧ Return.
 - Questions, media, settings and the notes of the crews are plain files in one place: `~/.pigeon`.
 
 ## Before the first release
 
-Asked for by the user on 2026-12-27. Researched that day, nothing of it is built or tried yet.
+Asked for by the user on 2026-12-27. All three are built.
 
-1. **Pigeon updates itself, from GitHub releases.** Tauri's own updater plugin does this: `createUpdaterArtifacts`, a public key in the app, and `releases/latest/download/latest.json` as the address. Every update is signed with our own key; without the private key no installed Pigeon can be updated any more, so it needs a safe backup. It has to fit Pigeon: look at the start and once a day, download quietly, then offer "Restart" in a calm place, never in the middle of an answer. An answer that still waits for its undo time is sent or kept before the restart.
-   - No Apple Developer account, the warning at the first start is fine (the user, 2026-12-27). So the app is only signed "ad hoc" (`signingIdentity: "-"`), and the README says how to open it the first time. To try before the release: whether an update installs and starts without another warning, and whether macOS still knows the permission for notifications and "Open at login" afterwards.
-2. **One notification when the inbox goes from empty to one question.** Not for the second and the ones after it. Only a new question counts, not one that comes back through undo, and not while Pigeon is in front. A click opens the question. Official notification plugin; whether the click works on macOS has to be tried, the notes of 2.6 say so for desktops.
-3. **"Open at login" in the settings.** Official autostart plugin. The switch shows what the system says, because it can also be turned off in the Mac's own settings. Off until the user turns it on. Started that way, Pigeon stays in the background without its window.
+1. **Pigeon updates itself, from GitHub releases.** It looks at the start and once a day, loads the new version quietly and then offers "Restart to update" at the top right of the list and in the settings. It never restarts by itself. An answer that still waits for its undo time goes out as usual. If words that aren't sent or the chance to undo would be lost, it says so first.
+   - Every update is signed with our own key. Without the private key no installed Pigeon can be updated any more. **The key doesn't exist yet**, the user makes it (README, "Releases"). Until then Pigeon works without updates.
+   - No Apple Developer account, the warning at the first start is fine (the user, 2026-12-27). So the app is only signed "ad hoc", and the README says how to open it the first time.
+2. **One notification when the inbox goes from empty to one question,** with the session and the question. Not for the second and the ones after it, not for one that comes back through undo or an update, not for what was there at the start, and not while Pigeon is in front. A click opens the question.
+3. **"Open at login" in the settings.** The switch shows what the Mac says, because it can also be turned off in the Mac's own settings. Off until the user turns it on. Started that way, Pigeon stays in the background without its window.
+
+All three can be turned off in the settings (the user, 2026-12-27). Without automatic updates Pigeon only looks when asked to.
 
 ## Left out on purpose
 

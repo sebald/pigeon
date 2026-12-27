@@ -1,10 +1,12 @@
-//! Notices new questions and answers and shows them on the Dock icon.
+//! Notices new questions and answers, shows them on the Dock icon and tells the user about the first one.
 use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use pigeon_store::{Inbox, Store, Timestamp};
+use pigeon_store::{Inbox, Store, Thread, Timestamp};
 use tauri::{AppHandle, Emitter, Manager, UserAttentionType};
+
+use crate::notify;
 
 const CLEANUP_EVERY: Duration = Duration::from_secs(60 * 60);
 
@@ -14,6 +16,16 @@ type Asked = (u32, Timestamp);
 /// The blocked questions the icon has already jumped for.
 #[derive(Default)]
 pub struct Jumped(Mutex<Option<HashSet<Asked>>>);
+
+/// What was there at the last look. `None` before the first one.
+#[derive(Default)]
+pub struct Seen(Mutex<Option<Last>>);
+
+struct Last {
+    empty: bool,
+    /// Every question since the start.
+    asked: HashSet<Asked>,
+}
 
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
@@ -42,10 +54,15 @@ pub fn start(app: AppHandle) {
 pub fn refresh(app: &AppHandle) {
     // First, so that the page says it if the questions can't be read.
     let _ = app.emit("changed", ());
-    let Ok(inbox) = app.state::<Store>().inbox(Timestamp::now()) else {
+    let Some(window) = app.get_webview_window("main") else {
         return;
     };
-    let Some(window) = app.get_webview_window("main") else {
+    let wanted = app.state::<Store>().settings().is_ok_and(|now| now.notifications);
+    let quiet = !wanted || window.is_focused().unwrap_or(false);
+    let seen = app.state::<Seen>();
+    // Before reading: two at the same time must not count in the wrong order.
+    let mut seen = seen.0.lock().unwrap_or_else(|broken| broken.into_inner());
+    let Ok(inbox) = app.state::<Store>().inbox(Timestamp::now()) else {
         return;
     };
     let waiting = inbox.waiting.len() as i64;
@@ -53,6 +70,30 @@ pub fn refresh(app: &AppHandle) {
     if new_blocked(&app.state::<Jumped>(), &inbox) {
         let _ = window.request_user_attention(Some(UserAttentionType::Informational));
     }
+    if let Some(thread) = first_question(&mut seen, &inbox, quiet) {
+        notify::show(app, thread);
+    }
+    if waiting == 0 {
+        notify::clear();
+    }
+}
+
+/// The new question if nobody was waiting before. Not if it should be `quiet`, because the
+/// user looks at the inbox anyway or doesn't want to be told. Not for what was there at the start, and not for one that only came back.
+fn first_question<'a>(seen: &mut Option<Last>, inbox: &'a Inbox, quiet: bool) -> Option<&'a Thread> {
+    let empty = inbox.waiting.is_empty();
+    let Some(last) = seen else {
+        let asked = inbox.waiting.iter().map(|thread| (thread.number, thread.asked_at)).collect();
+        *seen = Some(Last { empty, asked });
+        return None;
+    };
+    let was_empty = std::mem::replace(&mut last.empty, empty);
+    let new: Vec<_> = inbox
+        .waiting
+        .iter()
+        .filter(|thread| last.asked.insert((thread.number, thread.asked_at)))
+        .collect();
+    new.first().copied().filter(|_| was_empty && !quiet)
 }
 
 /// True once per blocked question. The ones already there at the start don't count.
@@ -111,5 +152,52 @@ mod tests {
 
         store.update(number, question(true), "Shorter.", at(6)).unwrap();
         assert!(!look(6), "neither is an update");
+    }
+
+    #[test]
+    fn tells_about_the_first_question_in_an_empty_inbox() {
+        let home = tempfile::tempdir().unwrap();
+        let store = Store::open(home.path()).unwrap();
+        let mut seen = None;
+        let mut look = |now, quiet| {
+            let inbox = store.inbox(at(now)).unwrap();
+            first_question(&mut seen, &inbox, quiet).map(|thread| thread.number)
+        };
+        let ask = |now| store.ask(question(false), None, at(now)).unwrap();
+        let answer = |number, now| {
+            let yes = AnswerInput { number, revision: 1, option: Some("yes".into()), options: None, parts: vec![], note: None };
+            store.answer(yes, at(now), 10).unwrap();
+        };
+
+        let old = ask(0);
+        assert_eq!(look(0, false), None, "was there when the app started");
+        answer(old, 1);
+        assert_eq!(look(1, false), None);
+        store.undo(old, at(2)).unwrap();
+        assert_eq!(look(2, false), None, "it only came back");
+        answer(old, 3);
+        assert_eq!(look(3, false), None);
+
+        let first = ask(4);
+        assert_eq!(look(4, false), Some(first));
+        assert_eq!(look(5, false), None, "only once");
+        store.update(first, question(false), "Shorter.", at(6)).unwrap();
+        assert_eq!(look(6, false), None, "an update");
+        let second = ask(7);
+        assert_eq!(look(7, false), None, "somebody is waiting already");
+
+        for number in [first, second] {
+            store.withdraw(number, "Done.", at(8)).unwrap();
+        }
+        assert_eq!(look(8, false), None);
+        let shown = ask(9);
+        assert_eq!(look(9, true), None, "the user sees it arrive");
+        assert_eq!(look(10, false), None, "and it is not told later");
+
+        store.withdraw(shown, "Done.", at(11)).unwrap();
+        assert_eq!(look(11, false), None);
+        let together = ask(12);
+        ask(12);
+        assert_eq!(look(12, false), Some(together), "two at once: one notification");
     }
 }

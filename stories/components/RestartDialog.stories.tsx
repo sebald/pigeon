@@ -1,0 +1,17 @@
+import preview from "../../.storybook/preview";
+import { useEffect } from "react";
+import { RestartDialog } from "../../src/components/RestartDialog";
+import { Alone, usePigeon } from "../Playground";
+
+const meta = preview.meta({ title: "App/Restart", component: RestartDialog });
+
+function Play() {
+  const { pigeon } = usePigeon();
+  useEffect(() => {
+    pigeon.dispatch({ type: "write", number: 42, note: "But a bit smaller" });
+    pigeon.restart();
+  }, [pigeon]);
+  return <RestartDialog />;
+}
+/** Only shown if something would be lost. */
+export const Default = meta.story({ render: () => <Alone scene="inbox"><Play /></Alone> });

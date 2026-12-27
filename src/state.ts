@@ -1,3 +1,4 @@
+import type { Mac, Update } from "./bridge";
 import { partWords, sender } from "./text";
 import type { AnswerError, AnswerInput, Inbox, Media, Option, PartAnswer, Question, Settings, Thread } from "./types.gen";
 
@@ -14,7 +15,9 @@ export type View =
   | { kind: "confirm"; option: string; refused?: { missing: string[]; count: number } }
   /** All keys on one sheet. */
   | { kind: "keys" }
-  | { kind: "settings" };
+  | { kind: "settings" }
+  /** Asks before a restart that would lose something, see lostByRestart. */
+  | { kind: "restart" };
 
 /** The list and the open question. One of them has the focus. */
 export type Place = "list" | "question";
@@ -40,6 +43,12 @@ export type Sent = Extract<Toast, { kind: "sent" }>;
 export type State = {
   inbox: Inbox | null;
   settings: Settings;
+  /** Null until the app has told. */
+  update: Update | null;
+  /** Null until the Mac has told. */
+  mac: Mac | null;
+  /** Why "Open at login" didn't work. */
+  loginProblem: string | null;
   selected: number | null;
   filter: Filter;
   /** The question that was open before the user looked at an old one. The inbox comes back with it. */
@@ -69,6 +78,9 @@ export type State = {
 export type Action =
   | { type: "loaded"; inbox: Inbox; now: number }
   | { type: "settings"; settings: Settings }
+  | { type: "update"; update: Update }
+  /** Without `loginProblem` it stays as it is. */
+  | { type: "mac"; mac: Mac; loginProblem?: string | null }
   | { type: "select"; number: number; place: Place }
   | { type: "step"; by: 1 | -1; place: Place }
   | { type: "focus"; place: Place | "note" }
@@ -96,6 +108,7 @@ export const FILTER_NAMES: Record<Filter, string> = { waiting: "Inbox", answered
 /** For when the file can't be read. The same as in crates/store. */
 export const SETTINGS: Settings = {
   theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, pigeonPopsUp: true, recommendedStandsOut: false,
+  notifications: true, automaticUpdates: true,
 };
 export const QUESTION: View = { kind: "question" };
 /** This option needs a note that says what. */
@@ -105,6 +118,9 @@ export function start(settings: Settings, selected: number | null = null): State
   return {
     inbox: null,
     settings,
+    update: null,
+    mac: null,
+    loginProblem: null,
     selected,
     filter: "waiting",
     resume: null,
@@ -207,6 +223,19 @@ function sentText({ question }: Thread, input: AnswerInput): string {
         ? `"${button}"`
         : "your answer";
   return `Sent ${what}`;
+}
+
+/** What a restart would take away, in words. Answers that were sent go out all the same, their time is in the store. */
+export function lostByRestart(state: State): string[] {
+  const unsent = (state.inbox?.waiting ?? []).filter((thread) => {
+    const { ticked, parts } = draftOf(state, thread);
+    return state.notes[thread.number]?.trim() || parts.some((part) => part !== null) || ticked.join() !== newDraft(thread.question).ticked.join();
+  });
+  const lost: string[] = [];
+  if (unsent.length === 1) lost.push(`What you wrote or chose for “${unsent[0]!.question.title}” isn't sent yet and will be lost.`);
+  if (unsent.length > 1) lost.push(`What you wrote or chose for ${unsent.length} questions isn't sent yet and will be lost.`);
+  if (lastSent(state)) lost.push("Your last answer goes out as usual, but you can't take it back any more.");
+  return lost;
 }
 
 /** The newest answer that can still be taken back. */
@@ -364,6 +393,15 @@ function change(state: State, action: Action): State {
 
     case "settings":
       return { ...state, settings: action.settings };
+
+    case "update": {
+      const next = { ...state, update: action.update };
+      const news = action.update.state === "ready" && state.update?.state !== "ready";
+      return news ? say(next, "A new version of Pigeon is ready") : next;
+    }
+
+    case "mac":
+      return { ...state, mac: action.mac, loginProblem: action.loginProblem === undefined ? state.loginProblem : action.loginProblem };
 
     case "select":
       return {

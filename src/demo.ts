@@ -1,4 +1,4 @@
-/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. Not part of the built app. */
+/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed. &blocked: the Mac allows neither notifications nor opening at login. Not part of the built app. */
 import hat0 from "../design/examples/hat-today.png";
 import hatA from "../design/examples/hat-a.png";
 import hatB from "../design/examples/hat-b.png";
@@ -6,7 +6,7 @@ import title0 from "../design/examples/harbor-today.png";
 import title1 from "../design/examples/harbor-a.png";
 import title2 from "../design/examples/harbor-b.png";
 import title3 from "../design/examples/harbor-c.png";
-import type { Bridge } from "./bridge";
+import type { Bridge, Mac, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
@@ -258,6 +258,13 @@ export type Demo = {
   deliver(number: number): void;
   /** As if chosen in the Mac's menu. */
   openSettings(): void;
+  clickNotification(number: number): void;
+  updated(update: Update): void;
+  /** As if changed in the Mac's own settings, and then back to Pigeon. `refuses`: it doesn't let itself be turned on. */
+  changeMac(change: Partial<Mac & { refuses: string }>): void;
+  settings(): Settings;
+  /** How often it was asked to restart. */
+  restarts: number;
   /** As if from the trackpad. */
   swipe(swipe: Swipe): void;
   sent: unknown[];
@@ -275,6 +282,8 @@ export function demo(query: URLSearchParams): Bridge {
     deleteAfterDays: 14,
     pigeonPopsUp: true,
     recommendedStandsOut: false,
+    notifications: true,
+    automaticUpdates: true,
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
   const answered = new Map<number, Thread>();
@@ -283,6 +292,12 @@ export function demo(query: URLSearchParams): Bridge {
   let newest = 98;
   let changed = () => {};
   let openSettings = () => {};
+  let openQuestion: (number: number) => void = () => {};
+  let inFront = () => {};
+  let refused: string | undefined;
+  const mac: Mac = { openAtLogin: false, loginBlocked: query.has("blocked"), notificationsBlocked: query.has("blocked") };
+  let updated: (update: Update) => void = () => {};
+  const next: Update = { version: "0.1.0", state: "ready", next: "0.2.0" };
   let swiped: (swipe: Swipe) => void = () => {};
 
   const hooks: Demo = {
@@ -310,6 +325,15 @@ export function demo(query: URLSearchParams): Bridge {
     },
     deliver: (number) => void answered.delete(number),
     openSettings: () => openSettings(),
+    clickNotification: (number) => openQuestion(number),
+    updated: (update) => updated(update),
+    changeMac({ refuses, ...change }) {
+      refused = refuses;
+      Object.assign(mac, change);
+      inFront();
+    },
+    settings: () => settings,
+    restarts: 0,
     swipe: (swipe) => swiped(swipe),
     sent: [],
   };
@@ -357,6 +381,30 @@ export function demo(query: URLSearchParams): Bridge {
     },
     onOpenSettings(run) {
       openSettings = run;
+    },
+    onOpenQuestion(run) {
+      openQuestion = run;
+    },
+    onUpdate(run) {
+      updated = run;
+      run(query.has("update") ? next : { version: "0.1.0", state: "quiet" });
+    },
+    mac: async () => ({ ...mac }),
+    async openAtLogin(on) {
+      if (refused) throw refused;
+      mac.openAtLogin = on && !mac.loginBlocked;
+    },
+    openMacSettings: async () => {},
+    onInFront(run) {
+      inFront = run;
+    },
+    async lookForUpdate() {
+      updated({ version: "0.1.0", state: "looking" });
+      setTimeout(() => updated(next), 600);
+    },
+    async restartToUpdate() {
+      hooks.restarts++;
+      if (query.get("update") === "broken") throw "That didn't work: the disk is full";
     },
   };
 }

@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Pigeon",
+  "version": "../package.json",
   "identifier": "me.sebald.pigeon",
   "build": {
     "frontendDist": "../dist",
@@ -13,6 +14,7 @@
       {
         "label": "main",
         "title": "Pigeon",
+        "visible": false,
         "width": 1440,
         "height": 900,
         "minWidth": 480,
@@ -30,6 +32,14 @@
   "bundle": {
     "active": true,
     "targets": ["app"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"]
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"],
+    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "13.0" }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "PLACEHOLDER, see \"Releases\" in README.md",
+      "endpoints": ["https://github.com/sebald/pigeon/releases/latest/download/latest.json"],
+      "requireSignedVersion": true
+    }
   }
 }

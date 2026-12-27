@@ -233,6 +233,10 @@ pub struct Settings {
     pub pigeon_pops_up: bool,
     /// The recommended row in a list of options is tinted, not only labelled.
     pub recommended_stands_out: bool,
+    /// One when the first question comes into an empty inbox.
+    pub notifications: bool,
+    /// Looks for a new version by itself and loads it. It never restarts by itself.
+    pub automatic_updates: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -263,6 +267,8 @@ impl Default for Settings {
             sidebar_open: true,
             pigeon_pops_up: true,
             recommended_stands_out: false,
+            notifications: true,
+            automatic_updates: true,
         }
     }
 }

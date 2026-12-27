@@ -1,7 +1,7 @@
 import type { Option, Settings } from "./types.gen";
 
 /** What has the keyboard: the list, the open question, its note field, or something that lies on top. */
-export type Where = "list" | "question" | "note" | "full" | "confirm" | "keys" | "settings";
+export type Where = "list" | "question" | "note" | "full" | "confirm" | "keys" | "settings" | "restart";
 
 /** What the user decided about the keys. */
 export type KeySettings = Pick<Settings, "letterKeys" | "acceptWith">;
@@ -38,7 +38,7 @@ type Key = {
 };
 
 const PLACES: Where[] = ["list", "question"];
-const EVERYWHERE: Where[] = ["list", "question", "note", "full", "confirm", "keys", "settings"];
+const EVERYWHERE: Where[] = ["list", "question", "note", "full", "confirm", "keys", "settings", "restart"];
 export const NUMBERED = 9;
 
 /** Every key of the app except the options' own letters. The first match wins. */
@@ -82,7 +82,7 @@ export const KEYS: Key[] = [
   { command: "moveRight", key: "ArrowRight", with: "Shift", where: ["full"], caps: ["⇧", "→"], aria: "Shift+ArrowRight", does: "Move an enlarged picture", repeats: true },
   { command: "moveUp", key: "ArrowUp", with: "Shift", where: ["full"], repeats: true },
   { command: "moveDown", key: "ArrowDown", with: "Shift", where: ["full"], repeats: true },
-  { command: "close", key: "Escape", where: ["full", "confirm", "keys", "settings"], caps: ["Esc"], aria: "Escape", does: "Back to the question" },
+  { command: "close", key: "Escape", where: ["full", "confirm", "keys", "settings", "restart"], caps: ["Esc"], aria: "Escape", does: "Back to the question" },
   { command: "close", key: " ", where: ["full"], yields: true },
   { command: "close", key: "?", where: ["keys"], letter: true },
 

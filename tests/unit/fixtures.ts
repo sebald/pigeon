@@ -24,6 +24,7 @@ export const inbox = (waiting: Thread[], notPickedUp: Thread[] = [], answered: T
 
 export const settings: Settings = {
   theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, pigeonPopsUp: true, recommendedStandsOut: false,
+  notifications: true, automaticUpdates: true,
 };
 export const UNDO_MS = settings.undoSeconds * 1000;
 

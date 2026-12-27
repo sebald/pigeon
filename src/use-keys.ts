@@ -171,7 +171,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const thread = openThread(state);
       const target = event.target instanceof Element ? event.target : null;
       // Space and Return press what has the focus, there they mean nothing else.
-      if (target?.closest("[role=tab]") && [" ", "Enter"].includes(event.key) && !event.metaKey && !event.ctrlKey) return false;
+      if (target?.closest("[role=tab], [data-plain]") && [" ", "Enter"].includes(event.key) && !event.metaKey && !event.ctrlKey) return false;
       const at = whereIs(target, state);
       // Without any text in the field, Cmd + arrows have nothing to move in there. They go through the questions.
       const free = at === "note" && target instanceof HTMLTextAreaElement && target.value === "";

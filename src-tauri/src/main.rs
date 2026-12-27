@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod mac;
+mod notify;
 mod swipe;
+mod update;
 mod watch;
 
 use pigeon_store::{AnswerError, AnswerInput, Inbox, Settings, Store, Theme, Thread, Timestamp};
@@ -44,6 +47,7 @@ fn save_settings(
         .change_settings(|now| *now = settings)
         .map_err(|e| e.to_string())?;
     apply_theme(&app, saved.theme);
+    update::wake(&app);
     Ok(saved)
 }
 
@@ -112,19 +116,36 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 
     app.manage(store);
     app.manage(watch::Jumped::default());
+    app.manage(watch::Seen::default());
+    app.manage(notify::Clicked::default());
+    app.manage(update::Updates::default());
+    notify::start(app.handle().clone());
+    update::start(app.handle().clone());
     watch::start(app.handle().clone());
     swipe::start(app.handle().clone());
+    // It starts hidden, see tauri.conf.json. At login it stays that way until it is wanted.
+    if !mac::opened_at_login() {
+        show(app.handle());
+    }
     Ok(())
 }
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             inbox,
             answer,
             undo,
             settings,
-            save_settings
+            save_settings,
+            mac::mac,
+            mac::open_at_login,
+            mac::open_mac_settings,
+            notify::clicked,
+            update::update,
+            update::look_for_update,
+            update::restart_to_update
         ])
         .setup(setup)
         .on_window_event(|window, event| {
@@ -132,6 +153,10 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+            }
+            if let WindowEvent::Focused(true) = event {
+                notify::clear();
+                let _ = window.emit("in-front", ());
             }
         })
         .build(tauri::generate_context!())

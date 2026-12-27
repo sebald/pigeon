@@ -9,7 +9,7 @@
   counter            last number given out
   lock               held while anything is written, never while waiting for somebody
   last-cleanup       when finished questions were last looked through
-  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "pigeonPopsUp": true, "recommendedStandsOut": false }
+  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "pigeonPopsUp": true, "recommendedStandsOut": false, "notifications": true, "automaticUpdates": true }
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
@@ -121,11 +121,38 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 
 A question whose log can't be understood never hides the others. `inbox()` names it in `damaged`, and the page says so once.
 
-The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), and the events `changed`, `open-settings` (from the Mac menu) and `swipe` (from `src-tauri/src/swipe.rs`, because only macOS knows when the fingers touch and lift). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
+The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), what updates and notifications need (below), and the events `changed`, `open-settings` (from the Mac menu) and `swipe` (from `src-tauri/src/swipe.rs`, because only macOS knows when the fingers touch and lift). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
 
 What is pressed in after an answer (`src/departure.ts`) is only a copy of the question. The next one is already there below it and has the keyboard, so an animation can never hold up or break anything. The toasts are React elements, but where they are is worked out in `src/toast-stack.ts`.
 
 **An answer never counts for something the user hasn't seen:** the store refuses an old revision, and the page ignores answers for 0.7 seconds after it changed the open question by itself (`tooSoon` in `src/state.ts`), and the rest of a sentence whose note field went away.
+
+## Updates
+
+Tauri's updater plugin, only used from Rust (`src-tauri/src/update.rs`). It looks at the start and once a day, and after an hour again if that didn't work. The new version is loaded into memory, and that checks its signature. It is put in place only by `restart_to_update`, in one step, so there is never half an app. If anything fails, the old one is still there. The page is told how far it is (`Update` in `src/bridge.ts`) and says nothing about a look the user didn't ask for.
+
+- **An answer that still waits for its undo time goes out the same.** Its `deliverAt` is in the log and `pigeon wait` reads it there, so it doesn't matter whether the app runs. Only the chance to undo is gone, and what is typed but not sent. `lostByRestart` in `src/state.ts` knows both, and then the page asks first.
+- The restart waits until the last answer is written. After that the page takes no more answers.
+- **No key, no updates:** as long as `pubkey` in `tauri.conf.json` starts with `PLACEHOLDER`, and in `tauri dev`, nothing is looked for.
+- `requireSignedVersion`: the signature also names the version, so nobody can offer an old one as new.
+- `createUpdaterArtifacts` is only set in `release.yml`. Otherwise every local build would need the private key.
+- `.github/release.mjs` stops a release if the versions differ, or if the key isn't the one that installed Pigeons know.
+
+- The setting counts at once: `save_settings` wakes the thread that looks (`update::wake`).
+
+## What only the Mac knows
+
+Whether Pigeon opens at login and whether it may send notifications can be changed in the Mac's own settings. So neither is stored. `mac()` asks (`src-tauri/src/mac.rs`), when the settings open and whenever the window comes to the front.
+
+Open at login is Apple's `SMAppService`, not the autostart plugin. That one writes a file and only looks whether the file is there, so it would still say "on" after the user turned it off. `SMAppService` needs no permission, stands under "Login Items" with Pigeon's icon, and still knew the app after an update and after it was moved. It needs macOS 13.
+
+It can't pass an argument, but the Mac names the reason in the event that opens the app (`opened_at_login`). The window starts hidden (`"visible": false`) and is shown unless that reason is the login.
+
+## The notification
+
+`first_question` in `src-tauri/src/watch.rs` decides, `src-tauri/src/notify.rs` shows it. Not with the official plugin: on the Mac that uses an interface Apple gave up, always claims that notifications are allowed, and loses a click when Pigeon isn't running any more. So it is Apple's `UserNotifications` through `objc2`.
+
+The number of the question is the name of the notification. A click keeps it in `Clicked` until the page asks for it (`clicked`), so it also works if the click starts Pigeon. macOS asks for permission with the first notification and remembers the answer. If the user says no, nothing else changes.
 
 Types are written once in Rust and generated for TypeScript into `src/types.gen.ts`. Never edit that file.
 
@@ -133,7 +160,9 @@ Types are written once in Rust and generated for TypeScript into `src/types.gen.
 
 In: inbox, one question with pictures, answers by click and key, note, undo, the confirmation before merging and so on, full size with zoom, closing the list, empty inbox, light and dark, number and jump, "Not picked up yet" with "Copy answer".
 
-Next: Codiff, videos, "Reopen session", start at login, `/crew`.
+Added since: updates, the notification, open at login.
+
+Next: Codiff, videos, "Reopen session", `/crew`.
 
 ## Playground
 

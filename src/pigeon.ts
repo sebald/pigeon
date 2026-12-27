@@ -1,6 +1,6 @@
 import type { Bridge } from "./bridge";
 import type { Stage } from "./departure";
-import { answerInput, CHANGE, inPart, isWaiting, lastPart, lastSent, openThread, reduce, SETTINGS, start, tooSoon, type Action } from "./state";
+import { answerInput, CHANGE, inPart, isWaiting, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
 import { answerToCopy } from "./text";
 import type { AnswerError, Settings } from "./types.gen";
 
@@ -28,10 +28,18 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
   let deeds = 0;
   // Answers the store didn't take. There is nothing to undo then.
   const refused = new Set<number>();
+  // From then on an answer might not be written down any more.
+  let restarting = false;
 
   function dispatch(action: Action) {
     state = reduce(state, action);
     for (const run of listeners) run();
+    if (action.type === "show" && action.view.kind === "settings") void askMac(null);
+  }
+  /** Every time anew: the user may have changed it in the Mac's own settings. */
+  async function askMac(loginProblem?: string | null) {
+    const mac = await bridge.mac().catch(() => null);
+    if (mac) dispatch({ type: "mac", mac, loginProblem });
   }
   function load() {
     queue = queue.then(async () => {
@@ -47,7 +55,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
 
   function send(option: string | null) {
     const now = Date.now();
-    const input = stage.covered() ? null : answerInput(state, option, now);
+    const input = restarting || stage.covered() ? null : answerInput(state, option, now);
     if (!input) return;
     const go = stage.away(input);
     dispatch({ type: "answer", option, now });
@@ -84,6 +92,17 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
 
   bridge.onChanged(load);
   bridge.onOpenSettings(() => dispatch({ type: "show", view: { kind: "settings" } }));
+  bridge.onOpenQuestion((number) => {
+    load();
+    queue = queue.then(() => {
+      if (!isWaiting(state, number)) return;
+      dispatch({ type: "filter", to: "waiting" });
+      dispatch({ type: "select", number, place: "question" });
+    });
+  });
+  bridge.onInFront(() => void askMac());
+  void askMac();
+  bridge.onUpdate((update) => dispatch({ type: "update", update }));
   load();
 
   return {
@@ -124,6 +143,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
 
     /** Takes back the answer to that question, or else the last one. */
     undo(number = lastSent(state)?.thread.number) {
+      if (restarting) return;
       const before = state;
       if (number !== undefined) dispatch({ type: "undo", number });
       if (number === undefined || state === before) return;
@@ -139,6 +159,27 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
         }
       });
       load();
+    },
+
+    /** The switch goes there at once, and back if the Mac says something else. */
+    async openAtLogin(on: boolean) {
+      if (state.mac) dispatch({ type: "mac", mac: { ...state.mac, openAtLogin: on }, loginProblem: null });
+      await askMac(await bridge.openAtLogin(on).then(() => null, words));
+    },
+    openMacSettings: (page: "login" | "notifications") => void bridge.openMacSettings(page),
+    lookForUpdate: () => void bridge.lookForUpdate(),
+
+    /** Asks first if something would be lost. `sure`: the user has said yes. */
+    restart(sure = false) {
+      if (restarting) return;
+      if (!sure && lostByRestart(state).length > 0) return dispatch({ type: "show", view: { kind: "restart" } });
+      restarting = true;
+      dispatch({ type: "show", view: QUESTION });
+      // What was sent before is written down first.
+      void queue.then(bridge.restartToUpdate).catch((error) => {
+        restarting = false;
+        dispatch({ type: "tell", text: `Not updated. ${words(error)}`, now: Date.now() });
+      });
     },
 
     changeSettings,

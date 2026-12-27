@@ -1,7 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Demo } from "../../src/demo";
 import { arrive, still, capsOf, open, title, sent, toasts } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings" });
+type Hooks = Window & { pigeon: Demo };
+const saved = (page: Page) => page.evaluate(() => (window as unknown as Hooks).pigeon.settings());
+const changeMac = (page: Page, change: Parameters<Demo["changeMac"]>[0]) =>
+  page.evaluate((c) => (window as unknown as Hooks).pigeon.changeMac(c), change);
 const answer = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 test("only with the keyboard: every setting applies at once, Esc goes back to where one was", async ({ page }) => {
@@ -34,6 +39,21 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await expect(dialog(page).getByRole("radio", { name: "Never" })).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("switch", { name: "Open at login" })).not.toBeChecked();
+  await page.keyboard.press("Space");
+  await expect(dialog(page).getByRole("switch", { name: "Open at login" })).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("switch", { name: "Notification" })).toBeChecked();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("switch", { name: "Automatic updates" })).toBeChecked();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("button", { name: "Look for updates" })).toBeFocused();
+  expect(await saved(page)).toMatchObject({
+    theme: "dark", acceptWith: "return", letterKeys: false, undoSeconds: 5, deleteAfterDays: null, notifications: false, automaticUpdates: false,
+  });
 
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
@@ -113,7 +133,69 @@ test("the recommended row looks like the others until one wants it to stand out"
   await page.keyboard.press("Meta+,");
   await dialog(page).getByRole("switch", { name: "Highlight the recommendation" }).click();
   await page.keyboard.press("Escape");
+  await page.mouse.move(0, 0); // no row is under the pointer
   await still(page);
   expect(new Set(await colours()).size).toBe(2);
   await expect(page.locator("main").getByText("Recommended", { exact: true })).toHaveCount(1);
+});
+
+test("a click anywhere on a row with a switch turns it exactly once", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await still(page);
+  for (const [name, about] of [["The pigeon pops up", "When the inbox is empty"], ["Open at login", "In the background"], ["Automatic updates", "Looks once a day"]] as const) {
+    const control = dialog(page).getByRole("switch", { name });
+    let on = await control.isChecked();
+    const turned = async () => {
+      on = !on;
+      await expect(control).toBeChecked({ checked: on });
+      await page.waitForTimeout(50);
+      await expect(control).toBeChecked({ checked: on });
+      await expect(control).toBeFocused();
+    };
+    await dialog(page).getByText(name, { exact: true }).click();
+    await turned();
+    await dialog(page).getByText(about).click();
+    await turned();
+    const box = (await control.boundingBox())!;
+    await page.mouse.click(box.x - 14, box.y + box.height / 2); // the empty space beside it
+    await turned();
+    await control.click();
+    await turned();
+  }
+  // Rows with several choices stay as they are.
+  await dialog(page).getByText("Time to undo", { exact: true }).click();
+  await expect(dialog(page).getByRole("radio", { name: "10 seconds" })).toBeChecked();
+});
+
+test("a switch is named by its title, and the line below it is its description", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  const control = dialog(page).getByRole("switch", { name: "Automatic updates", exact: true });
+  await expect(control).toHaveAccessibleDescription("Looks once a day and loads new versions. You decide when to restart");
+});
+
+test("open at login shows what the Mac says, and why it didn't work", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  const control = dialog(page).getByRole("switch", { name: "Open at login" });
+  await expect(control).not.toBeChecked();
+  await changeMac(page, { openAtLogin: true });
+  await expect(control).toBeChecked();
+  await changeMac(page, { openAtLogin: false, refuses: "Your Mac didn't allow that: no" });
+  await control.click();
+  await expect(dialog(page).getByText("Your Mac didn't allow that: no")).toBeVisible();
+  await expect(control).not.toBeChecked();
+});
+
+test("what the Mac has turned off is said, and its button doesn't turn the switch", async ({ page }) => {
+  await open(page, "inbox", "&blocked");
+  await page.keyboard.press("Meta+,");
+  await expect(dialog(page).getByText("Turned off in your Mac's own settings")).toBeVisible();
+  await expect(dialog(page).getByText("Your Mac doesn't allow Pigeon to send any")).toBeVisible();
+  const notification = dialog(page).getByRole("switch", { name: "Notification" });
+  await dialog(page).getByRole("button", { name: "Open System Settings" }).last().click();
+  await expect(notification).toBeChecked();
+  await notification.click();
+  await expect(dialog(page).getByText("Your Mac doesn't allow Pigeon to send any")).toHaveCount(0);
 });

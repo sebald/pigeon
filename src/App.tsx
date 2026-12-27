@@ -8,6 +8,7 @@ import { FullSize, type FullSizeHandle } from "./components/FullSize";
 import { KeyPeek } from "./components/KeyPeek";
 import { KeySheet } from "./components/KeySheet";
 import { QuestionView } from "./components/QuestionView";
+import { RestartDialog } from "./components/RestartDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar, SidebarButton } from "./components/Sidebar";
 import { StatusLine } from "./components/StatusLine";
@@ -92,6 +93,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
       <KeyPeek />
       <KeySheet />
       <SettingsDialog />
+      <RestartDialog />
       <Announcer said={state.said} />
     </PigeonContext>
   );

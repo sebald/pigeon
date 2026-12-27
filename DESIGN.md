@@ -144,9 +144,11 @@ Whatever goes on above or below is blurred a little and fades into the backgroun
 
 A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Settings…".
 
-- One page without a side menu, 600 px wide, three small groups: Look, Answering, Cleaning up. A side menu comes only when one page no longer fits.
+- One page without a side menu, 600 px wide, four small groups: Look, Answering, Cleaning up, Pigeon. A side menu comes only when one page no longer fits.
 - One row per setting: name and one short line on the left, the control on the right.
 - All choices are visible at once, as a segmented control (a radio group: arrows move, Tab goes to the next row). On and off is a switch: on is filled violet, off only an outline, so it never looks switched on in dark. No dropdowns.
+- **A click anywhere on a row with a switch turns it** (the user, 2026-12-27). The row is the label of its switch, gets darker under the pointer, and is still one stop for Tab. A button that belongs to it stands below, outside of the label. Rows with several choices don't do that.
+- If the Mac itself has turned something off, the row says so and has a button to the right page there.
 - What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).
 - Each group lies on a quiet grey area with a fine line between its rows, so the eye finds the way from the name to its control. In dark, dialogs are `--surface-side` and the areas `--surface`.
 - It opens with the focus on the first setting.
@@ -158,6 +160,12 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 ## When something arrives
 
 It appears in the list. With the list closed, the button for it carries the same count. When Pigeon itself changes what is open (a question was withdrawn, updated or came back), answers don't count for 0.7 seconds, and the rest of a sentence never becomes keys. While ⌘ is held the numbers stay with their questions.
+
+## A new version
+
+"Restart to update" is a small grey pill at the top right of the list, in the row that is empty otherwise. In a small window only "Update". It glides in and stays, without colour and without a number: it can wait. The settings say the same in words, with the version and "Look for updates".
+
+It only asks before the restart if something would be lost, and then says what: words that aren't sent, or the chance to undo. "Not now" has the focus. A look by itself that didn't work is never mentioned, one the user asked for always is.
 
 ## Toast
 

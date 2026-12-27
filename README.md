@@ -4,11 +4,23 @@
 
 An inbox on your Mac for the questions of your Claude sessions. When several sessions work at the same time, each one leaves its question here, mostly with pictures, and you answer them one after the other, mostly by keyboard.
 
-**Early and unfinished.** It runs, but nothing is packaged yet.
+**Early and unfinished.** It runs, but there is no release yet.
 
-- **Local only:** no cloud, no account, nothing is uploaded. Everything is in `~/.pigeon`.
+- **Local only:** no cloud, no account, nothing is uploaded. Everything is in `~/.pigeon`. The only thing it asks the internet: once a day, whether there is a new version on GitHub. You can turn that off.
 - **Fast:** every question can be answered with a key, and taken back with ⌘ Z.
 - **Accessible:** WCAG 2.2 AA is a requirement for every screen.
+
+## Install
+
+Once there is a release. It needs macOS 13 or newer.
+
+1. Download the `.dmg` from [Releases](https://github.com/sebald/pigeon/releases), open it and drag Pigeon into your Applications folder. It has to be there, or it can't update itself.
+2. Open Pigeon. Your Mac says that it can't check it, because Pigeon has no paid Apple account. Click "Done".
+3. Open System Settings, "Privacy & Security", and scroll down to "Security". Click "Open Anyway" next to Pigeon and enter your password. The button is there for about an hour after step 2.
+
+That is only needed once. When a new version is ready, "Restart to update" appears above the list. Pigeon never restarts by itself.
+
+The first time a question arrives in an empty inbox, your Mac asks whether Pigeon may send notifications. To change that later: System Settings, "Notifications". Leave "Badges" on there, that is the number on the icon.
 
 ## Try it
 
@@ -39,6 +51,28 @@ pnpm test:e2e    # keyboard, motion and accessibility, in Chrome
 pnpm test:rust   # storage and the command `pigeon`
 pnpm test:skill  # the skill, with real Claude sessions. Costs usage, about $2 a run
 ```
+
+## Releases
+
+**Once, before the first one: the signing key.** Every update is signed with it. An installed Pigeon takes nothing else.
+
+```sh
+npx @tauri-apps/cli@2 signer generate -w ~/.tauri/pigeon.key   # asks for a password
+cat ~/.tauri/pigeon.key.pub                                    # goes into "pubkey" in src-tauri/tauri.conf.json
+gh secret set TAURI_SIGNING_PRIVATE_KEY --repo sebald/pigeon < ~/.tauri/pigeon.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --repo sebald/pigeon   # asks for the same password
+```
+
+Put `pigeon.key` and its password into your password manager, and never into this repository. GitHub doesn't show a secret again, so that is the only copy. **Without the key or its password, no installed Pigeon can be updated any more**: everybody would have to download it again by hand. Whoever has both can send any program to everybody who uses Pigeon.
+
+Until the public key is there, Pigeon works as usual but doesn't look for updates.
+
+**Every time:**
+
+1. Raise the version in `package.json` and `Cargo.toml`, and run `cargo check`, so that `Cargo.lock` follows.
+2. Commit, then `git tag v0.2.0` and `git push origin main v0.2.0`.
+3. GitHub builds it for Apple silicon and Intel and makes a draft (`.github/workflows/release.yml`). Download the `.dmg` from it and try it.
+4. Publish the draft. From then on every Pigeon finds it within a day.
 
 ## Read more
 

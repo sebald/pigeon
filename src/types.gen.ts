@@ -93,6 +93,14 @@ pigeonPopsUp: boolean,
 /**
  * The recommended row in a list of options is tinted, not only labelled.
  */
-recommendedStandsOut: boolean, };
+recommendedStandsOut: boolean, 
+/**
+ * One when the first question comes into an empty inbox.
+ */
+notifications: boolean, 
+/**
+ * Looks for a new version by itself and loads it. It never restarts by itself.
+ */
+automaticUpdates: boolean, };
 export type AnswerInput = { number: number, revision: number, option: string | null, options: Array<string> | null, parts: Array<PartAnswer>, note: string | null, };
 export type AnswerError = { "kind": "stale" } | { "kind": "notWaiting" } | { "kind": "io", message: string, };

@@ -13,6 +13,7 @@ import { Edge } from "./Edge";
 import { Filter as FilterBar, PANEL } from "./Filter";
 import { CheckIcon, KINDS, ListIcon } from "./Icons";
 import { Key } from "./Key";
+import { UpdatePill } from "./UpdatePill";
 
 /** Always at the same place, right of the window's own buttons. */
 export function SidebarButton() {
@@ -70,7 +71,9 @@ export function Sidebar() {
       data-open={open || undefined}
       className="list flex min-h-0 min-w-0 flex-col bg-muted px-3 pt-2.5 pb-2.5"
     >
-      <div data-tauri-drag-region className="h-[2.4375rem] shrink-0" />
+      <div data-tauri-drag-region className="flex h-[2.4375rem] shrink-0 items-start justify-end">
+        <UpdatePill />
+      </div>
       <Rows key={state.filter} />
       <FilterBar />
     </nav>

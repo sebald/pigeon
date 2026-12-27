@@ -10,11 +10,18 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 pigeon-store.workspace = true
 serde = { version = "1", features = ["derive"] }
+# For the settings of the updater, tauri::generate_context! needs it.
+serde_json.workspace = true
 tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-updater = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
+objc2 = "0.6"
 objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+objc2-service-management = "0.3"
+objc2-user-notifications = "0.3"
 
 [dev-dependencies]
 tempfile.workspace = true

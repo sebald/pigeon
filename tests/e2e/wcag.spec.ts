@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Scene } from "../../src/demo";
 import { open, still, toasts } from "./helpers";
 
-const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }[] = [
+const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => Promise<void> }[] = [
   { name: "inbox", scene: "inbox" },
   { name: "wide", scene: "wide" },
   { name: "pull-request", scene: "pull-request" },
@@ -71,6 +71,17 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
   },
   { name: "key sheet", scene: "inbox", act: (page) => page.keyboard.press("?") },
   { name: "settings", scene: "inbox", act: (page) => page.keyboard.press("Meta+,") },
+  { name: "update", scene: "inbox", more: "&update" },
+  { name: "settings with an update", scene: "inbox", more: "&update", act: (page) => page.keyboard.press("Meta+,") },
+  { name: "settings, blocked by the Mac", scene: "inbox", more: "&blocked", act: (page) => page.keyboard.press("Meta+,") },
+  {
+    name: "restart", scene: "inbox", more: "&update",
+    act: async (page) => {
+      await page.keyboard.press("b");
+      await still(page);
+      await page.getByRole("button", { name: "Restart to update" }).click();
+    },
+  },
   {
     name: "focused option", scene: "wide",
     act: async (page) => {
@@ -97,11 +108,11 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
   },
 ];
 
-for (const { name, scene, act } of looks) {
+for (const { name, scene, more, act } of looks) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`${name}, ${colorScheme}: axe finds nothing`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
-      await open(page, scene);
+      await open(page, scene, more);
       await act?.(page);
       await still(page);
       const { violations } = await new AxeBuilder({ page })
@@ -114,7 +125,7 @@ for (const { name, scene, act } of looks) {
   for (const [size, width, height, text] of [["320 px", 320, 640, 1], ["200 % text", 1440, 900, 2], ["200 % text, small window", 980, 720, 2]] as const) {
     test(`${name}, ${size}: nothing is cut off, everything can be reached`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await open(page, scene);
+      await open(page, scene, more);
       await page.addStyleTag({ content: `html { font-size: ${text * 100}% }` });
       await act?.(page);
       await still(page);

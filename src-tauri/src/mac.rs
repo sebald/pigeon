@@ -1,0 +1,85 @@
+//! What only the Mac knows and the user can change in its own settings: whether Pigeon opens
+//! at login, and whether it may send notifications. So it is asked every time, never stored.
+//!
+//! Not with the autostart plugin: that writes a file and only looks whether the file is there,
+//! so it can't tell that the user turned it off.
+use objc2::msg_send;
+use objc2::rc::Retained;
+use objc2_foundation::{NSAppleEventDescriptor, NSAppleEventManager, NSError};
+use objc2_service_management::{SMAppService, SMAppServiceStatus};
+use serde::Serialize;
+use tauri::AppHandle;
+
+use crate::notify;
+
+/// The same as `Mac` in src/bridge.ts.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mac {
+    open_at_login: bool,
+    /// The user turned it off there, and only there it can be turned on again.
+    login_blocked: bool,
+    notifications_blocked: bool,
+}
+
+#[tauri::command(async)]
+pub fn mac() -> Mac {
+    let login = unsafe { SMAppService::mainAppService().status() };
+    Mac {
+        open_at_login: login == SMAppServiceStatus::Enabled,
+        login_blocked: login == SMAppServiceStatus::RequiresApproval,
+        notifications_blocked: notify::blocked(),
+    }
+}
+
+#[tauri::command(async)]
+pub fn open_at_login(on: bool) -> Result<(), String> {
+    let pigeon = unsafe { SMAppService::mainAppService() };
+    let done = match (on, unsafe { pigeon.status() }) {
+        (true, SMAppServiceStatus::Enabled) | (false, SMAppServiceStatus::NotRegistered) => Ok(()),
+        (true, _) => unsafe { pigeon.registerAndReturnError() },
+        (false, _) => unsafe { pigeon.unregisterAndReturnError() },
+    };
+    match unsafe { pigeon.status() } {
+        // The page says that by itself.
+        SMAppServiceStatus::RequiresApproval if on => Ok(()),
+        _ => done.map_err(|error| words(&error)),
+    }
+}
+
+fn words(error: &NSError) -> String {
+    format!("Your Mac didn't allow that: {}", error.localizedDescription())
+}
+
+#[tauri::command]
+pub fn open_mac_settings(app: AppHandle, page: Page) -> Result<(), String> {
+    match page {
+        Page::Login => unsafe { SMAppService::openSystemSettingsLoginItems() },
+        Page::Notifications => {
+            let id = &app.config().identifier;
+            let page = format!("x-apple.systempreferences:com.apple.Notifications-Settings.extension?id={id}");
+            std::process::Command::new("/usr/bin/open").arg(page).status().map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Page {
+    Login,
+    Notifications,
+}
+
+/// The Mac says so in the event that opens the app. Only there while the app starts.
+pub fn opened_at_login() -> bool {
+    let event = NSAppleEventManager::sharedAppleEventManager().currentAppleEvent();
+    let why: Option<Retained<NSAppleEventDescriptor>> =
+        event.and_then(|event| unsafe { msg_send![&*event, paramDescriptorForKeyword: code(b"prdt")] });
+    why.is_some_and(|why| why.enumCodeValue() == code(b"lgit"))
+}
+
+/// Four letters, as Apple's events name things: keyAEPropData, keyAELaunchedAsLogInItem.
+const fn code(letters: &[u8; 4]) -> u32 {
+    u32::from_be_bytes(*letters)
+}

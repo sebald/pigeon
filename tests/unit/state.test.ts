@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { answerInput, draftOf, numbersOf, tooSoon, lastPart, lastSent, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
+import { answerInput, draftOf, numbersOf, tooSoon, lastPart, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
 import { inbox, NOW, opened, option, thread, UNDO_MS } from "./fixtures";
 
 const three = () => opened(inbox([thread(1), thread(2), thread(3)]));
@@ -320,4 +320,27 @@ test("while Cmd is held the numbers stay with their questions, only one's own an
   expect(numbersOf(loaded)).toEqual([1, 2, 3]);
   expect(numbersOf(reduce(loaded, { type: "hold", on: false }))).toEqual([9, 1, 3]);
   expect(numbersOf(reduce(held, { type: "answer", option: "A", now: NOW }))).toEqual([2, 3]);
+});
+
+describe("what a restart would take away", () => {
+  test("nothing, if nothing was begun", () => {
+    expect(lostByRestart(three())).toEqual([]);
+    expect(lostByRestart(reduce(three(), { type: "write", number: 1, note: "  " }))).toEqual([]);
+  });
+
+  test("what is written or chosen but not sent, in any question", () => {
+    const one = reduce(three(), { type: "write", number: 2, note: "but smaller" });
+    expect(lostByRestart(one)).toEqual(["What you wrote or chose for “Question 2?” isn't sent yet and will be lost."]);
+    expect(lostByRestart(reduce(one, { type: "write", number: 3, note: "no" }))[0]).toContain("for 2 questions");
+
+    const several = opened(inbox([thread(1, {}, { several: true, recommend: { option: null, options: ["A"], short: "", reason: "" } })]));
+    expect(lostByRestart(several)).toEqual([]);
+    expect(lostByRestart(reduce(several, { type: "toggle", option: "B" }))).toHaveLength(1);
+  });
+
+  test("the chance to undo, as long as there is one", () => {
+    const sent = reduce(three(), { type: "answer", option: "A", now: NOW });
+    expect(lostByRestart(sent)).toEqual(["Your last answer goes out as usual, but you can't take it back any more."]);
+    expect(lostByRestart(reduce(sent, { type: "tick", now: NOW + UNDO_MS }))).toEqual([]);
+  });
 });

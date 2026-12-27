@@ -31,6 +31,14 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     onChanged: (run) => void (changed = run),
     onSwipe() {},
     onOpenSettings() {},
+    onOpenQuestion() {},
+    onUpdate() {},
+    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false }),
+    openAtLogin: async () => {},
+    openMacSettings: async () => {},
+    onInFront() {},
+    lookForUpdate: async () => {},
+    restartToUpdate: async () => {},
     first: null,
     ...more,
   };
@@ -47,6 +55,98 @@ describe("the settings can't be read", () => {
     expect(waiting(pigeon)).toEqual([1]);
     expect(pigeon.get().settings).toEqual(SETTINGS);
     expect(pigeon.get().toasts).toMatchObject([{ kind: "info", text: "Can't read the settings: settings.json can't be understood" }]);
+  });
+});
+
+describe("a click on the notification", () => {
+  test("opens that question, also when Pigeon has only just started", async () => {
+    const { bridge } = store([1, 2, 3], { onOpenQuestion: (run) => run(3) });
+    const pigeon = createPigeon(bridge, settings, stage);
+    await settle();
+    expect(pigeon.get()).toMatchObject({ selected: 3, filter: "waiting" });
+  });
+
+  test("goes back to the inbox from the other lists", async () => {
+    let click: (number: number) => void = () => {};
+    const { bridge } = store([1, 2], { onOpenQuestion: (run) => void (click = run) });
+    const pigeon = createPigeon(bridge, settings, stage);
+    await settle();
+    pigeon.dispatch({ type: "filter", to: "answered" });
+    click(2);
+    await settle();
+    expect(pigeon.get()).toMatchObject({ selected: 2, filter: "waiting" });
+  });
+
+  test("changes nothing if the question is gone", async () => {
+    const { bridge } = store([1, 2], { onOpenQuestion: (run) => run(9) });
+    const pigeon = createPigeon(bridge, settings, stage);
+    await settle();
+    expect(pigeon.get().selected).toBe(1);
+  });
+});
+
+describe("open at login", () => {
+  test("shows what the Mac says, also after it was changed there", async () => {
+    const mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false };
+    let front = () => {};
+    const { bridge } = store([1], { mac: async () => ({ ...mac }), onInFront: (run) => void (front = run) });
+    const pigeon = createPigeon(bridge, settings, stage);
+    await settle();
+    expect(pigeon.get().mac?.openAtLogin).toBe(true);
+    mac.openAtLogin = false;
+    front();
+    await settle();
+    expect(pigeon.get().mac?.openAtLogin).toBe(false);
+  });
+
+  test("goes back and says why if the Mac doesn't want to. The next time the settings open, that is gone", async () => {
+    const { bridge } = store([1], { openAtLogin: () => Promise.reject("Not allowed.") });
+    const pigeon = createPigeon(bridge, settings, stage);
+    await settle();
+    const done = pigeon.openAtLogin(true);
+    expect(pigeon.get().mac?.openAtLogin).toBe(true);
+    await done;
+    expect(pigeon.get()).toMatchObject({ mac: { openAtLogin: false }, loginProblem: "Not allowed." });
+    pigeon.dispatch({ type: "show", view: { kind: "settings" } });
+    await settle();
+    expect(pigeon.get().loginProblem).toBe(null);
+  });
+});
+
+describe("restart to update", () => {
+  const ready = { version: "0.1.0", state: "ready", next: "0.2.0" } as const;
+
+  test("only after the last answer is written down, and nothing is sent after that", async () => {
+    const { bridge, calls } = store([1, 2], { onUpdate: (run) => run(ready), restartToUpdate: async () => void calls.push("restart") });
+    const answer = bridge.answer;
+    bridge.answer = async (input) => {
+      await settle();
+      return answer(input);
+    };
+    const pigeon = createPigeon(bridge, settings, stage);
+    await settle();
+    pigeon.send("A");
+    pigeon.restart();
+    expect(pigeon.get().view.kind).toBe("restart"); // it can't be taken back afterwards
+    expect(calls).toEqual([]);
+    pigeon.restart(true);
+    pigeon.send("B");
+    pigeon.undo();
+    await settle();
+    await settle();
+    expect(calls).toEqual(["answer 1 A", "restart"]);
+  });
+
+  test("at once if there is nothing to lose. If it fails, it says why and goes on", async () => {
+    const { bridge, calls } = store([1], { restartToUpdate: () => Promise.reject("The disk is full.") });
+    const pigeon = createPigeon(bridge, settings, stage);
+    await settle();
+    pigeon.restart();
+    await settle();
+    expect(pigeon.get().toasts).toMatchObject([{ text: "Not updated. The disk is full." }]);
+    pigeon.send("A");
+    await settle();
+    expect(calls).toEqual(["answer 1 A"]);
   });
 });
 

@@ -4,6 +4,16 @@ import { listen } from "@tauri-apps/api/event";
 import type { Swipe } from "./swipe";
 import type { AnswerInput, Inbox, Settings } from "./types.gen";
 
+/** How far a new version is. `off`: this copy can't update itself. `quiet`: nothing to say. The same as in src-tauri/src/update.rs. */
+export type Update = { version: string } & (
+  | { state: "off" | "quiet" | "looking" | "latest" }
+  | { state: "ready"; next: string }
+  | { state: "failed"; problem: string }
+);
+
+/** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
+export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean };
+
 export type Bridge = {
   inbox(): Promise<Inbox>;
   /** Rejects with an AnswerError. */
@@ -19,6 +29,19 @@ export type Bridge = {
   onSwipe(run: (swipe: Swipe) => void): void;
   /** "Settings…" in the Mac's menu. */
   onOpenSettings(run: () => void): void;
+  /** A click on the notification about that question, also if it started Pigeon. */
+  onOpenQuestion(run: (number: number) => void): void;
+  /** Tells how it is now, and again whenever that changes. */
+  onUpdate(run: (update: Update) => void): void;
+  mac(): Promise<Mac>;
+  /** Rejects with the reason, if the Mac doesn't want to. */
+  openAtLogin(on: boolean): Promise<unknown>;
+  openMacSettings(page: "login" | "notifications"): Promise<unknown>;
+  /** The window has the keyboard again. */
+  onInFront(run: () => void): void;
+  lookForUpdate(): Promise<unknown>;
+  /** Puts the new version in place and starts it. Rejects if that didn't work. */
+  restartToUpdate(): Promise<unknown>;
   /** The question to open first. Only the made-up questions use it. */
   first: number | null;
 };
@@ -35,6 +58,20 @@ const app: Bridge = {
   onChanged: (run) => void listen("changed", run).then(() => run()),
   onSwipe: (run) => void listen<Swipe>("swipe", (event) => run(event.payload)),
   onOpenSettings: (run) => void listen("open-settings", run),
+  onOpenQuestion(run) {
+    const ask = () => void invoke<number | null>("clicked").then((number) => number !== null && run(number));
+    void listen("notification-clicked", ask).then(ask);
+  },
+  onUpdate(run) {
+    const ask = () => void invoke<Update>("update").then(run);
+    void listen("update", ask).then(ask);
+  },
+  mac: () => invoke<Mac>("mac"),
+  openAtLogin: (on) => invoke("open_at_login", { on }),
+  openMacSettings: (page) => invoke("open_mac_settings", { page }),
+  onInFront: (run) => void listen("in-front", run),
+  lookForUpdate: () => invoke("look_for_update"),
+  restartToUpdate: () => invoke("restart_to_update"),
   first: null,
 };
 

@@ -277,3 +277,16 @@ fn nobody_waits_while_the_pictures_of_a_question_are_copied() {
     assert!(exists(&updated.question.media[0].path));
     assert_eq!(files(), 1, "nothing is left over");
 }
+
+#[test]
+fn an_answer_goes_out_the_same_if_pigeon_restarts_meanwhile() {
+    let world = World::new();
+    let p = world.ask(&question(), at(0));
+    world.store.answer(pick(p, 1, "A"), at(10), 10).unwrap();
+
+    let restarted = Store::open(world.temp.path().join("home")).unwrap();
+    assert_eq!(restarted.thread(p, at(19)).unwrap().state, State::Answered);
+    let sent = restarted.thread(p, at(20)).unwrap();
+    assert_eq!(sent.state, State::Delivered);
+    assert_eq!(sent.answer.unwrap().option.as_deref(), Some("A"));
+}
