@@ -1,14 +1,16 @@
-//! Which questions the user has looked at, for the dot in the list. It is nobody's business but
+//! Which questions the user has looked at, for the dot in the list and the number on the Dock icon. It is nobody's business but
 //! theirs: it isn't in the store, so no session and no `pigeon` command comes across it.
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use tauri::{App, Manager, State};
+use tauri::{App, AppHandle, Manager, State};
+
+use crate::watch;
 
 /// Per question the revision that was looked at. The rules are in `src/looked.ts`.
-type Looked = BTreeMap<u32, u32>;
+pub type Looked = BTreeMap<u32, u32>;
 
 /// The file, one write at a time.
 pub struct LookedAt(Mutex<PathBuf>);
@@ -23,7 +25,7 @@ pub fn open(app: &App) -> tauri::Result<LookedAt> {
 }
 
 impl LookedAt {
-    fn read(&self) -> Result<Looked, String> {
+    pub fn read(&self) -> Result<Looked, String> {
         let file = self.0.lock().unwrap_or_else(|broken| broken.into_inner());
         match std::fs::read(&*file) {
             Ok(json) => serde_json::from_slice(&json).map_err(|e| e.to_string()),
@@ -52,8 +54,10 @@ pub fn looked(file: State<LookedAt>) -> Result<Looked, String> {
 }
 
 #[tauri::command(async)]
-pub fn save_looked(file: State<LookedAt>, looked: Looked) -> Result<(), String> {
-    file.write(&looked)
+pub fn save_looked(app: AppHandle, file: State<LookedAt>, looked: Looked) -> Result<(), String> {
+    file.write(&looked)?;
+    watch::count_again(&app);
+    Ok(())
 }
 
 #[cfg(test)]

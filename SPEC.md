@@ -22,7 +22,8 @@ It has to stay small. Plannotator was tried and removed because it did far more 
   - Looked at means: it was open in front of the user for a second, and they opened it themselves or did something with it (scrolled, clicked, typed, went on to another one). What Pigeon opens by itself stays new until then. The key that answered the question before doesn't count.
   - An update, or being asked again, makes it new again. Being blocked doesn't.
   - Pigeon still knows it after a restart and after an undo.
-  - Nothing else follows from it: the order, the three lists, the number on the Dock icon and the notification stay as they are. A question that was looked at is still waiting.
+  - **The number on the Dock icon counts the dots** (the user, 2026-12-28): it goes down by looking, and is gone when nothing is new, also if questions still wait. How many wait is on the inbox icon in the app.
+  - Nothing else follows from it: the order, the three lists and the notification stay as they are. A question that was looked at is still waiting.
   - Sessions never learn what was looked at.
   - No "mark as new again": nothing goes away by looking, so there is little to repair. Comes in only if it is missed.
 - **The list can be closed and opened** with Cmd + B or a two-finger swipe on the trackpad, like in Rex: left closes it, right opens it. The list follows the fingers. When they lift, a flick decides by its direction, a slow swipe goes to the nearer end. A touch that starts as scrolling stays scrolling, so it never closes the list by accident. There is a button for it too, because WCAG asks for a way without a gesture. Pigeon remembers the state.

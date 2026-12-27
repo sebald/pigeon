@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use pigeon_store::{Inbox, Store, Thread, Timestamp};
 use tauri::{AppHandle, Emitter, Manager, UserAttentionType};
 
+use crate::looked::{Looked, LookedAt};
 use crate::notify;
 
 const CLEANUP_EVERY: Duration = Duration::from_secs(60 * 60);
@@ -65,17 +66,42 @@ pub fn refresh(app: &AppHandle) {
     let Ok(inbox) = app.state::<Store>().inbox(Timestamp::now()) else {
         return;
     };
-    let waiting = inbox.waiting.len() as i64;
-    let _ = window.set_badge_count((waiting > 0).then_some(waiting));
+    show_number(app, &inbox);
     if new_blocked(&app.state::<Jumped>(), &inbox) {
         let _ = window.request_user_attention(Some(UserAttentionType::Informational));
     }
     if let Some(thread) = first_question(&mut seen, &inbox, quiet) {
         notify::show(app, thread);
     }
-    if waiting == 0 {
+    if inbox.waiting.is_empty() {
         notify::clear();
     }
+}
+
+/// After the user has looked at a question.
+pub fn count_again(app: &AppHandle) {
+    let seen = app.state::<Seen>();
+    // One after the other with `refresh`, so that the newer number stays.
+    let _seen = seen.0.lock().unwrap_or_else(|broken| broken.into_inner());
+    if let Ok(inbox) = app.state::<Store>().inbox(Timestamp::now()) {
+        show_number(app, &inbox);
+    }
+}
+
+/// On the Dock icon: as many as have a dot in the list.
+fn show_number(app: &AppHandle, inbox: &Inbox) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    // If it can't be read, every question is new, as in the list.
+    let new = count_new(inbox, &app.state::<LookedAt>().read().unwrap_or_default());
+    let _ = window.set_badge_count((new > 0).then_some(new));
+}
+
+/// The same rule as `isNew` in `src/looked.ts`.
+fn count_new(inbox: &Inbox, looked: &Looked) -> i64 {
+    let new = inbox.waiting.iter().filter(|thread| looked.get(&thread.number).is_none_or(|&revision| revision < thread.revision));
+    new.count() as i64
 }
 
 /// The new question if nobody was waiting before. Not if it should be `quiet`, because the
@@ -152,6 +178,27 @@ mod tests {
 
         store.update(number, question(true), "Shorter.", at(6)).unwrap();
         assert!(!look(6), "neither is an update");
+    }
+
+    #[test]
+    fn counts_the_questions_with_a_dot() {
+        let home = tempfile::tempdir().unwrap();
+        let store = Store::open(home.path()).unwrap();
+        let count = |now, looked: &Looked| count_new(&store.inbox(at(now)).unwrap(), looked);
+        let one = store.ask(question(false), None, at(0)).unwrap();
+        let two = store.ask(question(false), None, at(1)).unwrap();
+        assert_eq!(count(1, &Looked::new()), 2);
+
+        let looked = Looked::from([(one, 1)]);
+        assert_eq!(count(1, &looked), 1, "one that was looked at still waits, but isn't counted");
+        store.update(one, question(false), "Shorter.", at(2)).unwrap();
+        assert_eq!(count(2, &looked), 2, "an update makes it new again");
+
+        let looked = Looked::from([(one, 2), (two, 1)]);
+        assert_eq!(count(2, &looked), 0);
+        let yes = AnswerInput { number: two, revision: 1, option: Some("yes".into()), options: None, parts: vec![], note: None };
+        store.answer(yes, at(3), 10).unwrap();
+        assert_eq!(count(3, &Looked::from([(one, 2)])), 0, "one that was answered is never counted");
     }
 
     #[test]
