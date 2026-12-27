@@ -140,7 +140,7 @@ The three lists have icons too: tray (inbox), check in a circle (answered), hour
 
 ## Where one can scroll
 
-Whatever goes on above or below is blurred a little and fades into the background, over the last 40 px (the user, 2026-12-27). It is only there while there really is more, and comes with the first 24 px of scrolling. The same everywhere: the list, the question, dialogs, and the window itself in one column. `src/components/Edge.tsx`, first and last child of what scrolls, which also gets `.scrolls`, so what has the focus never stays under it. A dialog that is too high scrolls inside of its round corners. The blur also stays with "Reduce transparency" (the user has that on); nothing has to be read through it.
+Whatever goes on above or below fades into the background over the last 56 px and dissolves in the outer half (the user, 2026-12-27). **It fades first and blurs last**: a blur on dark letters looks dirty, on pale ones it looks soft. The blur grows in four steps (0.5, 1, 2, 4 px), because a single one that fades in puts sharp and blurred letters on top of each other. The fade is slow at both ends, and the outermost 6 px hide everything, so no letter is ever seen cut off. It is only there while there really is more, and comes with the first 16 px of scrolling. The same everywhere: the list, the question, dialogs, and the window itself in one column. `src/components/Edge.tsx`, first and last child of what scrolls, which also gets `.scrolls`, so what has the focus never stays under it. A dialog that is too high scrolls inside of its round corners. The blur also stays with "Reduce transparency" (the user has that on); nothing has to be read through it.
 
 ## Settings
 

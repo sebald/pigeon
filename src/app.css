@@ -489,12 +489,12 @@
   padding-block: 0.5rem;
 }
 /*
- * Where one can scroll on: what is there gets blurred, more towards the edge,
- * and fades into the background. How much of it is there: Edge.tsx. The opacity
+ * Where one can scroll on: what is there fades into the background and is blurred,
+ * more towards the edge. How much of it is there: Edge.tsx. The opacity
  * is on the layers, with it on the element itself there would be nothing to blur.
  */
 .edge {
-  --height: 2.5rem;
+  --height: 3.5rem;
   --to: bottom;
   position: sticky;
   z-index: 10;
@@ -510,35 +510,55 @@
   --to: top;
   bottom: 0;
 }
-.edge::before,
-.edge::after {
-  content: "";
+.edge[data-away] > * {
+  display: none;
+}
+.edge > * {
   position: absolute;
   inset-inline: 0;
   height: var(--height);
   opacity: var(--there, 0);
 }
-.edge[data-edge="bottom"]::before,
-.edge[data-edge="bottom"]::after {
+.edge[data-edge="bottom"] > * {
   bottom: 0;
 }
-.edge::before {
-  backdrop-filter: blur(2px);
-  mask-image: linear-gradient(to var(--to), black 40%, transparent);
+/*
+ * One blur that only fades in shows sharp and blurred letters on top of each
+ * other, like a glow. Several, each twice as strong and closer to the edge,
+ * look like one that grows. They start where the letters are already pale.
+ */
+.edge > :nth-child(1) {
+  backdrop-filter: blur(0.5px);
+  mask-image: linear-gradient(to var(--to), black 50%, transparent 72%);
 }
-.edge::after {
-  backdrop-filter: blur(3px);
-  background: linear-gradient(to var(--to), var(--edge, var(--surface)), transparent);
-  mask-image: linear-gradient(to var(--to), black 20%, transparent);
+.edge > :nth-child(2) {
+  backdrop-filter: blur(1px);
+  mask-image: linear-gradient(to var(--to), black 36%, transparent 56%);
+}
+.edge > :nth-child(3) {
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(to var(--to), black 22%, transparent 42%);
+}
+.edge > :nth-child(4) {
+  backdrop-filter: blur(4px);
+  mask-image: linear-gradient(to var(--to), black 6%, transparent 28%);
+}
+/* The fade: slow at both ends (smootherstep), so one doesn't see where it starts. At the edge itself nothing shines through, otherwise letters would look cut off. */
+.edge > :last-child {
+  background: var(--edge, var(--surface));
+  mask-image: linear-gradient(
+    to var(--to),
+    black 12%, color-mix(in srgb, black 98.4%, transparent) 23%, color-mix(in srgb, black 89.6%, transparent) 34%, color-mix(in srgb, black 72.5%, transparent) 45%, color-mix(in srgb, black 50%, transparent) 56%,
+    color-mix(in srgb, black 27.5%, transparent) 67%, color-mix(in srgb, black 10.4%, transparent) 78%, color-mix(in srgb, black 1.6%, transparent) 89%, transparent
+  );
 }
 /* What gets the focus stops before it. */
 .scrolls {
-  scroll-padding-block: 2.5rem;
+  scroll-padding-block: 3.5rem;
 }
 /* Not for "Reduce transparency": the user has it on and wants the blur, and nothing has to be read through it. */
 @media (forced-colors: active) {
-  .edge::before,
-  .edge::after {
+  .edge > * {
     backdrop-filter: none;
   }
 }

@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect, test, type Page } from "@playwright/test";
 import { open, still } from "./helpers";
 
@@ -5,10 +6,10 @@ import { open, still } from "./helpers";
 const edge = (page: Page, box: string, side: "top" | "bottom") =>
   page.locator(`${box} > .edge[data-edge=${side}]`).evaluate((element) => {
     const [own, around] = [element.getBoundingClientRect(), element.parentElement!.getBoundingClientRect()];
-    const layer = getComputedStyle(element, "::after");
+    const layers = [...element.children].map((layer) => getComputedStyle(layer));
     return {
-      there: Number(layer.opacity),
-      blurred: layer.backdropFilter.startsWith("blur"),
+      there: element.hasAttribute("data-away") ? 0 : Number(layers.at(-1)!.opacity),
+      blurs: layers.map((layer) => layer.backdropFilter),
       off: Math.round(element.dataset.edge === "top" ? own.top - around.top : own.bottom - around.bottom),
       wide: Math.round(own.width) === element.parentElement!.clientWidth,
       sideways: element.parentElement!.scrollWidth > element.parentElement!.clientWidth,
@@ -18,7 +19,7 @@ const scroll = (page: Page, box: string, to: "start" | "middle" | "end") =>
   page.locator(box).evaluate((element, to) => {
     element.scrollTop = { start: 0, middle: 0.5, end: 1 }[to] * (element.scrollHeight - element.clientHeight);
   }, to);
-const all = { there: 1, blurred: true, off: 0, wide: true, sideways: false };
+const all = { there: 1, blurs: ["blur(0.5px)", "blur(1px)", "blur(2px)", "blur(4px)", "none"], off: 0, wide: true, sideways: false };
 
 const LIST = "#list .scrolls";
 
@@ -67,7 +68,7 @@ test("in one column the fade is at the edge of the window", async ({ page }) => 
   await open(page, "many");
   await page.evaluate(() => scrollTo(0, 300));
   const top = page.locator(`${LIST} > .edge[data-edge=top]`);
-  await expect.poll(() => top.evaluate((element) => [element.getBoundingClientRect().top, getComputedStyle(element, "::after").opacity])).toEqual([0, "1"]);
+  await expect.poll(() => top.evaluate((element) => [element.getBoundingClientRect().top, getComputedStyle(element.lastElementChild!).opacity])).toEqual([0, "1"]);
 });
 
 test("what gets the focus by keyboard doesn't stay under the fade", async ({ page }) => {
@@ -76,7 +77,28 @@ test("what gets the focus by keyboard doesn't stay under the fade", async ({ pag
   for (let i = 0; i < 14; i++) await page.keyboard.press("ArrowDown");
   const free = () => page.locator("#list [aria-current]").evaluate((row) => {
     const [own, box] = [row.getBoundingClientRect(), row.closest(".scrolls")!.getBoundingClientRect()];
-    return own.top >= box.top + 39 && own.bottom <= box.bottom - 39;
+    return own.top >= box.top + 55 && own.bottom <= box.bottom - 55;
   });
   await expect.poll(free).toBe(true);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`at the edge itself nothing shines through, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 1000, height: 560 });
+    await open(page, "many");
+    // Letters, pictures and a grey row pass below it.
+    for (const box of [LIST, "main [data-page]"]) {
+      for (const top of [16, 60, 97, 130]) {
+        await page.locator(box).evaluate((element, top) => void (element.scrollTop = top), top);
+        await expect.poll(() => edge(page, box, "top")).toMatchObject({ there: 1 });
+        const { x, y, width, height } = (await page.locator(box).boundingBox())!;
+        for (const at of [Math.ceil(y), Math.floor(y + height) - 4]) {
+          const strip = await page.screenshot({ clip: { x, y: at, width, height: 4 } });
+          const { channels } = await sharp(strip).removeAlpha().stats();
+          for (const { min, max } of channels) expect(max - min, `${box} at ${top}`).toBeLessThanOrEqual(3);
+        }
+      }
+    }
+  });
+}
