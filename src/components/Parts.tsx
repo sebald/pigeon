@@ -38,7 +38,8 @@ export function Parts({ thread, meant }: { thread: Thread; meant: string | null 
           const now = i === open;
           return (
             <li key={i} data-part={i}>
-              <h2 data-head data-part-now={now || undefined} tabIndex={-1}>
+              {/* Room around the line: 4 px for the glow of the open card and 2 px more, so its background under the pointer touches neither. */}
+              <h2 data-head data-part-now={now || undefined} tabIndex={-1} className="py-1.5">
                 <button
                   type="button"
                   data-heavy
@@ -48,7 +49,7 @@ export function Parts({ thread, meant }: { thread: Thread; meant: string | null 
                   aria-disabled={now || undefined}
                   aria-expanded={now}
                   aria-controls={`part-${i}`}
-                  className={`group flex min-h-12 w-full items-center gap-x-3 rounded-dialog px-4 py-2.5 text-left disabled:cursor-default ${now ? "cursor-default!" : "pressable"} ${answer && !now ? "hover:bg-muted" : ""}`}
+                  className={`group flex min-h-9 w-full items-center gap-x-3 rounded-dialog px-4 py-1 text-left disabled:cursor-default ${now ? "cursor-default!" : "pressable"} ${answer && !now ? "hover:bg-muted" : ""}`}
                   onClick={() => !now && pigeon.dispatch({ type: "openPart", part: i })}
                 >
                   <span aria-hidden data-on={answer ? true : undefined} className="tick-box grid w-5 shrink-0 place-items-center *:col-start-1 *:row-start-1">

@@ -215,6 +215,16 @@ test("the next part has the focus, and its whole card shows it, not only the que
   await expect(page.locator("[data-part-now], [data-part-now] > button").first()).toHaveCSS("outline-style", "none");
 });
 
+test("a line under the pointer keeps 2 px to the glow of the open card", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  await page.keyboard.press("a");
+  await still(page);
+  const line = page.getByRole("button", { name: /What does the tutorial start with.*Change/ });
+  await line.hover();
+  const [box, card] = [(await line.boundingBox())!, (await page.locator("[data-card][data-open]").boundingBox())!];
+  expect(card.y - (box.y + box.height)).toBeCloseTo(4 + 2, 0);
+});
+
 test("in a low window the next part ends up in sight, question first", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 420 });
   await goTo(page, "kinds", 4);
