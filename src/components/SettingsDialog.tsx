@@ -62,6 +62,12 @@ export function SettingsDialog() {
               )}
             </Row>
             <SwitchRow
+              name="Pictures and icons in the list"
+              about="Left of each title. Off: more room for the words"
+              checked={settings.listPictures}
+              onChange={(listPictures) => change({ listPictures })}
+            />
+            <SwitchRow
               name="The pigeon pops up"
               about="When the inbox is empty, and blinks. Off: it is simply there"
               checked={settings.pigeonPopsUp}

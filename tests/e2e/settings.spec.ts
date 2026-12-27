@@ -24,6 +24,8 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await expect(page.locator("html")).toHaveClass(/dark/);
 
   await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("switch", { name: "Pictures and icons in the list" })).toBeChecked();
+  await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("switch", { name: "The pigeon pops up" })).toBeChecked();
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("switch", { name: "Highlight the recommendation" })).not.toBeChecked();
@@ -141,6 +143,35 @@ test("the recommended row looks like the others until one wants it to stand out"
   await still(page);
   expect(new Set(await colours()).size).toBe(2);
   await expect(page.locator("main").getByText("Recommended", { exact: true })).toHaveCount(1);
+});
+
+test("without pictures and icons the words get their room, and what is new still has its dot", async ({ page }) => {
+  const list = page.getByRole("tabpanel");
+  const look = () => list.locator("[data-row]").evaluateAll((all) => all.map((row) => {
+    const seen = (what: string) => [...row.querySelectorAll<HTMLElement>(what)].filter((one) => one.offsetWidth > 0).length;
+    const words = row.lastElementChild!.getBoundingClientRect();
+    return { pictures: seen("[data-picture]"), isNew: row.textContent!.includes("New: "), dots: seen("[data-new]"), left: words.left - row.getBoundingClientRect().left };
+  }));
+  for (const scene of ["inbox", "kinds"] as const) {
+    await open(page, scene);
+    const before = await look();
+    expect(before.every(({ pictures, left }) => pictures === 1 && left > 50), scene).toBe(true);
+    await page.keyboard.press("Meta+,");
+    await dialog(page).getByText("Pictures and icons in the list", { exact: true }).click();
+    expect(await saved(page)).toMatchObject({ listPictures: false });
+    await page.keyboard.press("Escape");
+    await expect(list.locator("[data-picture]")).toHaveCount(0);
+    const after = await look();
+    expect(after.map(({ isNew }) => isNew), scene).toEqual(before.map(({ isNew }) => isNew));
+    for (const { isNew, dots, left } of after) {
+      expect(dots, scene).toBe(isNew ? 1 : 0);
+      expect(left, scene).toBeLessThan(15);
+    }
+    await page.keyboard.press("Meta+,");
+    await dialog(page).getByRole("switch", { name: "Pictures and icons in the list" }).click();
+    await page.keyboard.press("Escape");
+    await expect(list.locator("[data-picture]")).toHaveCount(before.length);
+  }
 });
 
 test("a click anywhere on a row with a switch turns it exactly once", async ({ page }) => {
@@ -323,6 +354,7 @@ test("the line between two rows goes from edge to edge", async ({ page }) => {
     });
   });
   expect(lines).toEqual([
+    { left: "0px", missing: 0 },
     { left: "0px", missing: 0 },
     { left: "0px", missing: 0 },
   ]);

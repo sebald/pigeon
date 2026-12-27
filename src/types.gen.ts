@@ -87,6 +87,10 @@ acceptWith: AcceptWith, letterKeys: boolean, undoSeconds: number,
  */
 deleteAfterDays: number | null, sidebarOpen: boolean, 
 /**
+ * The picture or icon left of each title in the list.
+ */
+listPictures: boolean, 
+/**
  * In the empty inbox. false: it is simply there.
  */
 pigeonPopsUp: boolean, 

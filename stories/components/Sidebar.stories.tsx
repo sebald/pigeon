@@ -13,6 +13,13 @@ const List = ({ scene }: { scene: Scene }) => <Alone scene={scene}><div classNam
 export const Inbox = meta.story({ render: () => <List scene="inbox" /> });
 /** An icon for each kind of question. */
 export const EveryKind = meta.story({ name: "Every kind", render: () => <List scene="kinds" /> });
+function WithoutPictures() {
+  const { pigeon } = usePigeon();
+  useEffect(() => void pigeon.changeSettings({ listPictures: false }), [pigeon]);
+  return <div className="h-dvh w-(--list-width) *:h-full"><Sidebar /></div>;
+}
+/** Turned off in the settings: the words get the room, the dot stands before the sender. */
+export const NoPictures = meta.story({ name: "Without pictures and icons", render: () => <Alone scene="inbox"><WithoutPictures /></Alone> });
 export const ManyQuestions = meta.story({ name: "Many questions", render: () => <List scene="many" /> });
 /** By day, with what was answered. */
 export const Answered = meta.story({ render: () => <List scene="answered" /> });

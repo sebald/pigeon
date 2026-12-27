@@ -234,6 +234,7 @@ fn settings_have_defaults_and_keep_what_the_user_wrote() {
         .unwrap();
     assert_eq!(settings.delete_after_days, Some(30));
     assert!(settings.letter_keys);
+    assert!(settings.list_pictures);
     assert!(settings.pigeon_pops_up, "a file from before this setting existed");
     assert!(!settings.recommended_stands_out);
     assert!(settings.notifications && settings.automatic_updates);

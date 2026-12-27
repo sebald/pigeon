@@ -322,6 +322,7 @@ export function demo(query: URLSearchParams): Bridge {
     letterKeys: query.get("letters") !== "off",
     undoSeconds: Number(query.get("undo") ?? 10),
     deleteAfterDays: Number(query.get("days") ?? 14),
+    listPictures: true,
     pigeonPopsUp: true,
     recommendedStandsOut: false,
     notifications: true,

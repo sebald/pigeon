@@ -133,7 +133,7 @@ The split is turned to the side, from left to right. Upright it looked too much 
 
 The icons are decoration for screen readers: the title says it in words.
 
-**What is new has a dot** (the user, 2026-12-27), 8 px in teal (the user, 2026-12-28), on the top left corner of its picture or icon, with a 2 px gap around it like the numbers on the three lists. In a small window, where the picture is left out, it is the first thing in the line above the title, before the sender (the user, 2026-12-28). It goes without moving. Beside a picture it never changes the height of a row, before the sender only if a long name just about fits. Screen readers hear "New:" before the title. When a question counts as looked at: `SPEC.md`, "The inbox".
+**What is new has a dot** (the user, 2026-12-27), 8 px in teal (the user, 2026-12-28), on the top left corner of its picture or icon, with a 2 px gap around it like the numbers on the three lists. In a small window, where the picture is left out, or with the pictures turned off in the settings, it is the first thing in the line above the title, before the sender (the user, 2026-12-28). It goes without moving. Beside a picture it never changes the height of a row, before the sender only if a long name just about fits. Screen readers hear "New:" before the title. When a question counts as looked at: `SPEC.md`, "The inbox".
 
 The three lists have icons too: tray (inbox), check in a circle (answered), hourglass (unclaimed: answered, but no session has picked it up).
 - **The tray fills** (the user, 2026-12-27): with a question in it, two sheets of paper stick out, the back one tilted to the left, away from the number. Hugeicons has nothing like it, so the sheets are ours, on its tray. They drop in with the first question and leave after the last one, never in between. The back of the tray only goes down a bit, it never disappears (the user).
@@ -166,6 +166,7 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - It opens with the focus on the first setting.
 - With Return chosen, Return in the list still goes to the question and on other buttons still presses them. The printed key is hidden while it would do something else.
 - Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
+- "Pictures and icons in the list" takes away what stands left of the titles, and the words get the room (the user, 2026-12-28). One switch for both: only one of them gone would leave the titles ragged. The dot for what is new then stands before the sender, as in a small window. On by default.
 - "Highlight the recommendation" tints the whole recommended row and fills its pill. Off by default: a row with a ring looked as if it had the focus, and a tinted one looks a bit as if it were chosen already (the user, 2026-12-27).
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 
