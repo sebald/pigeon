@@ -1,9 +1,11 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import sharp from "sharp";
+import { expect, test, type Page } from "@playwright/test";
 import type { Demo } from "../../src/demo";
 import { arrive, still, capsOf, open, title, sent, toasts } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 type Hooks = Window & { pigeon: Demo };
+const rowOf = (page: Page, name: string) => dialog(page).getByText(name, { exact: true }).locator("xpath=../..");
 const saved = (page: Page) => page.evaluate(() => (window as unknown as Hooks).pigeon.settings());
 const changeMac = (page: Page, change: Parameters<Demo["changeMac"]>[0]) =>
   page.evaluate((c) => (window as unknown as Hooks).pigeon.changeMac(c), change);
@@ -165,9 +167,35 @@ test("a click anywhere on a row with a switch turns it exactly once", async ({ p
     await control.click();
     await turned();
   }
-  // Rows with several choices stay as they are.
-  await dialog(page).getByText("Time to undo", { exact: true }).click();
-  await expect(dialog(page).getByRole("radio", { name: "10 seconds" })).toBeChecked();
+});
+
+test("a click on a row with several choices takes the next one, a click on a choice takes that one", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await still(page);
+  const row = dialog(page).getByText("Time to undo", { exact: true });
+  for (const next of ["20 seconds", "30 seconds", "5 seconds", "10 seconds"]) {
+    await row.click();
+    const choice = dialog(page).getByRole("radio", { name: next, exact: true });
+    await expect(choice).toBeChecked();
+    await expect(choice).toBeFocused();
+  }
+  expect(await saved(page)).toMatchObject({ undoSeconds: 10 });
+  await dialog(page).getByRole("radio", { name: "5 seconds", exact: true }).click();
+  await page.waitForTimeout(50);
+  expect(await saved(page)).toMatchObject({ undoSeconds: 5 });
+});
+
+test("a click on a row with a button presses it once, and without a control nothing answers", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await still(page);
+  await dialog(page).getByText("Found a bug?").click();
+  expect(await page.evaluate(() => (window as unknown as Hooks).pigeon.feedback)).toEqual(["bug"]);
+  await expect(dialog(page).getByRole("button", { name: "Report a bug" })).toBeFocused();
+  await expect(rowOf(page, "Command pigeon")).not.toHaveClass(/does/);
+  await dialog(page).getByText("Keyboard shortcuts").click();
+  await expect(page.getByRole("dialog", { name: "Keys" })).toBeVisible();
 });
 
 test("a switch is named by its title, and the line below it is its description", async ({ page }) => {
@@ -203,27 +231,32 @@ test("what the Mac has turned off is said, and its button doesn't turn the switc
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`under the pointer the control answers and the row stays as it is, ${colorScheme}`, async ({ page }) => {
+  test(`every row answers the pointer the same way and what lies on it stays visible, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await open(page, "inbox");
     await page.keyboard.press("Meta+,");
     await still(page);
-    const colour = (of: Locator) => of.evaluate((element) => getComputedStyle(element).backgroundColor);
-    for (const name of ["The pigeon pops up", "Highlight the recommendation"]) {
-      const row = page.locator("label", { hasText: name });
-      const control = row.getByRole("switch");
+    /** How light it looks, 0 to 255. */
+    const light = async (x: number, y: number) => {
+      const { channels } = await sharp(await page.screenshot({ clip: { x, y, width: 2, height: 2 } })).removeAlpha().stats();
+      return channels.reduce((sum, { mean }) => sum + mean, 0) / 3;
+    };
+    for (const [name, control] of [["Highlight the recommendation", null], ["Time to undo", "[role=radiogroup]"], ["Keyboard shortcuts", "button"]] as const) {
+      const row = rowOf(page, name);
+      await row.scrollIntoViewIfNeeded();
       await dialog(page).getByRole("heading", { name: "Settings" }).hover();
-      const [rowBefore, before] = [await colour(row), await colour(control)];
-      await dialog(page).getByText(name, { exact: true }).hover(); // far away from the switch
-      await expect.poll(() => colour(control)).not.toBe(before);
-      expect(await colour(row)).toBe(rowBefore);
+      const { x, y, height } = (await row.boundingBox())!;
+      const inRow = () => light(x + 6, y + height / 2);
+      const [group, around] = [await inRow(), await light(x - 10, y + height / 2)];
+      await dialog(page).getByText(name, { exact: true }).hover();
+      const hovered = await inRow();
+      expect(Math.abs(hovered - group), name).toBeGreaterThan(5);
+      expect(Math.abs(hovered - around), name).toBeGreaterThan(10);
+      await expect(row).toHaveCSS("cursor", "pointer");
+      if (!control) continue;
+      const on = (await row.locator(control).boundingBox())!;
+      expect(Math.abs((await light(on.x + on.width / 2, on.y + 1.5)) - hovered), `${name}, its control`).toBeGreaterThan(5);
     }
-    const choice = dialog(page).getByRole("radio", { name: "Dark" });
-    const before = await colour(choice);
-    await dialog(page).getByText("Appearance", { exact: true }).hover();
-    expect(await colour(choice)).toBe(before);
-    await choice.hover();
-    await expect.poll(() => colour(choice)).not.toBe(before);
   });
 }
 

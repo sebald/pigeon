@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { Command, Skills, Update } from "../bridge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogSheet } from "@/components/ui/dialog";
@@ -131,18 +131,16 @@ export function SettingsDialog() {
               checked={mac?.openAtLogin ?? false}
               onChange={(on) => void pigeon.openAtLogin(on)}
               live
-            >
-              {mac?.loginBlocked && <MacSettingsButton page="login" />}
-            </SwitchRow>
+              below={mac?.loginBlocked && <MacSettingsButton page="login" />}
+            />
             <SwitchRow
               name="Notification"
               about={silenced ? "Your Mac doesn't allow Pigeon to send any" : "When the first question comes into an empty inbox"}
               checked={settings.notifications}
               onChange={(notifications) => change({ notifications })}
               live
-            >
-              {silenced && <MacSettingsButton page="notifications" />}
-            </SwitchRow>
+              below={silenced && <MacSettingsButton page="notifications" />}
+            />
             <SwitchRow
               name="Automatic updates"
               about="Looks once a day and loads new versions. You decide when to restart"
@@ -154,16 +152,18 @@ export function SettingsDialog() {
                 {(names) => state.update?.state !== "off" && <UpdateButton about={names["aria-describedby"]} />}
               </Row>
             )}
-            <Row name="Feedback" about="Opens a public issue on GitHub">
+            <Row name="Found a bug?" about="Opens a public issue on GitHub">
               {(names) => (
-                <span className="flex flex-wrap gap-2">
-                  <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.giveFeedback("bug")}>
-                    Report a bug
-                  </Button>
-                  <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.giveFeedback("idea")}>
-                    Share an idea
-                  </Button>
-                </span>
+                <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.giveFeedback("bug")}>
+                  Report a bug
+                </Button>
+              )}
+            </Row>
+            <Row name="Have an idea?" about="Opens a public issue on GitHub">
+              {(names) => (
+                <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.giveFeedback("idea")}>
+                  Share an idea
+                </Button>
               )}
             </Row>
           </Group>
@@ -304,33 +304,55 @@ function Words({ name, about, names, live }: { name: string; about: string; name
   );
 }
 
-type RowProps = { ref?: Ref<HTMLDivElement>; name: string; about: string; live?: boolean; children: (names: Names) => ReactNode };
+/** What a click on a control means. */
+const CONTROL = "button, [role=switch], [role=radiogroup]";
 
-function Row({ ref, name, about, live, children }: RowProps) {
+/** The same as its control: the button is pressed, the switch turned, and of several choices the next one is taken. */
+function act(row: HTMLElement) {
+  const choices = [...row.querySelectorAll<HTMLElement>("[role=radio]")];
+  const now = choices.findIndex((choice) => choice.getAttribute("aria-checked") === "true");
+  const control = choices[(now + 1) % choices.length] ?? row.querySelector<HTMLElement>(CONTROL);
+  control?.focus();
+  control?.click();
+}
+
+type RowProps = {
+  ref?: Ref<HTMLDivElement>;
+  name: string;
+  about: string;
+  /** It can change while one looks at it, then it is read out. */
+  live?: boolean;
+  /** Its control. Without one there is nothing to click, and the row doesn't look like it. */
+  children: (names: Names) => ReactNode;
+  /** A button that belongs to it, outside of what can be clicked. */
+  below?: ReactNode;
+};
+
+/** A click anywhere on it does what its control does. Only for the pointer: for the keyboard and screen readers the control is the one stop. */
+function Row({ ref, name, about, live, children, below }: RowProps) {
   const names = useNames();
+  const control = children(names);
+  const onControl = (event: MouseEvent) => (event.target as Element).closest(CONTROL) !== null;
   return (
-    <div ref={ref} tabIndex={ref ? -1 : undefined} role={ref ? "group" : undefined} aria-labelledby={ref ? names["aria-labelledby"] : undefined} className={`${LINE} ${ROW}`}>
-      <Words name={name} about={about} names={names} live={live} />
-      {children(names)}
+    <div ref={ref} tabIndex={ref ? -1 : undefined} role={ref ? "group" : undefined} aria-labelledby={ref ? names["aria-labelledby"] : undefined} className={LINE}>
+      <div
+        className={`${ROW} ${control ? "does" : ""}`}
+        // Otherwise the focus would leave the dialog's controls before the click.
+        onMouseDown={(event) => control && !onControl(event) && event.preventDefault()}
+        onClick={(event) => control && !onControl(event) && act(event.currentTarget)}
+      >
+        <Words name={name} about={about} names={names} live={live} />
+        {control}
+      </div>
+      {below && <div className="px-4 pb-3">{below}</div>}
     </div>
   );
 }
 
-/** `live`: it can change while one looks at it, then it is read out. */
-type SwitchRowProps = { name: string; about: string; checked: boolean; onChange: (checked: boolean) => void; live?: boolean; children?: ReactNode };
+type SwitchRowProps = Omit<RowProps, "ref" | "children"> & { checked: boolean; onChange: (checked: boolean) => void };
 
-/** A click anywhere on it counts, it is the label of its switch. The switch answers the pointer, not the row: then all rows look alike. `children` is a button below, outside of that. */
-function SwitchRow({ name, about, checked, onChange, live, children }: SwitchRowProps) {
-  const names = useNames();
-  return (
-    <div className={LINE}>
-      <label className={`group/switch ${ROW} cursor-pointer select-none`}>
-        <Words name={name} about={about} names={names} live={live} />
-        <Switch checked={checked} onChange={onChange} {...names} />
-      </label>
-      {children && <div className="px-4 pb-3">{children}</div>}
-    </div>
-  );
+function SwitchRow({ checked, onChange, ...row }: SwitchRowProps) {
+  return <Row {...row}>{(names) => <Switch checked={checked} onChange={onChange} {...names} />}</Row>;
 }
 
 function MacSettingsButton({ page }: { page: "login" | "notifications" }) {
