@@ -23,7 +23,8 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
     <ul
       ref={ref}
       // use-plan.ts knows these margins.
-      className="mt-5 mb-2 grid gap-x-5 gap-y-3.5"
+      // Every tile has the same three rows: picture, words, answer. The longest words make the room for all beside them.
+      className="mt-5 mb-2 grid gap-x-5"
       style={plan && { gridTemplateColumns: `repeat(${plan.columns}, minmax(0, 1fr))`, maxWidth: plan.width }}
     >
       {shots.map(({ media, option, label }, i) => {
@@ -52,8 +53,8 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
           />
         );
         return (
-          <li key={option?.id ?? `loose-${i}`} data-option={option?.id} className="min-w-0">
-            <figure>
+          <li key={option?.id ?? `loose-${i}`} data-option={option?.id} className={`row-span-3 grid min-w-0 grid-rows-subgrid ${plan && i >= plan.columns ? "pt-3.5" : ""}`}>
+            <figure className="row-span-3 grid min-w-0 grid-rows-subgrid">
               <div
                 className={`flex rounded-picture bg-muted ${recommended ? "ringed outline-3 outline-offset-3 outline-recommend" : yours ? "outline-3 outline-offset-3 outline-answered" : ""}`}
                 style={{ height: plan?.box }}
@@ -68,18 +69,18 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
                 )}
               </div>
               {option && (
-                <figcaption className="flex min-h-12 flex-wrap items-center gap-x-[9px] gap-y-1 pt-3 pl-0.5 small:gap-x-1.5 small:pl-1.5">
-                  <b className="font-bold">
-                    {label}
-                    {recommended && option.caption && `, ${option.caption}`}
-                  </b>
-                  {recommended ? (
-                    <span className="font-bold text-recommend">Recommended</span>
-                  ) : (
-                    option.caption && <span className="text-muted-foreground">{option.caption}</span>
+                <figcaption className={`row-span-2 grid gap-x-3 pt-3 ${plan?.beside ? "grid-cols-[minmax(0,1fr)_fit-content(65%)] items-start" : "grid-rows-subgrid"}`}>
+                  <div className={`min-w-0 pl-0.5 wrap-break-word small:pl-1.5 ${plan?.beside ? "pt-[0.46875rem]" : ""}`}>
+                    <p className="flex flex-wrap gap-x-[9px]">
+                      <b className="font-bold">{label}</b>
+                      {recommended && <span className="font-bold text-recommend">Recommended</span>}
+                      {yours && <span className="font-bold text-answered">You chose this</span>}
+                    </p>
+                    {option.caption && <p className="text-pretty text-muted-foreground">{option.caption}</p>}
+                  </div>
+                  {taken === undefined && (
+                    <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className={`max-w-full justify-self-start ${plan?.beside ? "" : "mt-2"}`} />
                   )}
-                  {yours && <span className="font-bold text-answered">You chose this</span>}
-                  {taken === undefined && <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className="ml-auto" />}
                 </figcaption>
               )}
             </figure>

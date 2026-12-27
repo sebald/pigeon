@@ -43,7 +43,7 @@ The app sends a question back to the session if a required part is missing or to
 
 **Media is a must if the question is visual:** screenshot, wireframe or video.
 
-- Pictures sit side by side in one row whenever each is wide enough (wide ones 208 px, tall ones 160 px), and fill it, up to 640 px each. A grid only if it has no hole and makes them at least a quarter larger, or if one row doesn't fit. Videos stand among them with a play sign, and play in a loop in full size.
+- Pictures sit side by side in one row whenever each is wide enough (wide ones 208 px, tall ones 160 px), and fill it, up to 640 px each. A grid only if it has no hole and makes them at least a quarter larger, or if one row doesn't fit. Every tile has the same three lines, picture, words and answer, and they are level across a row, however long a text is (the user, 2026-12-28). From 320 px on the answer stands beside the words, in narrower tiles below them, always the same way for all. Videos stand among them with a play sign, and play in a loop in full size.
 - Options that look different each get their own picture, same place and same size.
 - Movement needs a video.
 - If something can't be shown yet, a rough wireframe.

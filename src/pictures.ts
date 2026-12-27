@@ -39,10 +39,14 @@ export type Layout = {
   /** Height of the area behind each picture, the same for all. */
   box: number;
   sizes: Size[];
+  /** The answers stand beside the words under the pictures. If not, below them. The same for all, so that they stay in line. */
+  beside: boolean;
 };
 
 /** How wide a tile is at least and at most, in text sizes. A single picture may take all the room. */
 const TILE = { wide: 13, tall: 10, most: 40 };
+/** From this width on, words and an answer fit beside each other. */
+const BESIDE = 20;
 /** What stands under a picture, for choosing the columns. Not the real height, that one depends on the columns. */
 const CAPTION = 4;
 /** A second row has to make the pictures this much larger. */
@@ -113,5 +117,6 @@ function arrange(pictures: Size[], { width, height, caption, em }: Space, column
     width: used * columns + GAP.x * (columns - 1),
     box: Math.max(...sizes.map((s) => s.height)) + pad,
     sizes,
+    beside: used >= BESIDE * em,
   };
 }

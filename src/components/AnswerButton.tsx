@@ -22,7 +22,7 @@ export function AnswerButton({ option, recommended, meant, className }: Props) {
     <Button
       variant={recommended ? "default" : "secondary"}
       className={cn((meant || settings.letterKeys) && "pr-2.5 small:pr-2", className)}
-      data-stop={option.media?.kind === "image" ? undefined : option.id}
+      data-stop={option.media ? undefined : option.id}
       aria-keyshortcuts={optionAriaKeys(option.id, meant, settings)}
       onClick={() => pigeon.choose(option.id)}
     >
