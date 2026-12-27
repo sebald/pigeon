@@ -35,7 +35,7 @@ The app sends a question back to the session if a required part is missing or to
 
 **Media is a must if the question is visual:** screenshot, wireframe or video.
 
-- Tall pictures sit side by side, wide ones two per row. Videos run in a loop and start together, with "Pause both" and "Half speed". [proposed]
+- Pictures sit side by side in one row whenever each is wide enough (wide ones 208 px, tall ones 160 px), and fill it, up to 640 px each. A grid only if it has no hole and makes them at least a quarter larger, or if one row doesn't fit. Videos run in a loop and start together, with "Pause both" and "Half speed". [proposed]
 - Options that look different each get their own picture, same place and same size.
 - Movement needs a video.
 - If something can't be shown yet, a rough wireframe.
@@ -90,8 +90,8 @@ The app sends a question back to the session if a required part is missing or to
 
 Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
-- `/pigeon` (built, `plugin/skills/pigeon/`): how a session asks, waits, updates, withdraws, and what a good question looks like. Claude never starts it by itself, but another session may ask for it.
-- `/crew`: sets up the way the user works with several sessions: one main session that hands out work, helpers in their own Rex tabs with a name and a clear area each, messages between them, second opinions, handover when a session gets full. Everything that needs the user goes to Pigeon. Its spec: `plugin/CREW-SPEC.md`.
+- `/pigeon` (built, `plugin/skills/pigeon/`): how a session asks, waits, updates, withdraws, and what a good question looks like. Claude never starts it by itself, but another session may ask for it. It stays lean: only the messages, and those have to work flawlessly.
+- `/crew` (built, `plugin/skills/crew/`): finds goal, limit and proof in a short interview, then sets up the way the user works with several sessions: one main session that hands out work, helpers in their own Rex tabs with a name and a clear area each, messages between them, second opinions, handover when a session gets full. Everything that needs the user goes to Pigeon. Its spec: `plugin/CREW-SPEC.md`.
 
 **No MCP server for now.** Its tools would take up room in every session, and it can't wake a sleeping session. A small command (`pigeon ask`, `pigeon wait`) does both jobs. Comes in only if an app without a terminal should send questions.
 

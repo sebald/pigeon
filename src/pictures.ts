@@ -45,21 +45,51 @@ export type Layout = {
   sizes: Size[];
 };
 
+/** How wide a tile is at least and at most, in text sizes. A single picture may take all the room. */
+const TILE = { wide: 13, tall: 10, most: 40 };
+/** What stands under a picture, for choosing the columns. Not the real height, that one depends on the columns. */
+const CAPTION = 4;
+/** A second row has to make the pictures this much larger. */
+const WORTH_IT = 1.25;
+
+type Space = Size & { caption: number; em: number };
+
 /**
- * Pictures as large as the space allows: tall ones side by side, wide ones two
- * per row. `caption` is the height of what stands under a picture, `em` the
- * text size, so that the smallest sizes grow with the text.
+ * Pictures as large as the space allows, to be compared at one glance: all in
+ * one row if the tiles don't get too narrow. More rows only if none of them has
+ * a hole and the pictures get a lot larger, or if one row doesn't fit.
+ * `caption` is the height of what stands under a picture, `em` the text size,
+ * so that the smallest sizes grow with the text.
  */
-export function layout(pictures: Size[], space: Size & { caption: number; em: number }): Layout {
+export function layout(pictures: Size[], space: Space): Layout {
   const count = pictures.length;
-  const { width, em } = space;
-  const wide = pictures.reduce((sum, p) => sum + p.width / p.height, 0) / count > 1.2;
-  const smallest = Math.min(width, (wide ? 15 : 10) * em);
-  const fitting = Math.max(1, Math.floor((width + GAP.x) / (smallest + GAP.x)));
-  const columns = Math.min(count, wide ? 2 : count, fitting);
-  const rows = Math.ceil(count / columns);
-  const column = (width - (columns - 1) * GAP.x) / columns;
-  const room = (space.height - (rows - 1) * GAP.y) / rows - space.caption;
+  const smallest = Math.min(space.width, (isWide(pictures) ? TILE.wide : TILE.tall) * space.em);
+  const fitting = Math.max(1, Math.floor((space.width + GAP.x) / (smallest + GAP.x)));
+  // As few rows as fit, and those equally full: five are three and two, not four and one.
+  let columns = Math.ceil(count / Math.ceil(count / fitting));
+
+  const planned = { ...space, caption: CAPTION * space.em };
+  const seen = (columns: number) => {
+    const { sizes, box } = arrange(pictures, planned, columns);
+    const rows = Math.ceil(count / columns);
+    return { width: Math.min(...sizes.map((s) => s.width)), fits: rows * (box + planned.caption) + (rows - 1) * GAP.y <= space.height + 1 };
+  };
+  let width = seen(columns).width;
+  for (let fewer = columns - 1; fewer > 1; fewer--) {
+    if (count % fewer > 0) continue;
+    const next = seen(fewer);
+    if (next.fits && next.width >= width * WORTH_IT) [columns, width] = [fewer, next.width];
+  }
+  return arrange(pictures, space, columns);
+}
+
+const isWide = (pictures: Size[]) => pictures.reduce((sum, p) => sum + p.width / p.height, 0) / pictures.length > 1.2;
+
+function arrange(pictures: Size[], { width, height, caption, em }: Space, columns: number): Layout {
+  const rows = Math.ceil(pictures.length / columns);
+  const share = (width - (columns - 1) * GAP.x) / columns;
+  const column = pictures.length > 1 ? Math.min(share, TILE.most * em) : share;
+  const room = (height - (rows - 1) * GAP.y) / rows - caption;
 
   const pixels = pictures.every(isPixelArt);
   const pad = pixels ? PAD * 2 : 0;
@@ -71,7 +101,9 @@ export function layout(pictures: Size[], space: Size & { caption: number; em: nu
     const scale = Math.max(1, Math.min(byWidth, Math.max(2, byHeight)));
     sizes = pictures.map((p) => ({ width: p.width * scale, height: p.height * scale }));
   } else {
-    const tallest = Math.max(room, 10 * em);
+    // If one has to scroll for the next row anyway, they fill their column instead of staying small.
+    const scrolls = rows > 1 && room < 10 * em;
+    const tallest = Math.max(scrolls ? height - caption : room, 10 * em);
     sizes = pictures.map((p) => {
       const scale = Math.min(1, column / p.width, tallest / p.height);
       return { width: p.width * scale, height: p.height * scale };
@@ -79,7 +111,7 @@ export function layout(pictures: Size[], space: Size & { caption: number; em: nu
   }
 
   const widest = Math.max(...sizes.map((s) => s.width));
-  const used = Math.min(column, Math.max(widest + pad, (wide ? 15 : 21) * em));
+  const used = Math.min(column, Math.max(widest + pad, (isWide(pictures) ? TILE.wide : 21) * em));
   return {
     columns,
     width: used * columns + GAP.x * (columns - 1),

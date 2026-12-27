@@ -10,7 +10,7 @@ import type { Bridge, Mac, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds"] as const;
+export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -81,6 +81,17 @@ const titleScreen = question({
     option("C", "Use C", { caption: "The dark night", media: wide(title3, "A dark night, only the lamp is lit") }),
   ],
   recommend: advise("A", "I'd take A.", "It fills the picture, so the first look is the strongest."),
+});
+const three = question({
+  session: "Harbor Art", project: "Harbor", visual: true,
+  title: "Which picture for the shop?",
+  context: "The shop shows one large picture above the text. These are rough: decide on the direction, not on the colours.",
+  options: [
+    option("A", "Use A", { caption: "Drawing: short message and one button", media: picture(title1, 1200, 800, "The lighthouse fills the picture") }),
+    option("B", "Use B", { caption: "Drawing: popular things to add right away", media: picture(title2, 1200, 800, "The light falls across the sky") }),
+    option("C", "Use C", { caption: "Drawing: what was seen last, and sign in", media: picture(title3, 1200, 800, "Only the lamp is lit") }),
+  ],
+  recommend: advise("B", "I'd take B.", "It gives everybody a next step."),
 });
 const shadow = question({
   session: "Shell", project: "Snowfall", visual: true,
@@ -225,6 +236,8 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
       return { inbox: inbox([hat({ history: pipHistory }), ...rest]), first: null };
     case "wide":
       return { inbox: inbox(rest), first: 40 };
+    case "three":
+      return { inbox: inbox([thread(44, 5, three), ...rest]), first: 44 };
     case "pull-request":
       return { inbox: inbox([hat(), ...rest]), first: 41 };
     case "thread": {

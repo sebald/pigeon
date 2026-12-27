@@ -363,6 +363,23 @@ test.describe("moving through the options", () => {
     ]);
   });
 
+  test("three wide ones in a row, which they fill", async ({ page }) => {
+    for (const [width, height] of [[1440, 900], [1920, 1100], [1000, 700]] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page, "three");
+      const pictures = page.locator("main figure");
+      const lie = () => pictures.evaluateAll((all) => {
+        const boxes = all.map((figure) => figure.getBoundingClientRect());
+        const room = document.querySelector("main [data-page]")!;
+        const { paddingLeft, paddingRight } = getComputedStyle(room);
+        const free = room.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+        return { rows: new Set(boxes.map((box) => Math.round(box.top))).size, left: Math.round(free - (boxes.at(-1)!.right - boxes[0]!.left)) };
+      });
+      await expect.poll(lie).toEqual({ rows: 1, left: 0 });
+    }
+    await walk(page, [["ArrowRight", "B", "B"], ["ArrowRight", "C", "C"], ["ArrowLeft", "B", "B"], ["ArrowLeft", "A", "A"]]);
+  });
+
   test("three in a row", async ({ page }) => {
     await open(page, "inbox");
     await walk(page, [

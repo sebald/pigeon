@@ -6,6 +6,7 @@ import { open, still, toasts } from "./helpers";
 const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => Promise<void> }[] = [
   { name: "inbox", scene: "inbox" },
   { name: "wide", scene: "wide" },
+  { name: "three wide pictures", scene: "three" },
   { name: "pull-request", scene: "pull-request" },
   { name: "thread", scene: "thread", act: (page) => page.getByRole("button", { name: "2 earlier messages" }).click() },
   { name: "updated", scene: "updated", act: (page) => page.getByText("Changed just now:").waitFor() },
