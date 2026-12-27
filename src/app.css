@@ -305,34 +305,46 @@
   opacity: 0.45;
 }
 
-/* One of the three lists. How the names come: reach.ts. Each can be pressed as far as the edges around it and the next one. */
+/* The three lists. Each can be pressed as far as the edges around it and the next one. */
 .filter {
-  transition: scale var(--time-press) var(--ease-key), background-color var(--time-list) var(--ease), color var(--time-list) var(--ease);
+  transition: scale var(--time-press) var(--ease-key), color var(--time-glide) var(--ease);
 }
 .filter::before {
   content: "";
   position: absolute;
   inset: -0.5rem -1px -0.625rem;
 }
-.filter:first-child::before {
-  left: -0.75rem;
-}
 .filter:last-child::before {
   right: -0.75rem;
 }
-.filter[data-near]:not([aria-selected="true"]) {
-  background: color-mix(in oklab, var(--secondary) 50%, transparent);
-  color: var(--foreground);
+.filter-here {
+  translate: calc(var(--at) * (2.5rem + 2px)) 0;
+  transition: translate var(--time-list) var(--ease-settle);
 }
-/* The words stand still, the icon moves away from them. */
-.unfolds {
-  display: flex;
-  justify-content: flex-end;
-  overflow: clip;
+/* The icon ends 2 px before its number, so that needs no line around it. */
+.filter-cut {
+  mask-image: radial-gradient(circle at 1.3125rem 0, transparent 0.6rem, black 0.64rem);
 }
-.unfolds > * {
-  flex: none;
-  white-space: nowrap;
+
+/* The name comes out from the icons, and waits a moment before it goes: the pointer may only be on its way to the next one. */
+[data-name-of] {
+  opacity: 0;
+  translate: var(--glide) 0;
+  transition: opacity var(--time-glide-out) 60ms var(--ease), translate 0s calc(var(--time-glide-out) + 60ms);
+}
+.filters:has([data-filter="waiting"]:hover) [data-name-of="waiting"],
+.filters:has([data-filter="answered"]:hover) [data-name-of="answered"],
+.filters:has([data-filter="notPickedUp"]:hover) [data-name-of="notPickedUp"],
+.filters:not(:has(.filter:hover)):has([data-filter="waiting"]:focus-visible) [data-name-of="waiting"],
+.filters:not(:has(.filter:hover)):has([data-filter="answered"]:focus-visible) [data-name-of="answered"],
+.filters:not(:has(.filter:hover)):has([data-filter="notPickedUp"]:focus-visible) [data-name-of="notPickedUp"] {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity var(--time-glide) var(--ease), translate var(--time-list) var(--ease-settle);
+}
+/* From one to the next they change at once, two on top of each other can't be read. */
+.filters:has(.filter:hover) [data-name-of] {
+  transition-delay: 0s;
 }
 
 /* Rows: the gap opens and closes while the content moves. */
@@ -733,6 +745,7 @@
   }
   .dialog,
   .glides,
+  [data-name-of],
   .with-cmd,
   .not-with-cmd,
   .peek,

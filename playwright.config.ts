@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const port = 1430;
+const port = Number(process.env.PORT ?? 1430);
 // SERVER_RUNS=yes: several runs share one server.
 
 export default defineConfig({
