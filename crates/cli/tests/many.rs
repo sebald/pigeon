@@ -1,13 +1,16 @@
 //! Many real processes at once, and some that are killed in the middle. Nothing
 //! may be lost, doubled, or delivered after it was taken back.
 
+mod common;
+
 use std::fs;
 use std::io::Read;
 use std::path::PathBuf;
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, Command};
 use std::thread::{scope, sleep};
 use std::time::Duration;
 
+use common::out;
 use pigeon_store::*;
 use serde_json::json;
 use tempfile::TempDir;
@@ -25,16 +28,8 @@ impl World {
     }
 
     fn pigeon(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_pigeon"));
-        command
-            .args(args)
-            .env("PIGEON_HOME", self.temp.path().join("home"))
-            // Also if a session runs these tests.
-            .env_remove("CLAUDE_CODE_SESSION_ID")
-            .env_remove("CLAUDE_PID")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+        let mut command = common::command(env!("CARGO_BIN_EXE_pigeon"), &self.temp.path().join("home"));
+        command.args(args);
         command
     }
 
@@ -52,7 +47,7 @@ impl World {
 
     fn ask(&self, name: &str) -> u32 {
         let output = self.pigeon(&["ask", self.question(name).to_str().unwrap()]).output().unwrap();
-        printed(&output).trim()[1..].parse().unwrap()
+        out(&output).trim()[1..].parse().unwrap()
     }
 
     fn answer(&self, number: u32, note: &str, undo_seconds: u32) -> Result<Thread, AnswerError> {
@@ -66,11 +61,6 @@ impl World {
     fn state(&self, number: u32) -> State {
         self.store.thread(number, Timestamp::now()).unwrap().state
     }
-}
-
-fn printed(output: &Output) -> String {
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    String::from_utf8(output.stdout.clone()).unwrap()
 }
 
 /// What it printed before it ended or was killed.
@@ -104,7 +94,7 @@ fn every_session_gets_exactly_its_own_last_answer() {
                     while world.answer(number, &last, 1).is_err() {}
                     update.wait_with_output().unwrap();
 
-                    let text = printed(&wait.wait_with_output().unwrap());
+                    let text = out(&wait.wait_with_output().unwrap());
                     assert!(text.contains(&last), "{text}");
                     assert!(text.contains(&format!("Is {name} okay?")), "{text}");
                     assert!(!text.contains("taken back"), "{text}");
@@ -145,7 +135,7 @@ fn an_undo_at_the_last_moment_and_a_waiting_session_never_both_win() {
                         assert_eq!(read(wait), "");
                         assert_eq!(world.state(number), State::Waiting);
                     } else {
-                        assert!(printed(&wait.wait_with_output().unwrap()).contains("in a hurry"));
+                        assert!(out(&wait.wait_with_output().unwrap()).contains("in a hurry"));
                     }
                     undone
                 })
@@ -171,7 +161,7 @@ fn an_answer_survives_a_session_that_is_killed_while_it_picks_it_up() {
             State::Done => assert!(text.contains("worth keeping") && text.ends_with('\n'), "{i}: {text:?}"),
             State::Delivered => {
                 let again = world.pigeon(&["wait", &format!("P{number}")]).output().unwrap();
-                assert!(printed(&again).contains("worth keeping"));
+                assert!(out(&again).contains("worth keeping"));
             }
             other => panic!("{i}: {other:?}"),
         }

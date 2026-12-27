@@ -5,12 +5,15 @@ use std::fmt::Write;
 use crate::thread::{answer_in_words, button};
 use crate::types::{Author, Choice, Media, Recommend, State, Thread};
 
+/// How [`answer_title`] always starts.
+pub const ANSWERED: &str = "The user answered P";
+
 /// How every printed answer starts. Different for each answer in a thread, so a
 /// session's transcript shows whether it was read.
 pub fn answer_title(thread: &Thread) -> String {
     match thread.revision {
-        1 => format!("The user answered P{}: ", thread.number),
-        revision => format!("The user answered P{}, version {revision}: ", thread.number),
+        1 => format!("{ANSWERED}{}: ", thread.number),
+        revision => format!("{ANSWERED}{}, version {revision}: ", thread.number),
     }
 }
 

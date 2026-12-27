@@ -1,5 +1,7 @@
 //! The real command, one process per call, like sessions use it.
 
+mod common;
+
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -8,6 +10,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use common::{number, out, problems, until};
 use pigeon_store::*;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -30,15 +33,8 @@ impl World {
     }
 
     fn pigeon(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_pigeon"));
-        command
-            .args(args)
-            .current_dir(self.desk())
-            .env("PIGEON_HOME", self.temp.path().join("home"))
-            .env("CLAUDE_CODE_SESSION_ID", "session-1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+        let mut command = common::command(env!("CARGO_BIN_EXE_pigeon"), &self.temp.path().join("home"));
+        command.args(args).current_dir(self.desk()).env("CLAUDE_CODE_SESSION_ID", "session-1");
         command
     }
 
@@ -89,31 +85,10 @@ impl World {
     }
 }
 
-fn number(p: &str) -> u32 {
-    p[1..].parse().unwrap()
-}
-
-fn out(output: &Output) -> String {
-    assert!(output.status.success(), "{}", problems(output));
-    String::from_utf8(output.stdout.clone()).unwrap()
-}
-
-fn problems(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stderr).into_owned()
-}
-
 fn refused(output: &Output) -> String {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     problems(output)
-}
-
-fn until(mut done: impl FnMut() -> bool) {
-    let start = Instant::now();
-    while !done() {
-        assert!(start.elapsed() < Duration::from_secs(10), "waited too long");
-        sleep(Duration::from_millis(20));
-    }
 }
 
 fn question() -> Value {

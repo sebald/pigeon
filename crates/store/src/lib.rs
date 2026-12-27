@@ -14,6 +14,6 @@ pub use check::check_question;
 pub use error::Error;
 pub use jiff::Timestamp;
 pub use store::{Listening, Store, default_home};
-pub use text::{answer_text, answer_title, short_answer_text, thread_text};
+pub use text::{ANSWERED, answer_text, answer_title, short_answer_text, thread_text};
 pub use thread::answer_in_words;
 pub use types::*;

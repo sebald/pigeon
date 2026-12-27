@@ -28,7 +28,7 @@ const { values: options, positionals: only } = parseArgs({
   options: { runs: { type: "string", default: "1" }, without: { type: "boolean", default: false }, model: { type: "string", default: "opus" } },
 });
 
-type Event = { type: string; result?: string; total_cost_usd?: number; message?: { content: { type: string; id?: string; name?: string; input?: Record<string, unknown>; tool_use_id?: string; is_error?: boolean; content?: unknown }[] | string } };
+type Event = { type: string; result?: string; total_cost_usd?: number; permission_denials?: { tool_input: Record<string, unknown> }[]; message?: { content: { type: string; name?: string; input?: Record<string, unknown> }[] | string } };
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const environment = (home: string) => {
@@ -76,9 +76,8 @@ const uses = (events: Event[]) =>
 
 /** Commands for Pigeon that Claude Code wouldn't run without asking. The user isn't there to say yes. */
 function stopped(events: Event[]) {
-  const parts = events.flatMap(({ message }) => (Array.isArray(message?.content) ? message.content : []));
-  const refused = new Set(parts.filter(({ is_error, content }) => is_error && /requires approval|can't be checked/.test(JSON.stringify(content))).map(({ tool_use_id }) => tool_use_id));
-  return parts.filter(({ id, input }) => id && refused.has(id) && /^\s*pigeon /.test(String(input?.command))).map(({ input }) => String(input!.command));
+  const commands = events.flatMap(({ permission_denials }) => permission_denials ?? []).map(({ tool_input }) => String(tool_input.command));
+  return commands.filter((command) => /^\s*pigeon /.test(command));
 }
 
 /** What happened up to each result, the last one may be unfinished. */
@@ -120,7 +119,7 @@ async function runCase(one: Case, round: number) {
     answer(home, "1", 1, one.before.answer);
   }
   const start = Date.now();
-  const allowed = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(pigeon *)", "Bash(ls *)", "Bash(sips *)", "Bash(node *)", "Bash(mkdir *)"];
+  const allowed = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(pigeon *)", "Bash(ls *)", "Bash(sips *)", "Bash(node *)", "Bash(mkdir *)", "Bash(mktemp *)"];
   // The user's real sessions are on this Mac too, nothing here may write to them.
   const claude = session(folder, home, ["--permission-mode", "acceptEdits", "--add-dir", home, "--allowedTools", ...allowed, "--disallowedTools", "SendMessage", "ListAgents", "Write(~/.pigeon/**)", "Edit(~/.pigeon/**)"]);
   const inTime = () => Date.now() - start < LONGEST && !claude.over();

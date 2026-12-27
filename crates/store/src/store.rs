@@ -83,7 +83,7 @@ impl Store {
             let _copies = self.copy_pictures(number, &mut question, now)?;
             let _lock = self.lock()?;
             let before = self.load(number, now)?;
-            if is_open(&before) && same_question(&before.question, &question) {
+            if before.state.is_open() && same_question(&before.question, &question) {
                 return Ok(number);
             }
             let before = self.load_to_change(number, now)?;
@@ -128,7 +128,7 @@ impl Store {
             return Ok(None);
         }
         let threads = self.threads(now)?;
-        let same = |thread: &&Thread| is_open(thread) && same_question(&thread.question, question);
+        let same = |thread: &&Thread| thread.state.is_open() && same_question(&thread.question, question);
         Ok(threads.iter().find(same).map(|thread| thread.number))
     }
 
@@ -303,7 +303,7 @@ impl Store {
         let Ok(thread) = self.load_to_change(number, now) else {
             return Ok(false);
         };
-        if !matches!(thread.state, State::Done | State::Withdrawn) || thread.listening {
+        if thread.state.is_open() || thread.listening {
             return Ok(false);
         }
         // The latest, not the last line: the clock may have been set back in between.
@@ -649,11 +649,6 @@ impl Store {
     }
 }
 
-/// The session that asked still has to hear the answer.
-fn is_open(thread: &Thread) -> bool {
-    matches!(thread.state, State::Waiting | State::Answered | State::Delivered)
-}
-
 /// Sent by the same session, word for word, with the same pictures. Only a session
 /// that says who it is can be recognised.
 fn same_question(sent: &Question, new: &Question) -> bool {
@@ -664,6 +659,7 @@ fn same_question(sent: &Question, new: &Question) -> bool {
         question
     };
     new.session_id.is_some()
+        && sent.session_id == new.session_id
         && without_files(sent) == without_files(new)
         && sent.all_media().zip(new.all_media()).all(|(a, b)| same_file(&a.path, &b.path).unwrap_or(false))
 }

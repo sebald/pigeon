@@ -22,9 +22,6 @@ use crate::session::{CLAUDE_PID, Session};
 
 const POLL: Duration = Duration::from_millis(500);
 
-/// How many answers `pigeon answers` names that were picked up before.
-const EARLIER: usize = 5;
-
 /// Ask the user something and get the answer back.
 #[derive(Parser)]
 #[command(name = "pigeon", version)]
@@ -182,7 +179,7 @@ fn wait(store: &Store, number: u32) -> Result<(), Error> {
 
 fn answers(store: &Store, work: &str, project: Option<&str>) -> Result<(), Error> {
     let mut threads = store.threads(Timestamp::now())?;
-    threads.retain(|thread| thread.question.work == work && project.is_none_or(|name| same_name(&thread.question.project, name)));
+    threads.retain(|thread| thread.question.work == work && project.is_none_or(|name| plain(&thread.question.project) == plain(name)));
     one_project(&threads, work)?;
 
     let mut found = false;
@@ -222,7 +219,7 @@ fn answers(store: &Store, work: &str, project: Option<&str>) -> Result<(), Error
 /// Two projects may both have a piece of work called "login".
 fn one_project(threads: &[Thread], work: &str) -> Result<(), Error> {
     let projects: BTreeMap<String, &str> =
-        threads.iter().map(|thread| (thread.question.project.trim().to_lowercase(), thread.question.project.as_str())).collect();
+        threads.iter().map(|thread| (plain(&thread.question.project), thread.question.project.as_str())).collect();
     if projects.len() < 2 {
         return Ok(());
     }
@@ -233,8 +230,9 @@ fn one_project(threads: &[Thread], work: &str) -> Result<(), Error> {
     )))
 }
 
-fn same_name(a: &str, b: &str) -> bool {
-    a.trim().to_lowercase() == b.trim().to_lowercase()
+/// The same project may be written in two ways.
+fn plain(project: &str) -> String {
+    project.trim().to_lowercase()
 }
 
 /// Answers a session picked up before. It may have died before it read them, and
@@ -249,14 +247,15 @@ fn earlier(threads: &[Thread]) -> String {
         return String::new();
     }
     done.sort_by_key(|(at, ..)| std::cmp::Reverse(*at));
-    let mut out = "\nPicked up before, so probably done already. Check the work before you act on one:\n".to_string();
-    for (at, thread, answer) in done.iter().take(EARLIER) {
-        let words = answer_in_words(&thread.question, answer).replace('\n', "; ");
-        out += &format!("- P{} {} → {words} (picked up {at})\n", thread.number, thread.question.title);
-    }
-    if done.len() > EARLIER {
-        out += &format!("- and {} older ones\n", done.len() - EARLIER);
-    }
+    let lines: Vec<_> = done
+        .iter()
+        .map(|(at, thread, answer)| {
+            let words = answer_in_words(&thread.question, answer).replace('\n', "; ");
+            format!("P{} {} → {words} (picked up {at})", thread.number, thread.question.title)
+        })
+        .collect();
+    let mut out = "\n".to_string();
+    start::list(&mut out, "Picked up before, so probably done already. Check the work before you act on one:", &lines);
     out + "All of it: pigeon show <number>\n"
 }
 

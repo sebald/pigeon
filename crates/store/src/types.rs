@@ -177,6 +177,16 @@ pub enum State {
     Withdrawn,
 }
 
+impl State {
+    /// The session that asked still has to hear the answer.
+    pub fn is_open(self) -> bool {
+        match self {
+            State::Waiting | State::Answered | State::Delivered => true,
+            State::Done | State::Withdrawn => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
