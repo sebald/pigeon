@@ -392,13 +392,9 @@
   }
 }
 
-/* The turn is in Hourglass.tsx. When the last answer is gone, the sand runs out. */
+/* How it turns and empties is in Hourglass.tsx, this is only where the sand ends up. */
 .hourglass-glass {
   transform-origin: 12px 12px;
-}
-.sand-above,
-.sand-below {
-  transition: transform var(--time-arrive) var(--ease);
 }
 .hourglass:not([data-full]) {
   & .sand-above {
@@ -829,10 +825,6 @@
   }
   .tray :is(.tray-upper, .tray-front, .tray-back) {
     transition: opacity var(--time-fade) var(--ease) !important;
-  }
-  .sand-above,
-  .sand-below {
-    transition: none;
   }
   .folds {
     transition: none;

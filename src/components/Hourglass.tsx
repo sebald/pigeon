@@ -6,23 +6,32 @@ const BOTTOM = "M5.5 21V18.9696C5.5 17.7277 6.07682 16.5563 7.06116 15.7991L12 1
 
 const TURN = 420;
 const RUN = 700;
+const FLOW = 650;
+const DRAIN = 380;
 /** Coming back to Pigeon turns it at most this often. */
 const REMIND_AFTER = 3 * 60_000;
 
 /**
  * Empty, or with sand in it. It turns over once for every answer that is added,
  * when one comes back to Pigeon, and when one points at it. Then the sand runs
- * down to where it stays. In between it never moves.
+ * down to where it stays. In between it never moves. When the last answer is
+ * gone, the rest flows down, and then the glass empties.
  */
 export function HourglassIcon({ className = "size-4", count = 0 }: { className?: string; count?: number }) {
   const id = useId();
   const glass = useRef<SVGGElement>(null);
   const above = useRef<SVGRectElement>(null);
   const below = useRef<SVGPathElement>(null);
+  const stream = useRef<SVGPathElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const before = useRef(count);
   const running = useRef<Animation[]>([]);
   const turnedAt = useRef(-Infinity);
+
+  function stop() {
+    running.current.forEach((animation) => animation.cancel());
+    running.current = [];
+  }
 
   function turn() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -37,12 +46,37 @@ export function HourglassIcon({ className = "size-4", count = 0 }: { className?:
     ];
   }
 
+  /** The rest flows down first, then the lower half empties. A turn that still runs is finished before. */
+  function runOut() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const left = running.current.map((animation) => Number(animation.effect!.getComputedTiming().endTime) - Number(animation.currentTime ?? 0));
+    const delay = running.current.some((animation) => animation.playState === "running") ? Math.max(0, ...left) : 0;
+    const all = FLOW + DRAIN;
+    const flown = FLOW / all;
+    const timing = { duration: all, delay, fill: delay ? "none" : "backwards" } as const;
+    running.current.push(
+      above.current!.animate([{ transform: "none", easing: "cubic-bezier(0.4, 0, 0.7, 1)" }, { transform: "translateY(6px)", offset: flown }, { transform: "translateY(6px)" }], timing),
+      below.current!.animate(
+        [
+          { transform: "none", easing: "cubic-bezier(0.4, 0, 0.7, 1)" },
+          { transform: "translateY(-2.2px)", offset: flown, easing: "cubic-bezier(0.5, 0, 0.3, 1)" },
+          { transform: "translateY(5px)" },
+        ],
+        timing,
+      ),
+      stream.current!.animate([{ opacity: 1 }, { opacity: 1, offset: flown * 0.92 }, { opacity: 0, offset: flown }, { opacity: 0 }], timing),
+    );
+  }
+
   useLayoutEffect(() => {
-    const more = count > before.current;
+    const had = before.current;
     before.current = count;
-    if (more) turn();
-    return () => running.current.forEach((animation) => animation.cancel());
+    if (count > had) {
+      stop();
+      turn();
+    } else if (had > 0 && count === 0) runOut();
   }, [count]);
+  useLayoutEffect(() => stop, []);
 
   const some = count > 0;
   useEffect(() => {
@@ -89,7 +123,7 @@ export function HourglassIcon({ className = "size-4", count = 0 }: { className?:
       <g ref={glass} className="hourglass-glass">
         <g fill="currentColor" stroke="none">
           <g clipPath={`url(#${id}top)`}><rect ref={above} className="sand-above" x="5" y="6.6" width="14" height="10" /></g>
-          <g clipPath={`url(#${id}bottom)`}><path ref={below} className="sand-below" d="M6 22C6.6 19 9.4 17.3 12 17.3C14.6 17.3 17.4 19 18 22Z" /></g>
+          <g clipPath={`url(#${id}bottom)`}><path ref={below} className="sand-below" d="M6 22C6.6 19 9.4 17.3 12 17.3C14.6 17.3 17.4 19 18 22V26H6Z" /><path ref={stream} opacity={0} d="M11.4 11H12.6V21H11.4Z" /></g>
         </g>
         <path d="M4 3H20M4 21H20" />
         <path d={TOP} />

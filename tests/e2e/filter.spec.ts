@@ -294,4 +294,45 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.clock.setFixedTime(start + 20 * 60_000);
     expect(await send("blur", "focus")).toBe(0);
   });
+
+  for (const turning of [false, true]) {
+    test(`the last sand flows down before the hourglass empties${turning ? ", after a turn that still runs" : ""}${reducedMotion === "reduce" ? ", at once with less motion" : ""}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await open(page, "not-picked-up");
+      await still(page);
+      // Where the sand is, in units of the icon, for every frame until it rests.
+      const seen = await page.evaluate(async (turning) => {
+        const { pigeon } = window as unknown as { pigeon: Demo };
+        const icon = document.querySelector(".filters .hourglass")!;
+        const down = (part: string) => new DOMMatrix(getComputedStyle(icon.querySelector(part)!).transform).f;
+        const turned = () => new DOMMatrix(getComputedStyle(icon.querySelector(".hourglass-glass")!).transform).a < 0.999;
+        if (turning) {
+          window.dispatchEvent(new Event("blur"));
+          window.dispatchEvent(new Event("focus"));
+        }
+        pigeon.pickUp(37);
+        const frames: { above: number; below: number; turned: boolean }[] = [];
+        const end = performance.now() + 5000;
+        for (let resting = 0; resting < 10 && performance.now() < end; ) {
+          await new Promise(requestAnimationFrame);
+          if (icon.hasAttribute("data-full")) continue;
+          frames.push({ above: down(".sand-above"), below: down(".sand-below"), turned: turned() });
+          resting = icon.getAnimations({ subtree: true }).length ? 0 : resting + 1;
+        }
+        return frames;
+      }, turning);
+      expect(seen.at(-1)).toEqual({ above: 6, below: 5, turned: false });
+      if (reducedMotion === "reduce") {
+        expect(seen.every(({ above, below }) => above === 6 && below === 5)).toBe(true);
+        return;
+      }
+      // The turn is finished, not cut off.
+      expect(seen.some((frame) => frame.turned)).toBe(turning);
+      // The lower half gets fuller while the upper one runs out, and only empties once that is empty.
+      const fullest = seen.findIndex(({ below }) => below === Math.min(...seen.map((frame) => frame.below)));
+      expect(seen[fullest]!.below).toBeLessThan(-1.5);
+      expect(seen[fullest]!.above).toBeGreaterThan(5);
+      expect(seen.slice(fullest + 1).filter(({ below }) => below > 0).every(({ above }) => above === 6)).toBe(true);
+    });
+  }
 }
