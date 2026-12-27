@@ -49,7 +49,6 @@ test("the question and a dialog fade the same way", async ({ page }) => {
   // While it opens, everything in it is a bit smaller.
   await still(page);
   await scroll(page, "[role=dialog]", "middle");
-  await still(page); // while it opens, everything in it is a bit smaller
   const header = (await page.locator("[data-slot=dialog-header]").boundingBox())!.height;
   await expect.poll(() => edge(page, "[role=dialog]", "top")).toEqual({ ...all, off: Math.round(header) });
   await expect.poll(() => edge(page, "[role=dialog]", "bottom")).toEqual(all);
