@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { App } from "../src/App";
 import type { FullSizeHandle } from "../src/components/FullSize";
 import { PigeonContext, usePigeon } from "../src/context";
@@ -71,21 +71,21 @@ export function Whole({ scene, actions }: WholeProps) {
 }
 
 /** One part of the app alone, with the app's own state and keys around it. */
-export function Alone({ scene, open, children }: { scene: Scene; open?: number; children: ReactNode | ((hooks: Demo) => ReactNode) }) {
+export function Alone({ scene, open, children }: { scene: Scene; open?: number; children: ReactNode | ((hooks: Demo, fullSize: RefObject<FullSizeHandle | null>) => ReactNode) }) {
   const [begun, again] = useBegin(scene, false);
+  const fullSize = useRef<FullSizeHandle>(null);
   if (!begun) return null;
   return (
-    <Shared begun={begun} open={open}>
-      {typeof children === "function" ? children(begun.hooks) : children}
+    <Shared begun={begun} open={open} fullSize={fullSize}>
+      {typeof children === "function" ? children(begun.hooks, fullSize) : children}
       {open !== undefined && <Actions className="fixed top-3 right-3 z-20"><Do onClick={again}>Start again</Do></Actions>}
     </Shared>
   );
 }
 
 /** In a <main>, because that is where the focus and the arrow keys look. */
-function Shared({ begun: { pigeon, bridge }, open, children }: { begun: Begun; open?: number; children: ReactNode }) {
+function Shared({ begun: { pigeon, bridge }, open, fullSize, children }: { begun: Begun; open?: number; fullSize: RefObject<FullSizeHandle | null>; children: ReactNode }) {
   const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
-  const fullSize = useRef<FullSizeHandle>(null);
   useKeys(pigeon, fullSize);
   useFocusWhereItBelongs(state.focus);
   useEffect(() => {

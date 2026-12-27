@@ -4,7 +4,7 @@ import { Do, Whole } from "./Playground";
 const meta = preview.meta({
   title: "The whole app",
   component: Whole,
-  argTypes: { scene: { control: "select", options: ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds"] }, actions: { table: { disable: true } } },
+  argTypes: { scene: { control: "select", options: ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed"] }, actions: { table: { disable: true } } },
 });
 
 /** ⌘ , opens the settings, ? all keys. */
@@ -12,6 +12,8 @@ export const Inbox = meta.story({ args: { scene: "inbox" } });
 /** One question of every kind that isn't in the inbox. */
 export const EveryKind = meta.story({ name: "Every kind", args: { scene: "kinds" } });
 export const WidePictures = meta.story({ name: "Wide pictures", args: { scene: "wide" } });
+/** Space opens the video, ← and → go on to the pictures and back, P pauses it. */
+export const PicturesAndVideo = meta.story({ name: "Pictures and a video", args: { scene: "mixed" } });
 export const PullRequest = meta.story({ name: "Pull request", args: { scene: "pull-request" } });
 /** The session changed its question while it was open. */
 export const Updated = meta.story({ args: { scene: "updated" } });

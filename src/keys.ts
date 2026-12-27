@@ -11,7 +11,7 @@ export type Command =
   | "optionLeft" | "optionRight" | "optionUp" | "optionDown"
   | "take" | "full" | "note" | "undo" | "filter" | "inbox" | "sidebar" | "keys" | "settings" | "close"
   | "send" | "leave" | "confirm" | "nothing"
-  | "right" | "left" | "moveUp" | "moveDown" | "moveLeft" | "moveRight";
+  | "right" | "left" | "play" | "moveUp" | "moveDown" | "moveLeft" | "moveRight";
 
 /** Cmd or Ctrl is "Mod". */
 type With = "Mod" | "Shift" | "Mod+Shift";
@@ -76,6 +76,7 @@ export const KEYS: Key[] = [
 
   { command: "left", key: "ArrowLeft", where: ["full"], caps: ["←"], does: "Other option, same place", repeats: true },
   { command: "right", key: "ArrowRight", where: ["full"], caps: ["→"], does: "Other option, same place", repeats: true },
+  { command: "play", key: "p", where: ["full"], caps: ["P"], aria: "P", does: "Pauses a video, and plays it", letter: true },
   { command: "moveUp", key: "ArrowUp", where: ["full"], caps: ["↑"], aria: "ArrowUp", does: "Move an enlarged picture", repeats: true },
   { command: "moveDown", key: "ArrowDown", where: ["full"], caps: ["↓"], aria: "ArrowDown", does: "Move an enlarged picture", repeats: true },
   { command: "moveLeft", key: "ArrowLeft", with: "Shift", where: ["full"], caps: ["⇧", "←"], aria: "Shift+ArrowLeft", does: "Move an enlarged picture", repeats: true },
@@ -111,9 +112,9 @@ export type Context = {
   settings: KeySettings;
   /**
    * What has the focus, if one can press it: "option" is a picture or button that stands for an option,
-   * "confirm" the button that merges, publishes and so on.
+   * "confirm" the button that merges, publishes and so on, "time" the timeline of a video.
    */
-  focused: "control" | "option" | "confirm" | "video" | null;
+  focused: "control" | "option" | "confirm" | "time" | null;
   options: Option[];
 };
 
@@ -137,7 +138,8 @@ export function commandFor(press: Press, context: Context): Asked | null {
       return { missing: [!mod && "⌘", !press.shiftKey && "⇧"].filter((cap) => cap !== false) };
     }
   }
-  if (focused === "video" && pressedWith === "" && (key === " " || key.startsWith("Arrow"))) return null;
+  // Left and right always go to the next one, so only these two are left for it.
+  if (focused === "time" && pressedWith === "" && (key === "ArrowUp" || key === "ArrowDown")) return null;
 
   const found = KEYS.find((k) => [k.key].flat().includes(key) && (k.with ?? "") === pressedWith && k.where.includes(where));
   if (found) {

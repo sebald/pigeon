@@ -10,7 +10,7 @@ export const TOO_SOON_MS = 700;
 
 export type View =
   | { kind: "question" }
-  /** Full size. `shot` is the position in fullSizeShots(question), `from` is where the focus goes back to. */
+  /** Full size. `shot` is the position in shots(question), `from` is where the focus goes back to. */
   | { kind: "full"; shot: number; from: Place | "picture" }
   /** The confirmation before merging, publishing and so on. */
   | { kind: "confirm"; option: string; refused?: { missing: string[]; count: number } }

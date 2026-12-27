@@ -42,13 +42,13 @@ The app sends a question back to the session if a required part is missing or to
 
 **Media is a must if the question is visual:** screenshot, wireframe or video.
 
-- Pictures sit side by side in one row whenever each is wide enough (wide ones 208 px, tall ones 160 px), and fill it, up to 640 px each. A grid only if it has no hole and makes them at least a quarter larger, or if one row doesn't fit. Videos run in a loop and start together, with "Pause both" and "Half speed". [proposed]
+- Pictures sit side by side in one row whenever each is wide enough (wide ones 208 px, tall ones 160 px), and fill it, up to 640 px each. A grid only if it has no hole and makes them at least a quarter larger, or if one row doesn't fit. Videos stand among them with a play sign, and play in a loop in full size.
 - Options that look different each get their own picture, same place and same size.
 - Movement needs a video.
 - If something can't be shown yet, a rough wireframe.
 - Today's version is among the pictures if there is one. [proposed]
 - **Sessions only link their files.** They write the path into the question, nothing else. Pigeon keeps its own version with macOS's instant copy, which takes no extra space on the same disk, so a picture can't go missing or change after the user has seen it.
-- A click opens it in the full window. There one can zoom in and move around. Arrow keys flip between options and keep the zoom and position, so the same spot can be compared.
+- A click opens it in the full window. There one can zoom in and move around. A video plays there by itself. Arrow keys flip between options, pictures and videos alike, and keep the zoom and position, so the same spot can be compared.
 
 ## Answering
 

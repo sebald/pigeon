@@ -22,3 +22,5 @@ function Play({ of }: { of: number }) {
 /** As large as the window allows. */
 export const ThreeInARow = meta.story({ name: "Three in a row", render: () => <Alone scene="inbox" open={42}><Play of={42} /></Alone> });
 export const TwoByTwo = meta.story({ name: "Two by two", render: () => <Alone scene="wide" open={40}><Play of={40} /></Alone> });
+/** In "The whole app", Space, Return or a click opens them, and the arrows go through all three. */
+export const Mixed = meta.story({ name: "Pictures and a video", render: () => <Alone scene="mixed" open={46}><Play of={46} /></Alone> });

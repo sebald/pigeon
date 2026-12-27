@@ -149,7 +149,7 @@ function useStepAside(list: RefObject<HTMLUListElement | null>, order: string) {
       const ul = list.current!;
       const focused = document.activeElement;
       ul.style.translate = "";
-      if (!order || !focused?.matches("main :is(button, textarea, video)")) return;
+      if (!order || !focused?.matches("main :is(button, textarea)")) return;
       const at = focused.getBoundingClientRect();
       // Where they will lie, not where they are on their way.
       const home = { left: ul.offsetLeft, top: ul.offsetTop, bottom: ul.offsetTop + ul.offsetHeight };

@@ -15,6 +15,7 @@ Binding for everything in the app. What the app does: `SPEC.md`.
 - Pictures are as large as the window allows, with no card or frame around them. Only the recommended one gets a ring.
 - Nothing is said twice. "Blocked" and the waiting time are only in the list.
 - Pixel art is only enlarged by whole numbers.
+- **A video is used like a picture.** In the question it is a button with a play sign in the middle, and it never plays there: a click, Space or Return opens it in full size. So no key and no click can mean two things.
 
 - No shadows, no gradients, no shine, except the shadow under toasts, because only they lie on top of something (the user, 2026-12-26). Areas are told apart by grey tones, not by lines or shadows.
 - A dialog lies on a dimmed background. That is enough to lift it.
@@ -82,7 +83,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 | Key | Does |
 |---|---|
-| Arrows | Move inside the list or through the options. In full size ← → : other option |
+| Arrows | Move inside the list or through the options. In full size ← → : the next picture or video |
 | **⌘ ← →** | List, question |
 | **⌘ ↑ ↓** | Previous, next question |
 | **⌘ 1 to ⌘ 9** | That question in the list, from anywhere, also while typing |
@@ -91,6 +92,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 | A, B, C ... | Takes that option |
 | T, Y, X, C, S, D | Today's version, yes, no, my comments or a change, show me, done |
 | Space | Full size, and back |
+| P | In full size: pauses a video, and plays it |
 | N | Into the note field. Return there makes a new line |
 | **⌘ Z** | Takes back the last answer, or the last step in a question with several parts. In the note field it belongs to the text as soon as something was typed |
 | ⌘ B | Closes and opens the list |
@@ -171,6 +173,17 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 
 It appears in the list. With the list closed, the button for it carries the same count. When Pigeon itself changes what is open (a question was withdrawn, updated or came back), answers don't count for 0.7 seconds, and the rest of a sentence never becomes keys. While ⌘ is held the numbers stay with their questions.
 
+## Videos in full size
+
+It opens, closes, zooms and moves like a picture, and ← → go through pictures and videos together, in their order in the question.
+
+- **It plays by itself, in a loop and without sound.** It stops when one goes on or closes. The one in the question then shows the same moment, and it goes on from there the next time.
+- Below it: Pause or Play (P), a timeline, and "Sound" if it has any. A click on the video pauses and plays it too. While it is paused, the play sign is on it.
+- ← → never seek, also not with the focus on the timeline: they always go to the next one. There ↑ ↓, Home and End go through the video.
+- Space closes, like for a picture. On a focused button it presses that.
+- With "Reduce motion", or if the Mac doesn't let it play, it waits with the play sign.
+- If it can't be played it says so, with "Try again", here and in the question.
+
 ## A new version
 
 "Restart to update" is a small grey pill at the top right of the list, in the row that is empty otherwise. In a small window only "Update". It glides in and stays, without colour and without a number: it can wait. The settings say the same in words, with the version and "Look for updates".
@@ -225,7 +238,7 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | The merge dialog | Comes up like every dialog. A wrong try shakes it like the "Invite" field on transitions.dev: 6 px right, left, 4 px right, back. Meanwhile it grows for the sentence, which fades in where it stays. No red (the user, 2026-12-27) | shake 280 ms, room 300 ms |
 | List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers. Pulled too far it gives less and less | 250 ms, after a swipe 120 to 260 |
 | A choice in the settings | One soft violet weight slides there | about 200 ms |
-| Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |
+| Full size | The picture or video grows out of its place in the question and goes back into it | 280, 200 ms |
 | Numbers when ⌘ is held | Glide, the time beside them gives way | 200, 110 ms |
 | Empty inbox | The pigeon pops up from below after the toast has landed. Its head is heavy and swings after it. When somebody comes it ducks. Can be turned off in the settings | about 800, 200 ms |
 
@@ -250,7 +263,7 @@ Built with the help of [transitions.dev](https://transitions.dev/skill.html), [j
 - Text 4.5 to 1, large text, icons, rings and focus 3 to 1 (1.4.3, 1.4.11). Colour never stands alone (1.4.1).
 - Text can grow to 200 % and the window can be narrow without losing anything (1.4.4, 1.4.10).
 - Pictures have a description, written by the session. A question with a picture but no description is sent back (1.1.1).
-- Videos can be paused (2.2.2). With "Reduce motion" on, they don't start by themselves and nothing slides.
+- Videos only play in full size and can be paused there (2.2.2). With "Reduce motion" on, they don't start by themselves and nothing slides.
 - "Undo" goes away after about 10 seconds, but the answer can later be changed from "Answered" (2.2.1).
 - New questions, "Sent" and errors are announced to screen readers without moving the focus (4.1.3).
 

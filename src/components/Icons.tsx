@@ -13,6 +13,7 @@ import Command from "@hugeicons/core-free-icons/CommandIcon";
 import Return from "@hugeicons/core-free-icons/CornerDownLeftIcon";
 import Exclamation from "@hugeicons/core-free-icons/ExclamationMarkIcon";
 import Page from "@hugeicons/core-free-icons/File02Icon";
+import Play from "@hugeicons/core-free-icons/PlayIcon";
 import PullRequest from "@hugeicons/core-free-icons/GitPullRequestIcon";
 import Hand from "@hugeicons/core-free-icons/HandIcon";
 import Layers from "@hugeicons/core-free-icons/Layers01Icon";
@@ -23,6 +24,7 @@ import SidebarLeft from "@hugeicons/core-free-icons/SidebarLeftIcon";
 import Split from "@hugeicons/core-free-icons/SplitIcon";
 import Thumbs from "@hugeicons/core-free-icons/ThumbsUpDownIcon";
 import Tick from "@hugeicons/core-free-icons/Tick02Icon";
+import Volume from "@hugeicons/core-free-icons/VolumeHighIcon";
 import type { ReactElement } from "react";
 import type { Kind } from "../kinds";
 import type { Filter } from "../state";
@@ -44,6 +46,8 @@ export const ListIcon = make(SidebarLeft, 1.75);
 export const MoreIcon = make(Chevron, 2);
 export const MinusIcon = make(Minus, 2.25);
 export const PlusIcon = make(Plus, 2.25);
+export const PlayIcon = make(Play, 2);
+export const SoundIcon = make(Volume, 2);
 
 /** What a question without a picture asks for, in the list. */
 export const KINDS: Record<Kind, ReturnType<typeof make>> = {

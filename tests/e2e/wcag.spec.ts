@@ -78,6 +78,15 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
     },
   },
   { name: "video", scene: "video" },
+  { name: "pictures and a video", scene: "mixed" },
+  ...["playing", "paused"].map((name) => ({
+    name: `video in full size, ${name}`, scene: "mixed" as const,
+    act: async (page: Page) => {
+      await page.keyboard.press("Space");
+      await page.getByRole("dialog").getByRole("slider", { name: "Time" }).waitFor();
+      if (name === "paused") await page.keyboard.press("p");
+    },
+  })),
   { name: "key sheet", scene: "inbox", act: (page) => page.keyboard.press("?") },
   { name: "settings", scene: "inbox", act: (page) => page.keyboard.press("Meta+,") },
   { name: "update", scene: "inbox", more: "&update" },

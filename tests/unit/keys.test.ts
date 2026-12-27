@@ -132,9 +132,11 @@ describe("the two places", () => {
     expect(commandFor(press(" "), context())).toBe("full");
     expect(commandFor(press(" "), context({ focused: "control" }))).toBeNull();
   });
-  test("a video keeps its own keys", () => {
-    for (const key of ["ArrowLeft", "ArrowUp", " "]) expect(commandFor(press(key), context({ focused: "video" }))).toBeNull();
-    expect(commandFor(cmd("ArrowDown"), context({ focused: "video" }))).toBe("next");
+  test("the timeline of a video keeps up and down, left and right still go to the next one", () => {
+    const at = context({ where: "full", focused: "time" });
+    expect(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].map((key) => commandFor(press(key), at))).toEqual([null, null, "left", "right"]);
+    expect(commandFor(press("p"), at)).toBe("play");
+    expect(commandFor(press("p"), context({ where: "full", settings: NO_LETTERS }))).toBeNull();
   });
 });
 

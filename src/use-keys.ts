@@ -5,7 +5,7 @@ import type { Direction } from "./grid";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
-import { firstShot, fullSizeShots } from "./pictures";
+import { firstShot, shots } from "./pictures";
 import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
 import { touchedByKey } from "./use-looking";
 
@@ -31,7 +31,7 @@ function whereIs(target: Element | null, state: State): Where {
 }
 
 function kindOf(control: Element) {
-  if (control.matches("video")) return "video";
+  if (control.matches("input[type=range]")) return "time";
   if (control.matches("[data-confirm]")) return "confirm";
   return control.matches("[data-stop]") ? "option" : "control";
 }
@@ -94,7 +94,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           // The same one that shows the key: in full size the picture one is looking at.
           const meant =
             view.kind === "full"
-              ? fullSizeShots(thread.question)[view.shot]?.option?.id
+              ? shots(thread.question)[view.shot]?.option?.id
               : (optionAt(target) ?? choices(state, thread).recommended);
           if (meant) {
             sink(meant);
@@ -112,11 +112,13 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         case "left":
         case "right": {
           if (!thread || view.kind !== "full") return false;
-          const count = fullSizeShots(thread.question).length;
+          const count = shots(thread.question).length;
           const shot = (view.shot + (command === "right" ? 1 : count - 1)) % count;
           pigeon.dispatch({ type: "show", view: { ...view, shot } });
           return true;
         }
+        case "play":
+          return fullSize.current?.playOrPause() ?? false;
         case "moveUp":
         case "moveDown":
           fullSize.current?.move(0, command === "moveUp" ? MOVE : -MOVE);
@@ -180,7 +182,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       // Without any text in the field, Cmd + arrows have nothing to move in there. They go through the questions.
       const free = at === "note" && target instanceof HTMLTextAreaElement && target.value === "";
       const where = free && (event.metaKey || event.ctrlKey) && event.key.startsWith("Arrow") ? "question" : at;
-      const control = target?.closest("button, a, summary, video, [role=switch], [role=checkbox]");
+      const control = target?.closest("button, a, summary, input[type=range], [role=switch], [role=checkbox]");
       const asked = commandFor(event, {
         where,
         settings: state.settings,

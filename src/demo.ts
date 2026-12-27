@@ -11,7 +11,7 @@ import type { Bridge, Mac, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video"] as const;
+export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -101,6 +101,17 @@ const moving = question({
   media: [{ path: light, alt: "The lighthouse at night, its light comes on", kind: "video", width: 720, height: 342 }],
   options: [option("yes", "Yes, keep it"), option("change", "Change it")],
   recommend: advise("yes", "I'd keep it.", "It is calm, and nobody has to wait for it."),
+});
+const mixed = question({
+  session: "Harbor Art", project: "Harbor", visual: true,
+  title: "How should the light come on?",
+  context: "Today it is simply on. In A it comes on slowly, so that one is a video. In B it also falls across the sky.",
+  options: [
+    option("today", "Keep today's", { caption: "As it is now", media: wide(title0, "A small lighthouse on a rock at night") }),
+    option("A", "Use A", { caption: "Comes on slowly", media: moving.media[0]! }),
+    option("B", "Use B", { caption: "The beam", media: wide(title2, "The light of the lighthouse falls across the sky") }),
+  ],
+  recommend: advise("A", "I'd take A.", "It is calm, and one sees it happen."),
 });
 const shadow = question({
   session: "Shell", project: "Snowfall", visual: true,
@@ -268,6 +279,8 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
       return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "video":
       return { inbox: inbox([thread(45, 5, moving), ...rest]), first: 45 };
+    case "mixed":
+      return { inbox: inbox([thread(46, 5, mixed), ...rest]), first: 46 };
     case "many":
       return { inbox: inbox([thread(1042, 60 * 24 * 3, everything, { history: pipHistory }), ...rest, ...crowd()]), first: null };
   }

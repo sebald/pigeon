@@ -146,6 +146,8 @@ What is pressed in after an answer (`src/departure.ts`) is only a copy of the qu
 
 **The page sleeps while the window can't be seen.** macOS stops it a few seconds after that, also in the middle of loading something, and a video gives up after ten seconds without an answer. So a video loads only when the window can be seen, and again if the page slept in between (`src/components/Video.tsx`). We don't turn the sleeping off, it saves battery.
 
+**A video starts without sound**, because a web view may refuse sound that nobody asked for. The page still has to cope with a refused `play()`: then it is paused. While the one in full size loads, a canvas behind it shows the frame from the question, so it doesn't fly in empty.
+
 ## What was looked at
 
 The rules are in `src/looked.ts`, pure and part of the state. Per question it keeps the **revision** that was looked at. A question is new if it has a later one, so an update or being asked again makes it new without anybody having to think of it.

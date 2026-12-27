@@ -1,5 +1,5 @@
 import { usePigeon } from "../context";
-import { fullSizeShots, isPixelArt, type Layout, type Shot } from "../pictures";
+import { isPixelArt, type Layout, type Shot } from "../pictures";
 import type { Question } from "../types.gen";
 import { AnswerButton } from "./AnswerButton";
 import { Video } from "./Video";
@@ -18,7 +18,6 @@ type Props = {
 
 export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
   const { pigeon, picture } = usePigeon();
-  const full = fullSizeShots(question);
 
   return (
     <ul
@@ -31,9 +30,22 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
         const recommended = taken === undefined && option !== null && option.id === question.recommend?.option;
         const yours = option !== null && option.id === taken;
         const size = plan?.sizes[i];
+        const src = picture(media.path);
+        const opener = {
+          type: "button" as const,
+          "data-stop": option?.id,
+          "data-shot": i,
+          // The glow goes around the ring of the recommended one, so that both are seen.
+          "data-heavy": true,
+          className: `pressable grid w-full cursor-zoom-in place-items-center overflow-hidden rounded-picture ${recommended || yours ? "outline-offset-6" : ""}`,
+          onClick: (event: React.MouseEvent) =>
+            // A click with the keyboard has no count.
+            pigeon.dispatch({ type: "show", view: { kind: "full", shot: i, from: event.detail === 0 ? "picture" : "question" } }),
+        };
         const image = size && (
           <img
-            src={picture(media.path)}
+            src={src}
+            data-picture={src}
             alt={media.alt}
             style={size}
             className={`mx-auto ${isPixelArt(media) ? "[image-rendering:pixelated]" : ""}`}
@@ -47,27 +59,9 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
                 style={{ height: plan?.box }}
               >
                 {media.kind === "video" ? (
-                  <Video src={picture(media.path)} alt={media.alt} style={size} />
+                  <Video src={src} alt={media.alt} style={size} opener={opener} />
                 ) : (
-                  <button
-                    type="button"
-                    data-stop={option?.id}
-                    data-shot={full.findIndex((shot) => shot.media === media)}
-                    // The glow goes around the ring of the recommended one, so that both are seen.
-                    data-heavy
-                    className={`pressable grid w-full cursor-zoom-in place-items-center overflow-hidden rounded-picture ${recommended || yours ? "outline-offset-6" : ""}`}
-                    onClick={(event) =>
-                      pigeon.dispatch({
-                        type: "show",
-                        view: {
-                          kind: "full",
-                          shot: full.findIndex((shot) => shot.media === media),
-                          // A click with the keyboard has no count.
-                          from: event.detail === 0 ? "picture" : "question",
-                        },
-                      })
-                    }
-                  >
+                  <button {...opener}>
                     {image}
                     <span className="sr-only">, show in full size</span>
                   </button>

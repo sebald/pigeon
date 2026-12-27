@@ -3,7 +3,7 @@ import { usePigeon } from "../context";
 import { focusQuestion, LIST, tabOf } from "../focus";
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
 import { kindOf } from "../kinds";
-import { firstShot, fullSizeShots, isPixelArt } from "../pictures";
+import { firstShot, isPixelArt, shots as shotsOf } from "../pictures";
 import { useLeaving, usePresence, type Shown } from "../presence";
 import { FILTER_NAMES, isUnseen, numbersOf, rowsOf, type Filter } from "../state";
 import { answerLine, clock, day, sender, since } from "../text";
@@ -230,9 +230,9 @@ function Tag({ className, children }: { className: string; children: string }) {
 
 function Thumbnail({ thread, open }: { thread: Thread; open: boolean }) {
   const { picture } = usePigeon();
-  const shots = fullSizeShots(thread.question);
+  const shots = shotsOf(thread.question).filter(({ media }) => media.kind === "image");
   // Of an answered one what was chosen, that is how one finds it again.
-  const shot = thread.answer ? shots.find(({ option }) => option && option.id === thread.answer?.option) : shots[firstShot(thread.question)];
+  const shot = thread.answer ? shots.find(({ option }) => option && option.id === thread.answer?.option) : shots[firstShot(thread.question, shots)];
   const media = shot?.media;
   const look = `size-[2.875rem] rounded-[12px] ${open ? "bg-background" : "bg-secondary"}`;
   if (!media) {

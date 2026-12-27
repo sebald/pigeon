@@ -2,29 +2,25 @@ import type { Question, Media, Option } from "./types.gen";
 
 export type Size = { width: number; height: number };
 
-/** One picture of a question, with the option it belongs to, if any. */
+/** One picture or video of a question, with the option it belongs to, if any. */
 export type Shot = { media: Media; option: Option | null; label: string };
 
 const names: Record<string, string> = { today: "Today", yes: "Yes", no: "No", comments: "Comments", show: "Show" };
 
 export function shots(question: Question): Shot[] {
-  const loose = question.media.map((media, i) => ({
-    media,
-    option: null,
-    label: question.media.length > 1 ? `Picture ${i + 1}` : "Picture",
-  }));
+  const loose = question.media.map((media, i) => {
+    const alike = question.media.filter(({ kind }) => kind === media.kind);
+    const name = media.kind === "video" ? "Video" : "Picture";
+    return { media, option: null, label: alike.length > 1 ? `${name} ${question.media.slice(0, i + 1).filter(({ kind }) => kind === media.kind).length}` : name };
+  });
   const ofOptions = question.options.flatMap((option) =>
     option.media ? [{ media: option.media, option, label: names[option.id] ?? option.id }] : [],
   );
   return [...loose, ...ofOptions];
 }
 
-/** Videos have their own controls and stay in the question. */
-export const fullSizeShots = (question: Question) => shots(question).filter((shot) => shot.media.kind === "image");
-
-/** What full size starts with: the recommended picture. -1 if there is none at all. */
-export function firstShot(question: Question): number {
-  const list = fullSizeShots(question);
+/** What full size starts with: the recommended one. -1 if there is none at all. */
+export function firstShot(question: Question, list = shots(question)): number {
   const recommended = list.findIndex((shot) => shot.option && shot.option.id === question.recommend?.option);
   return recommended >= 0 ? recommended : list.length > 0 ? 0 : -1;
 }
