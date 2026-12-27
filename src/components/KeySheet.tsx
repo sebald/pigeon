@@ -36,10 +36,10 @@ export function KeySheet() {
 }
 
 /** Every key, sorted by where it works. */
-export function KeyLists({ className = "columns-2 small:columns-1" }: { className?: string }) {
+function KeyLists() {
   const { settings } = usePigeon().state;
   return (
-    <div className={`gap-x-9 ${className}`}>
+    <div className="columns-2 gap-x-9 small:columns-1">
       {sheet(settings).map(({ title, rows }) => (
         <section key={title} aria-label={title} className="mb-4">
           <h3 className="text-small font-bold text-muted-foreground">{title}</h3>

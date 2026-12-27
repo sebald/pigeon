@@ -1,7 +1,5 @@
 /** Holding Cmd (or Ctrl) for a moment shows the numbers on the questions. */
 export const HOLD_MS = 350;
-/** And this much longer shows all keys. Whoever only wants a number is gone by then. */
-export const PEEK_MS = 450;
 
 export type Hold = "off" | "waiting" | "shown";
 

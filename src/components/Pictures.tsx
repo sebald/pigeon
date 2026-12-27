@@ -2,6 +2,7 @@ import { usePigeon } from "../context";
 import { fullSizeShots, isPixelArt, type Layout, type Shot } from "../pictures";
 import type { Question } from "../types.gen";
 import { AnswerButton } from "./AnswerButton";
+import { Video } from "./Video";
 
 type Props = {
   question: Question;
@@ -46,15 +47,7 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
                 style={{ height: plan?.box }}
               >
                 {media.kind === "video" ? (
-                  <video
-                    src={picture(media.path)}
-                    aria-label={media.alt}
-                    controls
-                    loop
-                    muted
-                    playsInline
-                    className="m-auto max-h-full max-w-full rounded-picture"
-                  />
+                  <Video src={picture(media.path)} alt={media.alt} style={size} />
                 ) : (
                   <button
                     type="button"

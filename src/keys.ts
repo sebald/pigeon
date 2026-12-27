@@ -218,7 +218,7 @@ export function sheet(settings: KeySettings): SheetPart[] {
       if (row) row.keys.push(caps);
       else rows.push({ keys: [caps], does });
     }
-    if (places === PLACES) rows.push({ keys: [["⌘"]], does: "Held down: all keys, until you let go" });
+    if (places === PLACES) rows.push({ keys: [["⌘"]], does: "Held down: the numbers of the questions" });
     if (places === PLACES && settings.letterKeys) {
       const after = rows.findIndex((r) => r.does.startsWith("Takes the option")) + 1;
       rows.splice(

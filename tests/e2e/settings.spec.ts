@@ -332,7 +332,7 @@ test("the keys are a setting like the others", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("Meta+,");
   const show = dialog(page).getByRole("region", { name: "Answering" }).getByRole("button", { name: "Show all keys" });
-  await expect(show).toHaveAccessibleDescription("You can also hold ⌘ to see them");
+  await expect(show).toHaveAccessibleDescription("What every key does");
   await show.click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeVisible();

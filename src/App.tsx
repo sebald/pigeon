@@ -5,7 +5,6 @@ import { Edge } from "./components/Edge";
 import { Empty } from "./components/Empty";
 import { Finished } from "./components/Finished";
 import { FullSize, type FullSizeHandle } from "./components/FullSize";
-import { KeyPeek } from "./components/KeyPeek";
 import { KeySheet } from "./components/KeySheet";
 import { QuestionView } from "./components/QuestionView";
 import { RestartDialog } from "./components/RestartDialog";
@@ -93,7 +92,6 @@ export function App({ pigeon, picture, onSwipe }: Props) {
       <Toaster />
       <FullSize ref={fullSize} />
       <ConfirmDialog />
-      <KeyPeek />
       <KeySheet />
       <SettingsDialog />
       <RestartDialog />

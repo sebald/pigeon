@@ -1,5 +1,5 @@
 import { lessMotion, time } from "./motion";
-import { clamp, clock, run, share } from "./spring";
+import { clamp, run, seenFor, share } from "./spring";
 import type { AnswerInput } from "./types.gen";
 
 /**
@@ -78,8 +78,6 @@ function push(page: HTMLElement, depth: number) {
   }
 }
 
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms / clock.speed));
-
 export function createStage(): Stage {
   const depth = share(0);
   /** What moves right now: the copy, or the real page. */
@@ -124,7 +122,7 @@ export function createStage(): Stage {
         run(move);
       }
       return async () => {
-        await wait(time(calm ? "--time-mark-calm" : "--time-mark"));
+        await seenFor(time(calm ? "--time-mark-calm" : "--time-mark"));
         if (copy !== mine) return;
         if (!calm) return letGo();
         copy = null;

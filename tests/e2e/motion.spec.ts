@@ -41,6 +41,33 @@ test("the toast is always at the same place, whatever the next question looks li
   }
 });
 
+test("one sees what was chosen, also if the first frame after it takes long", async ({ page }) => {
+  await open(page, "inbox");
+  await page.evaluate(() => {
+    const seen = { from: 0, to: 0, toast: 0 };
+    Object.assign(window, { seen });
+    const slow = () => {
+      const until = performance.now() + 250;
+      while (performance.now() < until);
+      seen.from = performance.now();
+      requestAnimationFrame(look);
+    };
+    const look = () => {
+      const toast = document.querySelector(".toast");
+      if (!seen.toast && toast && toast.getBoundingClientRect().top < innerHeight) seen.toast = performance.now();
+      if (!seen.to && !document.querySelector(".card")) seen.to = performance.now();
+      if (!seen.to || !seen.toast) requestAnimationFrame(look);
+    };
+    addEventListener("keydown", () => requestAnimationFrame(slow), { once: true });
+  });
+  await page.keyboard.press("b");
+  await still(page);
+  const { from, to, toast } = await page.evaluate(() => (window as unknown as { seen: Record<"from" | "to" | "toast", number> }).seen);
+  expect(to - from).toBeGreaterThanOrEqual(95);
+  // The toast is thrown when the question comes up, not before.
+  expect(toast).toBeGreaterThanOrEqual(to - 1);
+});
+
 test("the toast flies too high, falls into its place and opens there", async ({ page }) => {
   await open(page, "inbox");
   const seen = await watch(page, () => {

@@ -6,11 +6,12 @@ import title0 from "../design/examples/harbor-today.png";
 import title1 from "../design/examples/harbor-a.png";
 import title2 from "../design/examples/harbor-b.png";
 import title3 from "../design/examples/harbor-c.png";
+import light from "../design/examples/harbor-light.mp4";
 import type { Bridge, Mac, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds"] as const;
+export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -92,6 +93,14 @@ const three = question({
     option("C", "Use C", { caption: "Drawing: what was seen last, and sign in", media: picture(title3, 1200, 800, "Only the lamp is lit") }),
   ],
   recommend: advise("B", "I'd take B.", "It gives everybody a next step."),
+});
+const moving = question({
+  session: "Harbor Art", project: "Harbor", visual: true,
+  title: "Is the light fast enough?",
+  context: "The light of the lighthouse now comes on when the title appears. It takes one second.",
+  media: [{ path: light, alt: "The lighthouse at night, its light comes on", kind: "video", width: 720, height: 342 }],
+  options: [option("yes", "Yes, keep it"), option("change", "Change it")],
+  recommend: advise("yes", "I'd keep it.", "It is calm, and nobody has to wait for it."),
 });
 const shadow = question({
   session: "Shell", project: "Snowfall", visual: true,
@@ -257,6 +266,8 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
       return { inbox: { waiting: [], notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "kinds":
       return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [], answered: [], damaged: [] }, first: null };
+    case "video":
+      return { inbox: inbox([thread(45, 5, moving), ...rest]), first: 45 };
     case "many":
       return { inbox: inbox([thread(1042, 60 * 24 * 3, everything, { history: pipHistory }), ...rest, ...crowd()]), first: null };
   }

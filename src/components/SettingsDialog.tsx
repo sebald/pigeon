@@ -101,7 +101,7 @@ export function SettingsDialog() {
                 />
               )}
             </Row>
-            <Row name="Keyboard shortcuts" about="You can also hold ⌘ to see them">
+            <Row name="Keyboard shortcuts" about="What every key does">
               {(names) => (
                 <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.dispatch({ type: "show", view: { kind: "keys" } })}>
                   Show all keys

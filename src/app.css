@@ -309,18 +309,6 @@
   translate: 0 0;
 }
 
-/* All keys while Cmd is held, see KeyPeek.tsx. */
-.peek {
-  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), visibility 0s;
-}
-.peek:not([data-open]) {
-  visibility: hidden;
-  opacity: 0;
-  translate: var(--glide) 0;
-  transition-duration: var(--time-glide-out), var(--time-glide-out), 0s;
-  transition-delay: 0s, 0s, var(--time-glide-out);
-}
-
 /* It appears with .glides and is pressed like the others. */
 .glides.pressable {
   transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), scale var(--time-press) var(--ease-key), background-color var(--time-press) var(--ease);
@@ -862,7 +850,6 @@
   [data-name-of],
   .with-cmd,
   .not-with-cmd,
-  .peek,
   .collapsible-trigger svg,
   .toast-sign,
   .toast-close {

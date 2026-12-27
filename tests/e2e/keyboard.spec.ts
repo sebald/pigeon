@@ -261,24 +261,14 @@ test.describe("holding Cmd", () => {
     await expect(numbers.first()).toHaveCSS("opacity", "0");
   });
 
-  test("a bit longer shows all keys, until the next one or until it is let go", async ({ page }) => {
+  test("never shows more than the numbers, however long", async ({ page }) => {
     await open(page, "inbox");
-    const peek = page.locator(".peek");
-    await expect(peek).toBeHidden();
     await page.keyboard.down("Meta");
     await expect(list(page).locator("li .with-cmd").first()).toHaveCSS("opacity", "1");
-    await expect(peek).toBeVisible();
-    await expect(peek).toContainText("Takes the option with the focus");
-    // It lies beside the numbers, not on them.
-    expect((await peek.locator("> div").boundingBox())!.x).toBeGreaterThan(316);
-    await page.keyboard.press("3");
-    await expect(title(page)).toHaveText("Which title screen?");
-    await expect(peek).toBeHidden();
-    await page.keyboard.up("Meta");
-    await page.keyboard.down("Meta");
-    await expect(peek).toBeVisible();
-    await page.keyboard.up("Meta");
-    await expect(peek).toBeHidden();
+    // All keys used to come up after another half a second.
+    await page.waitForTimeout(1200);
+    await expect(page.getByText("Takes the option with the focus")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
   test("isn't stuck when the window loses the keyboard", async ({ page }) => {

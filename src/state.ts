@@ -76,8 +76,6 @@ export type State = {
   looking: Looking | null;
   /** The questions behind Cmd + 1 to 9 while Cmd is held. What arrives meanwhile doesn't move them. */
   numbers: number[] | null;
-  /** Cmd is held a bit longer: all keys are shown. */
-  peek: boolean;
   /** For screen readers. The count makes the same words count as new. */
   said: { text: string; count: number };
   /** Counts up when the open question, or its row in the list, should get the focus. */
@@ -103,7 +101,6 @@ export type Action =
   | { type: "write"; number: number; note: string }
   | { type: "show"; view: View }
   | { type: "hold"; on: boolean }
-  | { type: "peek"; on: boolean }
   /** The user did something with the open question. `writes`: a sentence may still go on that was meant for the one before. */
   | { type: "touched"; now: number; writes?: boolean }
   /** The open question was in front for long enough. */
@@ -148,7 +145,6 @@ export function start(settings: Settings, selected: number | null = null, looked
     looked,
     looking: null,
     numbers: null,
-    peek: false,
     said: { text: "", count: 0 },
     focus: { place: "question", count: 0 },
   };
@@ -529,9 +525,6 @@ function change(state: State, action: Action): State {
 
     case "hold":
       return { ...state, numbers: action.on ? numbersOf(state) : null };
-
-    case "peek":
-      return state.peek === action.on ? state : { ...state, peek: action.on };
 
     case "show":
       return { ...state, view: action.view };

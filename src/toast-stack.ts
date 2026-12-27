@@ -1,5 +1,5 @@
 import { lessMotion, time } from "./motion";
-import { clamp, run, share, softFor, Spring } from "./spring";
+import { clamp, run, seenFor, share, softFor, Spring } from "./spring";
 
 /** px per second². Real gravity, no curve. */
 const GRAVITY = 14500;
@@ -39,7 +39,7 @@ class Toast {
   private seen = share(1, 900);
   /** 0: grows to the right, away from its symbol. 1: its right edge stays where it is. */
   private pin = share(0, 460);
-  private wait = 0;
+  private waits = false;
   private later = 0;
   private deep = false;
   private air = false;
@@ -90,7 +90,8 @@ class Toast {
       return;
     }
     // Together with the question that comes up, see departure.ts.
-    this.wait = time("--time-mark") / 1000;
+    this.waits = true;
+    void seenFor(time("--time-mark")).then(() => (this.waits = false));
     this.y.x = BELOW;
     this.y.v = -Math.sqrt(2 * GRAVITY * (BELOW + HIGH));
     this.turn.x = -0.5;
@@ -148,10 +149,7 @@ class Toast {
 
   private readonly step = (seconds: number): boolean => {
     if (!this.element.isConnected) return false;
-    if (this.wait > 0 && !this.leaving) {
-      this.wait -= seconds;
-      return true;
-    }
+    if (this.waits && !this.leaving) return true;
     if (this.later > 0) {
       this.later -= seconds;
       return true;

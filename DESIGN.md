@@ -86,7 +86,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **⌘ ← →** | List, question |
 | **⌘ ↑ ↓** | Previous, next question |
 | **⌘ 1 to ⌘ 9** | That question in the list, from anywhere, also while typing |
-| **Hold ⌘** | After a third of a second the numbers glide onto the rows. Half a second later all keys, beside the list. Gone when released, or with the next key. Not mentioned in the hints below a question (the user, 2026-12-27) |
+| **Hold ⌘** | After a third of a second the numbers glide onto the rows. Nothing else comes up, however long it is held: only keys that belong to something on the page show themselves, all of them are behind `?` and in the settings (the user, 2026-12-28). Gone when released. Not mentioned in the hints below a question (the user, 2026-12-27) |
 | **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written |
 | A, B, C ... | Takes that option |
 | T, Y, X, C, S, D | Today's version, yes, no, my comments or a change, show me, done |
@@ -208,7 +208,7 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | What | Moves how | Time |
 |---|---|---|
 | Going through questions or options with the keys, typing, the next picture in full size | Not at all. It happens too often | 0 |
-| A question is answered | Like a big key: the whole question goes down (1.4 %), what was chosen is marked, and it comes up as the next one | 100, then a spring, about 150 ms |
+| A question is answered | Like a big key: the whole question goes down (1.4 %), what was chosen is marked, and it comes up as the next one | 100 from when one sees it, however long the first frame takes, then a spring, about 150 ms |
 | The toast | Thrown up from below the edge as the question comes up, 50 px too high, falls into its place. Real gravity (14500 px/s²). The impact squashes it and pushes it open. One small hop. It lands where its symbol stays, so nothing in it moves while it opens | lands after about 320 ms |
 | A toast that leaves, by itself or with Undo | As it is, out to the right, also from behind another one | 140 ms |
 | Undo | The question settles from slightly above | about 150 ms |
