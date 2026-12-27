@@ -145,36 +145,45 @@ test("toasts lie behind each other and fan out for the focus and the pointer", a
   for (const gap of apart(await tops())) expect(gap).toBeGreaterThan(50);
 });
 
-test("the parts of a question fold without ever lying on each other, there and back", async ({ page }) => {
+test("from part to part nothing changes its size or place, only the marker and what is asked move", async ({ page }) => {
   await page.clock.install();
   await goTo(page, "kinds", 4);
   await page.clock.pauseAt(Date.now() + 2000);
-  const places = () =>
-    page.locator("[data-part]").evaluateAll((all) => all.map((part) => {
-      const { top, bottom } = part.getBoundingClientRect();
-      return { top, bottom };
-    }));
   await page.clock.runFor(1000);
-  const first = await places();
-  // The last one is stopped in the middle by the one after it.
-  for (const [key, frames] of [["a", 45], ["b", 45], ["Meta+z", 45], ["b", 6], ["Meta+z", 6], ["Meta+z", 45]] as const) {
-    let last = await places();
+  const look = () =>
+    page.evaluate(() => {
+      const box = (element: Element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return [left, top, width, height].map(Math.round).join();
+      };
+      const panels = [...document.querySelectorAll<HTMLElement>("[data-panel]")];
+      return {
+        steps: [...document.querySelectorAll("[data-part]")].map(box).join(" "),
+        titles: [...document.querySelectorAll("[data-part] [data-title]")].map(box).join(" "),
+        room: panels[0]!.parentElement!.offsetHeight,
+        // How many can be read at the same time.
+        read: panels.filter((panel) => getComputedStyle(panel).visibility === "visible" && Number(getComputedStyle(panel).opacity) > 0.02).length,
+        marker: document.querySelector("[data-marker]")!.getBoundingClientRect().top,
+        slid: Number(/translateX\((-?[\d.]+)/.exec(document.querySelector<HTMLElement>("[data-panel][data-now]")!.style.transform)?.[1] ?? 0),
+      };
+    });
+  const { steps, titles, room, marker } = await look();
+  for (const [key, way, frames] of [["a", 1, 45], ["b", 1, 45], ["b", 1, 45], ["Meta+z", -1, 45], ["Meta+z", -1, 5], ["Meta+z", -1, 45]] as const) {
     await page.keyboard.press(key);
+    let last = await look();
+    expect(last.slid * way).toBeGreaterThan(0);
     for (let i = 0; i < frames; i++) {
-      const now = await places();
-      now.forEach((part, n) => {
-        if (n > 0) expect(part.top - now[n - 1]!.bottom).toBeCloseTo(8, 0);
-        // Heavy: it never jumps, not even when it turns around.
-        expect(Math.abs(part.top - last[n]!.top)).toBeLessThan(40);
-      });
-      last = now;
       await page.clock.runFor(17);
+      const now = await look();
+      expect(now).toMatchObject({ steps, titles, room });
+      expect(now.read).toBeLessThanOrEqual(1);
+      // Heavy, and without going too far.
+      expect(now.slid * way).toBeGreaterThanOrEqual(-0.5);
+      expect(now.slid * way).toBeLessThanOrEqual(last.slid * way);
+      last = now;
     }
   }
-  await page.clock.runFor(1000);
-  expect(await places()).toEqual(first);
-  await expect(page.locator(".fold-old, .fold-flyer")).toHaveCount(0);
-  await expect(page.locator("[data-part] [style*=opacity]")).toHaveCount(0);
+  expect((await look()).marker).toBeCloseTo(marker, 0);
 });
 
 test("a question that needs words has its field ready, and says what it asks", async ({ page }) => {

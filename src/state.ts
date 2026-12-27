@@ -51,6 +51,8 @@ export type State = {
   brought: { number: number; at: number } | null;
   /** The questions behind Cmd + 1 to 9 while Cmd is held. What arrives meanwhile doesn't move them. */
   numbers: number[] | null;
+  /** Cmd is held a bit longer: all keys are shown. */
+  peek: boolean;
   /** For screen readers. The count makes the same words count as new. */
   said: { text: string; count: number };
   /** Counts up when the open question, or its row in the list, should get the focus. */
@@ -71,6 +73,7 @@ export type Action =
   | { type: "write"; number: number; note: string }
   | { type: "show"; view: View }
   | { type: "hold"; on: boolean }
+  | { type: "peek"; on: boolean }
   | { type: "answer"; option: string | null; now: number }
   | { type: "refused"; thread: Thread; note: string; draft?: Draft; error: AnswerError; now: number }
   | { type: "undo"; number: number }
@@ -81,7 +84,7 @@ export type Action =
 
 /** For when the file can't be read. The same as in crates/store. */
 export const SETTINGS: Settings = {
-  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true,
+  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, pigeonPopsUp: true,
 };
 export const QUESTION: View = { kind: "question" };
 /** This option needs a note that says what. */
@@ -100,6 +103,7 @@ export function start(settings: Settings, selected: number | null = null): State
     changedAt: {},
     brought: null,
     numbers: null,
+    peek: false,
     said: { text: "", count: 0 },
     focus: { place: "question", count: 0 },
   };
@@ -400,6 +404,9 @@ function change(state: State, action: Action): State {
 
     case "hold":
       return { ...state, numbers: action.on ? numbersOf(state) : null };
+
+    case "peek":
+      return state.peek === action.on ? state : { ...state, peek: action.on };
 
     case "show":
       return { ...state, view: action.view };

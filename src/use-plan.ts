@@ -4,6 +4,10 @@ import { layout, type Layout, type Size } from "./pictures";
 /** Above and below the pictures, as in Pictures.tsx. */
 const MARGINS = 20 + 8;
 
+/** What someone unfolded. It is scrolled to, the pictures don't get smaller for it. */
+const folded = (element: HTMLElement) =>
+  [...element.querySelectorAll<HTMLElement>("[data-folded]")].reduce((sum, { offsetHeight }) => sum + offsetHeight, 0);
+
 /** Works out the sizes from the room that everything else in the question leaves. The refs go on those parts. */
 export function usePlan(sizes: Size[]) {
   const page = useRef<HTMLDivElement>(null);
@@ -25,7 +29,7 @@ export function usePlan(sizes: Size[]) {
       const height =
         overflowY === "visible"
           ? window.innerHeight * 0.7
-          : room.clientHeight - top.offsetHeight - bottom.offsetHeight - MARGINS;
+          : room.clientHeight - top.offsetHeight - (bottom.offsetHeight - folded(bottom)) - MARGINS;
       const next = layout(sizes, {
         width: room.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
         height,

@@ -3,6 +3,7 @@ import type { Bridge } from "./bridge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Empty } from "./components/Empty";
 import { FullSize, type FullSizeHandle } from "./components/FullSize";
+import { KeyPeek } from "./components/KeyPeek";
 import { KeySheet } from "./components/KeySheet";
 import { QuestionView } from "./components/QuestionView";
 import { NotPickedUp } from "./components/NotPickedUp";
@@ -95,6 +96,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
       <Toaster />
       <FullSize ref={fullSize} />
       <ConfirmDialog />
+      <KeyPeek />
       <KeySheet />
       <SettingsDialog />
       <Announcer said={state.said} />

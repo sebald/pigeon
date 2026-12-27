@@ -23,7 +23,7 @@ export function thread(number: number, more: Partial<Thread> = {}, question: Par
 export const inbox = (waiting: Thread[], notPickedUp: Thread[] = []): Inbox => ({ waiting, notPickedUp, damaged: [] });
 
 export const settings: Settings = {
-  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true,
+  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, pigeonPopsUp: true,
 };
 export const UNDO_MS = settings.undoSeconds * 1000;
 

@@ -56,10 +56,10 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
     name: "numbers", scene: "many",
     act: async (page) => {
       await page.keyboard.down("Meta");
-      await page.locator("html[data-cmd]").waitFor();
+      await page.locator(".peek[data-open]").waitFor();
     },
   },
-  { name: "key sheet", scene: "inbox", act: (page) => page.keyboard.press("Meta+/") },
+  { name: "key sheet", scene: "inbox", act: (page) => page.keyboard.press("?") },
   { name: "settings", scene: "inbox", act: (page) => page.keyboard.press("Meta+,") },
   {
     name: "focused option", scene: "wide",
@@ -122,7 +122,9 @@ function cutOff(page: Page) {
     if (root.scrollWidth > innerWidth) wrong.push(`page is ${root.scrollWidth} px wide`);
     const scope = document.querySelector('[role="dialog"], [role="alertdialog"]') ?? document.body;
     for (const element of scope.querySelectorAll<HTMLElement>("button, [role=radio], [role=switch], [role=checkbox], p, h1, h2, dt, dd, li, textarea, output, figcaption, b, span")) {
-      if (element.closest(".sr-only") || element.offsetWidth === 0) continue;
+      if (element.closest(".sr-only") ||
+        // Only an extra for the eye. Whoever needs larger text has the sheet with the same keys, and that one scrolls.
+        element.closest(".peek") || element.offsetWidth === 0) continue;
       const box = element.getBoundingClientRect();
       const about = `${element.tagName} "${(element.textContent ?? "").slice(0, 40)}"`;
       if (box.left < -1 || box.right > innerWidth + 1) wrong.push(`${about} sticks out: ${Math.round(box.left)} to ${Math.round(box.right)}`);

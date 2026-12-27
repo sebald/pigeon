@@ -7,6 +7,7 @@ import { useLeaving, usePresence, type Shown } from "../presence";
 import { numbersOf } from "../state";
 import { answerLine, initials, sender, since } from "../text";
 import type { Thread } from "../types.gen";
+import { Count } from "./Count";
 import { ListIcon } from "./Icons";
 import { Key } from "./Key";
 
@@ -31,11 +32,11 @@ export function SidebarButton() {
       </span>
       {count > 0 && (
         // The list says it itself while it is open.
-        <span key={count} className="glides not-with-cmd absolute -top-1 -right-2 min-w-[1.125rem] rounded-full bg-secondary px-[5px] text-center text-tag font-bold whitespace-nowrap text-foreground">
-          {count}
+        <span className="glides not-with-cmd absolute -top-1 -right-2">
+          <Count of={count} className="min-w-[1.125rem] px-[5px]" />
         </span>
       )}
-      <Key caps={caps("sidebar", state.settings)} className="with-cmd absolute -left-2 text-inherit" />
+      <Key caps={caps("sidebar", state.settings)} className="with-cmd absolute -left-1.5" />
     </button>
   );
 }
@@ -68,10 +69,7 @@ export function Sidebar() {
           Pigeon
         </h2>
         {waiting.length > 0 && (
-          <span className="ml-auto rounded-full bg-secondary px-[9px] py-0.5 text-tag font-bold">
-            {waiting.length}
-            <span className="sr-only"> waiting</span>
-          </span>
+          <Count of={waiting.length} said=" waiting" className="ml-auto px-[9px] py-0.5" />
         )}
       </div>
       <div className="-mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1">
@@ -121,6 +119,8 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
       ref={item}
       inert={leaving}
       data-leaving={leaving || undefined}
+      // Teal for a moment, unless the session took it back.
+      data-answered={(leaving && state.toasts.some((toast) => toast.kind === "sent" && toast.thread.number === thread.number)) || undefined}
       // A new question glides in from the right. One that comes back is open and returns the way it left.
       data-arrived={arrived ? (open ? "back" : "new") : undefined}
       className="row folds"
@@ -146,7 +146,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
                   {since(answer ? answer.at : thread.askedAt, now)}
                 </span>
                 {numbered && (
-                  <Key caps={goCaps(position)} className="with-cmd col-start-1 row-start-1 justify-self-end text-inherit" />
+                  <Key caps={goCaps(position)} className="with-cmd col-start-1 row-start-1 justify-self-end" />
                 )}
               </span>
             </span>

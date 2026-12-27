@@ -90,7 +90,7 @@ describe("Cmd and a number", () => {
 });
 
 test("Ctrl works wherever Cmd does, both together don't", () => {
-  for (const key of ["Enter", "b", "/", "4"]) {
+  for (const key of ["Enter", "b", ",", "4"]) {
     const with_ = commandFor(cmd(key), context());
     expect(with_).not.toBeNull();
     expect(commandFor(press(key, { ctrlKey: true }), context())).toEqual(with_);
@@ -134,12 +134,11 @@ describe("the two places", () => {
   });
 });
 
-test("the key sheet opens with ? and Cmd + /, also on a German keyboard, and closes the same way", () => {
-  for (const key of [press("?", { shiftKey: true }), cmd("/"), cmd("/", { shiftKey: true, code: "Digit7" })]) {
-    expect(commandFor(key, context())).toBe("keys");
-    expect(commandFor(key, context({ where: "keys" }))).toBe("close");
-  }
-  expect(commandFor(cmd("/"), context({ where: "note" }))).toBe("keys");
+test("the key sheet opens with ? and closes the same way, Cmd + / is free", () => {
+  const key = press("?", { shiftKey: true });
+  expect(commandFor(key, context())).toBe("keys");
+  expect(commandFor(key, context({ where: "keys" }))).toBe("close");
+  expect(commandFor(cmd("/"), context())).toBeNull();
   expect(commandFor(press("Escape"), context({ where: "keys" }))).toBe("close");
 });
 
@@ -175,7 +174,7 @@ describe("what is printed", () => {
     expect(rows(ON).map((row) => row.does)).toContain("Into the note field");
     expect(rows(NO_LETTERS).map((row) => row.does)).not.toContain("Into the note field");
     expect(rows(NO_LETTERS).flatMap((row) => row.keys)).not.toContainEqual(["?"]);
-    expect(rows(NO_LETTERS).flatMap((row) => row.keys)).toContainEqual(["⌘", "/"]);
+    expect(rows(NO_LETTERS).flatMap((row) => row.keys)).toContainEqual(["⌘"]);
   });
 });
 

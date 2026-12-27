@@ -253,6 +253,7 @@ export function demo(query: URLSearchParams): Bridge {
     letterKeys: query.get("letters") !== "off",
     undoSeconds: 10,
     deleteAfterDays: 14,
+    pigeonPopsUp: true,
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
   const answered = new Map<number, Thread>();

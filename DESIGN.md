@@ -86,7 +86,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **⌘ ← →** | List, question |
 | **⌘ ↑ ↓** | Previous, next question |
 | **⌘ 1 to ⌘ 9** | That question in the list, from anywhere, also while typing |
-| **Hold ⌘** | After a third of a second the numbers glide onto the rows, and the ⌘ keys onto their buttons. Gone when released |
+| **Hold ⌘** | After a third of a second the numbers glide onto the rows. Half a second later all keys, beside the list. Gone when released, or with the next key. Not mentioned in the hints below a question (the user, 2026-12-27) |
 | **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written |
 | A, B, C ... | Takes that option |
 | T, Y, X, C, S, D | Today's version, yes, no, my comments or a change, show me, done |
@@ -95,18 +95,18 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **⌘ Z** | Takes back the last answer, or the last step in a question with several parts. In the note field it belongs to the text as soon as something was typed |
 | ⌘ B | Closes and opens the list |
 | ⌘ , | Settings |
-| ? or ⌘ / | All keys on one sheet |
+| ? | All keys on one sheet, until it is closed. Also a button in the settings, for those without letters |
 | Esc | One step back |
 
 - **Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
-- Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes, the missing key lights up on the button, and a sentence says what to hold. Key and sentence stay. No ring around the button: that would look like the focus.
+- Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes and a sentence below the button says what to hold. That is enough: the keys on the button never light up or move (the user, 2026-12-27).
 - Ctrl works wherever ⌘ does.
 - Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return.
 - All keys live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there.
 
 ### How a key looks
 
-Every key on the screen is a `<kbd>` that looks like a key: almost square, 20 px, 5 px corners, a simple 1 px border, no shadow, also on round buttons (the user, 2026-12-27). Letters in Geist Mono 11.5 medium, ⌘ ⇧ ↵ and arrows are icons. Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). It takes the colour of the text beside it, a bit quieter (80 %). Everything that has a key shows it.
+Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, a simple 1 px border, no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, and its letters as large, like the times in the list it stands in for (the user, 2026-12-27). Letters in Geist Mono 12.5 medium, ⌘ ⇧ ↵ and arrows are icons. Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, between text and hints. On violet it takes the colour of the words, a bit quieter. Everything that has a key shows it.
 
 ## Icons
 
@@ -146,28 +146,32 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 
 **The glide is Pigeon's own movement** (the user asked for one, 2026-12-27): what appears comes a short way from the right and fades in, 10 px in 200 ms, what it replaces gives way to the left, out in 110 ms. The right is where toasts go too. Used for everything small: the ⌘ numbers, "Send", the × of a toast, the count. New rows and questions that come by themselves come the same way, a bit further. In CSS `.glides`, in code `src/glide.ts`.
 
+**Nothing jumps to another size.** Whatever changes its size goes there and pushes the rest along: dialogs, the note field, the count (the user, 2026-12-27). `src/components/Grow.tsx` does that.
+
 **One big thing at a time.** After an answer that is the toast. The question and the list only support it.
 
 | What | Moves how | Time |
 |---|---|---|
 | Going through questions or options with the keys, typing, the next picture in full size | Not at all. It happens too often | 0 |
 | A question is answered | Like a big key: the whole question goes down (1.4 %), what was chosen is marked, and it comes up as the next one | 100, then a spring, about 150 ms |
-| The toast | Thrown up from below the edge as the question comes up, 50 px too high, falls into its place. Real gravity (8600 px/s²). The impact squashes it and pushes it open. One small hop. It lands where its symbol stays, so nothing in it moves while it opens | lands after about 350 ms |
+| The toast | Thrown up from below the edge as the question comes up, 50 px too high, falls into its place. Real gravity (14500 px/s²). The impact squashes it and pushes it open. One small hop. It lands where its symbol stays, so nothing in it moves while it opens | lands after about 320 ms |
 | A toast that leaves, by itself or with Undo | As it is, out to the right, also from behind another one | 140 ms |
 | Undo | The question settles from slightly above | about 150 ms |
-| The answered row in the list | Fades, the others close the gap | 90, 180 ms |
-| A new question | Glides into its gap from the right, 64 px, the others make room, its grey fades a moment later. If it opens by itself, the question glides in too | 250, 380, 900 ms |
-| Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %), the ring of the recommended one with it. Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
-| Parts of a question | Fold like heavy paper: every part has its real height all the time, so they push each other along and never overlap. Title and answer travel between the open part and the line, the rest fades. No bounce. Opening one again is the same backwards | a spring, about 350 ms |
+| The answered row in the list | Turns teal while the question is pressed in, then fades, the others close the gap. One that a session took back leaves without teal | 100, 90, 180 ms |
+| A new question | Glides into its gap from the right, 64 px, the others make room, its grey fades only when it has arrived. If it opens by itself, the question glides in too | 250, 380, 900 ms |
+| Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %), and darker, as if pushed in. Up again on a spring of its own that goes a bit too far, that is its weight. The ring of the recommended one goes along. Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
+| Parts of a question | The steps on top never change their size or place, and below them there is always as much room as the longest part needs. A tick is drawn and the answer appears in its step, the marker slides to the next one, and what is asked slides along: on from the right, back from the left. The old one is gone before the next can be read. Heavy, no bounce | a spring, about 300 ms |
+| Details, earlier messages | Unfold and push along what is below, the arrow turns. Pictures keep their size | 200, 130 ms |
+| How many are waiting | The new number glides in | 200 ms |
 | A tick | Drawn in one stroke, wiped away quicker | 200, 90 ms |
 | A toast that goes to the back | Only when the new one has landed. Its right edge never moves to the right, its words go while the new one closes over it | about 250 ms |
 | Toasts that fan out | Dealt one after the other from behind the front one, all at least as wide as that one | 45 ms apart |
-| The merge dialog | Comes up 12 px. Its keys get smaller one by one while they are held. A wrong try pushes it, a second one harder | 200, 130 ms |
+| The merge dialog | Comes up 12 px. A wrong try pushes it hard, a second one harder, and it grows for the sentence that glides in | 200, 130 ms |
 | List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers. Pulled too far it gives less and less | 250 ms, after a swipe 120 to 260 |
 | A choice in the settings | One soft violet weight slides there | about 200 ms |
 | Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |
 | Numbers when ⌘ is held | Glide, the time beside them gives way | 200, 110 ms |
-| Empty inbox | The pigeon pops up from below after the toast has landed. Its head is heavy and swings after it. When somebody comes it ducks | about 800, 200 ms |
+| Empty inbox | The pigeon pops up from below after the toast has landed. Its head is heavy and swings after it. When somebody comes it ducks. Can be turned off in the settings | about 800, 200 ms |
 
 - Out is quicker than in, and moves at once (Emil Kowalski).
 - What gives way does it by a few px, however long the way was (`softFor` in `src/spring.ts`). A bounce that grows with the way looks wrong. Rows in a list never bounce, they move like one piece.

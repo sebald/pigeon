@@ -9,10 +9,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary-hover",
+        default: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-press data-down:bg-primary-press",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-press data-down:bg-secondary-press",
         /** Inside a group that already has a grey area. */
-        ghost: "min-h-[30px] aria-pressed:bg-background",
+        ghost: "min-h-[30px] not-aria-pressed:hover:bg-secondary-hover not-aria-pressed:active:bg-secondary-press aria-pressed:bg-background",
       },
     },
     defaultVariants: { variant: "secondary" },

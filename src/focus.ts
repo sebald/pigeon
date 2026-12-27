@@ -44,7 +44,7 @@ export const optionAt = (target: Element | null): string | null =>
 /** Goes on to the next option. false: there is nothing, the arrow may scroll. */
 export function moveToOption(direction: Direction, target: Element | null, recommended: string | null | undefined): boolean {
   // One per option: its picture if there is one, otherwise its button.
-  const stops = [...document.querySelectorAll<HTMLElement>("main [data-stop]")];
+  const stops = [...document.querySelectorAll<HTMLElement>("main [data-stop]:not([inert] *)")];
   const from = stops.findIndex((stop) => stop.dataset.stop === optionAt(target));
   if (from < 0) {
     const first = stops.find((stop) => stop.dataset.stop === recommended) ?? stops[0];

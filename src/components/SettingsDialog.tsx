@@ -63,6 +63,11 @@ export function SettingsDialog() {
                 <Segmented value={settings.theme} choices={THEMES} onChange={(theme) => change({ theme })} {...names} />
               )}
             </Row>
+            <Row name="The pigeon pops up" about="When the inbox is empty. Off: it is simply there">
+              {(names) => (
+                <Switch checked={settings.pigeonPopsUp} onChange={(pigeonPopsUp) => change({ pigeonPopsUp })} {...names} />
+              )}
+            </Row>
           </Group>
           <Group title="Answering">
             <Row name="Take the recommendation with" about="Merging and deleting always ask again">
@@ -104,6 +109,9 @@ export function SettingsDialog() {
             </Row>
           </Group>
         </div>
+        <Button className="mt-4" onClick={() => pigeon.dispatch({ type: "show", view: { kind: "keys" } })}>
+          All keys
+        </Button>
       </DialogSheet>
     </Dialog>
   );

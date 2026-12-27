@@ -120,9 +120,9 @@ export const TickSeveral = meta.story({
 function PartsPlay() {
   const thread = useThread(75);
   if (!thread) return <p>Sent.</p>;
-  return <Parts thread={thread} meant={null} />;
+  return <div className="w-full max-w-[47.5rem]"><Parts thread={thread} meant={null} /></div>;
 }
-/** Answer one part after the other: it folds into its line and pushes the next one open. "Change" is the same thing backwards. */
+/** Answer one part after the other: it is kept in its step, the marker slides on and the next part comes from the right. "Change" comes from the left. */
 export const GroupedQuestions = meta.story({
   render: () => <Alone scene="kinds" open={75}><div className="grid justify-items-center p-10"><PartsPlay /></div></Alone>,
 });
@@ -144,7 +144,7 @@ function MergePlay() {
     </>
   );
 }
-/** Hold ⌘ and ⇧ to see the keys go down. ⌘ Return alone pushes the dialog. */
+/** ⌘ Return without ⇧ pushes the dialog, and it says what is missing. */
 export const MergeDialog = meta.story({ render: () => <Alone scene="pull-request" open={41}><MergePlay /></Alone> });
 
 function ListPlay({ arrive, withdraw }: { arrive: (blocked?: boolean) => void; withdraw: (number: number) => void }) {
@@ -167,16 +167,18 @@ function ListPlay({ arrive, withdraw }: { arrive: (blocked?: boolean) => void; w
 export const TheList = meta.story({ render: () => <Alone scene="inbox">{(hooks) => <ListPlay arrive={hooks.arrive} withdraw={hooks.withdraw} />}</Alone> });
 
 function PigeonPlay() {
+  const { state, ...shared } = usePigeon();
+  const [popsUp, setPopsUp] = useState(true);
   const [here, setHere] = useState(true);
   return (
     <div className="relative flex h-dvh flex-col">
-      {here && <Empty />}
-      <div className="absolute top-3 right-3 z-20"><Do onClick={() => setHere(!here)}>{here ? "Duck" : "Look out"}</Do></div>
+      <PigeonContext value={{ ...shared, state: { ...state, settings: { ...state.settings, pigeonPopsUp: popsUp } } }}>{here && <Empty />}</PigeonContext>
+      <div className="absolute top-3 right-3 z-20 flex gap-2"><Do onClick={() => { setPopsUp(!popsUp); setHere(true); }}>{popsUp ? "Without motion" : "With motion"}</Do><Do onClick={() => setHere(!here)}>{here ? "Duck" : "Look out"}</Do></div>
     </div>
   );
 }
 /** It pops up from below, its heavy head swings after it, and ducks when a question comes. */
-export const ThePigeon = meta.story({ render: () => <PigeonPlay /> });
+export const ThePigeon = meta.story({ render: () => <Alone scene="empty"><PigeonPlay /></Alone> });
 
 function SettingsPlay() {
   const [theme, setTheme] = useState("system");

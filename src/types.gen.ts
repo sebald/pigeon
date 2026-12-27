@@ -84,6 +84,10 @@ acceptWith: AcceptWith, letterKeys: boolean, undoSeconds: number,
 /**
  * null: never.
  */
-deleteAfterDays: number | null, sidebarOpen: boolean, };
+deleteAfterDays: number | null, sidebarOpen: boolean, 
+/**
+ * In the empty inbox. false: it is simply there.
+ */
+pigeonPopsUp: boolean, };
 export type AnswerInput = { number: number, revision: number, option: string | null, options: Array<string> | null, parts: Array<PartAnswer>, note: string | null, };
 export type AnswerError = { "kind": "stale" } | { "kind": "notWaiting" } | { "kind": "io", message: string, };

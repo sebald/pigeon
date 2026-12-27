@@ -9,7 +9,6 @@ export function Hints({ withPictures, className = "" }: { withPictures: boolean;
       <Hint of="note" does="note" />
       {withPictures && <Hint of="full" does="full size" />}
       <Hint of="next" does="next question" />
-      <Hint of="keys" does="all keys" />
     </span>
   );
 }
@@ -20,12 +19,9 @@ export function FieldHints({ empty }: { empty: boolean }) {
     <span aria-hidden className="flex gap-4 text-small text-muted-foreground">
       {empty && (
         <span className="glides flex items-center gap-1.5">
-          <Key caps={["⌘", "↓"]} className="text-inherit" /> next question
+          <Key caps={["⌘", "↓"]} /> next question
         </span>
       )}
-      <span className="flex items-center gap-1.5">
-        <Key caps={["⌘", "/"]} className="text-inherit" /> all keys
-      </span>
     </span>
   );
 }
@@ -36,7 +32,7 @@ function Hint({ of, does }: { of: Command; does: string }) {
   if (keys.length === 0) return null;
   return (
     <span data-where={printedWhere(of, settings).join(" ")} className="flex items-center gap-1.5">
-      <Key caps={keys} className="text-inherit" /> {does}
+      <Key caps={keys} /> {does}
     </span>
   );
 }

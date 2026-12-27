@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -14,6 +14,7 @@ import { QUESTION, openThread } from "../state";
 import { lessMotion } from "../motion";
 import { run, Spring } from "../spring";
 import { useLast } from "../use-last";
+import { Grow } from "./Grow";
 import { Key } from "./Key";
 
 const HELD: Record<string, string> = { "⌘": "Command ⌘", "⇧": "Shift ⇧" };
@@ -31,14 +32,13 @@ export function ConfirmDialog() {
     if (popup.current) popup.current.style.transform = moves ? `translateX(${push.current.x}px)` : "";
     return moves;
   }, []);
-  const held = useHeld(view !== null);
   const refused = view?.refused;
   const count = refused?.count ?? 0;
-  // The shake says no, the lit key and the sentence say why. Those two stay.
+  // The shake says no, the sentence says why and stays.
   useLayoutEffect(() => {
     if (count === 0 || lessMotion()) return;
     // One push. A second one adds to the speed it still has.
-    push.current.v -= 420;
+    push.current.v -= 700;
     run(shake);
   }, [count, shake]);
   const thread = useLast(view && openThread(state));
@@ -71,34 +71,19 @@ export function ConfirmDialog() {
             onClick={() => pigeon.send(option.id)}
           >
             {option.button}
-            <Key caps={caps("confirm", settings)} lit={missing} held={held} />
+            <Key caps={caps("confirm", settings)} />
           </Button>
         </AlertDialogFooter>
-        <div role="alert" className="text-right text-small">
-          {missing.length > 0 && (
-            <p key={count} className="mt-2">
-              Almost! Hold {missing.map((cap) => HELD[cap]).join(" and ")} as well.
-            </p>
-          )}
-        </div>
+        <Grow className="text-right text-small">
+          <div role="alert">
+            {missing.length > 0 && (
+              <p key={count} className="glides pt-2.5">
+                Almost! Hold {missing.map((cap) => HELD[cap]).join(" and ")} as well.
+              </p>
+            )}
+          </div>
+        </Grow>
       </AlertDialogContent>
     </AlertDialog>
   );
-}
-
-/** The keys of the lock go down one by one, so one sees what is still missing before anything goes wrong. */
-function useHeld(open: boolean): string[] {
-  const [held, setHeld] = useState<string[]>([]);
-  useEffect(() => {
-    if (!open) return;
-    const stop = new AbortController();
-    const look = (event: KeyboardEvent) => setHeld([event.metaKey && "⌘", event.shiftKey && "⇧"].filter((cap) => cap !== false));
-    for (const type of ["keydown", "keyup"] as const) window.addEventListener(type, look, { capture: true, signal: stop.signal });
-    window.addEventListener("blur", () => setHeld([]), { signal: stop.signal });
-    return () => {
-      stop.abort();
-      setHeld([]);
-    };
-  }, [open]);
-  return held;
 }

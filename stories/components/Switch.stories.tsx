@@ -1,0 +1,17 @@
+import preview from "../../.storybook/preview";
+import { useState } from "react";
+import { Switch } from "../../src/components/ui/switch";
+
+const meta = preview.meta({ title: "Basics/Switch", component: Switch });
+
+function Play({ on }: { on: boolean }) {
+  const [checked, setChecked] = useState(on);
+  return (
+    <div className="grid min-h-dvh place-items-center">
+      <p id="name" className="sr-only">Letters</p>
+      <Switch checked={checked} onChange={setChecked} aria-labelledby="name" aria-describedby="name" />
+    </div>
+  );
+}
+export const On = meta.story({ render: () => <Play on /> });
+export const Off = meta.story({ render: () => <Play on={false} /> });

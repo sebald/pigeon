@@ -257,6 +257,26 @@ test.describe("holding Cmd", () => {
     await expect(numbers.first()).toHaveCSS("opacity", "0");
   });
 
+  test("a bit longer shows all keys, until the next one or until it is let go", async ({ page }) => {
+    await open(page, "inbox");
+    const peek = page.locator(".peek");
+    await expect(peek).toBeHidden();
+    await page.keyboard.down("Meta");
+    await expect(list(page).locator("li .with-cmd").first()).toHaveCSS("opacity", "1");
+    await expect(peek).toBeVisible();
+    await expect(peek).toContainText("Takes the option with the focus");
+    // It lies beside the numbers, not on them.
+    expect((await peek.locator("> div").boundingBox())!.x).toBeGreaterThan(316);
+    await page.keyboard.press("3");
+    await expect(title(page)).toHaveText("Which title screen?");
+    await expect(peek).toBeHidden();
+    await page.keyboard.up("Meta");
+    await page.keyboard.down("Meta");
+    await expect(peek).toBeVisible();
+    await page.keyboard.up("Meta");
+    await expect(peek).toBeHidden();
+  });
+
   test("isn't stuck when the window loses the keyboard", async ({ page }) => {
     await open(page, "inbox");
     await page.keyboard.down("Meta");
@@ -411,16 +431,16 @@ test("Tab reaches everything in the question, in reading order", async ({ page }
   ]);
 });
 
-test("the key sheet opens with ? and Cmd + /, closes with Esc, and gives the focus back", async ({ page }) => {
+test("the key sheet opens with ?, closes with Esc, and gives the focus back", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("n");
-  await page.keyboard.press("Meta+/");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
   const sheet = page.getByRole("dialog", { name: "Keys" });
   await expect(sheet.getByText("Takes the option with the focus")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole("textbox")).toBeFocused();
-  await page.keyboard.press("Escape");
+  await expect(title(page)).toBeFocused();
   await page.keyboard.press("?");
   await expect(sheet).toBeVisible();
   await page.keyboard.press("?");
@@ -564,4 +584,19 @@ test("with less motion nothing travels, but everything still works", async ({ pa
   await expect(page.getByRole("dialog")).toBeVisible();
   // Folding is a jump there, without steps in between.
   expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen].filter((name) => name !== "gridTemplateRows"))).toEqual([]);
+});
+
+test("details open and close without making the pictures smaller, and come into view", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await open(page, "inbox");
+  const picture = page.getByRole("main").locator("figure img").first();
+  const before = await picture.boundingBox();
+  const button = page.getByRole("button", { name: "2 earlier messages" });
+  await button.click();
+  await still(page);
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("Can I see B a bit wider?")).toBeInViewport();
+  expect(await picture.boundingBox()).toMatchObject({ width: before!.width, height: before!.height });
+  await button.click();
+  await expect(page.getByText("Can I see B a bit wider?")).toHaveCount(0);
 });

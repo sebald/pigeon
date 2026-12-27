@@ -1,0 +1,20 @@
+import preview from "../../.storybook/preview";
+import { Parts } from "../../src/components/Parts";
+import { Alone, Do, usePigeon, useThread } from "../Playground";
+
+const meta = preview.meta({ title: "Question/Parts", component: Parts });
+
+function Play() {
+  const { pigeon } = usePigeon();
+  const thread = useThread(75);
+  if (!thread) return <p className="p-8">Sent.</p>;
+  return (
+    <div className="p-8">
+      <Do onClick={() => pigeon.undoLast()}>One back</Do>
+      <Parts thread={thread} meant={null} />
+      <p>What is below never moves.</p>
+    </div>
+  );
+}
+/** The steps on top stay where they are, the room below is always as high as the longest part. */
+export const Default = meta.story({ render: () => <Alone scene="kinds" open={75}><Play /></Alone> });

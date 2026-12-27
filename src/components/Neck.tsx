@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import peeking from "../../brand/peeking.png";
+import { usePigeon } from "../context";
 import { lessMotion, time } from "../motion";
 import { run, share } from "../spring";
 
@@ -15,9 +16,11 @@ const pose = (image: HTMLElement, { up, head }: Body, moves: boolean) =>
 /** The pigeon pops up from below, its heavy head swings after it, and it ducks when somebody comes. */
 export function Neck() {
   const box = useRef<HTMLDivElement>(null);
+  const moves = usePigeon().state.settings.pigeonPopsUp;
 
   useLayoutEffect(() => {
     const image = box.current!.querySelector("img")!;
+    if (!moves) return;
     if (lessMotion()) {
       image.animate({ opacity: [0, 1] }, time("--time-fade"));
       return;
@@ -31,15 +34,15 @@ export function Neck() {
       if (!here) return false;
       wait -= seconds;
       if (wait > 0) return true;
-      const moves = [body.up.step(seconds), body.head.step(seconds)].includes(true);
-      pose(image, body, moves);
-      return moves;
+      const goesOn = [body.up.step(seconds), body.head.step(seconds)].includes(true);
+      pose(image, body, goesOn);
+      return goesOn;
     });
     return () => {
       here = false;
       if (body.up.x < 1) duck(box.current!, body);
     };
-  }, []);
+  }, [moves]);
 
   return (
     <div ref={box} className="peeks absolute inset-x-0 bottom-0 h-full max-h-80">

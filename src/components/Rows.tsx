@@ -33,7 +33,7 @@ export function Rows({ options, recommended, meant, ticked, label }: Props) {
               aria-keyshortcuts={optionAriaKeys(id, !ticked && id === meant, settings)}
               // The glow goes around the ring of the recommended one, so that both are seen.
               data-heavy
-              className={`pressable flex w-full items-start gap-3 rounded-field bg-muted px-4 py-3 text-left hover:bg-secondary ${best ? "outline-offset-6" : ""}`}
+              className={`pressable flex w-full items-start gap-3 rounded-field bg-muted px-4 py-3 text-left hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover ${best ? "outline-offset-6" : ""}`}
               onClick={() => pigeon.choose(id)}
             >
               {ticked ? <Box on={on ?? false} /> : letter}

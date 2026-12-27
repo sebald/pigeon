@@ -87,7 +87,7 @@ function Shared({ begun: { pigeon, bridge }, open, children }: { begun: Begun; o
   const fullSize = useRef<FullSizeHandle>(null);
   useKeys(pigeon, fullSize);
   useEffect(() => {
-    if (open !== undefined) pigeon.dispatch({ type: "select", number: open, place: "question" });
+    if (open !== undefined && pigeon.get().selected !== open) pigeon.dispatch({ type: "select", number: open, place: "question" });
   }, [pigeon, open]);
   // Once it was open it stays, also after an answer.
   const [ready, setReady] = useState(open === undefined);

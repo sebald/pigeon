@@ -13,6 +13,7 @@
 :root {
   --ease: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1); /* goes a bit too far and comes back */
+  --ease-key: linear(0, 0.046, 0.167, 0.333, 0.519, 0.704, 0.872, 1.012, 1.118, 1.188, 1.225, 1.233, 1.219, 1.188, 1.148, 1.105, 1.062, 1.024, 0.992, 0.969, 0.954, 0.947, 0.946, 0.95, 1); /* a heavy key that is let go: a real spring, up a bit too far */
   --time-leave: 180ms; /* the gap of an answered row closes, and opens again */
   --time-arrive: 250ms; /* a new row */
   --time-gone: 90ms; /* its words, out is quicker than in */
@@ -26,6 +27,8 @@
   --time-glide: 200ms; /* the way everything small appears, see .glides */
   --time-glide-out: 110ms;
   --time-press: 160ms;
+  --time-unfold: 200ms; /* details and earlier messages */
+  --time-unfold-out: 130ms;
   --time-draw: 200ms; /* a tick */
   --time-fade: 120ms; /* instead of all that with "Reduce motion" */
 
@@ -48,9 +51,11 @@
   --primary: var(--recommend);
   --primary-foreground: var(--on-recommend);
   --primary-hover: color-mix(in oklab, var(--recommend), var(--ink) 14%);
+  --primary-press: color-mix(in oklab, var(--recommend), var(--ink) 26%);
   --secondary: var(--surface-press);
   --secondary-foreground: var(--ink);
   --secondary-hover: color-mix(in oklab, var(--surface-press), var(--ink) 7%);
+  --secondary-press: color-mix(in oklab, var(--surface-press), var(--ink) 14%);
   --muted: var(--surface-side);
   --muted-foreground: var(--ink-soft);
   --overlay: var(--dim);
@@ -72,9 +77,12 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-press: var(--primary-press);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-press: var(--secondary-press);
+  --color-key-ink: var(--ink-key);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-overlay: var(--overlay);
@@ -96,7 +104,7 @@
   --text-tag--line-height: 1.5;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
-  --text-key: 0.71875rem;
+  --text-key: 0.78125rem; /* like the times in the list, which they stand in for */
   --text-key--line-height: 1;
   --text-title: 1.75rem;
   --text-title--line-height: 1.25;
@@ -114,11 +122,6 @@
   --radius-button: 999px;
   --radius-key: 0.3125rem;
   --radius-dialog: 1.75rem;
-}
-
-/* A key on a button is a bit quieter than its words. */
-@utility text-key-ink {
-  color: color-mix(in oklab, currentColor 80%, transparent);
 }
 
 @layer base {
@@ -148,9 +151,14 @@
   }
   /* A heading only gets the focus so that a screen reader reads it. Nothing can be done with it, so nothing is shown. */
   #title:focus,
-  [data-part-now]:is(h2):focus {
+  [data-panel] h2:focus {
     outline: none;
   }
+}
+
+/* On violet a key takes the colour of the words beside it, a bit quieter. */
+:is(.bg-primary, [role="radio"][data-checked]) kbd {
+  color: color-mix(in oklab, currentColor 90%, transparent);
 }
 
 /* A key is only shown where it works right now. */
@@ -189,10 +197,9 @@
   transition: translate var(--time-press) var(--ease);
 }
 .pressable,
-.ringed,
-.key-cap {
-  /* Smaller at once, a finger is stronger. Back on a spring. */
-  transition: scale var(--time-press) var(--ease-spring);
+.ringed {
+  /* Down at once and a bit darker, a finger is stronger. Up on its own spring, it has weight. */
+  transition: scale var(--time-press) var(--ease-key), background-color var(--time-press) var(--ease);
 }
 .pressable:is(:active, [data-down]):not(:disabled) {
   scale: 0.97;
@@ -210,11 +217,7 @@
 .ringed > .pressable:is(:active, [data-down]) {
   scale: none;
 }
-.key-cap[data-down] {
-  scale: 0.88;
-}
-.pressable:is(:active, [data-down]),
-.key-cap[data-down] {
+.pressable:is(:active, [data-down]) {
   transition-duration: 40ms;
   transition-timing-function: var(--ease);
 }
@@ -232,25 +235,59 @@
   stroke-dashoffset: 28;
   transition: stroke-dashoffset 90ms var(--ease);
 }
+/* The number of a step makes room for its tick. */
+.tick-number {
+  transition: opacity 90ms var(--ease);
+}
+.tick-box[data-on] .tick-number {
+  opacity: 0;
+}
 
-/* While a part of a question folds, see fold.ts. */
-.fold-old {
-  position: absolute;
-  inset: 0 0 auto;
-  pointer-events: none;
+/* All parts of a question lie on top of each other and only one is seen, see steps.ts. */
+.step-panel:not([data-now]) {
+  visibility: hidden;
 }
-.fold-flyer {
-  position: absolute;
-  z-index: 1;
-  margin: 0;
-  transform-origin: 0 0;
-  pointer-events: none;
+
+.collapsible {
+  overflow: hidden;
+  height: var(--collapsible-panel-height);
+  transition: height var(--time-unfold) var(--ease), opacity var(--time-unfold) var(--ease);
 }
+.collapsible:is([data-starting-style], [data-ending-style]) {
+  height: 0;
+  opacity: 0;
+}
+.collapsible[data-ending-style] {
+  transition-duration: var(--time-unfold-out);
+}
+.collapsible-trigger svg {
+  transition: rotate var(--time-unfold) var(--ease), translate var(--time-unfold) var(--ease);
+}
+.collapsible-trigger:hover svg {
+  translate: 2px 0;
+}
+.collapsible-trigger[data-panel-open] svg {
+  rotate: 90deg;
+  translate: 0 0;
+}
+
+/* All keys while Cmd is held, see KeyPeek.tsx. */
+.peek {
+  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), visibility 0s;
+}
+.peek:not([data-open]) {
+  visibility: hidden;
+  opacity: 0;
+  translate: var(--glide) 0;
+  transition-duration: var(--time-glide-out), var(--time-glide-out), 0s;
+  transition-delay: 0s, 0s, var(--time-glide-out);
+}
+
 /* It appears with .glides and is pressed like the others. */
 .glides.pressable {
-  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), scale var(--time-press) var(--ease-spring);
+  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), scale var(--time-press) var(--ease-key), background-color var(--time-press) var(--ease);
 }
-.pressable:disabled {
+[data-slot="button"]:disabled {
   opacity: 0.45;
 }
 
@@ -298,7 +335,7 @@
   }
 }
 .row[data-arrived="new"] button:not([aria-current]) {
-  animation: look-here 900ms 300ms var(--ease) backwards;
+  animation: look-here 900ms 460ms var(--ease) backwards; /* first it arrives, then its grey goes */
 }
 @keyframes look-here {
   from {
@@ -309,6 +346,15 @@
 /* The toast is the one to look at. Here it only fades and the others close up. */
 .row[data-leaving] > * {
   transition-duration: var(--time-gone);
+}
+/* An answered one goes as the question is let go, and shows until then that it was answered. */
+.row[data-answered],
+.row[data-answered] > * {
+  transition-delay: var(--time-mark);
+}
+.row[data-answered] button {
+  background: var(--answered-soft);
+  transition-duration: 40ms;
 }
 
 .toasts {
@@ -344,7 +390,7 @@
 /* With the pointer on it, the picture gives way to the button that closes it. */
 .toast-sign,
 .toast-close {
-  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), scale var(--time-press) var(--ease-spring);
+  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), scale var(--time-press) var(--ease-key), background-color var(--time-press) var(--ease);
 }
 .toast-close {
   position: absolute;
@@ -553,17 +599,22 @@
   }
   .dialog,
   .pressable,
-  .ringed,
-  .key-cap {
+  .ringed {
     scale: none !important;
   }
-  .tick-box path {
+  .tick-box path,
+  .collapsible-trigger svg {
     transition: none !important;
+  }
+  .collapsible {
+    transition: opacity var(--time-fade) var(--ease);
   }
   .dialog,
   .glides,
   .with-cmd,
   .not-with-cmd,
+  .peek,
+  .collapsible-trigger svg,
   .toast-sign,
   .toast-close {
     translate: none !important;

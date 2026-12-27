@@ -33,33 +33,41 @@ export function KeySheet() {
             <Key caps={caps("close", settings)} />
           </Button>
         </div>
-        <div className="columns-2 gap-x-9 small:columns-1">
-          {sheet(settings).map(({ title, rows }) => (
-            <section key={title} aria-label={title} className="mb-4">
-              <h3 className="text-small font-bold text-muted-foreground">{title}</h3>
-              <dl>
-                {rows.map(({ keys, does }) => (
-                  <div
-                    key={does}
-                    className="grid break-inside-avoid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-x-3 py-1 narrow:grid-cols-1"
-                  >
-                    <dt className="flex flex-wrap gap-1.5 pt-px">
-                      <span className="sr-only">{spoken(keys)}</span>
-                      {keys.map((key) => (
-                        <Key key={key.join()} caps={key} />
-                      ))}
-                    </dt>
-                    <dd>{does}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
+        <KeyLists />
         <p className="mt-2 text-small text-muted-foreground">
           Single letters, and what takes the recommendation, can be changed in the settings.
         </p>
       </DialogSheet>
     </Dialog>
+  );
+}
+
+/** Every key, sorted by where it works. */
+export function KeyLists({ className = "columns-2 small:columns-1" }: { className?: string }) {
+  const { settings } = usePigeon().state;
+  return (
+    <div className={`gap-x-9 ${className}`}>
+      {sheet(settings).map(({ title, rows }) => (
+        <section key={title} aria-label={title} className="mb-4">
+          <h3 className="text-small font-bold text-muted-foreground">{title}</h3>
+          <dl>
+            {rows.map(({ keys, does }) => (
+              <div
+                key={does}
+                className="grid break-inside-avoid grid-cols-[9.25rem_minmax(0,1fr)] items-start gap-x-3 py-1 narrow:grid-cols-1"
+              >
+                <dt className="flex flex-wrap gap-1.5 pt-px">
+                  <span className="sr-only">{spoken(keys)}</span>
+                  {keys.map((key) => (
+                    <Key key={key.join()} caps={key} />
+                  ))}
+                </dt>
+                <dd>{does}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
   );
 }

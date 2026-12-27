@@ -16,6 +16,7 @@ export default definePreview({
   addons: [a11y()],
   parameters: {
     layout: "fullscreen",
+    options: { storySort: { order: ["The whole app", "Motion", "App", "Question", "Small parts", "Basics"] } },
     controls: { expanded: true },
   },
   globalTypes: {

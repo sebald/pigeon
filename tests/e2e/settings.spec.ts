@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { still, capsOf, open, title, sent, toasts } from "./helpers";
+import { arrive, still, capsOf, open, title, sent, toasts } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 const answer = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -17,12 +17,14 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await expect(page.locator("html")).toHaveClass(/dark/);
 
   await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("switch", { name: "The pigeon pops up" })).toBeChecked();
+  await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowRight");
   await expect(dialog(page).getByRole("radio", { name: "Return", exact: true })).toBeChecked();
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("switch", { name: "Answer with single letters" })).toBeChecked();
   await page.keyboard.press("Space");
-  await expect(dialog(page).getByRole("switch")).not.toBeChecked();
+  await expect(dialog(page).getByRole("switch", { name: "Answer with single letters" })).not.toBeChecked();
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowLeft");
   await expect(dialog(page).getByRole("radio", { name: "5 seconds" })).toBeChecked();
@@ -81,4 +83,20 @@ test("the Mac's menu opens it from anywhere, a click beside it closes it", async
   await page.mouse.click(10, 400);
   await expect(dialog(page)).toBeHidden();
   await expect(title(page)).toBeFocused();
+});
+
+test("without the pigeon popping up it is simply there, and simply gone", async ({ page }) => {
+  await open(page, "empty");
+  await still(page);
+  await page.keyboard.press("Meta+,");
+  await dialog(page).getByRole("switch", { name: "The pigeon pops up" }).click();
+  await page.keyboard.press("Escape");
+  await arrive(page);
+  await expect(page.locator(".ducks")).toHaveCount(0);
+  await still(page);
+  await page.waitForTimeout(750);
+  await page.keyboard.type("Clear");
+  await page.keyboard.press("Meta+Enter");
+  await expect(title(page)).toHaveText("Nobody is waiting");
+  expect(await page.locator(".neck").evaluate((neck) => neck.style.transform)).toBe("");
 });

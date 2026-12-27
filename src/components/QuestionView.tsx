@@ -1,4 +1,4 @@
-import { useId, useState, type FocusEvent, type ReactNode } from "react";
+import { useState, type FocusEvent } from "react";
 import { usePigeon } from "../context";
 import { Button } from "@/components/ui/button";
 import { CONTEXT, optionAt } from "../focus";
@@ -8,8 +8,8 @@ import { day } from "../text";
 import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
 import { AnswerButton } from "./AnswerButton";
+import { Folded } from "./Folded";
 import { FieldHints, Hints } from "./Hints";
-import { MoreIcon } from "./Icons";
 import { NoteField } from "./NoteField";
 import { choices, draftOf, inPart } from "../state";
 import { Key } from "./Key";
@@ -146,26 +146,6 @@ export function QuestionView({ thread }: { thread: Thread }) {
         </div>
       </div>
     </>
-  );
-}
-
-function Folded({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <div className="mt-0.5">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        className="inline-flex min-h-6 items-center gap-1 rounded-[4px] text-muted-foreground hover:text-foreground"
-        onClick={() => setOpen(!open)}
-      >
-        {title}
-        <MoreIcon className={`size-3.5 ${open ? "rotate-90" : ""}`} />
-      </button>
-      {open && <div id={id}>{children}</div>}
-    </div>
   );
 }
 

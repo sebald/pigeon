@@ -1,0 +1,19 @@
+import preview from "../../.storybook/preview";
+import { Rows } from "../../src/components/Rows";
+import { draftOf } from "../../src/state";
+import { Alone, usePigeon, useThread } from "../Playground";
+
+const meta = preview.meta({ title: "Question/Rows", component: Rows });
+
+function Play({ of }: { of: number }) {
+  const { state } = usePigeon();
+  const thread = useThread(of);
+  if (!thread) return <p className="p-8">Sent.</p>;
+  const { options, recommend, several, title } = thread.question;
+  const best = recommend?.option ?? null;
+  return <div className="p-8"><Rows label={title} options={options} recommended={best} meant={best} ticked={several ? draftOf(state, thread).ticked : undefined} /></div>;
+}
+/** One of them is the answer. */
+export const One = meta.story({ render: () => <Alone scene="kinds" open={71}><Play of={71} /></Alone> });
+/** Any number of them, the recommended ones are ticked. */
+export const Several = meta.story({ render: () => <Alone scene="kinds" open={72}><Play of={72} /></Alone> });

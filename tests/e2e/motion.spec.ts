@@ -1,6 +1,6 @@
 /** What moves, and that everything ends where it belongs. How it moves: DESIGN.md, "Motion". */
 import { expect, test, type Page } from "@playwright/test";
-import { arrive, field, list, open, sent, still, title, toasts, update } from "./helpers";
+import { arrive, field, list, open, sent, still, title, toasts, update, withdraw } from "./helpers";
 
 type Frame = { at: number; value: number };
 
@@ -268,24 +268,47 @@ test("a new question glides into the list from the right", async ({ page }) => {
   expect(await list(page).evaluate((nav) => [...nav.querySelectorAll("div")].every((div) => div.scrollLeft === 0))).toBe(true);
 });
 
-test("the merge dialog shows which keys are held, and a wrong try pushes it", async ({ page }) => {
+test("a wrong try pushes the merge dialog, and it makes room for the reason instead of jumping", async ({ page }) => {
   await open(page, "pull-request");
   await page.keyboard.press("Meta+Enter");
   await still(page);
   const dialog = page.getByRole("alertdialog");
-  const cap = (sign: string) => dialog.locator(`[data-cap="${sign}"]`);
-  await page.keyboard.down("Meta");
-  await expect(cap("⌘")).toHaveAttribute("data-down");
-  await expect(cap("⇧")).not.toHaveAttribute("data-down");
+  const small = (await dialog.boundingBox())!;
+  // After the size was set for this frame, so it is what one sees.
   const seen = await watch(page, () => document.querySelector("[role=alertdialog]")?.getBoundingClientRect().left ?? null);
-  await page.keyboard.press("Enter");
-  await page.keyboard.up("Meta");
-  await expect(cap("⌘")).not.toHaveAttribute("data-down");
+  await page.evaluate(() => {
+    const heights: number[] = [];
+    Object.assign(window, { heights });
+    new ResizeObserver(([entry]) => heights.push(entry!.borderBoxSize[0]!.blockSize)).observe(document.querySelector("[role=alertdialog]")!);
+  });
+  await page.keyboard.press("Meta+Enter");
+  await expect(dialog.getByRole("alert")).toHaveText("Almost! Hold Shift ⇧ as well.");
   await still(page);
   const lefts = (await seen()).map((frame) => frame.value);
-  expect(lefts[0]! - Math.min(...lefts)).toBeGreaterThan(4);
+  expect(lefts[0]! - Math.min(...lefts)).toBeGreaterThan(10);
   expect(lefts.at(-1)).toBeCloseTo(lefts[0]!, 0);
+  const large = (await dialog.boundingBox())!;
+  expect(large.height - small.height).toBeGreaterThan(20);
+  const heights = await page.evaluate(() => (window as unknown as { heights: number[] }).heights);
+  expect(heights.length).toBeGreaterThan(5);
+  // On its last keys nothing lights up or moves.
+  await page.keyboard.down("Meta");
+  await expect(dialog.locator("[data-down], .key-cap")).toHaveCount(0);
+  await page.keyboard.up("Meta");
   expect(await sent(page)).toEqual([]);
+});
+
+test("an answered row leaves in teal, one that was taken back doesn't", async ({ page }) => {
+  await open(page, "inbox");
+  await withdraw(page, 40);
+  await expect(list(page).locator("li[data-leaving]")).toHaveCount(1);
+  await expect(list(page).locator("li[data-answered]")).toHaveCount(0);
+  await still(page);
+  const seen = await watch(page, () => (document.querySelector("li[data-answered]") ? 1 : null));
+  await page.keyboard.press("b");
+  await still(page);
+  expect((await seen()).length).toBeGreaterThan(3);
+  await expect(list(page).getByText("3 waiting")).toBeVisible();
 });
 
 test("the pigeon looks out after the toast has landed, and ducks when a question comes", async ({ page }) => {

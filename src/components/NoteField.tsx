@@ -4,6 +4,7 @@ import { CONTEXT, NOTE, TITLE } from "../focus";
 import { ariaKeys, caps } from "../keys";
 import { CHANGE, inPart } from "../state";
 import type { Thread } from "../types.gen";
+import { Grow } from "./Grow";
 import { Hints } from "./Hints";
 import { Key } from "./Key";
 
@@ -37,10 +38,11 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
             : "Add a note, or write your own answer";
 
   return (
-    <div data-note className={`group flex gap-2 ${big ? "my-[18px] max-w-[47.5rem] flex-col items-start" : "items-end"}`}>
-      <div
+    <div data-note className={`group flex ${big ? "my-[18px] max-w-[47.5rem] flex-col gap-2 items-start" : "items-end"}`}>
+      <Grow
         data-field
-        className={`@container flex min-w-0 gap-3 rounded-[1.375rem] bg-muted px-4.5 ${big ? "min-h-32 w-full" : "min-h-11 flex-1 items-center"} has-[textarea:focus-visible]:outline-4 has-[textarea:focus-visible]:outline-focus`}
+        inner={`flex gap-3 px-4.5 ${big ? "min-h-32" : "min-h-11 items-center"}`}
+        className={`@container min-w-0 rounded-[1.375rem] bg-muted ${big ? "w-full" : "flex-1"} has-[textarea:focus-visible]:outline-4 has-[textarea:focus-visible]:outline-focus`}
       >
       <textarea
         id={NOTE}
@@ -62,10 +64,11 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
       />
       {big && <span id={`${NOTE}-name`} hidden>Your answer</span>}
       {hints && !sendable && <Hints withPictures={withPictures} className="@max-[46rem]:hidden" />}
-      </div>
+      </Grow>
+      <Grow side="width" className="shrink-0">
       {(big || sendable) && (
         <Button
-          className={`pr-2.5 ${big ? "mt-1" : "glides my-1"}`}
+          className={`pr-2.5 ${big ? "mt-1" : "glides my-1 ml-2"}`}
           disabled={!sendable}
           aria-keyshortcuts={ariaKeys("send", settings)}
           onClick={() => pigeon.sendWritten()}
@@ -74,6 +77,7 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
           <Key caps={caps("send", settings)} where={["note"]} className={big ? "" : "invisible group-focus-within:visible"} />
         </Button>
       )}
+      </Grow>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { lessMotion, time } from "./motion";
 import { clamp, run, share, softFor, Spring } from "./spring";
 
 /** px per second². Real gravity, no curve. */
-const GRAVITY = 8600;
+const GRAVITY = 14500;
 /** How far above its place a toast flies. */
 const HIGH = 50;
 /** Where it starts, under the lower edge of the window. */
@@ -183,9 +183,9 @@ class Toast {
     y.x = 0;
     if (!this.open) {
       this.open = true;
-      this.flat.v = hit * 0.011;
+      this.flat.v = hit * 0.0085;
       this.w.soft = this.h.soft = softFor(this.full.width - this.dot, 7);
-      this.w.v = hit * 1.5;
+      this.w.v = hit * 1.15;
     }
     y.v = -hit * HOP;
     if (y.v > -70) {

@@ -66,9 +66,7 @@ export const KEYS: Key[] = [
   // In the note field it belongs to what was typed there, see use-keys.ts.
   { command: "undo", key: "z", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "Z"], aria: "Meta+Z", does: "Takes back the last answer" },
   { command: "sidebar", key: "b", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "B"], aria: "Meta+B", does: "Closes and opens the list" },
-  { command: "keys", key: "?", where: PLACES, caps: ["?"], does: "All keys", letter: true },
-  { command: "keys", key: "/", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "/"], aria: "Meta+/", does: "All keys" },
-
+  { command: "keys", key: "?", where: PLACES, caps: ["?"], does: "All keys, until you close them", letter: true },
   { command: "settings", key: ",", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", ","], aria: "Meta+,", does: "Settings" },
 
   { command: "send", key: "Enter", with: "Mod", where: ["note"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Sends what is written" },
@@ -85,7 +83,6 @@ export const KEYS: Key[] = [
   { command: "close", key: "Escape", where: ["full", "confirm", "keys", "settings"], caps: ["Esc"], aria: "Escape", does: "Back to the question" },
   { command: "close", key: " ", where: ["full"], yields: true },
   { command: "close", key: "?", where: ["keys"], letter: true },
-  { command: "close", key: "/", with: "Mod", where: ["keys"] },
 
   { command: "confirm", key: "Enter", with: "Mod+Shift", where: ["confirm"], caps: ["⌘", "⇧", "↵"], aria: "Meta+Shift+Enter", does: "Yes, do it" },
 ];
@@ -219,6 +216,7 @@ export function sheet(settings: KeySettings): SheetPart[] {
       if (row) row.keys.push(caps);
       else rows.push({ keys: [caps], does });
     }
+    if (places === PLACES) rows.push({ keys: [["⌘"]], does: "Held down: all keys, until you let go" });
     if (places === PLACES && settings.letterKeys) {
       const after = rows.findIndex((r) => r.does.startsWith("Takes the option")) + 1;
       rows.splice(

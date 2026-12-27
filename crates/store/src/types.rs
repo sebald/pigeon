@@ -227,6 +227,8 @@ pub struct Settings {
     /// null: never.
     pub delete_after_days: Option<u32>,
     pub sidebar_open: bool,
+    /// In the empty inbox. false: it is simply there.
+    pub pigeon_pops_up: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -255,6 +257,7 @@ impl Default for Settings {
             undo_seconds: 10,
             delete_after_days: Some(14),
             sidebar_open: true,
+            pigeon_pops_up: true,
         }
     }
 }

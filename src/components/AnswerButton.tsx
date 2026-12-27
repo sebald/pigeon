@@ -26,7 +26,7 @@ export function AnswerButton({ option, recommended, meant, className }: Props) {
       aria-keyshortcuts={optionAriaKeys(option.id, meant, settings)}
       onClick={() => pigeon.choose(option.id)}
     >
-      <span className={cn("inline-flex items-center gap-1.5", oneCap && "mx-2")}>
+      <span className={cn("inline-flex items-center gap-1.5", oneCap && "mx-[0.4765rem]")}>
         {option.button}
         <Key caps={optionCaps(option.id, meant, settings)} where={optionWhere(meant, settings)} />
       </span>

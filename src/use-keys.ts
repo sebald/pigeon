@@ -2,7 +2,7 @@ import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
 import { focusNote, focusTitle, LIST, moveToOption, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
-import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
+import { hold, HOLD_MS, PEEK_MS, type Hold, type HoldEvent } from "./hold";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, fullSizeShots } from "./pictures";
@@ -11,7 +11,7 @@ import { choices, inPart, isWaiting, numbersOf, QUESTION, openThread, rowsOf, TO
 /** The button for a key gets pressed with it, like under a finger. */
 function sink(option: string) {
   rise();
-  const button = [...document.querySelectorAll<HTMLElement>("main [data-option] .pressable")].findLast(
+  const button = [...document.querySelectorAll<HTMLElement>("main [data-option] .pressable:not([inert] *)")].findLast(
     (element) => element.closest<HTMLElement>("[data-option]")!.dataset.option === option,
   );
   button?.setAttribute("data-down", "");
@@ -207,7 +207,13 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
     const root = document.documentElement;
     let held: Hold = "off";
     let timer = 0;
+    let peek = 0;
     function onHold(event: HoldEvent) {
+      // With the next key one knows what one wants.
+      if (event.type !== "time") {
+        clearTimeout(peek);
+        pigeon.dispatch({ type: "peek", on: false });
+      }
       const next = hold(held, event);
       if (next === held) return;
       if ((next === "off") !== (held === "off")) pigeon.dispatch({ type: "hold", on: next !== "off" });
@@ -215,6 +221,9 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       clearTimeout(timer);
       if (held === "waiting") timer = window.setTimeout(() => onHold({ type: "time" }), HOLD_MS);
       root.toggleAttribute("data-cmd", held === "shown");
+      if (held === "shown") {
+        peek = window.setTimeout(() => pigeon.get().view.kind === "question" && pigeon.dispatch({ type: "peek", on: true }), PEEK_MS);
+      }
     }
 
     function onKeyDown(event: KeyboardEvent) {
