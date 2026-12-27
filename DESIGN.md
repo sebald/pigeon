@@ -30,10 +30,10 @@ Almost everything is black, white and grey. The colours are the **two inks of th
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
 | Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it | Links, updates, selection, decoration |
-| Orange, ink 2 | `--blocked` | "This needs you" | The "Blocked" tag and the circle of a toast that says what didn't work, with dark signs on it | Deleting, warnings, text on white |
+| Orange, ink 2 | `--blocked` | "This needs you" | The "Blocked" tag and the circle of a toast that says what didn't work, light orange with dark orange words and signs on it (`--on-blocked`) | Deleting, warnings, text on white |
 | Teal | `--answered` | "This is what you answered", "it worked". As a dot in the list: "this is new" (the user, 2026-12-28) | The circle of a toast, the ring and "You chose this" in answered questions, the dot | Recommendations, "checks passed" |
 
-The orange tag is one step lighter than the pigeon's collar: no text colour passes both WCAG and APCA on the exact ink.
+The orange tag is a light tint of the pigeon's collar, so that its text can be orange too instead of nearly black (the user, 2026-12-28): 4.7 to 1, in light and dark.
 
 | Grey | Used for |
 |---|---|
@@ -185,7 +185,7 @@ It only asks before the restart if something would be lost, and then says what: 
 |---|---|---|
 | It worked: sent, picked up, copied | Teal | Check |
 | Good to know | Grey (`--ink-soft`) | i |
-| It didn't work | Orange (`--blocked`) | ! |
+| It didn't work | Light orange (`--blocked`) | !, in dark orange |
 
 What was just sent appears at the bottom right: a teal check or the small version of the chosen picture, *Sent "Use B"*, below it *to Pip's hat*, and an **Undo** button with its key. 56 px high, fully round, as wide as its words. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest. Other short messages ("Copied") use the same place.
 

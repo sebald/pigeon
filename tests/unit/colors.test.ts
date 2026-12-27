@@ -48,3 +48,13 @@ test("the dot of a new question keeps 3 to 1 against its row, selected or not, i
     for (const row of rows) expect(contrast(dot!, row)).toBeGreaterThanOrEqual(3);
   }
 });
+
+test("the text on orange is a darker orange, not nearly black, and keeps 4.5 to 1, in light and dark", () => {
+  for (const part of [light, dark]) {
+    const [below, text] = ["blocked", "on-blocked"].map((name) => channels(valueOf(name, part)).slice(0, 3)) as [number[], number[]];
+    expect(contrast(text, below)).toBeGreaterThanOrEqual(4.5);
+    expect(brightness(text)).toBeLessThan(brightness(below));
+    // orange-800 and darker look brown or black at this size.
+    expect(brightness(text)).toBeGreaterThan(brightness(channels(valueOf("orange-800", css)).slice(0, 3)));
+  }
+});
