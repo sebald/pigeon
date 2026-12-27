@@ -65,7 +65,7 @@
   --recommend-tint-hover: color-mix(in oklab, var(--recommend) 20%, var(--surface));
   --blocked: var(--orange-400); /* it needs the user: blocked, or something didn't work */
   --on-blocked: var(--orange-950);
-  --answered: var(--teal-600); /* what the user answered, nothing else */
+  --answered: var(--teal-600); /* what the user answered, and the dot of a new question */
   --answered-soft: color-mix(in oklab, var(--teal-500) 38%, var(--gray-100)); /* its row, for a moment */
   --focus: #474498a6; /* violet-700, 65 %: the glow around what has the focus */
   --dim: #0f0f1266; /* behind a dialog */

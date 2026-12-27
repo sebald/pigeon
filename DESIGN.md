@@ -25,13 +25,13 @@ Binding for everything in the app. What the app does: `SPEC.md`.
 
 The values are only in `design/colors.css`. Nothing else contains a colour value: no hex codes, no Tailwind colours such as `violet-600`, no shadcn/ui defaults. shadcn/ui's own variables point to these names.
 
-Almost everything is black, white and grey. The colours are the **two inks of the printed pigeon** and **teal**, and there is no fourth one. Each has **one meaning**:
+Almost everything is black, white and grey. The colours are the **two inks of the printed pigeon** and **teal**, and there is no fourth one. Each has **one meaning**, only teal has a second one as a dot:
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
 | Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it | Links, updates, selection, decoration |
 | Orange, ink 2 | `--blocked` | "This needs you" | The "Blocked" tag and the circle of a toast that says what didn't work, with dark signs on it | Deleting, warnings, text on white |
-| Teal | `--answered` | "This is what you answered", "it worked" | The circle of a toast, the ring and "You chose this" in answered questions | Recommendations, "checks passed" |
+| Teal | `--answered` | "This is what you answered", "it worked". As a dot in the list: "this is new" (the user, 2026-12-28) | The circle of a toast, the ring and "You chose this" in answered questions, the dot | Recommendations, "checks passed" |
 
 The orange tag is one step lighter than the pigeon's collar: no text colour passes both WCAG and APCA on the exact ink.
 
@@ -131,7 +131,7 @@ The split is turned to the side, from left to right. Upright it looked too much 
 
 The icons are decoration for screen readers: the title says it in words.
 
-**What is new has a dot** (the user, 2026-12-27), 8 px in `--ink`, on the top left corner of its picture or icon, with a 2 px gap around it like the numbers on the three lists. No colour: violet, orange and teal already mean something else. In a small window, where the picture is left out, it stands in the margin beside the first line. It never changes the height of a row, and it goes without moving. Screen readers hear "New:" before the title. When a question counts as looked at: `SPEC.md`, "The inbox".
+**What is new has a dot** (the user, 2026-12-27), 8 px in teal (the user, 2026-12-28), on the top left corner of its picture or icon, with a 2 px gap around it like the numbers on the three lists. In a small window, where the picture is left out, it is the first thing in the line above the title, before the sender (the user, 2026-12-28). It goes without moving. Beside a picture it never changes the height of a row, before the sender only if a long name just about fits. Screen readers hear "New:" before the title. When a question counts as looked at: `SPEC.md`, "The inbox".
 
 The three lists have icons too: tray (inbox), check in a circle (answered), hourglass (unclaimed: answered, but no session has picked it up).
 - **The tray fills** (the user, 2026-12-27): with a question in it, two sheets of paper stick out, the back one tilted to the left, away from the number. Hugeicons has nothing like it, so the sheets are ours, on its tray. They drop in with the first question and leave after the last one, never in between. The back of the tray only goes down a bit, it never disappears (the user).

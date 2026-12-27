@@ -214,7 +214,7 @@ test("order, numbers and the lists stay as they are", async ({ page }) => {
 });
 
 for (const [width, text] of [[1440, 1], [900, 1], [700, 2], [320, 1]] as const) {
-  test(`${width} px, text ${text * 100} %: the dot is seen and never changes the height of a row`, async ({ page }) => {
+  test(`${width} px, text ${text * 100} %: the dot is seen and does not change the height of a row`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const heights = () => rows(page).evaluateAll((all) => all.map((row) => (row as HTMLElement).offsetHeight));
     const larger = () => page.addStyleTag({ content: `html { font-size: ${text * 100}% }` });
@@ -222,12 +222,14 @@ for (const [width, text] of [[1440, 1], [900, 1], [700, 2], [320, 1]] as const) 
     await larger();
     const numbers = await fresh(page);
     expect(numbers.length).toBe(await rows(page).count());
-    const dots = await rows(page).locator("[data-new]:visible").evaluateAll((all) => all.map((dot) => dot.getBoundingClientRect().left));
-    expect(Math.min(...dots)).toBeGreaterThanOrEqual(0);
-    // In the margin, not on the row.
     if (width < 1100) {
-      const over = await rows(page).locator("[data-new]:visible").evaluateAll((all) => all.filter((dot) => dot.getBoundingClientRect().right > dot.closest("[data-row]")!.getBoundingClientRect().left).length);
-      expect(over).toBe(0);
+      // The first thing in the line above the title, on the row and in the middle of the sender's first line.
+      const wrong = await rows(page).locator("[data-new]:visible").evaluateAll((all) => all.filter((dot) => {
+        const [at, words, row] = [dot, dot.nextElementSibling!, dot.closest("[data-row]")!].map((element) => element.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+        const line = parseFloat(getComputedStyle(dot.nextElementSibling!).lineHeight);
+        return at.left < row.left || at.right > words.left || Math.abs(at.top + at.height / 2 - words.top - line / 2) > 1.5;
+      }).length);
+      expect(wrong).toBe(0);
     }
     const before = await heights();
     await open(page, "many", `&looked=${numbers}`);

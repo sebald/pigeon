@@ -176,19 +176,21 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
           // The focus line is inside, so nothing cuts it off.
           data-row={thread.number}
           data-heavy
-          className={`pressable group relative mb-[3px] flex w-full gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
+          className={`pressable group mb-[3px] flex w-full gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
           onClick={() => pigeon.dispatch({ type: "select", number: thread.number, place: "question" })}
         >
-          {/* Without room for the picture it is in the margin, beside the first line. There it takes no room from the words. */}
-          {fresh && <span aria-hidden data-new className="absolute top-[0.96rem] -left-[0.5625rem] hidden size-2 rounded-full bg-foreground small:block" />}
           <span className="relative shrink-0 self-start small:hidden">
             <Thumbnail thread={thread} open={open} />
             {/* The gap around it is the row showing through, like at the numbers on the three lists. */}
-            {fresh && <span aria-hidden data-new className={`absolute -top-[0.1875rem] -left-[0.1875rem] size-3 rounded-full border-2 bg-foreground ${open ? "border-secondary" : "border-muted"}`} />}
+            {fresh && <span aria-hidden data-new className={`absolute -top-[0.1875rem] -left-[0.1875rem] size-3 rounded-full border-2 bg-answered ${open ? "border-secondary" : "border-muted"}`} />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex justify-between gap-2 text-small text-muted-foreground">
-              <span>{sender(question)}</span>
+              <span className="flex min-w-0">
+                {/* Without room for the picture it is the first thing in the line, as high as its words. */}
+                {fresh && <span aria-hidden data-new className="mt-[0.336rem] mr-1.5 hidden size-2 shrink-0 rounded-full bg-answered small:block" />}
+                <span className="min-w-0">{sender(question)}</span>
+              </span>
               <span className="grid min-w-10 shrink-0 text-right">
                 <span className={`col-start-1 row-start-1 ${numbered ? "not-with-cmd" : ""}`}>
                   {answer && state.filter === "answered" ? clock(answer.at) : since(answer ? answer.at : thread.askedAt, now)}
