@@ -2,8 +2,8 @@ import { lessMotion } from "./motion";
 import { clamp, run, share, Spring } from "./spring";
 
 /** Going away is quicker than coming, so between the two cards a gap opens, and closes when the next one arrives. */
-const AWAY = 400;
-const COME = 250;
+const AWAY = 220;
+const COME = 138;
 /** They are slow to get going, and would swing past their goal, but there is a stop: a heavy thing that arrives, not one that creeps in. */
 const HEAVY = 0.62;
 /** px per second. How hard what lies on the card slides on when it stops, and pushes the lines it runs into. It is about 2 px. */
@@ -11,7 +11,7 @@ const HIT = 200;
 /** px. What goes under its title fades there, it is not cut off. */
 const HEM = 16;
 /** Seconds. The next card only sets off when the last one gives way. */
-const LATER = 0.02;
+const LATER = 0.025;
 
 type Edge = { at: Spring; wait: number };
 
