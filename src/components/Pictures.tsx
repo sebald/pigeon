@@ -39,7 +39,7 @@ export function Pictures({ question, shots, plan, meant, ref }: Props) {
           <li key={option?.id ?? `loose-${i}`} data-option={option?.id} className="min-w-0">
             <figure>
               <div
-                className={`flex rounded-picture bg-muted ${recommended ? "outline-3 outline-offset-3 outline-recommend" : ""}`}
+                className={`flex rounded-picture bg-muted ${recommended ? "ringed outline-3 outline-offset-3 outline-recommend" : ""}`}
                 style={{ height: plan?.box }}
               >
                 {media.kind === "video" ? (

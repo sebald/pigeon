@@ -1,14 +1,15 @@
 import { useId, useState, type FocusEvent, type ReactNode } from "react";
 import { usePigeon } from "../context";
 import { Button } from "@/components/ui/button";
-import { optionAt } from "../focus";
+import { CONTEXT, optionAt } from "../focus";
 import { ariaKeys, caps, whereOf } from "../keys";
 import { shots } from "../pictures";
 import { day } from "../text";
 import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
 import { AnswerButton } from "./AnswerButton";
-import { Hints } from "./Hints";
+import { FieldHints, Hints } from "./Hints";
+import { MoreIcon } from "./Icons";
 import { NoteField } from "./NoteField";
 import { choices, draftOf, inPart } from "../state";
 import { Key } from "./Key";
@@ -57,7 +58,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
       >
         <div ref={above} className="flow-root">
           <Title>{question.title}</Title>
-          <p className="max-w-[76ch] whitespace-pre-line">{question.context}</p>
+          <p id={CONTEXT} className="max-w-[76ch] whitespace-pre-line">{question.context}</p>
           {thread.change !== null && (
             <p className="mt-3 rounded-field bg-muted px-4 py-[11px]">
               <b className="font-bold">{changedNow ? "Changed just now:" : "Changed:"}</b> {thread.change} Your click counts for
@@ -112,13 +113,13 @@ export function QuestionView({ thread }: { thread: Thread }) {
       </div>
       <div data-footer className="@container shrink-0 px-10 pt-3 pb-4 small:px-5" {...following}>
         {!ownWords && <NoteField thread={thread} withPictures={pictures.length > 0} hints={buttons} />}
-        {/* Always there and always at the same place: answers on the left, the toast on the right. In a narrow one the toast is below them. */}
-        <div className={`mt-4 flex min-h-14 items-center @min-[44rem]:pr-[22rem] ${buttons ? "@max-[44rem]:pb-[4.25rem]" : ""}`}>
+        {/* Always there and always as high. The toast may lie on top of its right end. */}
+        <div className="mt-4 flex min-h-14 items-center">
           {together ? (
             <Button
               data-part-now={hasParts || undefined}
               variant="default"
-              className={`pr-2.5 ${hasParts ? "now-ready" : ""}`}
+              className={`pr-2.5 ${hasParts ? "glides" : ""}`}
               aria-keyshortcuts={ariaKeys("take", settings)}
               onClick={() => pigeon.send(null)}
             >
@@ -137,6 +138,8 @@ export function QuestionView({ thread }: { thread: Thread }) {
                 </div>
               ))}
             </div>
+          ) : ownWords ? (
+            <FieldHints empty={!state.notes[thread.number]} />
           ) : (
             <Hints withPictures={pictures.length > 0} className="@max-[44rem]:hidden" />
           )}
@@ -155,13 +158,11 @@ function Folded({ title, children }: { title: string; children: ReactNode }) {
         type="button"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        className="min-h-6 cursor-default rounded-[4px] text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-6 items-center gap-1 rounded-[4px] text-muted-foreground hover:text-foreground"
         onClick={() => setOpen(!open)}
       >
-        {title}{" "}
-        <span aria-hidden className={`inline-block ${open ? "rotate-90" : ""}`}>
-          ›
-        </span>
+        {title}
+        <MoreIcon className={`size-3.5 ${open ? "rotate-90" : ""}`} />
       </button>
       {open && <div id={id}>{children}</div>}
     </div>

@@ -152,7 +152,10 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const state = pigeon.get();
       const thread = openThread(state);
       const target = event.target instanceof Element ? event.target : null;
-      const where = whereIs(target, state);
+      const at = whereIs(target, state);
+      // Without any text in the field, Cmd + arrows have nothing to move in there. They go through the questions.
+      const free = at === "note" && target instanceof HTMLTextAreaElement && target.value === "";
+      const where = free && (event.metaKey || event.ctrlKey) && event.key.startsWith("Arrow") ? "question" : at;
       const control = target?.closest("button, a, summary, video, [role=switch], [role=checkbox]");
       const asked = commandFor(event, {
         where,
@@ -183,12 +186,20 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
 
     /** When the last character went into the note field. */
     let typed = -Infinity;
-    /** The rest of a sentence whose note field went away while it was written. As keys it would answer the next question. */
-    function stray({ key, target, timeStamp, metaKey, ctrlKey }: KeyboardEvent): boolean {
+    let typedIn: EventTarget | null = null;
+    /** What had the focus when the key went down. */
+    let began: EventTarget | null = null;
+    /** The rest of a sentence whose note field went away while it was written. As keys it would answer the next question, or stand in its field. */
+    function stray({ key, target, timeStamp, metaKey, ctrlKey, repeat }: KeyboardEvent): boolean {
       if (["Shift", "Meta", "Control", "Alt", "Backspace"].includes(key)) return false;
       const character = key.length === 1 && !metaKey && !ctrlKey;
       const inNote = target instanceof Element && target.closest("[data-note]") !== null;
-      const goesOn = !inNote && timeStamp - typed < TOO_SOON_MS && (character || key === "Enter");
+      // Still held down from the question before.
+      const kept = repeat && character && inNote && target !== began;
+      if (!repeat) began = target;
+      if (kept) return true;
+      const goesOn = !(inNote && target === typedIn) && timeStamp - typed < TOO_SOON_MS && (character || key === "Enter");
+      if (inNote && !goesOn) typedIn = target;
       typed = goesOn || (inNote && character) ? timeStamp : -Infinity;
       return goesOn;
     }

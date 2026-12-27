@@ -1,6 +1,6 @@
 /** What moves, and that everything ends where it belongs. How it moves: DESIGN.md, "Motion". */
 import { expect, test, type Page } from "@playwright/test";
-import { arrive, open, sent, still, title, toasts, update } from "./helpers";
+import { arrive, field, list, open, sent, still, title, toasts, update } from "./helpers";
 
 type Frame = { at: number; value: number };
 
@@ -27,7 +27,7 @@ const place = async (page: Page) => {
 };
 const nothingLeft = (page: Page) => expect(page.locator(".card, .ducks, .toast[data-leaving]")).toHaveCount(0);
 
-test("the toast is always at the same place, whatever the next question looks like, and covers nothing", async ({ page }) => {
+test("the toast is always at the same place, whatever the next question looks like", async ({ page }) => {
   for (const scene of ["kinds", "inbox"] as const) {
     await open(page, scene);
     for (let i = 0; i < 4; i++) {
@@ -37,13 +37,6 @@ test("the toast is always at the same place, whatever the next question looks li
       if (i === 3) break;
       await still(page);
       expect(await place(page)).toEqual({ right: 1400, bottom: 884 });
-      const covered = await toasts(page).last().evaluate((toast) => {
-        const a = toast.getBoundingClientRect();
-        return [...document.querySelectorAll("[data-footer] :is(button, textarea, kbd)")]
-          .map((element) => element.getBoundingClientRect())
-          .filter((b) => b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top).length;
-      });
-      expect(covered).toBe(0);
     }
   }
 });
@@ -77,6 +70,8 @@ test("every toast leaves to the right, also from behind another one, and never i
     page.locator(".toast").evaluateAll((all) =>
       all.map((toast) => ({ left: toast.getBoundingClientRect().left, z: Number(toast.style.zIndex), leaving: toast.hasAttribute("data-leaving") })),
     );
+  // On a busy computer it may still be opening.
+  while (await page.locator("html[data-moving]").count()) await page.clock.runFor(50);
   const front = (await toasts(page).last().boundingBox())!;
   const lefts = [(await both())[0]!.left];
   await page.clock.runFor(6400);
@@ -142,6 +137,7 @@ test("the button for a key gets smaller with it, and comes back with it", async 
 test("a pressed button gets smaller, and never moves", async ({ page }) => {
   await open(page, "inbox");
   const button = page.getByRole("button", { name: "Use B" }).last();
+  await expect(button).toHaveCSS("cursor", "pointer");
   await button.hover();
   await page.mouse.down();
   await expect(button).toHaveCSS("scale", "0.97");
@@ -151,12 +147,133 @@ test("a pressed button gets smaller, and never moves", async ({ page }) => {
   await expect(button).toHaveCSS("scale", "none");
 });
 
+test("the ring of the recommended one gets smaller with it, as one piece", async ({ page }) => {
+  for (const scene of ["inbox", "kinds"] as const) {
+    await open(page, scene);
+    const ringed = page.locator(".ringed").first();
+    await ringed.hover();
+    await page.mouse.down();
+    await expect(ringed).toHaveCSS("scale", "0.985");
+    await expect(ringed.locator("> .pressable")).toHaveCSS("scale", "none");
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+  }
+});
+
+test("a toast goes to the back without a wiggle, and only once the new one has landed", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "inbox");
+  await page.clock.pauseAt(Date.now() + 2000);
+  await page.keyboard.press("b");
+  await page.clock.runFor(1500);
+  await page.keyboard.press("x");
+  const frames: { right: number; top: number; words: number; landed: boolean }[] = [];
+  for (let i = 0; i < 70; i++) {
+    await page.clock.runFor(17);
+    frames.push(await toasts(page).evaluateAll(([older, newer]) => {
+      const { right, top } = older!.getBoundingClientRect();
+      return { right, top, words: Number(older!.querySelector<HTMLElement>("[data-toast-words]")!.style.opacity), landed: newer!.getBoundingClientRect().width > 60 };
+    }));
+  }
+  const landing = frames.findIndex((frame) => frame.landed);
+  expect(landing).toBeGreaterThan(15);
+  for (const frame of frames.slice(0, landing - 1)) {
+    expect(frame.right).toBeCloseTo(1400, 0);
+    expect(frame.words).toBeGreaterThan(0.99);
+  }
+  frames.forEach((frame, i) => {
+    if (i === 0) return;
+    expect(frame.right).toBeLessThanOrEqual(frames[i - 1]!.right + 0.1);
+    expect(frame.top).toBeLessThanOrEqual(frames[i - 1]!.top + 0.01);
+  });
+  expect(frames.at(-1)!.words).toBe(0);
+});
+
+test("fanned out, one after the other comes up, all at least as wide as the front one", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "inbox");
+  await page.clock.pauseAt(Date.now() + 2000);
+  for (const key of ["b", "x", "a"]) {
+    await page.keyboard.press(key);
+    await page.clock.runFor(1500);
+  }
+  await toasts(page).last().hover();
+  const look = () => toasts(page).evaluateAll((all) => all.map((toast) => ({ top: toast.getBoundingClientRect().top, right: toast.getBoundingClientRect().right, width: (toast as HTMLElement).offsetWidth })));
+  const start = await look();
+  const began = [0, 0, 0];
+  for (let i = 1; i < 40; i++) {
+    await page.clock.runFor(17);
+    (await look()).forEach((toast, n) => {
+      if (!began[n] && start[n]!.top - toast.top > 2) began[n] = i;
+    });
+  }
+  expect(began[2]).toBe(0);
+  expect(began[1]).toBeGreaterThan(0);
+  expect(began[0]).toBeGreaterThan(began[1]!);
+  await page.clock.runFor(1000);
+  const end = await look();
+  for (const toast of end) {
+    expect(toast.right).toBeCloseTo(1400, 0);
+    expect(toast.width).toBeGreaterThanOrEqual(end.at(-1)!.width);
+  }
+});
+
+test("a toast can be closed, by pointer and keyboard, and the answer can still be taken back", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("b");
+  await still(page);
+  const close = toasts(page).getByRole("button", { name: "Close" });
+  await expect(close).toHaveCSS("opacity", "0");
+  await toasts(page).hover();
+  await expect(close).toHaveCSS("opacity", "1");
+  await close.click();
+  await expect(toasts(page)).toHaveCount(0);
+  await still(page);
+  await page.keyboard.press("Meta+z");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+  await still(page);
+  await page.keyboard.press("b");
+  await still(page);
+  await page.mouse.move(0, 0);
+  await close.focus();
+  await expect(close).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
+  await expect(toasts(page)).toHaveCount(0);
+  await expect(title(page)).toBeFocused();
+});
+
+test("a toast may lie on buttons, but lets clicks beside it through", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await open(page, "pull-request");
+  await page.keyboard.press("Meta+1");
+  await page.keyboard.press("a");
+  await still(page);
+  await expect(title(page)).toHaveText("Merge the date picker fix?");
+  const under = await page.evaluate(() => {
+    const [area, toast] = [document.querySelector(".toasts")!.getBoundingClientRect(), document.querySelector(".toast")!.getBoundingClientRect()];
+    return { beside: document.elementFromPoint((area.left + toast.left) / 2, toast.top + 28)?.closest(".toasts") ?? null, room: toast.left - area.left };
+  });
+  expect(under.room).toBeGreaterThan(10);
+  expect(under.beside).toBeNull();
+});
+
+test("a new question glides into the list from the right", async ({ page }) => {
+  await open(page, "inbox");
+  const seen = await watch(page, () => document.querySelector('.row[data-arrived="new"] button')?.getBoundingClientRect().left ?? null);
+  await arrive(page);
+  await still(page);
+  const lefts = (await seen()).map((frame) => frame.value);
+  expect(lefts[0]! - lefts.at(-1)!).toBeGreaterThan(40);
+  for (let i = 1; i < lefts.length; i++) expect(lefts[i]).toBeLessThanOrEqual(lefts[i - 1]!);
+  expect(await list(page).evaluate((nav) => [...nav.querySelectorAll("div")].every((div) => div.scrollLeft === 0))).toBe(true);
+});
+
 test("the merge dialog shows which keys are held, and a wrong try pushes it", async ({ page }) => {
   await open(page, "pull-request");
   await page.keyboard.press("Meta+Enter");
   await still(page);
   const dialog = page.getByRole("alertdialog");
-  const cap = (sign: string) => dialog.locator(".key-cap", { hasText: sign });
+  const cap = (sign: string) => dialog.locator(`[data-cap="${sign}"]`);
   await page.keyboard.down("Meta");
   await expect(cap("⌘")).toHaveAttribute("data-down");
   await expect(cap("⇧")).not.toHaveAttribute("data-down");
@@ -179,7 +296,7 @@ test("the pigeon looks out after the toast has landed, and ducks when a question
   await page.waitForTimeout(750);
   const seen = await watch(page, () => {
     const neck = document.querySelector<HTMLElement>("main .neck");
-    return neck ? parseFloat(neck.style.rotate || "0") : null;
+    return neck ? parseFloat(neck.style.transform.slice("translateY(".length) || "0") : null;
   });
   await page.keyboard.press("n");
   await page.keyboard.type("Clear");
@@ -188,15 +305,15 @@ test("the pigeon looks out after the toast has landed, and ducks when a question
   await still(page);
   const angles = await seen();
   const start = angles[0]!;
-  expect(start.value).toBe(-62);
+  expect(start.value).toBeCloseTo(105, 0);
   // Not at once, and a bit too far.
-  expect(angles.find((frame) => frame.value > -60)!.at - start.at).toBeGreaterThan(400);
-  expect(Math.max(...angles.map((frame) => frame.value))).toBeGreaterThan(3);
+  expect(angles.find((frame) => frame.value < 100)!.at - start.at).toBeGreaterThan(400);
+  expect(Math.min(...angles.map((frame) => frame.value))).toBeLessThan(-0.5);
   expect(angles.at(-1)!.value).toBeCloseTo(0, 1);
 
   await arrive(page);
   await expect(page.locator(".ducks")).toHaveCount(1);
-  await expect(title(page)).toBeFocused();
+  await expect(field(page)).toBeFocused();
   await still(page);
   await nothingLeft(page);
 });
@@ -206,10 +323,10 @@ test("hidden down there, nothing of the pigeon is seen", async ({ page }) => {
     await page.setViewportSize(size);
     await open(page, "empty");
     await still(page);
-    const box = page.locator("main :has(> .neck)");
+    const box = page.locator("main .peeks");
     await page.locator(".neck").evaluate((neck) => (neck.style.visibility = "hidden"));
     const without = await box.screenshot();
-    await page.locator(".neck").evaluate((neck) => ((neck.style.visibility = ""), (neck.style.rotate = "-62deg")));
+    await page.locator(".neck").evaluate((neck) => ((neck.style.visibility = ""), (neck.style.transform = "translateY(105%) rotate(-9deg)")));
     expect((await box.screenshot()).equals(without)).toBe(true);
   }
 });

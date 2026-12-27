@@ -15,6 +15,8 @@ const OUT = 2600;
 export const BEHIND = 2;
 export const EDGE = 8;
 const GAP = 8;
+/** Seconds between one and the next when they fan out. */
+const DEAL = 0.045;
 
 /**
  * A toast out of a toaster: thrown up from below the edge, slower and slower, a
@@ -35,7 +37,11 @@ class Toast {
   private flat = share(0, 1100, 0.42);
   private turn = share(0, 260, 0.6);
   private seen = share(1, 900);
+  /** 0: grows to the right, away from its symbol. 1: its right edge stays where it is. */
+  private pin = share(0, 460);
   private wait = 0;
+  private later = 0;
+  private deep = false;
   private air = false;
   private open = false;
   private leaving: (() => void) | null = null;
@@ -60,6 +66,10 @@ class Toast {
     this.h = new Spring(this.dot, 380);
   }
 
+  get landed() {
+    return this.open;
+  }
+
   get size() {
     return this.full;
   }
@@ -69,6 +79,8 @@ class Toast {
     this.full = { width: this.dot + this.body.offsetWidth, height: Math.max(this.dot, this.body.offsetHeight) };
     this.text = this.dot + this.words.offsetWidth;
     this.left = this.element.parentElement!.clientWidth - this.full.width;
+    // Its key went to a newer one, for example. Its right edge stays where it is.
+    if (this.open) this.pin.jump(1);
   }
 
   arrive() {
@@ -87,21 +99,32 @@ class Toast {
   }
 
   /** `at`: how many are in front of it, `above`: the room they need when all are fanned out. */
-  place(at: number, above: number, fanned: boolean, front: Toast) {
+  place(at: number, above: number, fanned: boolean, front: Toast, level: number) {
     const covered = at > 0 && !fanned;
-    this.element.style.zIndex = String(20 - at);
-    this.element.toggleAttribute("data-hidden", covered && at > BEHIND);
+    const depth = Math.min(at, BEHIND);
+    this.element.style.zIndex = String(level);
     this.element.toggleAttribute("data-behind", covered);
-    const { width, height } = covered ? front.full : this.full;
+    this.deep = covered && at > BEHIND;
+    // Dealt from the front to the back. Together again at once.
+    if (fanned && this.y.to !== -above) this.later = at * DEAL;
+    if (!fanned) this.later = 0;
     if (!this.air) {
-      this.x.to = covered ? front.left - this.left : 0;
-      this.y.to = fanned ? -above : -EDGE * at;
-      this.scale.to = covered ? 1 - 0.05 * at : 1;
+      this.y.to = fanned ? -above : -EDGE * depth;
+      this.y.soft = fanned ? softFor(above, 3) : 1;
+      this.scale.to = covered ? 1 - 0.05 * depth : 1;
     }
     this.seen.to = covered ? 0 : 1;
+    // What it says goes while the front one closes over it, not before.
+    this.seen.pull = covered ? 200 : 700;
     if (this.open) {
-      this.w.to = width;
-      this.h.to = height;
+      this.w.to = covered ? front.full.width : fanned ? Math.max(this.full.width, front.full.width) : this.full.width;
+      this.h.to = covered ? front.full.height : this.full.height;
+      if (at > 0 || fanned) {
+        // Only the one that just landed opens with a swing.
+        this.w.soft = this.h.soft = 1;
+        this.pin.to = 1;
+        if (Math.abs(this.w.x - this.full.width) < 1) this.pin.jump(1);
+      }
     }
     this.move();
   }
@@ -116,6 +139,7 @@ class Toast {
       return;
     }
     this.air = false;
+    this.later = 0;
     this.y.to = this.y.x;
     this.seen.to = 1;
     this.x.v = OUT;
@@ -128,8 +152,12 @@ class Toast {
       this.wait -= seconds;
       return true;
     }
+    if (this.later > 0) {
+      this.later -= seconds;
+      return true;
+    }
     let moves = false;
-    for (const spring of [this.w, this.h, this.scale, this.flat, this.turn, this.seen]) moves = spring.step(seconds) || moves;
+    for (const spring of [this.w, this.h, this.scale, this.flat, this.turn, this.seen, this.pin]) moves = spring.step(seconds) || moves;
     if (this.air) {
       this.fall(seconds);
       moves = true;
@@ -158,7 +186,6 @@ class Toast {
       this.flat.v = hit * 0.011;
       this.w.soft = this.h.soft = softFor(this.full.width - this.dot, 7);
       this.w.v = hit * 1.5;
-      this.stack.hit(this, hit);
     }
     y.v = -hit * HOP;
     if (y.v > -70) {
@@ -168,14 +195,8 @@ class Toast {
     this.stack.arrange();
   }
 
-  /** Something landed on it. */
-  pressed(hit: number) {
-    this.flat.v += hit * 0.006;
-    this.move();
-  }
-
   private move() {
-    if (lessMotion()) for (const spring of [this.x, this.y, this.w, this.h, this.scale, this.seen]) spring.jump(spring.to);
+    if (lessMotion()) for (const spring of [this.x, this.y, this.w, this.h, this.scale, this.seen, this.pin]) spring.jump(spring.to);
     this.draw();
     if (!lessMotion()) run(this.step);
   }
@@ -188,17 +209,24 @@ class Toast {
     // Fast things get a bit longer in the direction they move. Only the shell: the picture in it keeps its shape.
     const long = this.leaving ? 0 : clamp(Math.abs(y.v) / 14000, 0, 0.12) * round;
     const flat = this.flat.x;
+    const more = width - full.width;
     const { style } = this.element;
+    // Up from behind the others, and gone behind them only when it is there.
+    this.element.toggleAttribute("data-hidden", this.deep && Math.abs(y.x - y.to) < 1);
     style.left = `${this.left}px`;
     style.width = `${width}px`;
     style.height = `${height}px`;
-    style.transform = `translate(${x.x}px, ${y.x}px) scale(${this.scale.x}) translateY(${(flat * height) / 2}px) scale(${
+    style.transform = `translate(${x.x - more * this.pin.x}px, ${y.x}px) scale(${this.scale.x}) translateY(${(flat * height) / 2}px) scale(${
       (1 + flat * 0.6 * (0.25 + 0.75 * round)) * (1 - long * 0.7)
     }, ${(1 - flat) * (1 + long)})`;
     this.icon.style.transform = `scale(${1 / (1 - long * 0.7)}, ${1 / (1 + long)}) rotate(${this.turn.x}rad)`;
     this.icon.style.opacity = String(clamp(this.seen.x));
     this.reveal(this.words, (width - dot - 20) / (text - dot - 20));
-    if (this.button) this.reveal(this.button, (width - text) / Math.max(1, full.width - text - 6));
+    if (this.button) {
+      this.reveal(this.button, (width - text) / Math.max(1, full.width - text - 6));
+      // As wide as a longer one in front: its button stays at the right end.
+      this.button.style.transform = more > 0 ? `translateX(${more * this.pin.x}px)` : "";
+    }
   }
 
   /** They follow the real width, so the box and what is in it always belong together. */
@@ -230,8 +258,11 @@ export class ToastStack {
     Object.assign(this, { order, fanned });
     const all = order.flatMap((key) => this.toasts.get(key) ?? []);
     let above = 0;
+    // One that is still in the air covers nothing. The others go to the back when it lands.
+    const landed = all.findIndex((toast) => toast.landed);
+    const first = fanned || landed < 0 ? 0 : landed;
     all.forEach((toast, i) => {
-      toast.place(i, above, fanned, all[0]!);
+      toast.place(Math.max(0, i - first), above, fanned, all[i < first ? i : first]!, 20 - i);
       above += toast.size.height + GAP;
     });
     if (all.length === 0) return 0;
@@ -240,10 +271,5 @@ export class ToastStack {
 
   measure() {
     for (const toast of this.toasts.values()) toast.measure();
-  }
-
-  hit(by: Toast, speed: number) {
-    const below = this.toasts.get(this.order[1]!);
-    if (below && below !== by) below.pressed(speed);
   }
 }

@@ -72,9 +72,11 @@ There are two places: the **list** and the **question**. One of them has the foc
 - **In the question, the arrows move through the options the way they lie on the screen:** left and right in a row, all four directions in a 2 × 2 grid, left and right through buttons without pictures. From the title, an arrow goes to the recommended option. ↓ from the last row goes on to the note field, ↑ from the first row back to the title. Where there is nothing to move to, the arrows scroll.
 - Tab goes through everything in the question in reading order: every picture, every button, earlier messages, details, note field. Nothing can only be reached with the mouse.
 - **The option with the focus is the one meant:** Space shows it in full size, ⌘ Return takes it. The ⌘ Return key moves onto its button, so one sees before pressing what will be sent. Without a focused option it is the recommended one. Violet stays on the recommended one.
-- In the note field ⌘ + arrows belong to the text, as everywhere on the Mac. Esc leaves it first.
+- In the note field ⌘ + arrows belong to the text as soon as there is some, as everywhere on the Mac. Esc leaves it first.
 - Esc always goes one step back: confirmation or full size → question, note field → question.
 - After an answer the focus is on the next question. After closing something it is back where it was.
+- **If writing is all one can do, the field has the focus as soon as the question opens.** Its name for screen readers is the title of the question, its description the context, so the question is still read out. While it is empty, ⌘ + arrows go on through the questions.
+- A title gets the focus only so that it is read out. Nothing is shown for it (the user, 2026-12-27).
 
 ### Keys
 
@@ -84,7 +86,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **⌘ ← →** | List, question |
 | **⌘ ↑ ↓** | Previous, next question |
 | **⌘ 1 to ⌘ 9** | That question in the list, from anywhere, also while typing |
-| **Hold ⌘** | After a third of a second the numbers appear on the rows, and the ⌘ keys on their buttons. Gone when released |
+| **Hold ⌘** | After a third of a second the numbers glide onto the rows, and the ⌘ keys onto their buttons. Gone when released |
 | **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written |
 | A, B, C ... | Takes that option |
 | T, Y, X, C, S, D | Today's version, yes, no, my comments or a change, show me, done |
@@ -104,7 +106,11 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 ### How a key looks
 
-Every key on the screen is a `<kbd>` that looks like a key: simple 1 px border, 6 px corners, no shadow, Figtree 11.5 semibold, keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). On a coloured button it takes the button's text colour. Everything that has a key shows it.
+Every key on the screen is a `<kbd>` that looks like a key: almost square, 20 px, 5 px corners, a simple 1 px border, no shadow, also on round buttons (the user, 2026-12-27). Letters in Geist Mono 11.5 medium, ⌘ ⇧ ↵ and arrows are icons. Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). It takes the colour of the text beside it, a bit quieter (80 %). Everything that has a key shows it.
+
+## Icons
+
+[Hugeicons](https://hugeicons.com), the free set, stroke rounded (the user, 2026-12-27). All of them are in `src/components/Icons.tsx`, nothing is drawn by hand.
 
 ## Settings
 
@@ -128,13 +134,17 @@ It appears in the list. With the list closed, the button for it carries the same
 
 What was just sent appears at the bottom right: a teal check or the small version of the chosen picture, *Sent "Use B"*, below it *to Pip's hat*, and an **Undo** button with its key. 56 px high, fully round, as wide as its words. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest. Other short messages ("Copied") use the same place.
 
-**It is always at exactly the same place and never covers anything.** The last row of a question is there for it: answers or key hints on the left, the toast on the right, below the answers where there isn't enough width for both.
+**It is always at exactly the same place.** Nothing keeps room for it: it may lie on the right end of the answers (the user, 2026-12-27). Clicks beside it go through. Only if what has the focus would be under it, the toasts go up a bit (WCAG 2.4.11).
+
+With the pointer or the focus on it, its picture gives way to a × that closes it. Closing only puts it out of the way: the answer still goes out after the same time, and until then ⌘ Z takes it back.
 
 Its shadow is five thin layers, each twice as far away and twice as soft as the one before, with light from straight above and in a dark violet instead of black ([Josh Comeau](https://www.joshwcomeau.com/css/designing-shadows/)). In dark a shadow is hardly seen, so the toast is also lighter than the page and its upper edge catches the light.
 
 ## Motion
 
 **Motion shows where something came from and where it went, and everything has weight.** Every movement has a cause: a key pushes, something lands on something. Nothing moves just to look nice, and nobody ever waits for it: keys and clicks work while things move, and everything can be interrupted. One exception: in the first 100 ms after an answer a second one doesn't count, because the next question can't be seen yet.
+
+**The glide is Pigeon's own movement** (the user asked for one, 2026-12-27): what appears comes a short way from the right and fades in, 10 px in 200 ms, what it replaces gives way to the left, out in 110 ms. The right is where toasts go too. Used for everything small: the ⌘ numbers, "Send", the × of a toast, the count. New rows and questions that come by themselves come the same way, a bit further. In CSS `.glides`, in code `src/glide.ts`.
 
 **One big thing at a time.** After an answer that is the toast. The question and the list only support it.
 
@@ -146,15 +156,18 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | A toast that leaves, by itself or with Undo | As it is, out to the right, also from behind another one | 140 ms |
 | Undo | The question settles from slightly above | about 150 ms |
 | The answered row in the list | Fades, the others close the gap | 90, 180 ms |
-| A new question | Drops into its gap and lands, the others make room. The open question doesn't move | 250, 320 ms |
-| Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %). Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
-| An answered part | Folds into a line, the others make room, its check is stamped on when it lands. After the last one "Send all" comes up | 240, 160 ms |
+| A new question | Glides into its gap from the right, 64 px, the others make room, its grey fades a moment later. If it opens by itself, the question glides in too | 250, 380, 900 ms |
+| Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %), the ring of the recommended one with it. Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
+| Parts of a question | Fold like heavy paper: every part has its real height all the time, so they push each other along and never overlap. Title and answer travel between the open part and the line, the rest fades. No bounce. Opening one again is the same backwards | a spring, about 350 ms |
+| A tick | Drawn in one stroke, wiped away quicker | 200, 90 ms |
+| A toast that goes to the back | Only when the new one has landed. Its right edge never moves to the right, its words go while the new one closes over it | about 250 ms |
+| Toasts that fan out | Dealt one after the other from behind the front one, all at least as wide as that one | 45 ms apart |
 | The merge dialog | Comes up 12 px. Its keys get smaller one by one while they are held. A wrong try pushes it, a second one harder | 200, 130 ms |
 | List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers. Pulled too far it gives less and less | 250 ms, after a swipe 120 to 260 |
 | A choice in the settings | One soft violet weight slides there | about 200 ms |
 | Full size | The picture grows out of its place in the question and goes back into it | 280, 200 ms |
-| Numbers when ⌘ is held | Fade | 100 ms |
-| Empty inbox | The pigeon swings out from behind the list after the toast has landed. Its head is heavy, so it goes a bit too far. When somebody comes it ducks | about 800, 200 ms |
+| Numbers when ⌘ is held | Glide, the time beside them gives way | 200, 110 ms |
+| Empty inbox | The pigeon pops up from below after the toast has landed. Its head is heavy and swings after it. When somebody comes it ducks | about 800, 200 ms |
 
 - Out is quicker than in, and moves at once (Emil Kowalski).
 - What gives way does it by a few px, however long the way was (`softFor` in `src/spring.ts`). A bounce that grows with the way looks wrong. Rows in a list never bounce, they move like one piece.
@@ -183,10 +196,11 @@ Built with the help of [transitions.dev](https://transitions.dev/skill.html), [j
 
 ## Text
 
-Two typefaces, bundled with the app, not loaded from the internet:
+Three typefaces, bundled with the app, not loaded from the internet:
 
 - **Outfit** for headlines (the question 28 bold, dialog titles 18 bold) and for the app name "Pigeon" (17 bold). Nothing smaller.
 - **Figtree** for everything else: text 14, small text 12.5, buttons, the list.
+- **Geist Mono** only on keys.
 
 Bold only for the question, names and the recommendation.
 
@@ -199,7 +213,7 @@ An odd pigeon with a long neck, a tiny head and two huge eyes of different size 
 | File | For |
 |---|---|
 | `brand/icon.png` | The app icon, on calm pale violet |
-| `brand/leaning.png` | The empty inbox, light and dark: the same bird, tilted, leaning in from the left |
+| `brand/peeking.png` | The empty inbox, light and dark: the same bird, a little tilted, cut off below its collar, looking up from below |
 | `brand/pigeon.png` | The bird alone, to make new pictures from |
 
 - Never draw or generate the pigeon again, not even "the same one". New picture: cut, turn or scale the master, nothing else. No other faces, no other colours.

@@ -26,6 +26,7 @@ async function begin(scene: Scene, whole: boolean) {
 type Begun = Awaited<ReturnType<typeof begin>>;
 
 function useBegin(scene: Scene, whole: boolean) {
+  const [round, setRound] = useState(0);
   const [begun, setBegun] = useState<Begun | null>(null);
   useEffect(() => {
     let here = true;
@@ -34,8 +35,8 @@ function useBegin(scene: Scene, whole: boolean) {
       here = false;
       setBegun(null);
     };
-  }, [scene, whole]);
-  return begun;
+  }, [scene, whole, round]);
+  return [begun, () => setRound(round + 1)] as const;
 }
 
 /** The buttons that start something. They are not part of the app. */
@@ -46,7 +47,7 @@ export function Do({ children, onClick }: { children: string; onClick: () => voi
   return (
     <button
       type="button"
-      className="cursor-default rounded-[8px] border border-dashed border-muted-foreground px-3 py-1.5 text-small font-semibold"
+      className="rounded-[8px] border border-dashed border-muted-foreground px-3 py-1.5 text-small font-semibold"
       // The focus stays where the app has it.
       onPointerDown={(event) => event.preventDefault()}
       onClick={onClick}
@@ -56,26 +57,27 @@ export function Do({ children, onClick }: { children: string; onClick: () => voi
   );
 }
 
-type WholeProps = { scene: Scene; actions?: (begun: { pigeon: Pigeon; hooks: Demo }) => ReactNode };
+type WholeProps = { scene: Scene; actions?: (begun: { pigeon: Pigeon; hooks: Demo; again: () => void }) => ReactNode };
 
 export function Whole({ scene, actions }: WholeProps) {
-  const begun = useBegin(scene, true);
+  const [begun, again] = useBegin(scene, true);
   if (!begun) return null;
   return (
     <>
       <App pigeon={begun.pigeon} picture={begun.bridge.picture} onSwipe={begun.bridge.onSwipe} />
-      {actions && <Actions className="fixed top-2 right-3 z-40 bg-background">{actions(begun)}</Actions>}
+      {actions && <Actions className="fixed top-2 right-3 z-40 bg-background">{actions({ ...begun, again })}</Actions>}
     </>
   );
 }
 
 /** One part of the app alone, with the app's own state and keys around it. */
 export function Alone({ scene, open, children }: { scene: Scene; open?: number; children: ReactNode | ((hooks: Demo) => ReactNode) }) {
-  const begun = useBegin(scene, false);
+  const [begun, again] = useBegin(scene, false);
   if (!begun) return null;
   return (
     <Shared begun={begun} open={open}>
       {typeof children === "function" ? children(begun.hooks) : children}
+      {open !== undefined && <Actions className="fixed top-3 right-3 z-20"><Do onClick={again}>Start again</Do></Actions>}
     </Shared>
   );
 }
@@ -87,11 +89,14 @@ function Shared({ begun: { pigeon, bridge }, open, children }: { begun: Begun; o
   useEffect(() => {
     if (open !== undefined) pigeon.dispatch({ type: "select", number: open, place: "question" });
   }, [pigeon, open]);
-  if (!state.inbox || (open !== undefined && state.selected !== open)) return null;
+  // Once it was open it stays, also after an answer.
+  const [ready, setReady] = useState(open === undefined);
+  if (!ready && state.selected === open) setReady(true);
+  if (!state.inbox || !ready) return null;
   return <PigeonContext value={{ pigeon, state, picture: bridge.picture, now: Date.now() }}>{children}</PigeonContext>;
 }
 
-export const useOpenThread = () => {
+export const useThread = (number: number) => {
   const { state } = use(PigeonContext)!;
-  return state.inbox!.waiting.find((thread) => thread.number === state.selected) ?? null;
+  return state.inbox!.waiting.find((thread) => thread.number === number) ?? null;
 };

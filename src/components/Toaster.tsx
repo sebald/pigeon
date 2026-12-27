@@ -1,21 +1,22 @@
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
-import { focusTitle } from "../focus";
+import { focusQuestion } from "../focus";
 import { ariaKeys, caps, whereOf } from "../keys";
 import { isPixelArt } from "../pictures";
 import { usePresence, type Shown } from "../presence";
 import { lastPart, lastSent, type Toast } from "../state";
 import { ToastStack } from "../toast-stack";
+import { CheckIcon, CloseIcon, InfoIcon } from "./Icons";
 import { Key } from "./Key";
-import { Check } from "./Rows";
 
 const idOf = (toast: Toast) => toast.id;
 
 /** What was just sent and can be taken back, and other short messages. The time runs in the state, nothing here pauses it. How they move: toast-stack.ts */
 export function Toaster() {
   const { state } = usePigeon();
-  const [shown, onGone] = usePresence(state.toasts, idOf);
+  const open = useMemo(() => state.toasts.filter((toast) => toast.kind !== "sent" || !toast.closed), [state.toasts]);
+  const [shown, onGone] = usePresence(open, idOf);
   const list = useRef<HTMLUListElement>(null);
   const [stack] = useState(() => new ToastStack());
   const [hovered, setHovered] = useState(false);
@@ -37,13 +38,15 @@ export function Toaster() {
     return () => observer.disconnect();
   }, [stack, order, fanned]);
 
+  useStepAside(list, order);
+
   return (
     <ul
       ref={list}
       role="list"
       aria-label="Just now"
       data-open={fanned || undefined}
-      className={`toasts fixed right-10 bottom-4 z-30 w-86 max-w-[calc(100vw-2.5rem)] small:right-5 ${there.length > 0 ? "" : "pointer-events-none"}`}
+      className={`toasts fixed right-10 bottom-4 z-30 w-86 max-w-[calc(100vw-2.5rem)] small:right-5 ${fanned ? "" : "pointer-events-none"}`}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -79,12 +82,12 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
           <img
             src={picture(toast.picture.path)}
             alt=""
-            className={`size-10.5 rounded-full bg-muted object-cover object-top ${isPixelArt(toast.picture) ? "[image-rendering:pixelated]" : ""}`}
+            className={`toast-sign size-10.5 rounded-full bg-muted object-cover object-top ${isPixelArt(toast.picture) ? "[image-rendering:pixelated]" : ""}`}
           />
         ) : sent ? (
-          <Check className="size-[1.375rem]" />
+          <CheckIcon className="toast-sign size-6" />
         ) : (
-          <Info />
+          <InfoIcon className="toast-sign size-6" />
         )}
       </span>
       <div data-toast-content className="toast-content">
@@ -104,6 +107,16 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
           </Button>
         )}
       </div>
+      {/* Where the picture is, so that nothing has to make room for it. */}
+      <button
+        type="button"
+        aria-label="Close"
+        aria-describedby={text}
+        className="toast-close pressable"
+        onClick={() => pigeon.dispatch({ type: "closeToast", id: toast.id })}
+      >
+        <CloseIcon />
+      </button>
     </li>
   );
 }
@@ -115,17 +128,34 @@ function useToast(stack: ToastStack, key: number, leaving: boolean, onGone: (key
   useLayoutEffect(() => {
     if (!leaving) return;
     // Its time is over while Undo has the focus.
-    if (ref.current?.contains(document.activeElement)) focusTitle();
+    if (ref.current?.contains(document.activeElement)) focusQuestion();
     stack.leave(key, gone);
   }, [stack, key, leaving, gone]);
   return ref;
 }
 
-function Info() {
-  return (
-    <svg aria-hidden className="size-[1.375rem]" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <circle cx="8" cy="8" r="6" />
-      <path d="M8 7.5v3.2M8 5.2v.1" />
-    </svg>
-  );
+/** They may lie on top of buttons, but never on the one that has the focus. Then they go up a bit. */
+function useStepAside(list: RefObject<HTMLUListElement | null>, order: string) {
+  useLayoutEffect(() => {
+    const look = () => {
+      const ul = list.current!;
+      const focused = document.activeElement;
+      ul.style.translate = "";
+      if (!order || !focused?.matches("main :is(button, textarea, video)")) return;
+      const at = focused.getBoundingClientRect();
+      // Where they will lie, not where they are on their way.
+      const home = { left: ul.offsetLeft, top: ul.offsetTop, bottom: ul.offsetTop + ul.offsetHeight };
+      if (at.right <= home.left || at.bottom <= home.top || at.top >= home.bottom || at.height > innerHeight / 3) return;
+      ul.style.translate = `0 ${at.top - 12 - home.bottom}px`;
+    };
+    look();
+    document.addEventListener("focusin", look);
+    document.addEventListener("focusout", look);
+    window.addEventListener("resize", look);
+    return () => {
+      document.removeEventListener("focusin", look);
+      document.removeEventListener("focusout", look);
+      window.removeEventListener("resize", look);
+    };
+  }, [list, order]);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { answerInput, draftOf, numbersOf, tooSoon, lastPart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
+import { answerInput, draftOf, numbersOf, tooSoon, lastPart, lastSent, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
 import { inbox, NOW, opened, option, thread, UNDO_MS } from "./fixtures";
 
 const three = () => opened(inbox([thread(1), thread(2), thread(3)]));
@@ -90,6 +90,19 @@ describe("several answers in a row", () => {
     state = reduce(state, { type: "tell", text: "Copied again", now: NOW });
     expect(state.toasts.map((t) => t.text)).toEqual(['Sent "Use A"', "Copied again"]);
     expect(new Set(state.toasts.map((t) => t.id)).size).toBe(2);
+  });
+
+  test("a closed one is out of the way but can still be taken back, a message is simply gone", () => {
+    let state = reduce(answer(answer(three())), { type: "tell", text: "Copied", now: NOW });
+    const [, second, message] = state.toasts;
+    state = reduce(state, { type: "closeToast", id: message!.id });
+    expect(state.toasts).toHaveLength(2);
+    state = reduce(state, { type: "closeToast", id: second!.id });
+    expect(state.toasts).toMatchObject([{ thread: { number: 1 } }, { thread: { number: 2 }, closed: true }]);
+    // Cmd + Z means the last answer, not the last one that is still shown.
+    expect(lastSent(state)?.thread.number).toBe(2);
+    expect(numbers(undo(state, 2))).toEqual([2, 3]);
+    expect(reduce(state, { type: "tick", now: NOW + UNDO_MS }).toasts).toEqual([]);
   });
 
   test("an undo that comes too late says so and takes the question away again", () => {

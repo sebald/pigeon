@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 // From shadcn/ui (base-nova), with Pigeon's sizes and only the looks it needs.
 const buttonVariants = cva(
-  "pressable inline-flex min-h-9 shrink-0 cursor-default items-center justify-center gap-2 rounded-button px-4 font-semibold select-none small:px-3",
+  "pressable inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-button px-4 font-semibold select-none small:px-3",
   {
     variants: {
       variant: {

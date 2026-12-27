@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/outfit";
 @import "@fontsource-variable/figtree";
+@import "@fontsource-variable/geist-mono";
 @import "../design/colors.css";
 
 /* Sizes are in rem, so text can grow to 200 % and takes its surroundings along. */
@@ -12,7 +13,6 @@
 :root {
   --ease: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1); /* goes a bit too far and comes back */
-  --ease-travel: cubic-bezier(0.3, 0, 0.1, 1); /* for what goes from one place to another: starts softly, so the eye can follow */
   --time-leave: 180ms; /* the gap of an answered row closes, and opens again */
   --time-arrive: 250ms; /* a new row */
   --time-gone: 90ms; /* its words, out is quicker than in */
@@ -23,11 +23,13 @@
   --time-shrink: 200ms;
   --time-dialog: 200ms;
   --time-dialog-out: 130ms;
-  --time-fold: 240ms; /* an answered part becomes a line */
-  --time-numbers: 100ms;
+  --time-glide: 200ms; /* the way everything small appears, see .glides */
+  --time-glide-out: 110ms;
   --time-press: 160ms;
-  --time-stamp: 160ms;
+  --time-draw: 200ms; /* a tick */
   --time-fade: 120ms; /* instead of all that with "Reduce motion" */
+
+  --glide: 0.625rem;
 
   --list-width: 19.75rem;
 }
@@ -92,6 +94,8 @@
   --text-small--line-height: 1.5;
   --text-tag: 0.75rem;
   --text-tag--line-height: 1.5;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
   --text-key: 0.71875rem;
   --text-key--line-height: 1;
   --text-title: 1.75rem;
@@ -108,11 +112,19 @@
   --radius-picture: 1.5rem;
   --radius-field: 1.25rem;
   --radius-button: 999px;
-  --radius-key: 0.4375rem;
+  --radius-key: 0.3125rem;
   --radius-dialog: 1.75rem;
 }
 
+/* A key on a button is a bit quieter than its words. */
+@utility text-key-ink {
+  color: color-mix(in oklab, currentColor 80%, transparent);
+}
+
 @layer base {
+  :is(button, a, summary, [role="radio"], [role="switch"], [role="checkbox"]):not(:disabled) {
+    cursor: pointer;
+  }
   html {
     /* In one column the page scrolls, and nothing that gets the focus ends up behind the toast. */
     scroll-padding-bottom: 6rem;
@@ -134,20 +146,10 @@
     outline: 4px solid var(--focus);
     outline-offset: 0;
   }
-  /* The title stands for the open question. A line beside it says "you are here" without looking like a button. */
+  /* A heading only gets the focus so that a screen reader reads it. Nothing can be done with it, so nothing is shown. */
   #title:focus,
-  .here:focus {
+  [data-part-now]:is(h2):focus {
     outline: none;
-  }
-  [data-keys] #title:focus::before,
-  [data-keys] .here:focus::before {
-    content: "";
-    position: absolute;
-    inset-block: 0.3rem;
-    left: -1rem;
-    width: 4px;
-    border-radius: 2px;
-    background: var(--focus);
   }
 }
 
@@ -157,20 +159,37 @@
   visibility: hidden;
 }
 
-/* Only while Cmd is held, see hold.ts. */
+/*
+ * Pigeon's own movement: what appears comes a short way from the right, where the
+ * toasts go too, and what it replaces gives way to the left. Out is quicker.
+ */
+.glides,
 .with-cmd,
 .not-with-cmd {
-  transition: opacity var(--time-numbers) var(--ease);
+  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease);
 }
+@starting-style {
+  .glides {
+    opacity: 0;
+    translate: var(--glide) 0;
+  }
+}
+/* Only while Cmd is held, see hold.ts. */
 :root:not([data-cmd]) .with-cmd,
 :root[data-cmd] .not-with-cmd {
   opacity: 0;
+  translate: var(--glide) 0;
+  transition-duration: var(--time-glide-out);
+}
+:root[data-cmd] .not-with-cmd {
+  translate: calc(-1 * var(--glide)) 0;
 }
 
 .switch-thumb {
   transition: translate var(--time-press) var(--ease);
 }
 .pressable,
+.ringed,
 .key-cap {
   /* Smaller at once, a finger is stronger. Back on a spring. */
   transition: scale var(--time-press) var(--ease-spring);
@@ -182,6 +201,15 @@
 .pressable[data-heavy]:is(:active, [data-down]) {
   scale: 0.985;
 }
+/* The ring belongs to what is pressed, so both get smaller as one piece. */
+.ringed:has(> .pressable:is(:active, [data-down])) {
+  scale: 0.985;
+  transition-duration: 40ms;
+  transition-timing-function: var(--ease);
+}
+.ringed > .pressable:is(:active, [data-down]) {
+  scale: none;
+}
 .key-cap[data-down] {
   scale: 0.88;
 }
@@ -190,23 +218,40 @@
   transition-duration: 40ms;
   transition-timing-function: var(--ease);
 }
-/* A tick is stamped on. */
-.stamped {
-  transition: scale var(--time-stamp) var(--ease-spring);
+/* A tick is drawn in one stroke, and taken away quicker. */
+.draws path {
+  stroke-dasharray: 24 32;
 }
-.stamped:not([data-on]) {
-  scale: 0.5;
-  transition: none;
+.tick-box {
+  transition: background-color 90ms var(--ease), border-color 90ms var(--ease);
 }
-/* The last part is answered: now it can go out. */
-.now-ready {
-  transition: opacity var(--time-press) var(--ease), translate var(--time-fold) var(--ease-spring);
+.tick-box path {
+  transition: stroke-dashoffset var(--time-draw) 40ms var(--ease);
 }
-@starting-style {
-  .now-ready {
-    opacity: 0;
-    translate: 0 12px;
-  }
+.tick-box:not([data-on]) path {
+  stroke-dashoffset: 28;
+  transition: stroke-dashoffset 90ms var(--ease);
+}
+
+/* While a part of a question folds, see fold.ts. */
+.fold-old {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+.fold-flyer {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* It appears with .glides and is pressed like the others. */
+.glides.pressable {
+  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), scale var(--time-press) var(--ease-spring);
+}
+.pressable:disabled {
+  opacity: 0.45;
 }
 
 /* Rows: the gap opens and closes while the content moves. */
@@ -243,13 +288,21 @@
 .row[data-leaving] {
   --time: var(--time-leave);
 }
-/* A new one drops in and lands. */
+/* A new one glides into its gap, and its grey fades a moment later. The whole row is wide, so its way is longer. */
 .row[data-arrived="new"] > * {
-  transition: opacity 80ms var(--ease), translate 320ms var(--ease-spring);
+  transition: opacity 200ms 80ms var(--ease), translate 380ms 80ms var(--ease);
 }
 @starting-style {
   .row[data-arrived="new"] > * {
-    translate: 0 -14px;
+    translate: 4rem 0;
+  }
+}
+.row[data-arrived="new"] button:not([aria-current]) {
+  animation: look-here 900ms 300ms var(--ease) backwards;
+}
+@keyframes look-here {
+  from {
+    background: var(--surface-press);
   }
 }
 
@@ -258,6 +311,9 @@
   transition-duration: var(--time-gone);
 }
 
+.toasts {
+  transition: translate var(--time-glide) var(--ease);
+}
 /* Where they are and how large is worked out in toast-stack.ts. */
 .toast {
   position: absolute;
@@ -268,6 +324,9 @@
   box-shadow: var(--shadow-toast);
   transform-origin: 50% 50%;
   will-change: transform;
+}
+.toast {
+  pointer-events: auto;
 }
 .toast[data-hidden] {
   visibility: hidden;
@@ -282,6 +341,39 @@
   display: grid;
   place-items: center;
 }
+/* With the pointer on it, the picture gives way to the button that closes it. */
+.toast-sign,
+.toast-close {
+  transition: opacity var(--time-glide) var(--ease), translate var(--time-glide) var(--ease), scale var(--time-press) var(--ease-spring);
+}
+.toast-close {
+  position: absolute;
+  left: 0.75rem;
+  top: calc(50% - 1rem);
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--toast-button);
+  opacity: 0;
+  translate: var(--glide) 0;
+}
+.toast-close::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem -0.5rem -0.75rem -0.75rem;
+}
+.toast:hover .toast-close,
+.toast-close:focus-visible {
+  opacity: 1;
+  translate: 0 0;
+}
+.toast:hover .toast-sign,
+.toast:has(.toast-close:focus-visible) .toast-sign {
+  opacity: 0;
+  translate: calc(-1 * var(--glide)) 0;
+}
 .toast-content {
   position: absolute;
   left: 3.5rem;
@@ -294,12 +386,6 @@
   min-height: 3.5rem;
   padding-block: 0.5rem;
 }
-/* On a round button the key is round too. */
-[data-slot="button"] kbd {
-  border-radius: 999px;
-  padding-inline: 0.375rem;
-}
-
 /* The answered question, pressed in. See departure.ts. */
 .card {
   position: fixed;
@@ -375,12 +461,15 @@
 
 /* See Neck.tsx */
 .neck {
-  transform-origin: 10% 95%;
+  transform-origin: 50% 100%;
+}
+/* Cut off at the ground, with room above for when it comes up a bit too far. */
+.peeks {
+  clip-path: inset(-4rem 0 0);
 }
 .ducks {
   position: fixed;
   z-index: 5;
-  overflow: hidden;
   pointer-events: none;
 }
 
@@ -463,16 +552,25 @@
     opacity: 0;
   }
   .dialog,
-  .stamped,
   .pressable,
+  .ringed,
   .key-cap {
     scale: none !important;
   }
-  .stamped:not([data-on]) {
-    opacity: 0;
+  .tick-box path {
+    transition: none !important;
   }
   .dialog,
-  .now-ready {
+  .glides,
+  .with-cmd,
+  .not-with-cmd,
+  .toast-sign,
+  .toast-close {
     translate: none !important;
+  }
+  .toasts,
+  .row[data-arrived="new"] button {
+    animation: none;
+    transition: none;
   }
 }

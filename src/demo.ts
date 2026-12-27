@@ -258,6 +258,7 @@ export function demo(query: URLSearchParams): Bridge {
   const answered = new Map<number, Thread>();
   // Like in the store, a question that comes back is where it was.
   const order = inbox.waiting.map((t) => t.number);
+  let newest = 98;
   let changed = () => {};
   let openSettings = () => {};
   let swiped: (swipe: Swipe) => void = () => {};
@@ -269,7 +270,7 @@ export function demo(query: URLSearchParams): Bridge {
       if (!quiet) changed();
     },
     arrive(blocked = false) {
-      const next = thread(99, 0, { ...menu, session: "Newcomer", title: "Did this one just arrive?", blocked });
+      const next = thread(++newest, 0, { ...menu, session: "Newcomer", title: "Did this one just arrive?", blocked });
       inbox.waiting = blocked ? [next, ...inbox.waiting] : [...inbox.waiting, next];
       order.splice(blocked ? 0 : order.length, 0, next.number);
       changed();

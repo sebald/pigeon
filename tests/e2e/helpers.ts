@@ -6,6 +6,8 @@ export async function open(page: Page, scene: Scene, more = "") {
   await expect(title(page)).toBeVisible();
 }
 
+/** Of a question that can only be answered with words. It has the focus from the start. */
+export const field = (page: Page) => page.locator("#note[data-only]");
 export const title = (page: Page) => page.locator("#title");
 export const status = (page: Page) => page.getByRole("status").first();
 export const toasts = (page: Page) => page.getByRole("list", { name: "Just now" }).locator("li:not([data-leaving])");
@@ -30,4 +32,4 @@ export const still = (page: Page) =>
 
 /** The key caps on it, as one sees them. */
 export const capsOf = (button: Locator) =>
-  button.locator("kbd").evaluateAll((all) => all.filter((kbd) => getComputedStyle(kbd).visibility === "visible").map((kbd) => kbd.textContent));
+  button.locator("kbd").evaluateAll((all) => all.filter((kbd) => getComputedStyle(kbd).visibility === "visible").map((kbd) => [...kbd.querySelectorAll<HTMLElement>("[data-cap]")].map((cap) => cap.dataset.cap).join("")));

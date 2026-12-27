@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { arrive, list, open, sent, still, title, update, withdraw } from "./helpers";
+import { arrive, field, list, open, sent, still, title, update, withdraw } from "./helpers";
 
 test("a key right after a question was withdrawn doesn't answer the next one", async ({ page }) => {
   await open(page, "wide");
@@ -37,7 +37,7 @@ test("a question that lands in the empty inbox gets the focus, but doesn't take 
   await open(page, "empty");
   await arrive(page);
   await expect(title(page)).toHaveText("Did this one just arrive?");
-  await expect(title(page)).toBeFocused();
+  await expect(field(page)).toBeFocused();
   await open(page, "empty");
   await page.keyboard.press("Meta+,");
   await arrive(page);
@@ -71,3 +71,15 @@ for (const [width, height] of [[700, 560], [480, 480], [1440, 480]] as const) {
     expect(pigeon.y).toBeGreaterThan(words.y + words.height);
   });
 }
+
+test("a key that is still held down after an answer never lands in the next field", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+4");
+  await page.keyboard.down("x");
+  await expect(field(page)).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.down("x");
+  await page.keyboard.up("x");
+  await expect(field(page)).toHaveValue("");
+  await page.keyboard.type("Yes");
+  await expect(field(page)).toHaveValue("Yes");
+});

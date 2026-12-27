@@ -27,9 +27,9 @@ export type Draft = {
   open: number;
 };
 
-/** At the bottom right: what was just sent, or something the user should know. */
+/** At the bottom right: what was just sent, or something the user should know. `closed`: out of the way, but Cmd + Z still takes that answer back. */
 export type Toast =
-  | { id: number; kind: "sent"; thread: Thread; note: string; draft: Draft; picture: Media | null; text: string; until: number }
+  | { id: number; kind: "sent"; thread: Thread; note: string; draft: Draft; picture: Media | null; text: string; until: number; closed?: true }
   | { id: number; kind: "info"; text: string; until: number };
 export type Sent = Extract<Toast, { kind: "sent" }>;
 
@@ -75,6 +75,7 @@ export type Action =
   | { type: "refused"; thread: Thread; note: string; draft?: Draft; error: AnswerError; now: number }
   | { type: "undo"; number: number }
   | { type: "tooLate"; number: number; now: number }
+  | { type: "closeToast"; id: number }
   | { type: "tell"; text: string; now: number }
   | { type: "tick"; now: number };
 
@@ -458,6 +459,12 @@ function change(state: State, action: Action): State {
       }
       return inform(next, "Too late to undo, the answer is already on its way", action.now);
     }
+
+    case "closeToast":
+      return {
+        ...state,
+        toasts: state.toasts.flatMap((toast) => (toast.id !== action.id ? toast : toast.kind === "sent" ? { ...toast, closed: true as const } : [])),
+      };
 
     case "tell":
       return inform(state, action.text, action.now);

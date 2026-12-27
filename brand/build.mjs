@@ -1,5 +1,5 @@
 // All brand pictures come from ONE drawing (master-gemini.jpeg) and ONE grain. Never redraw the pigeon.
-// node build.mjs  ->  pigeon.png (cut out, no grain), icon.png, leaning.png
+// node build.mjs  ->  pigeon.png (cut out, no grain), icon.png, peeking.png
 import sharp from 'sharp'
 const here = new URL('.', import.meta.url).pathname
 const VIOLET = [89, 86, 186], PAPER = [245, 241, 229], PALE = [206, 204, 230] // pale = violet thinned with paper
@@ -65,8 +65,10 @@ const BW = box.info.width; console.log('master', W, H, 'bird', BW, box.info.heig
   const round = await sharp(g).composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer()
   await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: round, left: 100, top: 100 }]).png().toFile(here + 'icon.png') }
 
-// 4. leaning in from the left, for the empty inbox: the same bird, tilted. 2x size
-{ const t = await sharp(box.data).rotate(33, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
-  const r = await sharp(t).trim().resize({ width: 1060 }).png().toBuffer({ resolveWithObject: true })
-  console.log('leaning', r.info.width, r.info.height)
-  await sharp(await grain(r.data, { size: 1, amount: .34 })).toFile(here + 'leaning.png') }
+// 4. peeking up from below, for the empty inbox: the same bird, a little tilted, cut off below its collar. 2x size
+{ const t = await sharp(box.data).rotate(9, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
+  const whole = await sharp(t).trim().png().toBuffer({ resolveWithObject: true })
+  const cutOff = await sharp(whole.data).extract({ left: 0, top: 0, width: whole.info.width, height: Math.round(whole.info.height * .6) }).png().toBuffer()
+  const r = await sharp(cutOff).trim().resize({ height: 1000 }).png().toBuffer({ resolveWithObject: true })
+  console.log('peeking', r.info.width, r.info.height)
+  await sharp(await grain(r.data, { size: 1, amount: .34 })).toFile(here + 'peeking.png') }

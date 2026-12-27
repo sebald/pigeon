@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import preview from "../.storybook/preview";
 import { ConfirmDialog } from "../src/components/ConfirmDialog";
 import { Empty } from "../src/components/Empty";
@@ -11,8 +11,8 @@ import { Switch } from "../src/components/ui/switch";
 import { Button } from "../src/components/ui/button";
 import { Key } from "../src/components/Key";
 import { PigeonContext } from "../src/context";
-import type { Toast } from "../src/state";
-import { Actions, Alone, Do, useOpenThread, usePigeon, Whole } from "./Playground";
+import { draftOf, type Toast } from "../src/state";
+import { Actions, Alone, Do, useThread, usePigeon, Whole } from "./Playground";
 
 const meta = preview.meta({ title: "Motion" });
 
@@ -21,7 +21,7 @@ export const AnswerAQuestion = meta.story({
   render: () => (
     <Whole
       scene="inbox"
-      actions={({ pigeon, hooks }) => (
+      actions={({ pigeon, hooks, again }) => (
         <>
           <Do
             onClick={() => {
@@ -34,6 +34,8 @@ export const AnswerAQuestion = meta.story({
           </Do>
           <Do onClick={() => pigeon.undo()}>Undo</Do>
           <Do onClick={() => hooks.arrive()}>New question</Do>
+          <Do onClick={() => hooks.arrive(true)}>New and blocked</Do>
+          <Do onClick={again}>All questions back</Do>
         </>
       )}
     />
@@ -60,11 +62,12 @@ function ToastPlay() {
         <Do onClick={() => add("sent")}>Without a picture</Do>
         <Do onClick={() => add("info")}>Only a message</Do>
         <Do onClick={() => [0, 350, 700].forEach((wait) => setTimeout(() => add("picture"), wait))}>Three in a row</Do>
+        <Do onClick={() => (["info", "sent", "picture"] as const).forEach((kind, i) => setTimeout(() => add(kind), i * 500))}>Three of different widths</Do>
         <Do onClick={() => setToasts((before) => before.slice(1))}>Oldest out</Do>
         <Do onClick={() => setToasts((before) => before.slice(0, -1))}>Newest out</Do>
         <Do onClick={() => setToasts([])}>All out</Do>
       </Actions>
-      <PigeonContext value={{ pigeon: { ...pigeon, undo: (number) => setToasts((before) => before.filter((toast) => toast.kind !== "sent" || toast.thread.number !== number)) }, state: { ...state, toasts }, picture, now }}>
+      <PigeonContext value={{ pigeon: { ...pigeon, undo: (number) => setToasts((before) => before.filter((toast) => toast.kind !== "sent" || toast.thread.number !== number)), dispatch: (action) => (action.type === "closeToast" ? setToasts((before) => before.filter(({ id }) => id !== action.id)) : pigeon.dispatch(action)) }, state: { ...state, toasts }, picture, now }}>
         <Toaster />
       </PigeonContext>
     </div>
@@ -73,6 +76,11 @@ function ToastPlay() {
 /** Thrown up from below with real gravity, opens when it lands, slides out to the right. Point at a stack to fan it out. */
 export const Toasts = meta.story({ render: () => <Alone scene="inbox"><ToastPlay /></Alone> });
 
+/** Here they only go down, nothing is sent. */
+function Unsent({ children }: { children: ReactNode }) {
+  const context = usePigeon();
+  return <PigeonContext value={{ ...context, pigeon: { ...context.pigeon, choose() {} } }}>{children}</PigeonContext>;
+}
 /** Hold one down. On the keyboard: Tab to it and hold Space. */
 export const Press = meta.story({
   render: () => (
@@ -83,16 +91,16 @@ export const Press = meta.story({
           <Button>Keep today's <Key caps={["T"]} /></Button>
           <Button variant="ghost">Fit</Button>
         </div>
-        <OptionRows />
+        <Unsent><OptionRows of={71} /></Unsent>
       </div>
     </Alone>
   ),
 });
 
-function OptionRows() {
+function OptionRows({ of }: { of: number }) {
   const { state } = usePigeon();
-  const thread = useOpenThread();
-  if (!thread) return <p>Sent. Choose the story again for a new one.</p>;
+  const thread = useThread(of);
+  if (!thread) return <p>Sent.</p>;
   const { options, recommend, several } = thread.question;
   return (
     <Rows
@@ -100,21 +108,21 @@ function OptionRows() {
       options={options}
       recommended={recommend?.option ?? null}
       meant={null}
-      ticked={several ? (state.drafts[thread.number]?.ticked ?? []) : undefined}
+      ticked={several ? draftOf(state, thread).ticked : undefined}
     />
   );
 }
-/** The tick is stamped on. A to D on the keyboard work too. */
+/** The tick is drawn. A to D on the keyboard work too. */
 export const TickSeveral = meta.story({
-  render: () => <Alone scene="kinds" open={72}><div className="grid h-dvh content-center justify-items-center p-6"><OptionRows /></div></Alone>,
+  render: () => <Alone scene="kinds" open={72}><div className="grid h-dvh content-center justify-items-center p-6"><OptionRows of={72} /></div></Alone>,
 });
 
 function PartsPlay() {
-  const thread = useOpenThread();
-  if (!thread) return null;
+  const thread = useThread(75);
+  if (!thread) return <p>Sent.</p>;
   return <Parts thread={thread} meant={null} />;
 }
-/** Answer one part after the other: the answer goes into its line, the next part opens. "Change" opens one again. */
+/** Answer one part after the other: it folds into its line and pushes the next one open. "Change" is the same thing backwards. */
 export const GroupedQuestions = meta.story({
   render: () => <Alone scene="kinds" open={75}><div className="grid justify-items-center p-10"><PartsPlay /></div></Alone>,
 });
@@ -142,23 +150,20 @@ export const MergeDialog = meta.story({ render: () => <Alone scene="pull-request
 function ListPlay({ arrive, withdraw }: { arrive: (blocked?: boolean) => void; withdraw: (number: number) => void }) {
   const { state } = usePigeon();
   const waiting = state.inbox!.waiting;
-  const isNew = waiting.some(({ number }) => number === 99);
+  const newest = waiting.map(({ number }) => number).filter((number) => number >= 99).sort().at(-1);
   return (
     <div className="flex h-dvh">
       <div className="h-full w-(--list-width) [&>nav]:h-full"><Sidebar /></div>
       <Actions className="content-center justify-center p-10">
-        {isNew ? <Do onClick={() => withdraw(99)}>Take the new one away</Do> : (
-          <>
-            <Do onClick={() => arrive()}>New at the end</Do>
-            <Do onClick={() => arrive(true)}>New and blocked, on top</Do>
-          </>
-        )}
+        <Do onClick={() => arrive()}>New at the end</Do>
+        <Do onClick={() => arrive(true)}>New and blocked, on top</Do>
+        {newest && <Do onClick={() => withdraw(newest)}>Take the newest away</Do>}
         <Do onClick={() => waiting[1] && withdraw(waiting[1].number)}>Take the second one away</Do>
       </Actions>
     </div>
   );
 }
-/** Rows drop in, and the gap closes when one leaves. */
+/** Rows glide in from the right, and the gap closes when one leaves. */
 export const TheList = meta.story({ render: () => <Alone scene="inbox">{(hooks) => <ListPlay arrive={hooks.arrive} withdraw={hooks.withdraw} />}</Alone> });
 
 function PigeonPlay() {
@@ -170,7 +175,7 @@ function PigeonPlay() {
     </div>
   );
 }
-/** It swings out from behind the list on its long neck, and ducks when a question comes. */
+/** It pops up from below, its heavy head swings after it, and ducks when a question comes. */
 export const ThePigeon = meta.story({ render: () => <PigeonPlay /> });
 
 function SettingsPlay() {

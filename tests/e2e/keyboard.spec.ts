@@ -9,7 +9,7 @@ test("Cmd + Return takes the recommendation, the next question is there, Cmd + Z
   await expect(title(page)).toHaveText("Merge the date picker fix?");
   await expect(title(page)).toBeFocused();
   await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
-  await expect(toasts(page)).toHaveText(/^Sent "Use B" to Pip's hatUndo⌘Z$/);
+  await expect(toasts(page)).toHaveText(/^Sent "Use B" to Pip's hatUndoZ$/);
   expect(await sent(page)).toEqual([{ number: 42, revision: 1, option: "B", options: null, parts: [], note: null }]);
 
   await page.keyboard.press("Meta+z");
@@ -185,7 +185,7 @@ test("without letter keys the letters and their hints are gone", async ({ page }
   await page.keyboard.press("a");
   await expect(title(page)).toHaveText("Which hat should Pip get?");
   await expect(page.getByRole("button", { name: "Use A", exact: true })).toHaveText("Use A");
-  await expect(page.getByRole("button", { name: "Use B", exact: true })).toHaveText("Use B⌘↵");
+  await expect(page.getByRole("button", { name: "Use B", exact: true })).toHaveText("Use B");
 });
 
 test("an answer nobody picked up can be copied with its question", async ({ page, context }) => {
@@ -245,7 +245,7 @@ test.describe("holding Cmd", () => {
     const numbers = list(page).locator("li .with-cmd");
     await expect(numbers.first()).toHaveCSS("opacity", "0");
     await page.keyboard.down("Meta");
-    await expect(numbers).toHaveText(["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"]);
+    await expect(numbers).toHaveText(["1", "2", "3", "4", "5", "6"]);
     for (const number of await numbers.all()) await expect(number).toHaveCSS("opacity", "1");
     await expect(page.getByRole("button", { name: "Question list" }).locator(".with-cmd")).toHaveCSS("opacity", "1");
     await page.keyboard.press("6"); // "Not picked up yet" counts too
@@ -288,7 +288,7 @@ test.describe("moving through the options", () => {
     page.evaluate(() => {
       const focused = document.activeElement?.closest<HTMLElement>("[data-option]")?.dataset.option ?? document.activeElement?.id;
       const shown = [...document.querySelectorAll("main [data-option]")]
-        .filter((option) => option.textContent?.includes("⌘↵"))
+        .filter((option) => option.querySelector('[data-cap="⌘"] + [data-cap="↵"]'))
         .map((option) => (option as HTMLElement).dataset.option);
       return [focused, ...shown];
     });

@@ -22,7 +22,7 @@ export type Stage = {
 type Copy = { card: HTMLElement; content: HTMLElement; show(): void };
 
 /** They would be found instead of the real ones. */
-const NAMES = ["id", "data-page", "data-footer", "data-note", "data-stop", "data-shot", "data-part-now", "data-confirm"];
+const NAMES = ["id", "data-page", "data-footer", "data-note", "data-field", "data-only", "data-stop", "data-shot", "data-part-now", "data-confirm"];
 
 const make = (className: string) => Object.assign(document.createElement("div"), { className });
 const childrenOf = (element: HTMLElement) => [...element.children] as HTMLElement[];
@@ -60,7 +60,7 @@ function mark({ content }: Copy, { option, options, parts }: AnswerInput) {
   for (const element of all) element.dataset.mark = chosen.has(element.dataset.option!) ? "chosen" : "quiet";
   if (all.some((element) => element.dataset.mark === "chosen")) return;
   for (const element of all) delete element.dataset.mark;
-  for (const element of content.querySelectorAll<HTMLElement>(parts.length > 0 ? "[data-part] > button" : "[data-note]")) {
+  for (const element of content.querySelectorAll<HTMLElement>(parts.length > 0 ? "[data-part] > button" : "[data-field]")) {
     element.dataset.mark = "chosen";
   }
 }

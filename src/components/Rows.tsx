@@ -1,6 +1,7 @@
 import { usePigeon } from "../context";
 import { caps, optionAriaKeys, optionLetter, whereOf } from "../keys";
 import type { Option } from "../types.gen";
+import { CheckIcon } from "./Icons";
 import { Key } from "./Key";
 
 type Props = {
@@ -24,7 +25,7 @@ export function Rows({ options, recommended, meant, ticked, label }: Props) {
         const on = ticked?.includes(id);
         const letter = settings.letterKeys && <Key caps={[optionLetter(id)]} className="mt-px" />;
         return (
-          <li key={id} data-option={id} className={best ? "my-1.5 rounded-field outline-3 outline-offset-3 outline-recommend" : ""}>
+          <li key={id} data-option={id} className={best ? "ringed my-1.5 rounded-field outline-3 outline-offset-3 outline-recommend" : ""}>
             <button
               type="button"
               {...(ticked && { role: "checkbox", "aria-checked": on })}
@@ -32,7 +33,7 @@ export function Rows({ options, recommended, meant, ticked, label }: Props) {
               aria-keyshortcuts={optionAriaKeys(id, !ticked && id === meant, settings)}
               // The glow goes around the ring of the recommended one, so that both are seen.
               data-heavy
-              className={`pressable flex w-full cursor-default items-start gap-3 rounded-field bg-muted px-4 py-3 text-left hover:bg-secondary ${best ? "outline-offset-6" : ""}`}
+              className={`pressable flex w-full items-start gap-3 rounded-field bg-muted px-4 py-3 text-left hover:bg-secondary ${best ? "outline-offset-6" : ""}`}
               onClick={() => pigeon.choose(id)}
             >
               {ticked ? <Box on={on ?? false} /> : letter}
@@ -59,28 +60,10 @@ function Box({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden
-      className={`mt-px grid size-[1.1875rem] shrink-0 place-items-center rounded-[7px] border-[1.5px] ${on ? "border-answered bg-answered text-background" : "border-muted-foreground text-transparent"}`}
+      data-on={on || undefined}
+      className={`tick-box mt-px grid size-[1.1875rem] shrink-0 place-items-center rounded-[7px] border-[1.5px] text-background ${on ? "border-answered bg-answered" : "border-muted-foreground"}`}
     >
-      <span className="stamped" data-on={on || undefined}>
-        <Check className="size-[13px]" />
-      </span>
+      <CheckIcon className="draws size-3.5" />
     </span>
-  );
-}
-
-export function Check({ className = "size-4" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      className={`shrink-0 ${className}`}
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M3 8.5l3.2 3.2L13 4.8" />
-    </svg>
   );
 }

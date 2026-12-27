@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
-import { NOTE } from "../focus";
+import { CONTEXT, NOTE, TITLE } from "../focus";
 import { ariaKeys, caps } from "../keys";
 import { CHANGE, inPart } from "../state";
 import type { Thread } from "../types.gen";
@@ -23,6 +23,7 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
   const { options, several, parts } = thread.question;
   const now = inPart(state, thread);
   const together = several || (parts.length > 0 && !now);
+  const sendable = note.trim() !== "" && !together;
   const placeholder = big
     ? "Write your answer"
     : options.some((option) => option.id === CHANGE)
@@ -36,14 +37,19 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
             : "Add a note, or write your own answer";
 
   return (
-    <div
-      data-note
-      className={`group @container flex gap-3 rounded-[1.375rem] bg-muted px-4.5 ${big ? "my-[18px] min-h-32 max-w-[47.5rem] items-end" : "min-h-11 items-center"} has-[textarea:focus-visible]:outline-4 has-[textarea:focus-visible]:outline-focus`}
-    >
+    <div data-note className={`group flex gap-2 ${big ? "my-[18px] max-w-[47.5rem] flex-col items-start" : "items-end"}`}>
+      <div
+        data-field
+        className={`@container flex min-w-0 gap-3 rounded-[1.375rem] bg-muted px-4.5 ${big ? "min-h-32 w-full" : "min-h-11 flex-1 items-center"} has-[textarea:focus-visible]:outline-4 has-[textarea:focus-visible]:outline-focus`}
+      >
       <textarea
         id={NOTE}
         rows={1}
-        aria-label={big ? "Your answer" : together ? "Your note" : "Your note or own answer"}
+        data-only={big || undefined}
+        // It has the focus as soon as the question opens, so its name has to say what the question is.
+        aria-labelledby={big ? `${TITLE} ${NOTE}-name` : undefined}
+        aria-describedby={big ? CONTEXT : undefined}
+        aria-label={big ? undefined : together ? "Your note" : "Your note or own answer"}
         aria-keyshortcuts={ariaKeys("note", settings)}
         placeholder={placeholder}
         value={note}
@@ -54,13 +60,19 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
         }}
         className={`my-2.5 field-sizing-content min-w-0 flex-1 ${big ? "max-h-80 self-stretch" : "max-h-40"} resize-none outline-none placeholder:text-muted-foreground placeholder:opacity-100`}
       />
-      {note.trim() && !together ? (
-        <Button className="-mr-3 my-1" aria-keyshortcuts={ariaKeys("send", settings)} onClick={() => pigeon.sendWritten()}>
+      {big && <span id={`${NOTE}-name`} hidden>Your answer</span>}
+      {hints && !sendable && <Hints withPictures={withPictures} className="@max-[46rem]:hidden" />}
+      </div>
+      {(big || sendable) && (
+        <Button
+          className={`pr-2.5 ${big ? "mt-1" : "glides my-1"}`}
+          disabled={!sendable}
+          aria-keyshortcuts={ariaKeys("send", settings)}
+          onClick={() => pigeon.sendWritten()}
+        >
           {now ? "Take this" : "Send"}
-          <Key caps={caps("send", settings)} className="hidden group-focus-within:inline-flex" />
+          <Key caps={caps("send", settings)} where={["note"]} className={big ? "" : "invisible group-focus-within:visible"} />
         </Button>
-      ) : (
-        hints && <Hints withPictures={withPictures} className="@max-[46rem]:hidden" />
       )}
     </div>
   );

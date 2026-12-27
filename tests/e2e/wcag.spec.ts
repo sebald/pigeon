@@ -28,7 +28,15 @@ const looks: { name: string; scene: Scene; act?: (page: Page) => Promise<void> }
         await page.keyboard.press(key);
         await still(page);
       }
-      await toasts(page).first().getByRole("button").focus();
+      await toasts(page).first().getByRole("button", { name: "Undo" }).focus();
+    },
+  },
+  {
+    name: "closing a toast", scene: "inbox",
+    act: async (page) => {
+      await page.keyboard.press("b");
+      await still(page);
+      await toasts(page).hover();
     },
   },
   ...["words", "several", "text", "only you", "parts", "own words"].map((name, i) => ({

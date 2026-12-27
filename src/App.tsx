@@ -11,9 +11,10 @@ import { Sidebar, SidebarButton } from "./components/Sidebar";
 import { StatusLine } from "./components/StatusLine";
 import { Toaster } from "./components/Toaster";
 import { PigeonContext } from "./context";
-import { focusNote, focusPart, focusTitle, rowElement } from "./focus";
+import { focusNote, focusPart, focusQuestion, rowElement } from "./focus";
 import type { Pigeon } from "./pigeon";
 import { isWaiting, openThread } from "./state";
+import { glide } from "./glide";
 import { useKeys } from "./use-keys";
 import { useSwipe } from "./use-swipe";
 
@@ -40,13 +41,19 @@ export function App({ pigeon, picture, onSwipe }: Props) {
     if (focus.place === "list") rowElement()?.focus();
     else if (focus.place === "part") focusPart();
     else if (focus.place === "note") focusNote();
-    else focusTitle();
+    else focusQuestion();
   }, [focus]);
 
   // Another question came by itself and took what had the focus away. In a dialog or on "Undo" it stays.
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) focusTitle();
+    if (document.activeElement === document.body) focusQuestion();
   }, [thread?.number, waiting]);
+
+  // A question that opens by itself is seen coming.
+  const { brought } = state;
+  useLayoutEffect(() => {
+    if (brought) glide([...document.querySelectorAll("main [data-page], main [data-footer]")]);
+  }, [brought]);
 
   const until = Math.min(...state.toasts.map((toast) => toast.until));
   useEffect(() => {

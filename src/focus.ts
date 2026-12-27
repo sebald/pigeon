@@ -3,6 +3,7 @@ import { neighbour, type Direction } from "./grid";
 
 export const TITLE = "title";
 export const NOTE = "note";
+export const CONTEXT = "context";
 export const LIST = "list";
 
 export const titleElement = () => document.getElementById(TITLE);
@@ -13,6 +14,14 @@ export const rowElement = () =>
 
 export function focusTitle() {
   titleElement()?.focus();
+}
+
+/** Where one goes on when a question opens: its title, or the field if writing is all one can do. */
+export function focusQuestion() {
+  const field = document.querySelector<HTMLTextAreaElement>(`#${NOTE}[data-only]`);
+  if (!field) return focusTitle();
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
 }
 
 /** The open part of a question, or what sends all of them. */
@@ -70,7 +79,9 @@ export function useFocusBack(open: boolean, back: (opener: HTMLElement | null) =
       const there = opener instanceof HTMLElement && opener !== document.body && opener.isConnected &&
         // Something that lay on top itself is only still fading.
         !opener.closest("[role=dialog], [role=alertdialog]");
-      (latest.current(there ? opener : null) ?? titleElement())?.focus();
+      const target = latest.current(there ? opener : null);
+      if (target) target.focus();
+      else focusQuestion();
     }
     wasOpen.current = open;
   }, [open, opener]);

@@ -24,7 +24,7 @@ const kinds: Kind[] = [
   { name: "yes or no about a picture", scene: "wide", at: 1, title: "Keep the fog", keys: ["Meta+Enter"], sends: { option: "no" }, says: `Sent "No, remove it" to Shell` },
   { name: "may I do this", scene: "pull-request", title: "Merge the date picker fix?", keys: ["y", "Meta+Shift+Enter"], sends: { option: "yes" }, says: `Sent "Yes, merge it" to Date picker` },
   { name: "is this text okay", scene: "kinds", at: 2, title: "May I send this reply", keys: ["Meta+Enter"], sends: { option: "yes" }, says: `Sent "Yes, send it" to Reply` },
-  { name: "your own words", scene: "kinds", at: 5, title: "Is the new menu clear", keys: ["n", "Y", "e", "s", "Meta+Enter"], sends: { option: null, note: "Yes" }, says: "Sent your answer to Front page" },
+  { name: "your own words", scene: "kinds", at: 5, title: "Is the new menu clear", keys: ["Y", "e", "s", "Meta+Enter"], sends: { option: null, note: "Yes" }, says: "Sent your answer to Front page" },
   { name: "something only you can do", scene: "kinds", at: 3, title: "Please sign in", keys: ["d"], sends: { option: "done" }, says: `Sent "Done, I'm signed in" to Pictures` },
   {
     name: "a few that belong together", scene: "kinds", at: 4, title: "Three things about", keys: ["a", "b", "Meta+Enter", "Meta+Enter"],
@@ -145,28 +145,61 @@ test("toasts lie behind each other and fan out for the focus and the pointer", a
   for (const gap of apart(await tops())) expect(gap).toBeGreaterThan(50);
 });
 
-test("each answered part starts to move from where it was", async ({ page }) => {
+test("the parts of a question fold without ever lying on each other, there and back", async ({ page }) => {
+  await page.clock.install();
   await goTo(page, "kinds", 4);
-  const tops = () => page.locator("[data-part]").evaluateAll((all) => all.map((part) => Math.round(part.getBoundingClientRect().top)));
-  for (const [i, key] of ["a", "a", "b"].entries()) {
-    await still(page);
-    const before = await tops();
-    // Holds every movement at its first frame.
-    await page.evaluate(() => {
-      const { animate } = Element.prototype;
-      Element.prototype.animate = function (...how) {
-        const animation = animate.apply(this, how);
-        animation.pause();
-        return animation;
-      };
-      Object.assign(window, { goOn: () => (Element.prototype.animate = animate) });
-    });
+  await page.clock.pauseAt(Date.now() + 2000);
+  const places = () =>
+    page.locator("[data-part]").evaluateAll((all) => all.map((part) => {
+      const { top, bottom } = part.getBoundingClientRect();
+      return { top, bottom };
+    }));
+  await page.clock.runFor(1000);
+  const first = await places();
+  // The last one is stopped in the middle by the one after it.
+  for (const [key, frames] of [["a", 45], ["b", 45], ["Meta+z", 45], ["b", 6], ["Meta+z", 6], ["Meta+z", 45]] as const) {
+    let last = await places();
     await page.keyboard.press(key);
-    await expect(page.getByText(`${i + 1} of 3 answered`)).toBeVisible();
-    expect(await tops()).toEqual(before);
-    await page.evaluate(() => {
-      (window as unknown as { goOn(): void }).goOn();
-      for (const animation of document.getAnimations()) animation.finish();
-    });
+    for (let i = 0; i < frames; i++) {
+      const now = await places();
+      now.forEach((part, n) => {
+        if (n > 0) expect(part.top - now[n - 1]!.bottom).toBeCloseTo(8, 0);
+        // Heavy: it never jumps, not even when it turns around.
+        expect(Math.abs(part.top - last[n]!.top)).toBeLessThan(40);
+      });
+      last = now;
+      await page.clock.runFor(17);
+    }
   }
+  await page.clock.runFor(1000);
+  expect(await places()).toEqual(first);
+  await expect(page.locator(".fold-old, .fold-flyer")).toHaveCount(0);
+  await expect(page.locator("[data-part] [style*=opacity]")).toHaveCount(0);
+});
+
+test("a question that needs words has its field ready, and says what it asks", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+5");
+  const field = page.getByRole("textbox", { name: "Is the new menu clear on a phone? Your answer" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription(/one button now instead of five links/);
+  await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+  // Nothing is written yet, so the keys still go through the questions.
+  await page.keyboard.press("Meta+ArrowUp");
+  await expect(title(page)).toHaveText("Keep the fog on the water?");
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("I looked for");
+  await page.keyboard.press("Meta+ArrowUp");
+  await expect(field).toBeFocused();
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+});
+
+test("a tick is drawn, and wiped away", async ({ page }) => {
+  await goTo(page, "kinds", 1);
+  const tick = page.getByRole("checkbox", { name: /Toast covers a button/ }).locator("svg path");
+  await expect(tick).toHaveCSS("stroke-dashoffset", "28px");
+  await page.keyboard.press("c");
+  await expect(tick).toHaveCSS("stroke-dashoffset", "0px");
+  await page.keyboard.press("c");
+  await expect(tick).toHaveCSS("stroke-dashoffset", "28px");
 });

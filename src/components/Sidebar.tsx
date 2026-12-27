@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePigeon } from "../context";
-import { focusTitle, LIST } from "../focus";
+import { focusQuestion, LIST } from "../focus";
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
 import { firstShot, fullSizeShots, isPixelArt } from "../pictures";
 import { useLeaving, usePresence, type Shown } from "../presence";
 import { numbersOf } from "../state";
 import { answerLine, initials, sender, since } from "../text";
 import type { Thread } from "../types.gen";
+import { ListIcon } from "./Icons";
 import { Key } from "./Key";
 
 /** Always at the same place, right of the window's own buttons. */
@@ -25,17 +26,16 @@ export function SidebarButton() {
       className="absolute top-[9px] left-[84px] z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
       onClick={() => pigeon.setSidebar(!open)}
     >
-      <svg aria-hidden className="not-with-cmd" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.5" />
-        <path d="M6.25 3v10" />
-      </svg>
+      <span className="not-with-cmd">
+        <ListIcon className="size-[1.125rem]" />
+      </span>
       {count > 0 && (
         // The list says it itself while it is open.
-        <span className="not-with-cmd absolute -top-1 -right-2 min-w-[1.125rem] rounded-full bg-secondary px-[5px] text-center text-tag font-bold whitespace-nowrap text-foreground">
+        <span key={count} className="glides not-with-cmd absolute -top-1 -right-2 min-w-[1.125rem] rounded-full bg-secondary px-[5px] text-center text-tag font-bold whitespace-nowrap text-foreground">
           {count}
         </span>
       )}
-      <Key caps={caps("sidebar", state.settings)} className="with-cmd absolute -left-2" />
+      <Key caps={caps("sidebar", state.settings)} className="with-cmd absolute -left-2 text-inherit" />
     </button>
   );
 }
@@ -52,7 +52,7 @@ export function Sidebar() {
 
   // Closing the list would take the focus along.
   useLayoutEffect(() => {
-    if (!open && nav.current?.contains(document.activeElement)) focusTitle();
+    if (!open && nav.current?.contains(document.activeElement)) focusQuestion();
   }, [open]);
 
   return (
@@ -74,7 +74,7 @@ export function Sidebar() {
           </span>
         )}
       </div>
-      <div className="-mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1">
+      <div className="-mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1">
         {waitingRows.length > 0 && (
           <ul aria-label="Waiting">
             {waitingRows.map((row) => (
@@ -121,7 +121,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
       ref={item}
       inert={leaving}
       data-leaving={leaving || undefined}
-      // A new question only fades in. One that comes back is open and returns the way it left.
+      // A new question glides in from the right. One that comes back is open and returns the way it left.
       data-arrived={arrived ? (open ? "back" : "new") : undefined}
       className="row folds"
     >
@@ -134,7 +134,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
           aria-keyshortcuts={numbered ? goAriaKeys(position) : undefined}
           // The focus line is inside, so nothing cuts it off.
           data-heavy
-          className={`pressable group mb-[3px] flex w-full cursor-default gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
+          className={`pressable group mb-[3px] flex w-full gap-[11px] rounded-field p-2.5 text-left -outline-offset-4 ${open ? "bg-secondary" : "hover:bg-secondary/50"}`}
           onClick={() => pigeon.dispatch({ type: "select", number: thread.number, place: "question" })}
         >
           <Thumbnail thread={thread} open={open} />
@@ -146,7 +146,7 @@ function Row({ shown, onGone }: { shown: Shown<Thread>; onGone: (key: number) =>
                   {since(answer ? answer.at : thread.askedAt, now)}
                 </span>
                 {numbered && (
-                  <Key caps={goCaps(position)} className="with-cmd col-start-1 row-start-1 justify-self-end text-foreground" />
+                  <Key caps={goCaps(position)} className="with-cmd col-start-1 row-start-1 justify-self-end text-inherit" />
                 )}
               </span>
             </span>

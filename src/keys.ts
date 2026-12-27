@@ -177,6 +177,9 @@ export const whereOf = (command: Command): Where[] => [
   ...new Set(KEYS.filter((k) => k.command === command).flatMap((k) => k.where)),
 ];
 
+/** Where the printed one works, if there are several keys for it. */
+export const printedWhere = (command: Command, settings: KeySettings): Where[] => first(command, settings)?.where ?? [];
+
 export const ariaKeys = (command: Command, settings: KeySettings): string | undefined => first(command, settings)?.aria;
 
 export const goCaps = (position: number) => ["⌘", String(position)];

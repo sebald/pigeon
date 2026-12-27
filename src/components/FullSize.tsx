@@ -11,6 +11,7 @@ import { useFlight } from "../use-flight";
 import { useLast } from "../use-last";
 import { fitted, move, place, zoomBy, zoomStep, type Point, type Zoom } from "../zoom";
 import { AnswerButton } from "./AnswerButton";
+import { MinusIcon, PlusIcon } from "./Icons";
 import { Key } from "./Key";
 
 export type FullSizeHandle = { move(dx: number, dy: number): void };
@@ -121,13 +122,13 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
         )}
         <Group label="Zoom">
           <Button variant="ghost" aria-label="Zoom out" onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}>
-            −
+            <MinusIcon />
           </Button>
           <output aria-label="Zoom" className="min-w-[4.5rem] text-center font-semibold">
             {Math.round(at.scale * 100)}%
           </output>
           <Button variant="ghost" aria-label="Zoom in" onClick={() => setZoom(zoomStep(zoom, 1, media, stage))}>
-            +
+            <PlusIcon />
           </Button>
           <Button variant="ghost" onClick={() => setZoom(fitted)}>
             Fit

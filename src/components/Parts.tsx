@@ -1,25 +1,24 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { usePigeon } from "../context";
+import { createFold } from "../fold";
 import { draftOf } from "../state";
 import { partWords } from "../text";
 import type { Thread } from "../types.gen";
-import { fold } from "../fold";
-import { Check, Rows } from "./Rows";
+import { CheckIcon } from "./Icons";
+import { Rows } from "./Rows";
 
 /**
  * A few questions that belong together. One is open, the answered ones are a line
  * above it, the others wait below. Nothing is sent before all have an answer.
+ * How they open and close, and what the data attributes are for: fold.ts
  */
 export function Parts({ thread, meant }: { thread: Thread; meant: string | null }) {
   const { pigeon, state } = usePigeon();
   const { parts, open } = draftOf(state, thread);
   const list = useRef<HTMLOListElement>(null);
-  const places = useRef<ReturnType<typeof fold.move>>(undefined);
+  const [fold] = useState(createFold);
 
-  useLayoutEffect(() => {
-    if (!list.current) return;
-    places.current = fold.move(list.current, places.current);
-  }, [open, parts]);
+  useLayoutEffect(() => fold(list.current!), [fold, open, parts]);
 
   return (
     <ol ref={list} className="mt-[18px] mb-2 grid max-w-[47.5rem] gap-2">
@@ -27,22 +26,13 @@ export function Parts({ thread, meant }: { thread: Thread; meant: string | null 
         const answer = parts[i];
         if (i === open) {
           return (
-            <li key={i} data-part={i} className="py-2">
-              <h2
-                data-part-now
-                tabIndex={-1}
-                className="here relative font-heading text-name font-semibold"
-              >
+            <li key={i} data-part={i} data-kind="open" className="relative py-2">
+              <h2 data-part-now data-title tabIndex={-1} className="font-heading text-name font-semibold outline-none">
                 {part.title}
               </h2>
-              {part.context && <p>{part.context}</p>}
-              <div data-fresh>
-                <Rows
-                  label={part.title}
-                  options={part.options}
-                  recommended={part.recommend.option}
-                  meant={meant}
-                />
+              {part.context && <p data-fresh>{part.context}</p>}
+              <div data-fresh className="flow-root">
+                <Rows label={part.title} options={part.options} recommended={part.recommend.option} meant={meant} />
                 <p>
                   <b className="font-bold text-recommend">{part.recommend.short}</b> {part.recommend.reason}
                 </p>
@@ -51,28 +41,34 @@ export function Parts({ thread, meant }: { thread: Thread; meant: string | null 
           );
         }
         return (
-          <li key={i} data-part={i}>
+          <li key={i} data-part={i} data-kind={answer ? "line" : "waiting"} className="relative">
             {answer ? (
               <button
                 type="button"
-                className="flex w-full cursor-default items-center gap-3 rounded-field bg-muted px-3.5 py-2 text-left hover:bg-secondary"
+                data-heavy
+                className="pressable group relative isolate flex w-full items-center gap-3 rounded-field px-3.5 py-2 text-left"
                 onClick={() => pigeon.dispatch({ type: "openPart", part: i })}
               >
-                <Check className="size-4 text-answered" />
+                <span data-fresh className="absolute inset-0 -z-1 rounded-field bg-muted group-hover:bg-secondary" />
+                <CheckIcon className="draws size-4.5 text-answered" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-small text-muted-foreground">{part.title}</span>
+                  <span data-title className="block text-small text-muted-foreground">
+                    {part.title}
+                  </span>
                   <b data-given className="inline-block font-semibold whitespace-pre-line">
                     {partWords(part, answer)}
                   </b>
                 </span>
-                <span className="text-small text-muted-foreground">Change</span>
+                <span data-fresh className="text-small text-muted-foreground">
+                  Change
+                </span>
               </button>
             ) : (
               <p className="flex gap-3 px-3.5 py-2 text-muted-foreground">
-                <span aria-hidden className="w-4 text-center">
+                <span aria-hidden data-fresh className="w-4 text-center">
                   {i + 1}
                 </span>
-                {part.title}
+                <span data-title>{part.title}</span>
               </p>
             )}
           </li>
