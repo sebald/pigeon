@@ -146,7 +146,7 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 
 **The glide is Pigeon's own movement** (the user asked for one, 2026-12-27): what appears comes a short way from the right and fades in, 10 px in 200 ms, what it replaces gives way to the left, out in 110 ms. The right is where toasts go too. Used for everything small: the ⌘ numbers, "Send", the × of a toast, the count. New rows and questions that come by themselves come the same way, a bit further. In CSS `.glides`, in code `src/glide.ts`.
 
-**Nothing jumps to another size.** Whatever changes its size goes there and pushes the rest along: dialogs, the note field, the count (the user, 2026-12-27). `src/components/Grow.tsx` does that.
+**Nothing jumps to another size.** Whatever changes its size goes there and pushes the rest along: dialogs, the note field, the count (the user, 2026-12-27). `src/components/Grow.tsx` does that: fast at once, then it takes its time to settle.
 
 **One big thing at a time.** After an answer that is the toast. The question and the list only support it.
 
