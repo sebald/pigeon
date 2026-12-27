@@ -145,27 +145,28 @@ test("toasts lie behind each other and fan out for the focus and the pointer", a
   for (const gap of apart(await tops())) expect(gap).toBeGreaterThan(50);
 });
 
-test("the open part is one card with its answers right below the question, and from part to part only the room moves on", async ({ page }) => {
+test("the open part is one card with its answers right below the question, and then its card is put on the pile and the next one comes", async ({ page }) => {
+  // It looks at more than 200 frames.
+  test.slow();
   await page.clock.install();
   await goTo(page, "kinds", 4);
   await page.clock.pauseAt(Date.now() + 2000);
   await page.clock.runFor(1000);
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const look = () =>
     page.evaluate(() => {
       const box = (element: Element) => element.getBoundingClientRect();
       const heads = [...document.querySelectorAll<HTMLElement>("[data-head]")];
-      const card = box(document.querySelector("[data-card]")!);
+      const cards = [...document.querySelectorAll("[data-card]")].map((card) => { const { top, bottom } = box(card); return { top, bottom }; });
       return {
         size: Math.round(box(heads[0]!.closest("ol")!.parentElement!).height),
         heads: heads.map((head) => [head.offsetWidth, head.offsetHeight].join()).join(" "),
         titles: heads.map((head) => { const { left, width } = box(head.querySelector("[data-title]")!); return [left, width].map(Math.round).join(); }).join(" "),
         tops: heads.map((head) => box(head).top),
-        card: { top: card.top, bottom: card.bottom },
+        cards,
         // What can be seen of the answers, from top to bottom.
         panels: [...document.querySelectorAll<HTMLElement>("li > [data-panel]")].map((panel) => {
           const { top, bottom } = box(panel);
-          return { top, bottom: bottom - Number(/inset\(0px 0px ([\d.]+)px/.exec(panel.style.clipPath)?.[1] ?? 0) };
+          return { top, bottom };
         }),
       };
     });
@@ -182,12 +183,13 @@ test("the open part is one card with its answers right below the question, and f
       const now = await look();
       expect(now).toMatchObject({ size, heads, titles });
       now.panels.forEach((panel, n) => {
-        // Never below the next question, never out of the card.
-        if (n < 2) expect(panel.bottom).toBeLessThanOrEqual(now.tops[n + 1]! + 0.5);
-        if (open < 3 && panel.bottom - panel.top > 1) expect(panel.bottom).toBeLessThanOrEqual(now.card.bottom + 0.5);
+        // Never below the next question or its card, never out of its own.
+        if (n < 2) expect(panel.bottom).toBeLessThanOrEqual(now.tops[n + 1]! + 2.6);
+        if (n < 2) expect(panel.bottom).toBeLessThanOrEqual(now.cards[n + 1]!.top + 0.5);
+        if (panel.bottom - panel.top > 1) expect(panel.bottom).toBeCloseTo(now.cards[n]!.bottom, 0);
       });
-      if (frames === 45 && i === 44 && open < 3) expect(now.card.top).toBeCloseTo(now.tops[open]!, 0);
-      // Each title goes one way only. When it stops, all of it gives way by about 2 px.
+      if (frames === 45 && i === 44 && open < 3) expect(now.cards[open]!.top).toBeCloseTo(now.tops[open]!, 0);
+      // Each title goes one way only. When the next card stops, they give way by about 2 px.
       if (frames === 45 && key !== "Meta+z") now.tops.forEach((top, n) => expect(way[n]! <= 0 ? top : -top).toBeLessThanOrEqual((way[n]! <= 0 ? last.tops[n]! : -last.tops[n]!) + 2.6));
       last = now;
     }
@@ -197,7 +199,7 @@ test("the open part is one card with its answers right below the question, and f
 
 test("the next part has the focus, and its whole card shows it, not only the question", async ({ page }) => {
   await goTo(page, "kinds", 4);
-  const card = page.locator("[data-card]");
+  const card = page.locator("[data-card][data-open]");
   await expect(card).toHaveCSS("outline-style", "none");
   await page.keyboard.press("a");
   await expect(page.getByRole("heading", { name: "How long should it be?" })).toBeFocused();

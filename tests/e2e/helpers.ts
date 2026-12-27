@@ -4,6 +4,8 @@ import type { Demo, Scene } from "../../src/demo";
 export async function open(page: Page, scene: Scene, more = "") {
   await page.goto(`/?scene=${scene}${more}`);
   await expect(title(page)).toBeVisible();
+  // Also those that are only needed later: a font that comes late changes how wide things are.
+  await page.evaluate(() => Promise.all([...document.fonts].map((font) => font.load())).then(() => undefined));
 }
 
 /** Of a question that can only be answered with words. It has the focus from the start. */

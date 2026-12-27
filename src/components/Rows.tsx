@@ -14,10 +14,12 @@ type Props = {
   label: string;
   /** They lie on a grey card, so they are light. */
   onCard?: boolean;
+  /** Was taken. While its card is put away the others step back. */
+  given?: string | null;
 };
 
 /** Options made of words, one below the other, with room to say what each one means. */
-export function Rows({ options, recommended, meant, ticked, label, onCard }: Props) {
+export function Rows({ options, recommended, meant, ticked, label, onCard, given }: Props) {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
   return (
@@ -28,7 +30,7 @@ export function Rows({ options, recommended, meant, ticked, label, onCard }: Pro
         const tinted = best && settings.recommendedStandsOut;
         const letter = settings.letterKeys && <Key caps={[optionLetter(id)]} className="mt-px" />;
         return (
-          <li key={id} data-option={id}>
+          <li key={id} data-option={id} data-left={(given && given !== id) || undefined}>
             <button
               type="button"
               {...(ticked && { role: "checkbox", "aria-checked": on })}
