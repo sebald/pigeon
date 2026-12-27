@@ -52,6 +52,8 @@ export type State = {
   mac: Mac | null;
   /** Why "Open at login" didn't work. */
   loginProblem: string | null;
+  /** Why the command couldn't be set up. */
+  commandProblem: string | null;
   selected: number | null;
   filter: Filter;
   /** The question that was open before the user looked at an old one. The inbox comes back with it. */
@@ -82,8 +84,8 @@ export type Action =
   | { type: "loaded"; inbox: Inbox; now: number }
   | { type: "settings"; settings: Settings }
   | { type: "update"; update: Update }
-  /** Without `loginProblem` it stays as it is. */
-  | { type: "mac"; mac: Mac; loginProblem?: string | null }
+  /** Without a problem in it that one stays as it is. */
+  | { type: "mac"; mac: Mac; loginProblem?: string | null; commandProblem?: string | null }
   | { type: "select"; number: number; place: Place }
   | { type: "step"; by: 1 | -1; place: Place }
   | { type: "focus"; place: Place | "note" }
@@ -124,6 +126,7 @@ export function start(settings: Settings, selected: number | null = null): State
     update: null,
     mac: null,
     loginProblem: null,
+    commandProblem: null,
     selected,
     filter: "waiting",
     resume: null,
@@ -404,7 +407,12 @@ function change(state: State, action: Action): State {
     }
 
     case "mac":
-      return { ...state, mac: action.mac, loginProblem: action.loginProblem === undefined ? state.loginProblem : action.loginProblem };
+      return {
+        ...state,
+        mac: action.mac,
+        loginProblem: action.loginProblem === undefined ? state.loginProblem : action.loginProblem,
+        commandProblem: action.commandProblem === undefined ? state.commandProblem : action.commandProblem,
+      };
 
     case "select":
       return {

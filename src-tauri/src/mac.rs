@@ -10,7 +10,7 @@ use objc2_service_management::{SMAppService, SMAppServiceStatus};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::notify;
+use crate::{claude, notify};
 
 /// The same as `Mac` in src/bridge.ts.
 #[derive(Serialize)]
@@ -20,6 +20,8 @@ pub struct Mac {
     /// The user turned it off there, and only there it can be turned on again.
     login_blocked: bool,
     notifications_blocked: bool,
+    command: claude::Command,
+    skills: claude::Skills,
 }
 
 #[tauri::command(async)]
@@ -29,6 +31,8 @@ pub fn mac() -> Mac {
         open_at_login: login == SMAppServiceStatus::Enabled,
         login_blocked: login == SMAppServiceStatus::RequiresApproval,
         notifications_blocked: notify::blocked(),
+        command: claude::command(),
+        skills: claude::skills(),
     }
 }
 

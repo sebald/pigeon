@@ -1,4 +1,4 @@
-/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed. &blocked: the Mac allows neither notifications nor opening at login. Not part of the built app. */
+/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. Not part of the built app. */
 import hat0 from "../design/examples/hat-today.png";
 import hatA from "../design/examples/hat-a.png";
 import hatB from "../design/examples/hat-b.png";
@@ -308,7 +308,11 @@ export function demo(query: URLSearchParams): Bridge {
   let openQuestion: (number: number) => void = () => {};
   let inFront = () => {};
   let refused: string | undefined;
-  const mac: Mac = { openAtLogin: false, loginBlocked: query.has("blocked"), notificationsBlocked: query.has("blocked") };
+  const mac: Mac = {
+    openAtLogin: false, loginBlocked: query.has("blocked"), notificationsBlocked: query.has("blocked"),
+    command: query.has("claude") ? "missing" : "linked",
+    skills: query.has("claude") ? { state: "missing" } : { state: "latest", version: "0.2.0" },
+  };
   let updated: (update: Update) => void = () => {};
   const next: Update = { version: "0.1.0", state: "ready", next: "0.2.0" };
   let swiped: (swipe: Swipe) => void = () => {};
@@ -408,6 +412,10 @@ export function demo(query: URLSearchParams): Bridge {
       mac.openAtLogin = on && !mac.loginBlocked;
     },
     openMacSettings: async () => {},
+    async linkCommand() {
+      if (refused) throw refused;
+      mac.command = "linked";
+    },
     onInFront(run) {
       inFront = run;
     },

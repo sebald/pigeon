@@ -8,3 +8,4 @@ test-results/
 sketches/
 storybook-static/
 debug-storybook.log
+src-tauri/binaries/

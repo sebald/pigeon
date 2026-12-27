@@ -30,7 +30,7 @@ You need pnpm, Rust and a Mac.
 pnpm install
 pnpm storybook   # the components and their motion
 pnpm dev         # the page with made-up questions, http://localhost:1420
-npx @tauri-apps/cli@2 build --debug --bundles app   # the Mac app
+npx @tauri-apps/cli@2 build --debug --bundles app --config src-tauri/bundle.conf.json   # the Mac app, with the command in it
 ```
 
 ## For your Claude sessions
@@ -44,7 +44,9 @@ Pigeon is a Claude Code plugin too. It brings two skills:
 /plugin install pigeon --marketplace sebald/pigeon
 ```
 
-The sessions also need the command `pigeon`. Until there is a release, build it with `cargo build --release -p pigeon-cli` and put `target/release/pigeon` into a folder on your `PATH`.
+The sessions also need the command `pigeon`. It is inside the app: open the settings (⌘ ,) and click "Set up" under "Claude sessions". That makes `~/.local/bin/pigeon` point to it, so every update of the app brings the new command along. `~/.local/bin` has to be on your `PATH`. If you built the command yourself before, the button says "Use the app's", and your own is kept as `pigeon-before`.
+
+The settings also say whether the skills are up to date, and hand you the line that updates them.
 
 ## Tests
 

@@ -223,3 +223,46 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(Math.abs(hovered - dialog)).toBeGreaterThan(10);
   });
 }
+
+test.describe("Claude sessions", () => {
+  const group = (page: Page) => dialog(page).getByRole("region", { name: "Claude sessions" });
+
+  test("when all is well it only says so", async ({ page }) => {
+    await open(page, "inbox");
+    await page.keyboard.press("Meta+,");
+    await expect(group(page)).toContainText("Comes with the app and is updated with it");
+    await expect(group(page)).toContainText("Version 0.2.0, up to date");
+    await expect(group(page).getByRole("button")).toHaveCount(0);
+  });
+
+  test("the command is set up with one press, and the focus stays there", async ({ page }) => {
+    await open(page, "inbox", "&claude");
+    await page.keyboard.press("Meta+,");
+    await group(page).getByRole("button", { name: "Set up" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(group(page)).toContainText("Comes with the app and is updated with it");
+    await expect(group(page).getByRole("group", { name: "Command pigeon" })).toBeFocused();
+  });
+
+  test("says why the command couldn't be set up, and offers it again", async ({ page }) => {
+    await open(page, "inbox", "&claude");
+    await page.keyboard.press("Meta+,");
+    await changeMac(page, { command: "other", refuses: "the folder is locked" });
+    await group(page).getByRole("button", { name: "Use the app's" }).click();
+    await expect(group(page)).toContainText("That didn't work: the folder is locked");
+    await expect(group(page).getByRole("button", { name: "Use the app's" })).toBeFocused();
+  });
+
+  test("old skills: hands over the line for the terminal, and notices when they are new", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await open(page, "inbox");
+    await page.keyboard.press("Meta+,");
+    await changeMac(page, { skills: { state: "old", version: "0.2.0", next: "0.3.0", id: "pigeon@pigeon" } });
+    await expect(group(page)).toContainText("Version 0.2.0. 0.3.0 is out");
+    await group(page).getByRole("button", { name: "Copy update command" }).click();
+    await expect(group(page)).toContainText("Copied. Run it in a terminal");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("claude plugin update pigeon@pigeon");
+    await changeMac(page, { skills: { state: "latest", version: "0.3.0" } });
+    await expect(group(page)).toContainText("Version 0.3.0, up to date");
+  });
+});

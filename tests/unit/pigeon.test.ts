@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { Bridge } from "../../src/bridge";
+import type { Bridge, Mac } from "../../src/bridge";
 import type { Stage } from "../../src/departure";
 import { createPigeon, openPigeon } from "../../src/pigeon";
 import { reduce, SETTINGS } from "../../src/state";
@@ -33,9 +33,10 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     onOpenSettings() {},
     onOpenQuestion() {},
     onUpdate() {},
-    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false }),
+    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" } }),
     openAtLogin: async () => {},
     openMacSettings: async () => {},
+    linkCommand: async () => {},
     onInFront() {},
     lookForUpdate: async () => {},
     restartToUpdate: async () => {},
@@ -87,7 +88,7 @@ describe("a click on the notification", () => {
 
 describe("open at login", () => {
   test("shows what the Mac says, also after it was changed there", async () => {
-    const mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false };
+    const mac: Mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" } };
     let front = () => {};
     const { bridge } = store([1], { mac: async () => ({ ...mac }), onInFront: (run) => void (front = run) });
     const pigeon = createPigeon(bridge, settings, stage);

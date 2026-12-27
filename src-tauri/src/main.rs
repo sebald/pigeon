@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod claude;
 mod mac;
 mod notify;
 mod swipe;
@@ -140,6 +141,7 @@ fn main() {
             settings,
             save_settings,
             mac::mac,
+            claude::link_command,
             mac::open_at_login,
             mac::open_mac_settings,
             notify::clicked,

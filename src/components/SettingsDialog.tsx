@@ -1,5 +1,5 @@
-import { useId, useRef, type ReactNode } from "react";
-import type { Update } from "../bridge";
+import { useId, useRef, useState, type ReactNode, type Ref } from "react";
+import type { Command, Skills, Update } from "../bridge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogSheet, DialogTitle } from "@/components/ui/dialog";
 import { Segmented, type Choice } from "@/components/ui/segmented";
@@ -149,6 +149,12 @@ export function SettingsDialog() {
               </Row>
             )}
           </Group>
+          {mac && (
+            <Group title="Claude sessions">
+              <CommandRow command={mac.command} problem={state.commandProblem} />
+              <SkillsRow skills={mac.skills} />
+            </Group>
+          )}
         </div>
         <Button className="mt-4" onClick={() => pigeon.dispatch({ type: "show", view: { kind: "keys" } })}>
           All keys
@@ -186,6 +192,70 @@ function UpdateButton({ about }: { about: string }) {
   );
 }
 
+const COMMAND: Record<Command, string> = {
+  off: "This copy of Pigeon doesn't have it in it",
+  homeless: "Move Pigeon into your Applications folder first",
+  missing: "Sessions need it to ask you. It goes into ~/.local/bin",
+  other: "It isn't the one from the app, so updates don't reach it",
+  linked: "Comes with the app and is updated with it",
+};
+
+function CommandRow({ command, problem }: { command: Command; problem: string | null }) {
+  const { pigeon } = usePigeon();
+  const row = useRef<HTMLDivElement>(null);
+  /** The button goes away when it worked. The focus stays in its row. */
+  async function link() {
+    await pigeon.linkCommand();
+    if (!row.current?.querySelector("button")) row.current?.focus();
+  }
+  return (
+    <Row ref={row} name="Command pigeon" about={problem ? `That didn't work: ${problem}` : COMMAND[command]} live>
+      {(names) =>
+        (command === "missing" || command === "other") && (
+          <Button aria-describedby={names["aria-describedby"]} onClick={() => void link()}>
+            {command === "missing" ? "Set up" : "Use the app's"}
+          </Button>
+        )
+      }
+    </Row>
+  );
+}
+
+const INSTALL = "claude plugin install pigeon --marketplace sebald/pigeon";
+
+function skillsWords(skills: Skills): string {
+  switch (skills.state) {
+    case "missing":
+      return "Not installed. They bring /pigeon and /crew";
+    case "unknown":
+      return "Can't tell which version Claude Code has";
+    case "latest":
+      return `Version ${skills.version}, up to date`;
+    case "old":
+      return `Version ${skills.version}. ${skills.next} is out`;
+  }
+}
+
+/** Claude Code installs them, so all Pigeon does is hand over the line for that. */
+function SkillsRow({ skills }: { skills: Skills }) {
+  const { pigeon } = usePigeon();
+  const line = skills.state === "missing" ? INSTALL : skills.state === "old" ? `claude plugin update ${skills.id}` : null;
+  const [copied, setCopied] = useState<{ line: string; worked: boolean } | null>(null);
+  const told = copied !== null && copied.line === line;
+  const about = !told ? skillsWords(skills) : copied.worked ? "Copied. Run it in a terminal, then /reload-plugins in open sessions" : `Couldn't copy it. Run: ${line}`;
+  return (
+    <Row name="Skills" about={about} live>
+      {(names) =>
+        line && (
+          <Button aria-describedby={names["aria-describedby"]} onClick={async () => setCopied({ line, worked: await pigeon.copyLine(line) })}>
+            {skills.state === "missing" ? "Copy install command" : "Copy update command"}
+          </Button>
+        )
+      }
+    </Row>
+  );
+}
+
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mt-4">
@@ -219,10 +289,12 @@ function Words({ name, about, names, live }: { name: string; about: string; name
   );
 }
 
-function Row({ name, about, live, children }: { name: string; about: string; live?: boolean; children: (names: Names) => ReactNode }) {
+type RowProps = { ref?: Ref<HTMLDivElement>; name: string; about: string; live?: boolean; children: (names: Names) => ReactNode };
+
+function Row({ ref, name, about, live, children }: RowProps) {
   const names = useNames();
   return (
-    <div className={`${LINE} ${ROW}`}>
+    <div ref={ref} tabIndex={ref ? -1 : undefined} role={ref ? "group" : undefined} aria-labelledby={ref ? names["aria-labelledby"] : undefined} className={`${LINE} ${ROW}`}>
       <Words name={name} about={about} names={names} live={live} />
       {children(names)}
     </div>

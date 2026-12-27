@@ -11,8 +11,17 @@ export type Update = { version: string } & (
   | { state: "failed"; problem: string }
 );
 
+/** The command `pigeon` for sessions. `linked`: it is the one inside the app. `other`: something else has that name. `homeless`: the app lies where it won't stay. `off`: this copy doesn't have one. The same as in src-tauri/src/claude.rs. */
+export type Command = "off" | "homeless" | "missing" | "other" | "linked";
+
+/** The skills, as Claude Code has them installed. The same as in src-tauri/src/claude.rs. */
+export type Skills =
+  | { state: "missing" | "unknown" }
+  | { state: "latest"; version: string }
+  | { state: "old"; version: string; next: string; id: string };
+
 /** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
-export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean };
+export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills };
 
 export type Bridge = {
   inbox(): Promise<Inbox>;
@@ -37,6 +46,8 @@ export type Bridge = {
   /** Rejects with the reason, if the Mac doesn't want to. */
   openAtLogin(on: boolean): Promise<unknown>;
   openMacSettings(page: "login" | "notifications"): Promise<unknown>;
+  /** Makes the command in the app the one that sessions use. Rejects with the reason. */
+  linkCommand(): Promise<unknown>;
   /** The window has the keyboard again. */
   onInFront(run: () => void): void;
   lookForUpdate(): Promise<unknown>;
@@ -69,6 +80,7 @@ const app: Bridge = {
   mac: () => invoke<Mac>("mac"),
   openAtLogin: (on) => invoke("open_at_login", { on }),
   openMacSettings: (page) => invoke("open_mac_settings", { page }),
+  linkCommand: () => invoke("link_command"),
   onInFront: (run) => void listen("in-front", run),
   lookForUpdate: () => invoke("look_for_update"),
   restartToUpdate: () => invoke("restart_to_update"),

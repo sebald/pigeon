@@ -146,11 +146,12 @@ Whatever goes on above or below fades into the background over the last 56 px an
 
 A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Settings…".
 
-- One page without a side menu, 600 px wide, four small groups: Look, Answering, Cleaning up, Pigeon. A side menu comes only when one page no longer fits.
+- One page without a side menu, 600 px wide, five small groups: Look, Answering, Cleaning up, Pigeon, Claude sessions. A side menu comes only when one page no longer fits.
 - One row per setting: name and one short line on the left, the control on the right.
 - All choices are visible at once, as a segmented control (a radio group: arrows move, Tab goes to the next row). On and off is a switch: on is filled violet, off only an outline, so it never looks switched on in dark. No dropdowns.
 - **A click anywhere on a row with a switch turns it** (the user, 2026-12-27). The row is the label of its switch, gets darker under the pointer, and is still one stop for Tab. A button that belongs to it stands below, outside of the label. Rows with several choices don't do that.
 - If the Mac itself has turned something off, the row says so and has a button to the right page there.
+- "Claude sessions" only says how things are, and has a button only when something is to do. If that button goes away because it worked, the focus stays on its row.
 - What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).
 - Each group lies on a quiet grey area with a fine line between its rows, so the eye finds the way from the name to its control. In dark, dialogs are `--surface-side` and the areas `--surface`.
 - It opens with the focus on the first setting.

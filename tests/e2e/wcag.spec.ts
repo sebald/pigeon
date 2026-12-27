@@ -74,6 +74,7 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
   { name: "settings", scene: "inbox", act: (page) => page.keyboard.press("Meta+,") },
   { name: "update", scene: "inbox", more: "&update" },
   { name: "settings with an update", scene: "inbox", more: "&update", act: (page) => page.keyboard.press("Meta+,") },
+  { name: "settings, nothing set up for Claude", scene: "inbox", more: "&claude", act: (page) => page.keyboard.press("Meta+,") },
   { name: "settings, blocked by the Mac", scene: "inbox", more: "&blocked", act: (page) => page.keyboard.press("Meta+,") },
   {
     name: "restart", scene: "inbox", more: "&update",

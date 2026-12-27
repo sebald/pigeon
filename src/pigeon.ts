@@ -34,12 +34,12 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
   function dispatch(action: Action) {
     state = reduce(state, action);
     for (const run of listeners) run();
-    if (action.type === "show" && action.view.kind === "settings") void askMac(null);
+    if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, commandProblem: null });
   }
   /** Every time anew: the user may have changed it in the Mac's own settings. */
-  async function askMac(loginProblem?: string | null) {
+  async function askMac(problems: { loginProblem?: string | null; commandProblem?: string | null } = {}) {
     const mac = await bridge.mac().catch(() => null);
-    if (mac) dispatch({ type: "mac", mac, loginProblem });
+    if (mac) dispatch({ type: "mac", mac, ...problems });
   }
   function load() {
     queue = queue.then(async () => {
@@ -164,8 +164,13 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage) {
     /** The switch goes there at once, and back if the Mac says something else. */
     async openAtLogin(on: boolean) {
       if (state.mac) dispatch({ type: "mac", mac: { ...state.mac, openAtLogin: on }, loginProblem: null });
-      await askMac(await bridge.openAtLogin(on).then(() => null, words));
+      await askMac({ loginProblem: await bridge.openAtLogin(on).then(() => null, words) });
     },
+    async linkCommand() {
+      await askMac({ commandProblem: await bridge.linkCommand().then(() => null, words) });
+    },
+    /** For the terminal. Says whether it worked, the settings lie over the toasts. */
+    copyLine: (line: string) => bridge.copy(line).then(() => true, () => false),
     openMacSettings: (page: "login" | "notifications") => void bridge.openMacSettings(page),
     lookForUpdate: () => void bridge.lookForUpdate(),
 

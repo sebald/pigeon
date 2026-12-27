@@ -1,5 +1,6 @@
 import preview from "../../.storybook/preview";
 import { useEffect } from "react";
+import type { Demo } from "../../src/demo";
 import { SettingsDialog } from "../../src/components/SettingsDialog";
 import { Alone, usePigeon } from "../Playground";
 
@@ -10,5 +11,15 @@ function Play() {
   useEffect(() => pigeon.dispatch({ type: "show", view: { kind: "settings" } }), [pigeon]);
   return <SettingsDialog />;
 }
+/** Under "Claude sessions": neither the command nor the skills are there, or both are old. */
+function Claude({ hooks, change }: { hooks: Demo; change: Parameters<Demo["changeMac"]>[0] }) {
+  useEffect(() => hooks.changeMac(change), [hooks, change]);
+  return <Play />;
+}
+const MISSING = { command: "missing", skills: { state: "missing" } } as const;
+const OLD = { command: "other", skills: { state: "old", version: "0.1.1", next: "0.2.0", id: "pigeon@pigeon" } } as const;
+
 /** Everything applies at once. */
 export const Default = meta.story({ name: "Settings", render: () => <Alone scene="inbox"><Play /></Alone> });
+export const NothingForClaude = meta.story({ name: "Command and skills missing", render: () => <Alone scene="inbox">{(hooks) => <Claude hooks={hooks} change={MISSING} />}</Alone> });
+export const OldForClaude = meta.story({ name: "Command and skills old", render: () => <Alone scene="inbox">{(hooks) => <Claude hooks={hooks} change={OLD} />}</Alone> });

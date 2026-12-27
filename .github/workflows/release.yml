@@ -36,11 +36,18 @@ jobs:
       - name: Build and sign
         run: >
           npx --yes @tauri-apps/cli@2.13.1 build --ci
-          --target universal-apple-darwin --bundles app,dmg
+          --target universal-apple-darwin --bundles app,dmg --config src-tauri/bundle.conf.json
           --config '{"bundle":{"createUpdaterArtifacts":true}}'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: The command is in it, for both kinds of Mac
+        run: |
+          app=target/universal-apple-darwin/release/bundle/macos/Pigeon.app
+          lipo "$app/Contents/MacOS/pigeon" -verify_arch arm64 x86_64
+          test "$("$app/Contents/MacOS/pigeon" --version)" = "pigeon ${TAG#v}"
+          codesign --verify --deep --strict "$app"
 
       - name: Draft of the release
         run: |

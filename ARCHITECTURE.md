@@ -148,6 +148,14 @@ Open at login is Apple's `SMAppService`, not the autostart plugin. That one writ
 
 It can't pass an argument, but the Mac names the reason in the event that opens the app (`opened_at_login`). The window starts hidden (`"visible": false`) and is shown unless that reason is the login.
 
+## What Claude sessions need
+
+`src-tauri/src/claude.rs`, asked for together with the rest of `mac()`.
+
+- **The command lies inside the app**, next to its own program, and `~/.local/bin/pigeon` is only a link to it. So an update of the app brings the new command along. The link is made when the user clicks, never by itself. A file that was there is kept as `pigeon-before`, and one already kept is never overwritten. No link is made to a disk image or to the place where macOS runs a fresh download, both go away.
+- **Only built in with `--config src-tauri/bundle.conf.json`**, as `release.yml` does. `src-tauri/command.mjs` builds it first. In `tauri.conf.json` it would have to be there for every `cargo check`. Without it the settings say that this copy has none.
+- **The skills are only looked at.** Claude Code installs and updates them. Their version is in its `installed_plugins.json`, and it counts as old if the app came with a newer one or Claude Code has already heard of one. Nobody is asked over the internet, so a newer one that neither of them knows isn't noticed. That file isn't a promise of Claude Code: if it looks different one day, the settings say that they can't tell.
+
 ## The notification
 
 `first_question` in `src-tauri/src/watch.rs` decides, `src-tauri/src/notify.rs` shows it. Not with the official plugin: on the Mac that uses an interface Apple gave up, always claims that notifications are allowed, and loses a click when Pigeon isn't running any more. So it is Apple's `UserNotifications` through `objc2`.
@@ -160,7 +168,7 @@ Types are written once in Rust and generated for TypeScript into `src/types.gen.
 
 In: inbox, one question with pictures, answers by click and key, note, undo, the confirmation before merging and so on, full size with zoom, closing the list, empty inbox, light and dark, number and jump, "Not picked up yet" with "Copy answer".
 
-Added since: updates, the notification, open at login.
+Added since: updates, the notification, open at login, the command inside the app.
 
 Next: Codiff, videos, "Reopen session".
 
