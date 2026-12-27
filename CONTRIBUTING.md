@@ -20,6 +20,8 @@ Thank you for wanting to help! Pigeon is small, and it should stay that way.
    pnpm test:rust
    ```
 
+   GitHub runs the same on your pull request.
+
 What a change needs:
 
 - **A test**, if it fixes something or adds something.

@@ -46,6 +46,8 @@ test("the question and a dialog fade the same way", async ({ page }) => {
   await scroll(page, "main [data-page]", "middle");
   for (const side of ["top", "bottom"] as const) await expect.poll(() => edge(page, "main [data-page]", side)).toEqual(all);
   await page.keyboard.press("Meta+,");
+  // While it opens, everything in it is a bit smaller.
+  await still(page);
   await scroll(page, "[role=dialog]", "middle");
   const header = (await page.locator("[data-slot=dialog-header]").boundingBox())!.height;
   await expect.poll(() => edge(page, "[role=dialog]", "top")).toEqual({ ...all, off: Math.round(header) });
