@@ -204,7 +204,7 @@ Built with the help of [transitions.dev](https://transitions.dev/skill.html), [j
 
 Three typefaces, bundled with the app, not loaded from the internet:
 
-- **Outfit** for headlines (the question 28 bold, dialog titles 18 bold) and for the app name "Pigeon" (17 bold). Nothing smaller.
+- **Outfit** for headlines (the question 28 bold, dialog titles 18 bold). Nothing smaller. The app name stands nowhere in the window (the user, 2026-12-27).
 - **Figtree** for everything else: text 14, small text 12.5, buttons, the list.
 - **Geist Mono** only on keys.
 

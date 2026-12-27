@@ -1,0 +1,14 @@
+{
+  "name": "pigeon",
+  "owner": {
+    "name": "sebald",
+    "url": "https://github.com/sebald"
+  },
+  "plugins": [
+    {
+      "name": "pigeon",
+      "source": "./plugin",
+      "description": "Your Claude sessions ask you in Pigeon, an inbox on your Mac, instead of in the chat."
+    }
+  ]
+}

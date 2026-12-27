@@ -1,0 +1,10 @@
+{
+  "name": "pigeon",
+  "version": "0.1.0",
+  "description": "Your Claude sessions ask you in Pigeon, an inbox on your Mac, instead of in the chat.",
+  "author": {
+    "name": "sebald",
+    "url": "https://github.com/sebald"
+  },
+  "repository": "https://github.com/sebald/pigeon"
+}

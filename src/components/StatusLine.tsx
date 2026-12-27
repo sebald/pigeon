@@ -11,7 +11,7 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
     <div
       data-tauri-drag-region
       className={`flex min-h-[46px] shrink-0 items-center px-10 pt-[16px] text-muted-foreground small:min-h-[38px] small:px-5 small:pt-[8px] ${
-        sidebarOpen ? "" : "pr-[124px] small:pr-[124px]"
+        sidebarOpen ? "" : "pr-[138px] small:pr-[138px]"
       }`}
     >
       {thread && (

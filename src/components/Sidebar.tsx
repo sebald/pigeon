@@ -24,7 +24,7 @@ export function SidebarButton() {
       aria-controls={open ? LIST : undefined}
       aria-keyshortcuts={ariaKeys("sidebar", state.settings)}
       title={`${open ? "Close" : "Open"} the list (⌘B)`}
-      className="absolute top-[9px] left-[84px] z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+      className="absolute top-[9px] left-[94px] z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
       onClick={() => pigeon.setSidebar(!open)}
     >
       <span className="not-with-cmd">
@@ -64,12 +64,9 @@ export function Sidebar() {
       data-open={open || undefined}
       className="list flex min-h-0 min-w-0 flex-col bg-muted px-3 pt-2.5 pb-3"
     >
-      <div data-tauri-drag-region className="flex items-center pr-2.5 pb-3.5 pl-[112px]">
-        <h2 data-tauri-drag-region className="font-heading text-name font-bold">
-          Pigeon
-        </h2>
+      <div data-tauri-drag-region className="flex h-[2.4375rem] items-start pr-2.5">
         {waiting.length > 0 && (
-          <Count of={waiting.length} said=" waiting" className="ml-auto px-[9px] py-0.5" />
+          <Count of={waiting.length} said=" waiting" className="mt-0.5 ml-auto px-[9px] py-0.5" />
         )}
       </div>
       <div className="-mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1">

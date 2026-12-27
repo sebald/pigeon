@@ -135,3 +135,4 @@ Next: "Done", Codiff, videos, "Reopen session", start at login, deleting after 1
 | `pnpm test` | State, keys, sizes: everything pure in the page |
 | `pnpm test:e2e` | The page in Chrome with made-up questions: keyboard, all kinds, motion, WCAG |
 | `pnpm test:rust` | Store, command and the Mac part. `crates/cli/tests/many.rs` runs many real processes at once and kills some of them |
+| `pnpm test:skill` | The skill `/pigeon` with real Claude sessions, the real command and made-up answers (`tests/skill/`). Costs usage, so only by hand, after a change to the skill. `--runs 3` because sessions differ, `--without` to see what the skill is good for. That its examples are valid questions is checked for free in `test:rust` |

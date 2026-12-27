@@ -21,12 +21,23 @@ pnpm dev         # the page with made-up questions, http://localhost:1420
 npx @tauri-apps/cli@2 build --debug --bundles app   # the Mac app
 ```
 
+## For your Claude sessions
+
+Pigeon is a Claude Code plugin too. It brings the skill `/pigeon`: type it in a session, and from then on that session asks you in Pigeon instead of in the chat.
+
+```
+/plugin install pigeon --marketplace sebald/pigeon
+```
+
+The sessions also need the command `pigeon`. Until there is a release, build it with `cargo build --release -p pigeon-cli` and put `target/release/pigeon` into a folder on your `PATH`.
+
 ## Tests
 
 ```sh
 pnpm test        # rules of the page
 pnpm test:e2e    # keyboard, motion and accessibility, in Chrome
 pnpm test:rust   # storage and the command `pigeon`
+pnpm test:skill  # the skill, with real Claude sessions. Costs usage, about $2 a run
 ```
 
 ## Read more

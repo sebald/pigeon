@@ -117,8 +117,6 @@
   --text-title-small--line-height: 1.25;
   --text-dialog: 1.125rem;
   --text-dialog--line-height: 1.5;
-  --text-name: 1.0625rem;
-  --text-name--line-height: 1.5;
 
   --color-toast-button: var(--toast-button);
 
@@ -510,14 +508,14 @@
 }
 .sender {
   --beside: 0; /* 1 without the list, in between while fingers move it */
-  translate: calc(84px * var(--beside)) calc(-8px * var(--beside));
+  translate: calc(98px * var(--beside)) calc(-8px * var(--beside));
 }
 .sender[data-beside-buttons] {
   --beside: 1;
 }
 @media (width < 68.75em) {
   .sender {
-    translate: calc(104px * var(--beside)) 0;
+    translate: calc(118px * var(--beside)) 0;
   }
 }
 

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:rust": "cargo test --workspace --offline",
+    "test:skill": "cargo build -q -p pigeon-cli --offline && node tests/skill/run.ts",
     "storybook": "storybook dev -p 6060 --exact-port",
     "storybook:build": "storybook build"
   },

@@ -614,3 +614,15 @@ test("the words in the note field are in its middle, empty and written", async (
   await still(page);
   expect(await off()).toBeLessThan(0.6);
 });
+
+test("without the list, who is asking stands beside its button and the number on it, not below them", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("Meta+b");
+  for (const width of [1000, 1300]) {
+    await page.setViewportSize({ width, height: 700 });
+    await still(page);
+    const count = (await page.getByRole("button", { name: /Question list, \d+ waiting/ }).locator(":scope > .glides").boundingBox())!;
+    const sender = (await page.locator(".sender").boundingBox())!;
+    expect(sender.x - (count.x + count.width)).toBeGreaterThan(4);
+  }
+});
