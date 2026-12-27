@@ -241,7 +241,7 @@ const INSTALL = "claude plugin install pigeon --marketplace sebald/pigeon";
 function skillsWords(skills: Skills): string {
   switch (skills.state) {
     case "missing":
-      return "Not installed. They bring /pigeon and /crew";
+      return "Not installed. With it, a session asks you here";
     case "unknown":
       return "Can't tell which version Claude Code has";
     case "latest":
@@ -259,7 +259,7 @@ function SkillsRow({ skills }: { skills: Skills }) {
   const told = copied !== null && copied.line === line;
   const about = !told ? skillsWords(skills) : copied.worked ? "Copied. Run it in a terminal, then /reload-plugins in open sessions" : `Couldn't copy it. Run: ${line}`;
   return (
-    <Row name="Skills" about={about} live>
+    <Row name="Skill /pigeon" about={about} live>
       {(names) =>
         line && (
           <Button aria-describedby={names["aria-describedby"]} onClick={async () => setCopied({ line, worked: await pigeon.copyLine(line) })}>

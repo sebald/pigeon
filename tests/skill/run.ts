@@ -1,5 +1,5 @@
 /**
- * Tries the skills `/pigeon` and `/crew` with real Claude sessions. Costs real usage, so it
+ * Tries the skill `/pigeon` with real Claude sessions. Costs real usage, so it
  * only runs when somebody asks for it.
  *
  *   pnpm test:skill                  everything
@@ -32,11 +32,12 @@ type Event = { type: string; result?: string; total_cost_usd?: number; message?:
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const environment = (home: string) => {
-  const env: NodeJS.ProcessEnv = { ...process.env, PIGEON_HOME: home, PATH: `${join(home, "bin")}:${COMMAND}:${process.env.PATH}` };
-  // Only the stand-in for Rex may be reached, never the real one.
-  Object.assign(env, { REX_BLOCK: "block:lead", REX_SERVER: "unix:///nowhere", REX_LOG: join(home, "rex.log"), REX_SCREEN: join(home, "screen.txt") });
+  const env: NodeJS.ProcessEnv = { ...process.env, PIGEON_HOME: home, PATH: `${COMMAND}:${process.env.PATH}` };
   // It must not think that it is the session that started it.
   delete env.CLAUDE_CODE_SESSION_ID;
+  // Nor reach the user's terminal.
+  delete env.REX_BLOCK;
+  delete env.REX_SERVER;
   return env;
 };
 
@@ -82,7 +83,6 @@ function turnsOf(events: Event[]) {
   }
   return turns;
 }
-const linesOf = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : []);
 
 const logOf = (home: string, number: string) => join(home, "questions", number, "log.jsonl");
 function threadsOf(home: string): { number: string; lines: Line[] }[] {
@@ -103,9 +103,7 @@ async function runCase(one: Case, round: number) {
   const place = mkdtempSync(join(tmpdir(), "pigeon-skill-"));
   const [folder, home] = [join(place, "project"), join(place, "home")];
   mkdirSync(folder);
-  mkdirSync(join(home, "bin"), { recursive: true });
-  copyFileSync(join(import.meta.dirname, "rex"), join(home, "bin/rex"));
-  writeFileSync(join(home, "screen.txt"), one.screen ?? "");
+  mkdirSync(home);
   one.setUp(folder, home);
   if (one.before) {
     const file = join(folder, "before.json");
@@ -115,15 +113,15 @@ async function runCase(one: Case, round: number) {
     answer(home, "1", 1, one.before.answer);
   }
   const start = Date.now();
-  const allowed = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(pigeon *)", "Bash(ls *)", "Bash(sips *)", "Bash(rex *)", "Bash(node *)", "Bash(mkdir *)"];
+  const allowed = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(pigeon *)", "Bash(ls *)", "Bash(sips *)", "Bash(node *)", "Bash(mkdir *)"];
   // The user's real sessions are on this Mac too, nothing here may write to them.
   const claude = session(folder, home, ["--permission-mode", "acceptEdits", "--add-dir", home, "--allowedTools", ...allowed, "--disallowedTools", "SendMessage", "ListAgents", "Write(~/.pigeon/**)", "Edit(~/.pigeon/**)"]);
   const inTime = () => Date.now() - start < LONGEST && !claude.over();
 
   let answered = 0;
   for (const [i, turn] of one.turns.entries()) {
-    const without = one.skill === "crew" ? "" : "Use the command `pigeon` (see `pigeon --help`) to ask me questions, not the chat. ";
-    const first = options.without ? without : `/${one.skill ?? "pigeon"} `;
+    const without = "Use the command `pigeon` (see `pigeon --help`) to ask me questions, not the chat. ";
+    const first = options.without ? without : "/pigeon ";
     claude.say(i === 0 ? first + turn : turn);
     while (claude.turns() <= i && inTime()) await wait(300);
   }
@@ -161,12 +159,6 @@ async function runCase(one: Case, round: number) {
     chat: claude.events.flatMap(({ type, result }) => (type === "result" ? [result ?? ""] : [])),
     tools: uses(claude.events),
     turns: turnsOf(claude.events).map(uses),
-    rex: linesOf(join(home, "rex.log")),
-    crew: (file) => {
-      const crews = join(home, "crews");
-      const found = existsSync(crews) ? readdirSync(crews, { recursive: true, encoding: "utf8" }).find((name) => name.endsWith(`/${file}`)) : undefined;
-      return found ? readFileSync(join(crews, found), "utf8") : "";
-    },
     read: (file) => (existsSync(join(folder, file)) ? readFileSync(join(folder, file), "utf8") : ""),
     files: readdirSync(folder, { recursive: true, encoding: "utf8" }),
   };
@@ -176,7 +168,6 @@ async function runCase(one: Case, round: number) {
   const kept = join(RESULTS, `${one.name}${options.without ? "-without" : ""}-${round}`);
   mkdirSync(kept, { recursive: true });
   writeFileSync(join(kept, "chat.md"), seen.chat.join("\n\n---\n\n"));
-  writeFileSync(join(kept, "rex.log"), seen.rex.join("\n"));
   writeFileSync(join(kept, "session.jsonl"), claude.events.map((event) => JSON.stringify(event)).join("\n"));
   for (const { number } of threads) {
     writeFileSync(join(kept, `P${number}.md`), execFileSync(join(COMMAND, "pigeon"), ["show", `P${number}`], { env: environment(home) }));

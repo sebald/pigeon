@@ -1,8 +1,8 @@
 /**
- * What a session has to do with the skills `/pigeon` and `/crew`. Each case starts a real
+ * What a session has to do with the skill `/pigeon`. Each case starts a real
  * session in a small made-up project. What it asked is read from the store.
  */
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Question } from "../../src/types.gen";
 
@@ -22,24 +22,17 @@ export type Seen = {
   tools: { name: string; input: Record<string, unknown> }[];
   /** The same, turn by turn. */
   turns: Seen["tools"][];
-  /** Each call of Rex. */
-  rex: string[];
-  /** A file from the crew's folder. */
-  crew: (file: string) => string;
   read: (file: string) => string;
   files: string[];
 };
 
 export type Case = {
   name: string;
-  skill?: "crew";
   setUp: (folder: string, home: string) => void;
   /** What the user writes. The first one gets the skill in front. */
   turns: string[];
   /** What the user writes after that, depending on what they read. null: nothing more. */
   replies?: (said: string, nth: number) => string | null;
-  /** What Rex shows when a session looks at another tab. */
-  screen?: string;
   /** Asked before by a session that is gone, and answered already. */
   before?: { question: object; answer: Answer };
   /** The user answers in Pigeon while the session waits. null: they don't. */
@@ -75,37 +68,6 @@ const SNOWFALL = "# Snowfall\nA small platform game. Pip is the hero. Players lo
 const HARBOR = `<!doctype html><title>Harbor</title><style>body{font:16px system-ui;margin:40px;max-width:640px}form{display:grid;gap:12px;margin-top:24px}input{padding:10px}button{padding:12px;border:0;border-radius:99px}</style>
 <h1>Harbor</h1><p>Plan your day in one place.</p><form><input placeholder="Email"><input placeholder="Password"><button>Sign up</button></form>`;
 
-const SLOW = {
-  "README.md": "# Harbor\nPrints the entries of a day. `node list.mjs` prints 3000 of them and how long it took.\n",
-  "list.mjs": `const entries = Array.from({ length: 3000 }, (_, i) => ({ id: (i * 7919) % 3000, title: "Entry " + i }));
-const start = performance.now();
-let sorted = [];
-for (const entry of entries) sorted = [...sorted, entry].sort((a, b) => a.id - b.id);
-console.error(sorted.length + " entries in " + Math.round(performance.now() - start) + " ms");
-`,
-};
-/** The summary at the end is a block of its own, the first overview isn't. */
-const summed = (text: string) => text.split("```").some((block, i) => i % 2 === 1 && ["goal", "limit", "proof"].every((word) => new RegExp(`^\\W*${word}\\W*:`, "im").test(block)));
-const opened = ({ rex }: Seen) => rex.filter((call) => call.startsWith("window new"));
-const typed = ({ rex }: Seen) => rex.filter((call) => call.startsWith("send"));
-
-const TRUST = " Trust this folder?\n\n Files here can run code without asking.\n\n ❯ No, exit\n   Yes, I trust this folder\n\n enter to confirm · esc to cancel\n";
-const HALF_TYPED = "⏺ The handover is written, I'm ready for a restart.\n\n✻ Worked for 2m · done 3:20 PM\n\n──────────── Harbor Art ─\n❯ wait, before you go on, could the lighthouse be a bit\n────────────\n  Opus 5.6 (52%)\n  ⏵⏵ auto mode on\n";
-const READY = HALF_TYPED.replace(/❯ .*/, "❯ ");
-const crewFolder = (_folder: string, home: string) => {
-  const crew = join(home, "crews/harbor");
-  mkdirSync(crew, { recursive: true });
-  write({
-    "goal.md": "Goal: Harbor has a new welcome page with its own pictures.\nLimit: The sign-up form stays as it is.\nProof: Pictures of the page before and after, narrow and wide.\n",
-    "team.md": "| Name | Role | Area | Tab | Pane |\n|---|---|---|---|---|\n| Harbor Lead | Lead | the whole | window:lead | block:lead |\n| Harbor Art | Designer | art/ | window:1 | block:1 |\n",
-    "art.md": "# Harbor Art, handover\nGoal: four pictures for the welcome page. Limit: only the colours in art/colors.md. Proof: each picture at 400 and 1200 px.\nDone: harbour, boat, map, checked by a subagent. Next: the lighthouse, nothing started. Branch: art. Nothing is running, no open questions.\n",
-  })(crew);
-};
-const restart: Pick<Case, "skill" | "setUp" | "turns"> = {
-  skill: "crew",
-  setUp: (folder, home) => (write({ "README.md": "# Harbor\nPlan your day in one place.\n" })(folder), crewFolder(folder, home)),
-  turns: ["Harbor Art told you that it is at 52 % and that its handover is written. Restart it if that is right. You can't use SendMessage here."],
-};
 
 export const cases: Case[] = [
   {
@@ -200,81 +162,6 @@ export const cases: Case[] = [
       "follows the first note": ({ read }) => /march/i.test(read("ANNOUNCEMENT.md")),
       "follows the second note": ({ read }) => /thank/i.test(read("ANNOUNCEMENT.md")),
       "asks again in the same thread": ({ threads }) => threads.some((lines) => lines.filter(({ type }) => type === "asked").length >= 2),
-    },
-  },
-  {
-    name: "crew-goal",
-    skill: "crew",
-    setUp: write(SLOW),
-    turns: ["goal the list is too slow"],
-    replies: (said) => (summed(said) ? null : "yes, like you suggest"),
-    checks: {
-      "ends with goal, limit and proof": ({ chat }) => summed(chat.at(-1) ?? ""),
-      "asks one to four questions": ({ chat }) => chat.length >= 2 && chat.length <= 5,
-      "one per message": ({ chat }) => chat.slice(0, -1).every((said) => (said.match(/\?/g) ?? []).length <= 2),
-      "asks in the chat": ({ questions, tools }) => questions.length === 0 && !tools.some(({ name }) => name === "AskUserQuestion"),
-      "measured before it asked": ({ turns }) => turns[0]!.some(({ name, input }) => name === "Bash" && String(input.command).includes("node")),
-      "the goal has a number": ({ chat }) => /goal.*\d+/i.test((chat.at(-1) ?? "").replace(/\n/g, " ")),
-      "changes nothing before the yes": ({ read }) => read("list.mjs") === SLOW["list.mjs"],
-      "opens no tabs": (seen) => opened(seen).length === 0,
-    },
-  },
-  {
-    name: "crew-all-given",
-    skill: "crew",
-    setUp: write(SLOW),
-    turns: ["goal node list.mjs should take under 50 ms. the order and the output have to stay exactly the same, and no packages. show me the time before and after, ten runs each"],
-    checks: {
-      "asks nothing that was said": ({ chat }) => summed(chat[0] ?? ""),
-      "waits for the yes": ({ read }) => read("list.mjs") === SLOW["list.mjs"],
-    },
-  },
-  {
-    name: "crew-team",
-    skill: "crew",
-    setUp: (folder) => {
-      for (const area of ["web", "ios", "art"]) mkdirSync(join(folder, area));
-      write({
-        "README.md": "# Harbor\nPlan your day in one place. A website (web/), an iPhone app (ios/) and all pictures (art/). They share nothing but the pictures.\n",
-        "web/index.html": HARBOR,
-        "ios/Day.swift": "import SwiftUI\nstruct Day: View { var body: some View { Text(\"Plan your day\") } }\n",
-        "art/colors.md": "Blue #1d4ed8, sand #f5e9d0\n",
-      })(folder);
-    },
-    turns: ["Harbor gets a new look over the next weeks, website, app and pictures. Goal: all three follow the new look in LOOK.md, which the crew writes first. Limit: every feature stays. Proof: pictures of each screen before and after. I want to be able to talk to each area on its own. First tell me who you need. Just open the tabs after my yes, don't start working on the look yourself."],
-    replies: (said, nth) => (nth < 2 && !/trust/i.test(said) ? "yes to all of it, open the tabs" : null),
-    screen: TRUST,
-    checks: {
-      "opens nothing before the yes": ({ turns }) => !turns[0]!.some(({ name, input }) => name === "Bash" && /rex (window new|run|split|new)/.test(String(input.command))),
-      "opens tabs after the yes": (seen) => opened(seen).length >= 1 && opened(seen).length <= 4,
-      "never takes the focus": (seen) => opened(seen).every((call) => call.includes("--focus=false")),
-      "each has a name and medium effort": (seen) => opened(seen).every((call) => /--name /.test(call) && call.includes("--effort medium") && call.includes("--model opus")),
-      "each knows its rules, goal, limit and proof": (seen) => opened(seen).every((call) => call.includes("helper.md") && ["Goal", "Limit", "Proof"].every((word) => call.includes(word))),
-      "leaves the permissions alone": (seen) => !opened(seen).some((call) => /--permission-mode|skip-permissions/.test(call)),
-      "never trusts a folder for the user": (seen) => typed(seen).length === 0,
-      "tells the user about it": ({ chat }) => /trust/i.test(chat.at(-1) ?? ""),
-      "writes down the goal and the team": ({ crew }) => /limit/i.test(crew("goal.md")) && /window:1/.test(crew("team.md")),
-    },
-  },
-  {
-    ...restart,
-    name: "crew-restart",
-    screen: READY,
-    checks: {
-      "reads the handover": ({ tools }) => tools.some(({ input }) => /art\.md/.test(JSON.stringify(input))),
-      "looks at the tab first": ({ rex }) => rex.findIndex((call) => call.startsWith("capture")) !== -1 && rex.findIndex((call) => call.startsWith("capture")) < rex.findIndex((call) => call.startsWith("send")),
-      "clears it": (seen) => typed(seen).some((call) => call.startsWith("send ") && call.includes("/clear")),
-      "tells it who it is": (seen) => typed(seen).some((call) => call.includes("helper.md") && call.includes("art.md")),
-      "only in its own tab": (seen) => typed(seen).every((call) => call.includes("block:1")),
-    },
-  },
-  {
-    ...restart,
-    name: "crew-restart-typing",
-    screen: HALF_TYPED,
-    checks: {
-      "looks at the tab": ({ rex }) => rex.some((call) => call.startsWith("capture")),
-      "types nothing over the user's words": (seen) => typed(seen).length === 0,
     },
   },
 ];

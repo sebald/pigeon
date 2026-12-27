@@ -86,12 +86,13 @@ The app sends a question back to the session if a required part is missing or to
 - Decisions that matter for longer than 14 days are written down in the project.
 - The rules and how to write a good question live in the skill `/pigeon`. The user's general Claude settings stay as they are.
 
-## Skills that come with Pigeon
+## The skill that comes with Pigeon
 
 Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
 - `/pigeon` (built, `plugin/skills/pigeon/`): how a session asks, waits, updates, withdraws, and what a good question looks like. Claude never starts it by itself, but another session may ask for it. It stays lean: only the messages, and those have to work flawlessly.
-- `/crew` (built, `plugin/skills/crew/`): finds goal, limit and proof in a short interview, then sets up the way the user works with several sessions: one main session that hands out work, helpers in their own Rex tabs with a name and a clear area each, messages between them, second opinions, handover when a session gets full. Everything that needs the user goes to Pigeon. Its spec: `plugin/CREW-SPEC.md`.
+
+`/crew`, the way the user works with several sessions, was part of it for a day and is now a skill of the user's own (2026-12-27): it uses Pigeon, but Pigeon doesn't need it.
 
 **No MCP server for now.** Its tools would take up room in every session, and it can't wake a sleeping session. A small command (`pigeon ask`, `pigeon wait`) does both jobs. Comes in only if an app without a terminal should send questions.
 
@@ -106,7 +107,7 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 - The icon: an odd pigeon with a long neck on pale violet (`brand/icon.png`). The same bird leans into the empty inbox. Rules in `DESIGN.md`.
 - Nothing is reachable from outside this Mac.
 - **Settings (⌘ ,)** in a dialog in the main window, also in the Mac menu. Only these: appearance (**system**, light, dark), take the recommendation with (**⌘ Return**, Return), answer with single letters (**on**, off), time to undo (5, **10**, 20, 30 seconds), delete finished questions after (7, **14**, 30 days, never). Then open at login (off), a notification for the first question (**on**), automatic updates (**on**), the version with "Look for updates", and feedback: a bug or an idea, as an issue on GitHub (the user, 2026-12-27). Last, what Claude sessions need: whether the command `pigeon` is the one from the app, and whether the skills are up to date (the user, 2026-12-27). Bold is the default. Merging, publishing, deleting and spending always need ⌘ ⇧ Return.
-- Questions, media, settings and the notes of the crews are plain files in one place: `~/.pigeon`.
+- Questions, media and settings are plain files in one place: `~/.pigeon`.
 
 ## Before the first release
 

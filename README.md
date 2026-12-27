@@ -35,10 +35,9 @@ npx @tauri-apps/cli@2 build --debug --bundles app --config src-tauri/bundle.conf
 
 ## For your Claude sessions
 
-Pigeon is a Claude Code plugin too. It brings two skills:
+Pigeon is a Claude Code plugin too. It brings one skill:
 
 - `/pigeon`: type it in a session, and from then on that session asks you in Pigeon instead of in the chat.
-- `/crew <a big job>`: finds out goal, limit and proof with you, then suggests a small crew of sessions that work on their own and check each other. The tabs need [Rex](https://www.superlogical.com/rex/docs). `/crew goal <a big job>` does the same without a crew.
 
 ```
 /plugin install pigeon --marketplace sebald/pigeon
@@ -46,7 +45,7 @@ Pigeon is a Claude Code plugin too. It brings two skills:
 
 The sessions also need the command `pigeon`. It is inside the app: open the settings (⌘ ,) and click "Set up" under "Claude sessions". That makes `~/.local/bin/pigeon` point to it, so every update of the app brings the new command along. `~/.local/bin` has to be on your `PATH`. If you built the command yourself before, the button says "Use the app's", and your own is kept as `pigeon-before`.
 
-The settings also say whether the skills are up to date, and hand you the line that updates them.
+The settings also say whether the skill is up to date, and hand you the line that updates it.
 
 ## Tests
 
@@ -54,7 +53,7 @@ The settings also say whether the skills are up to date, and hand you the line t
 pnpm test        # rules of the page
 pnpm test:e2e    # keyboard, motion and accessibility, in Chrome
 pnpm test:rust   # storage and the command `pigeon`
-pnpm test:skill  # the skills, with real Claude sessions. Costs usage, about $4 a run
+pnpm test:skill  # the skill, with real Claude sessions. Costs usage, about $4 a run
 ```
 
 ## Releases

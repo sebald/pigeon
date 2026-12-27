@@ -16,12 +16,11 @@
     listening        locked (flock) by a running `pigeon wait 42`
     handover         locked while its answer is printed, so nobody can undo it or get it twice
   deleted/42/        on its way out. The highest one stays as an empty folder, so its number stays used
-  crews/snowfall/  team list and handovers of a crew. Written by the sessions, Pigeon itself ignores it
 ```
 
 Why this and not a server inside the app: a session can ask while the app is closed, nothing is lost in a crash, nothing listens on a port. A lock on a file ends with its process, so a dead session is noticed without any heartbeat.
 
-One Rust crate (`crates/store`) reads and writes this. The command and the app both use it. **Nobody else touches the files** (except `crews/`).
+One Rust crate (`crates/store`) reads and writes this. The command and the app both use it. **Nobody else touches the files**.
 
 Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2026-12-26: 1.4 GB in 25 ms, no space used, still there after the original was deleted. Only files on another disk are really copied.
 

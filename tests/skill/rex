@@ -1,9 +1,0 @@
-#!/bin/sh
-# Stands in for Rex in the skill tests: opens nothing, writes down each call.
-printf '%s\n' "$*" | tr '\n' ' ' >> "$REX_LOG"; echo >> "$REX_LOG"
-case "$1 $2" in
-  "block inspect") echo '{"block":{"block_id":"block:lead","window_id":"window:lead"}}' ;;
-  "window new") n=$(grep -c '^window new' "$REX_LOG"); echo "{\"window_id\":\"window:$n\",\"block_ids\":[\"block:$n\"],\"revision\":$n}" ;;
-  "window ls") echo '{"active_window_id":"window:lead","windows":[{"window_id":"window:lead","label":"Lead"},{"window_id":"window:1","label":"Harbor Art"}]}' ;;
-  "capture "*) cat "$REX_SCREEN" ;;
-esac
