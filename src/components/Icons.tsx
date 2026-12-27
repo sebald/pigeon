@@ -1,4 +1,5 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import Alert from "@hugeicons/core-free-icons/Alert02Icon";
 import ArrowDown from "@hugeicons/core-free-icons/ArrowDown02Icon";
 import ArrowLeft from "@hugeicons/core-free-icons/ArrowLeft02Icon";
 import ArrowRight from "@hugeicons/core-free-icons/ArrowRight02Icon";
@@ -6,13 +7,21 @@ import ArrowUp from "@hugeicons/core-free-icons/ArrowUp02Icon";
 import Shift from "@hugeicons/core-free-icons/ArrowUpBigIcon";
 import Cancel from "@hugeicons/core-free-icons/Cancel01Icon";
 import Chevron from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import CheckList from "@hugeicons/core-free-icons/CheckListIcon";
 import Command from "@hugeicons/core-free-icons/CommandIcon";
 import Return from "@hugeicons/core-free-icons/CornerDownLeftIcon";
+import Signpost from "@hugeicons/core-free-icons/Directions02Icon";
+import Page from "@hugeicons/core-free-icons/File02Icon";
+import PullRequest from "@hugeicons/core-free-icons/GitPullRequestIcon";
+import Hand from "@hugeicons/core-free-icons/HandIcon";
 import Information from "@hugeicons/core-free-icons/InformationCircleIcon";
+import Layers from "@hugeicons/core-free-icons/Layers01Icon";
 import Minus from "@hugeicons/core-free-icons/MinusSignIcon";
+import Pencil from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import Plus from "@hugeicons/core-free-icons/PlusSignIcon";
 import SidebarLeft from "@hugeicons/core-free-icons/SidebarLeftIcon";
 import Tick from "@hugeicons/core-free-icons/Tick02Icon";
+import type { Kind } from "../kinds";
 
 /** All icons of the app: Hugeicons, stroke rounded. One file each, the package has thousands. */
 const make = (icon: IconSvgElement, strokeWidth: number) =>
@@ -27,6 +36,19 @@ export const ListIcon = make(SidebarLeft, 1.75);
 export const MoreIcon = make(Chevron, 2);
 export const MinusIcon = make(Minus, 2.25);
 export const PlusIcon = make(Plus, 2.25);
+
+/** What a question without a picture asks for, in the list. */
+export const KINDS: Record<Kind, ReturnType<typeof make>> = {
+  pullRequest: make(PullRequest, 1.75),
+  final: make(Alert, 1.75),
+  text: make(Page, 1.75),
+  onlyYou: make(Hand, 1.75),
+  ownWords: make(Pencil, 1.75),
+  several: make(CheckList, 1.75),
+  /** A pile, like the cards in the open question. */
+  parts: make(Layers, 1.75),
+  choice: make(Signpost, 1.75),
+};
 
 /** On a key of 11 px this is 1.1 px, exactly the lines of Geist Mono 500 beside it. */
 const LIKE_LETTERS = 2.42;

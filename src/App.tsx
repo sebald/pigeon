@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Bridge } from "./bridge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { Edge } from "./components/Edge";
 import { Empty } from "./components/Empty";
 import { FullSize, type FullSizeHandle } from "./components/FullSize";
 import { KeyPeek } from "./components/KeyPeek";
@@ -71,8 +72,9 @@ export function App({ pigeon, picture, onSwipe }: Props) {
         <Sidebar />
         <main
           data-list-open={sidebarOpen || undefined}
-          className="question relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-background wide:h-full narrow:min-h-dvh narrow:overflow-visible"
+          className="question relative flex min-h-0 min-w-0 flex-col scrolls overflow-y-auto bg-background wide:h-full narrow:min-h-dvh narrow:overflow-visible"
         >
+          <Edge side="top" />
           <StatusLine thread={thread} waiting={waiting} />
           {thread === null ? (
             <Empty />
@@ -81,6 +83,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
           ) : (
             <NotPickedUp key={thread.number} thread={thread} />
           )}
+          <Edge side="bottom" />
         </main>
       </div>
       <Toaster />

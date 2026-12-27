@@ -2,13 +2,15 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePigeon } from "../context";
 import { focusQuestion, LIST } from "../focus";
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
+import { kindOf } from "../kinds";
 import { firstShot, fullSizeShots, isPixelArt } from "../pictures";
 import { useLeaving, usePresence, type Shown } from "../presence";
 import { numbersOf } from "../state";
-import { answerLine, initials, sender, since } from "../text";
+import { answerLine, sender, since } from "../text";
 import type { Thread } from "../types.gen";
 import { Count } from "./Count";
-import { ListIcon } from "./Icons";
+import { Edge } from "./Edge";
+import { KINDS, ListIcon } from "./Icons";
 import { Key } from "./Key";
 
 /** Always at the same place, right of the window's own buttons. */
@@ -69,7 +71,8 @@ export function Sidebar() {
           <Count of={waiting.length} said=" waiting" className="mt-0.5 ml-auto px-[9px] py-0.5" />
         )}
       </div>
-      <div className="-mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1">
+      <div className="scrolls -mx-3 -mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto narrow:overflow-visible px-3 pt-1 pb-1 [--edge:var(--muted)]">
+        <Edge side="top" />
         {waitingRows.length > 0 && (
           <ul aria-label="Waiting">
             {waitingRows.map((row) => (
@@ -89,6 +92,7 @@ export function Sidebar() {
             </ul>
           </section>
         )}
+        <Edge side="bottom" />
       </div>
     </nav>
   );
@@ -174,9 +178,10 @@ function Thumbnail({ thread, open }: { thread: Thread; open: boolean }) {
   const media = thread.answer ? undefined : fullSizeShots(thread.question)[firstShot(thread.question)]?.media;
   const look = `size-[2.875rem] shrink-0 rounded-[12px] small:hidden ${open ? "bg-background" : "bg-secondary"}`;
   if (!media) {
+    const Icon = KINDS[kindOf(thread.question)];
     return (
-      <span aria-hidden className={`${look} grid place-items-center font-bold text-muted-foreground`}>
-        {initials(thread.question.session)}
+      <span className={`${look} grid place-items-center text-muted-foreground`}>
+        <Icon className="size-[1.375rem]" />
       </span>
     );
   }

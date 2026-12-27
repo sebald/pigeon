@@ -6,10 +6,6 @@ const DAY = 24 * HOUR;
 
 export const sender = (question: Question) => `${question.session} · ${question.project}`;
 
-export function initials(name: string): string {
-  return name.split(/\s+/).filter(Boolean).map((word) => [...word][0]).join("").slice(0, 2).toUpperCase();
-}
-
 /** How long ago, short: "40 min", "3 h", "2 days". */
 export function since(at: string, now: number): string {
   const ms = Math.max(0, now - Date.parse(at));

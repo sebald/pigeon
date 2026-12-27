@@ -446,6 +446,61 @@
   min-height: 3.5rem;
   padding-block: 0.5rem;
 }
+/*
+ * Where one can scroll on: what is there gets blurred, more towards the edge,
+ * and fades into the background. How much of it is there: Edge.tsx. The opacity
+ * is on the layers, with it on the element itself there would be nothing to blur.
+ */
+.edge {
+  --height: 2.5rem;
+  --to: bottom;
+  position: sticky;
+  z-index: 10;
+  display: block;
+  flex-shrink: 0;
+  height: 0;
+  pointer-events: none;
+}
+.edge[data-edge="top"] {
+  top: 0;
+}
+.edge[data-edge="bottom"] {
+  --to: top;
+  bottom: 0;
+}
+.edge::before,
+.edge::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: var(--height);
+  opacity: var(--there, 0);
+}
+.edge[data-edge="bottom"]::before,
+.edge[data-edge="bottom"]::after {
+  bottom: 0;
+}
+.edge::before {
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(to var(--to), black 40%, transparent);
+}
+.edge::after {
+  backdrop-filter: blur(3px);
+  background: linear-gradient(to var(--to), var(--edge, var(--surface)), transparent);
+  mask-image: linear-gradient(to var(--to), black 20%, transparent);
+}
+/* What gets the focus stops before it. */
+.scrolls {
+  scroll-padding-block: 2.5rem;
+}
+/* Not for "Reduce transparency": the user has it on and wants the blur, and nothing has to be read through it. */
+@media (forced-colors: active) {
+  .edge::before,
+  .edge::after {
+    backdrop-filter: none;
+  }
+}
+
 /* The answered question, pressed in. See departure.ts. */
 .card {
   position: fixed;

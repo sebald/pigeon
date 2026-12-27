@@ -150,7 +150,8 @@ function cutOff(page: Page) {
         if (scroller.scrollHeight <= scroller.clientHeight) wrong.push(`${about} can't be scrolled to`);
       }
     }
-    const parts = [...document.querySelectorAll("main > *")].map((part) => part.getBoundingClientRect());
+    // The fade has no content and lies on top on purpose.
+    const parts = [...document.querySelectorAll("main > :not(.edge)")].map((part) => part.getBoundingClientRect());
     parts.forEach((part, i) => {
       if (i > 0 && part.top < parts[i - 1]!.bottom - 1) wrong.push(`part ${i + 1} of the question lies on the one before`);
     });

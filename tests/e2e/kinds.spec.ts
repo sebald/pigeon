@@ -215,6 +215,19 @@ test("the next part has the focus, and its whole card shows it, not only the que
   await expect(page.locator("[data-part-now], [data-part-now] > button").first()).toHaveCSS("outline-style", "none");
 });
 
+test("an arrow right after an answer already finds the answers of the next part", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  const stop = await page.evaluate(async () => {
+    const press = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press("a");
+    // Shown, but before the first frame of its motion.
+    while (!document.activeElement?.textContent?.includes("How long")) await Promise.resolve();
+    press("ArrowDown");
+    return (document.activeElement as HTMLElement).dataset.stop;
+  });
+  expect(stop).toBe("A");
+});
+
 test("a line under the pointer keeps 2 px to the glow of the open card", async ({ page }) => {
   await goTo(page, "kinds", 4);
   await page.keyboard.press("a");

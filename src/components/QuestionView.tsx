@@ -8,6 +8,7 @@ import { day } from "../text";
 import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
 import { AnswerButton } from "./AnswerButton";
+import { Edge } from "./Edge";
 import { Folded } from "./Folded";
 import { FieldHints, Hints } from "./Hints";
 import { NoteField } from "./NoteField";
@@ -53,9 +54,10 @@ export function QuestionView({ thread }: { thread: Thread }) {
         ref={page}
         data-page
         // With very large text the note and buttons need most of the window. Then all of it scrolls.
-        className="min-h-56 flex-1 overflow-y-auto px-10 small:px-5 narrow:overflow-visible"
+        className="scrolls min-h-56 flex-1 overflow-y-auto px-10 small:px-5 narrow:overflow-visible"
         {...following}
       >
+        <Edge side="top" className="narrow:hidden" />
         <div ref={above} className="flow-root">
           <Title>{question.title}</Title>
           <p id={CONTEXT} className="max-w-[76ch] whitespace-pre-line">{question.context}</p>
@@ -110,6 +112,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
             </Folded>
           )}
         </div>
+        <Edge side="bottom" className="narrow:hidden" />
       </div>
       <div data-footer className="@container shrink-0 px-10 pt-3 pb-4 small:px-5" {...following}>
         {!ownWords && <NoteField thread={thread} withPictures={pictures.length > 0} hints={buttons} />}

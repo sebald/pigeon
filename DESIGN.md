@@ -112,6 +112,25 @@ Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px 
 
 [Hugeicons](https://hugeicons.com), the free set, stroke rounded (the user, 2026-12-27). All of them are in `src/components/Icons.tsx`, nothing is drawn by hand.
 
+A question without a picture has an icon in the list instead, so it says before it is opened whether it needs one key or a minute of reading. Pigeon reads the kind from the question itself (`src/kinds.ts`), sessions don't send it. The first that fits counts:
+
+| Icon | Question |
+|---|---|
+| Pull request | About a pull request |
+| Warning | An option that can't be undone |
+| Page | A text to check |
+| Hand | Only the user can do it |
+| Pile of cards | A few that belong together |
+| Pencil | Answered in own words |
+| Checklist | Several answers |
+| Signpost | Everything else |
+
+The icons are decoration for screen readers: the title says it in words.
+
+## Where one can scroll
+
+Whatever goes on above or below is blurred a little and fades into the background, over the last 40 px (the user, 2026-12-27). It is only there while there really is more, and comes with the first 24 px of scrolling. The same everywhere: the list, the question, dialogs, and the window itself in one column. `src/components/Edge.tsx`, first and last child of what scrolls, which also gets `.scrolls`, so what has the focus never stays under it. A dialog that is too high scrolls inside of its round corners. The blur also stays with "Reduce transparency" (the user has that on); nothing has to be read through it.
+
 ## Settings
 
 A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Settings…".

@@ -66,7 +66,8 @@ export function createSteps() {
       (panel.closest<HTMLElement>("[data-part]") ?? panel).style.marginTop = `${(upper - (edges[2 * i - 1]?.at.x ?? 0)) * room}px`;
       Object.assign(panel.style, {
         height: `${size * room}px`,
-        visibility: size > 0 ? "" : "hidden",
+        // The open one can have the focus before it is on its way: the next key may come at once.
+        visibility: size > 0 || i === open ? "" : "hidden",
         overflow: whole ? "" : "clip",
         maskImage: hem > 0 ? `linear-gradient(transparent, black ${hem}px)` : "",
       });

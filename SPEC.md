@@ -15,7 +15,7 @@ It has to stay small. Plannotator was tried and removed because it did far more 
 - Only things that need the user's answer. No news, no progress updates. Empty means nobody is waiting.
 - One inbox for all projects.
 - Narrow list on the left, open question on the right.
-- Each row: a small preview of the picture (or initials), sender, question, how long it has been waiting. The sender is the session name plus the project: "Pip's hat · Snowfall".
+- Each row: a small preview of the picture, or an icon for what the question asks (the user, 2026-12-27), sender, question, how long it has been waiting. The sender is the session name plus the project: "Pip's hat · Snowfall".
 - Blocked sessions come first, marked "Blocked". Then the longest waiting. There are no other priorities.
 - To skip a question, click another one. There is no "Later" and no snooze.
 - **The list can be closed and opened** with Cmd + B or a two-finger swipe on the trackpad, like in Rex: left closes it, right opens it. The list follows the fingers. When they lift, a flick decides by its direction, a slow swipe goes to the nearer end. A touch that starts as scrolling stays scrolling, so it never closes the list by accident. There is a button for it too, because WCAG asks for a way without a gesture. Pigeon remembers the state.
