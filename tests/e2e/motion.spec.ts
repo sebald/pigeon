@@ -448,7 +448,8 @@ test.describe("the pigeon blinks", () => {
     );
     expect((await bird.screenshot()).equals(awake)).toBe(false);
     await page.evaluate(() => document.querySelector(".lids")!.getAnimations()[0]!.finish());
-    expect((await bird.screenshot()).equals(awake)).toBe(true);
+    // Not only once: on a busy computer the picture can be taken in the middle of the next blink.
+    await expect.poll(async () => (await bird.screenshot()).equals(awake)).toBe(true);
     await arrive(page);
     const before = (await count(page)).length;
     await page.waitForTimeout(3500);

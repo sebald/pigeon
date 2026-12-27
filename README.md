@@ -4,15 +4,15 @@
 
 An inbox on your Mac for the questions of your Claude sessions. When several sessions work at the same time, each one leaves its question here, mostly with pictures, and you answer them one after the other, mostly by keyboard.
 
-**Early and unfinished.** It runs, but there is no release yet.
+**Early.** It works and is used every day, but until 1.0 things can still change from one version to the next.
 
-- **Local only:** no cloud, no account, nothing is uploaded. Everything is in `~/.pigeon`. The only thing it asks the internet: once a day, whether there is a new version on GitHub. You can turn that off.
+- **Local only:** no cloud, no account, nothing is uploaded. Everything is in `~/.pigeon`. The only thing it asks the internet: once a day and when you open the settings, whether there is a new version on GitHub. You can turn that off.
 - **Fast:** every question can be answered with a key, and taken back with ⌘ Z.
 - **Accessible:** WCAG 2.2 AA is a requirement for every screen.
 
 ## Install
 
-Once there is a release. It needs macOS 13 or newer.
+It needs macOS 13 or newer.
 
 1. Download the `.dmg` from [Releases](https://github.com/sebald/pigeon/releases), open it and drag Pigeon into your Applications folder. It has to be there, or it can't update itself.
 2. Open Pigeon. Your Mac says that it can't check it, because Pigeon has no paid Apple account. Click "Done".
