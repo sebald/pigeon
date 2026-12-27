@@ -381,7 +381,7 @@ test("an update while a toast is there changes nothing about it", async ({ page 
   expect(await place(page)).toEqual({ right: 1400, bottom: 884 });
 });
 
-test("a dialog comes up from below while one can see it, and goes back down", async ({ page }) => {
+test("a dialog comes up from below while one can see it, and shrinks away without moving", async ({ page }) => {
   await open(page, "inbox");
   // How far below its place it is, as soon as it is at least half there.
   const look = () => {
@@ -398,8 +398,17 @@ test("a dialog comes up from below while one can see it, and goes back down", as
   expect(up[0]).toBeGreaterThan(3);
   for (let i = 1; i < up.length; i++) expect(up[i]).toBeLessThanOrEqual(up[i - 1]!);
   expect(up.at(-1)).toBe(0);
-  const going = await watch(page, look);
+  // How large it is. 9 would mean that it also moves.
+  const going = await watch(page, () => {
+    const dialog = document.querySelector<HTMLElement>(".dialog");
+    if (!dialog) return null;
+    const { scale, translate } = getComputedStyle(dialog);
+    return Number.parseFloat(translate.split(" ")[1] ?? "0") ? 9 : Number.parseFloat(scale) || 1;
+  });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(Math.max(...(await going()).map(({ value }) => value))).toBeGreaterThan(2);
+  const sizes = (await going()).map(({ value }) => value);
+  expect(Math.max(...sizes)).toBe(1);
+  expect(Math.min(...sizes)).toBeLessThan(0.97);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(0.95);
 });

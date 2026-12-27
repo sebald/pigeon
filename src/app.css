@@ -160,7 +160,7 @@
 
 /* On violet a key takes the colour of the words beside it, a bit quieter. */
 :is(.bg-primary, [role="radio"][data-checked]) kbd {
-  color: color-mix(in oklab, currentColor 90%, transparent);
+  color: color-mix(in srgb, currentColor 80%, transparent);
 }
 
 /* A key is only shown where it works right now. */
@@ -520,7 +520,7 @@
 }
 
 .dim,
-/* Seen at once, so that one sees where it comes from: up from below. Back down is quick. */
+/* Seen at once, so that one sees where it comes from: up from below. */
 .dialog {
   transition: opacity 100ms ease-out, scale var(--time-rise) var(--ease-settle), translate var(--time-rise) var(--ease-settle);
 }
@@ -539,9 +539,10 @@
 .dialog[data-ending-style] {
   opacity: 0;
 }
+/* Gone when it is a bit smaller. It fades and shrinks evenly, otherwise it is gone before one sees it shrink. */
 .dialog[data-ending-style] {
-  scale: 0.98;
-  translate: 0 16px;
+  scale: 0.95;
+  transition-timing-function: linear;
 }
 .dim[data-ending-style],
 .dialog[data-ending-style] {

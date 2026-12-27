@@ -10,7 +10,7 @@ type Props = {
   className?: string;
 };
 
-/** A key as it is printed on a button. Drawn signs are paler than letters; 3 to 1 is still kept everywhere. Screen readers get it from aria-keyshortcuts instead. */
+/** A key as it is printed on a button. Screen readers get it from aria-keyshortcuts instead. */
 export function Key({ caps, where, className }: Props) {
   if (caps.length === 0) return null;
   return (
@@ -26,7 +26,7 @@ export function Key({ caps, where, className }: Props) {
         const Sign = SIGNS[cap];
         return (
           <span key={cap} data-cap={cap}>
-            {Sign ? <Sign className="size-[0.6875rem] opacity-65" /> : cap}
+            {Sign ? <Sign className="size-[0.6875rem]" /> : cap}
           </span>
         );
       })}

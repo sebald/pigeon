@@ -106,7 +106,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 ### How a key looks
 
-Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, a simple 1 px border, no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, like the times in the list it stands in for. Letters in Geist Mono 11 medium, ⌘ ⇧ ↵ and arrows are icons, 11 px like the letters and with lines of the same thickness (1.1 px, stroke 2.42), but only 65 % strong (the user, 2026-12-27). Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, between text and hints. On violet it takes the colour of the words, a bit quieter. Everything that has a key shows it.
+Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, a simple 1 px border, no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, like the times in the list it stands in for. Letters in Geist Mono 11 medium, ⌘ ⇧ ↵ and arrows are icons, 11 px like the letters and with lines of the same thickness (1.1 px, stroke 2.42) and in the same colour (the user, 2026-12-27). Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, as quiet as the contrast allows. On violet it takes the colour of the words, a bit quieter. Everything that has a key shows it.
 
 ## Icons
 
@@ -166,7 +166,7 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | A tick | Drawn in one stroke, wiped away quicker | 200, 90 ms |
 | A toast that goes to the back | Only when the new one has landed. Its right edge never moves to the right, its words go while the new one closes over it | about 250 ms |
 | Toasts that fan out | Dealt one after the other from behind the front one, all at least as wide as that one | 45 ms apart |
-| Dialogs | Come up 32 px and are seen at once, so one sees the way. Back down 16 px, quicker (the user, 2026-12-27) | 280, 110 ms |
+| Dialogs | Come up 32 px and are seen at once, so one sees the way. They leave without moving: they fade and shrink, and are gone at 95 % (the user, 2026-12-27) | 280, 110 ms |
 | The merge dialog | Comes up like every dialog. A wrong try shakes it like the "Invite" field on transitions.dev: 6 px right, left, 4 px right, back. Meanwhile it grows for the sentence, which fades in where it stays. No red (the user, 2026-12-27) | shake 280 ms, room 300 ms |
 | List opens and closes | Slides, the question takes the room in the same movement. With a swipe both follow the fingers. Pulled too far it gives less and less | 250 ms, after a swipe 120 to 260 |
 | A choice in the settings | One soft violet weight slides there | about 200 ms |

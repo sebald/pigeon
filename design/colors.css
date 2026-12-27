@@ -54,7 +54,7 @@
 :root {
   --ink: var(--gray-900); /* text, icons, selected switch */
   --ink-soft: var(--gray-600); /* sender, time, hints */
-  --ink-key: var(--gray-700); /* keys, between the two */
+  --ink-key: color-mix(in srgb, var(--gray-700) 80%, transparent); /* letters and signs on keys: as quiet as 4.5 to 1 allows, also on a button under the pointer */
   --surface: #ffffff; /* the open question */
   --surface-side: var(--gray-100); /* the list, picture backgrounds, the note field */
   --surface-press: var(--gray-200); /* selected row, plain buttons, count */
@@ -79,7 +79,7 @@
 :root.dark {
   --ink: var(--gray-100);
   --ink-soft: var(--gray-300);
-  --ink-key: var(--gray-200);
+  --ink-key: color-mix(in srgb, var(--gray-200) 80%, transparent);
   --surface: var(--gray-900);
   --surface-side: var(--gray-800);
   --surface-press: var(--gray-700);
