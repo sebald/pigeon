@@ -1,18 +1,29 @@
 import { lessMotion } from "./motion";
-import { clamp, run, Spring } from "./spring";
+import { clamp, run, share, Spring } from "./spring";
+
+/** How much of its speed the block takes over when it is hit. */
+const KNOCK = 90;
 
 /**
  * From one part of a question to the next. All of them share one room, as high
  * as the longest one needs. The next part takes it over from the last one, so
  * the parts between them slide past like a heavy drawer, and everything around
  * them stays where it is. Texts never lie on each other: what goes is covered,
- * what comes hangs below its own title. No bounce.
+ * what comes hangs below its own title.
+ *
+ * Its weight: it needs a moment to get going, is fastest just before the end,
+ * and stops there at once. The block it runs into gives way by 2 px. No bounce.
  */
 export function createSteps() {
-  /** How much of the room each part has. They are all moved the same way, so together it is always exactly one room. */
-  let shares: Spring[] = [];
+  /** How much of the room each part has: now, and when it set off. Together it is always exactly one room. */
+  let shares: number[] = [];
+  let before: number[] = [];
+  /** It would swing past its goal, but there is a stop. */
+  const way = share(1, 200, 0.62);
+  const knock = new Spring(0, 1000);
   let root: HTMLElement | null = null;
   let open = -1;
+  let direction = 1;
   let room = 0;
   let heads: number[] = [];
 
@@ -29,16 +40,18 @@ export function createSteps() {
 
   function draw() {
     // After the last answer there is nothing left to choose, so the card goes.
-    const end = clamp(shares[heads.length]!.x);
-    const among = (value: (part: number) => number) => (end < 1 ? heads.reduce((sum, _, i) => sum + shares[i]!.x * value(i), 0) / (1 - end) : value(heads.length - 1));
+    const end = shares[heads.length]!;
+    const among = (value: (part: number) => number) => (end < 1 ? heads.reduce((sum, _, i) => sum + shares[i]! * value(i), 0) / (1 - end) : value(heads.length - 1));
     const top = among(topOf);
     const height = among((i) => heads[i]!) + room;
     const card = root!.querySelector<HTMLElement>("[data-card]")!;
     Object.assign(card.style, { transform: `translateY(${top}px)`, height: `${height}px`, opacity: String(1 - end) });
 
+    root!.style.transform = knock.x ? `translateY(${knock.x}px)` : "";
+
     let bottom = 0;
     all("data-panel").forEach((panel, i) => {
-      const { x } = shares[i]!;
+      const x = shares[i]!;
       bottom += (heads[i] ?? 0) + x * room;
       // The card is still on its way down, and nothing sticks out below it.
       const out = i < heads.length ? bottom - top - height : 0;
@@ -54,10 +67,20 @@ export function createSteps() {
 
   const step = (seconds: number): boolean => {
     if (!root?.isConnected) return false;
-    const moves = shares.map((share) => share.step(seconds)).includes(true);
+    if (way.to !== way.x) {
+      way.step(seconds);
+      if (way.x >= 1) {
+        // On it runs into the block from below, back from above.
+        knock.v = -direction * way.v * KNOCK;
+        way.jump(1);
+      }
+      place();
+    }
+    const gives = knock.step(seconds);
     draw();
-    return moves;
+    return gives || way.x !== way.to;
   };
+  const place = () => (shares = before.map((from, i) => from + ((i === open ? 1 : 0) - from) * way.x));
 
   return {
     /** After every change, before it is painted. */
@@ -65,11 +88,13 @@ export function createSteps() {
       const first = next !== root;
       root = next;
       if (!first && part === open) return;
+      direction = part > open ? 1 : -1;
       open = part;
       read();
-      if (first) shares = all("data-panel").map(() => new Spring(0, 320, 1, 0.0002));
-      shares.forEach((share, i) => (share.to = i === part ? 1 : 0));
-      if (first || lessMotion()) for (const share of shares) share.jump(share.to);
+      before = first ? all("data-panel").map(() => 0) : shares;
+      way.jump(first || lessMotion() ? 1 : 0);
+      way.to = 1;
+      place();
       draw();
       run(step);
     },

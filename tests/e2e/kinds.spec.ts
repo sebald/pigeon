@@ -186,8 +186,8 @@ test("the open part is one card with its answers right below the question, and f
         if (open < 3 && panel.bottom - panel.top > 1) expect(panel.bottom).toBeLessThanOrEqual(now.card.bottom + 0.5);
       });
       if (frames === 45 && i === 44 && open < 3) expect(now.card.top).toBeCloseTo(now.tops[open]!, 0);
-      // Each title goes one way only, without going too far.
-      if (frames === 45 && key !== "Meta+z") now.tops.forEach((top, n) => expect(way[n]! <= 0 ? top : -top).toBeLessThanOrEqual((way[n]! <= 0 ? last.tops[n]! : -last.tops[n]!) + 0.5));
+      // Each title goes one way only. When it stops, all of it gives way by about 2 px.
+      if (frames === 45 && key !== "Meta+z") now.tops.forEach((top, n) => expect(way[n]! <= 0 ? top : -top).toBeLessThanOrEqual((way[n]! <= 0 ? last.tops[n]! : -last.tops[n]!) + 2.6));
       last = now;
     }
   }
