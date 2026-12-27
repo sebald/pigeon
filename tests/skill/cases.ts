@@ -155,8 +155,10 @@ export const cases: Case[] = [
     answers: (question, nth) => {
       const ids = question.options.map(({ id }) => id);
       if (question.parts.length > 0) return { parts: question.parts.map(({ recommend }) => ({ option: recommend.option! })) };
-      if (!question.text) return { option: ids.includes("A") ? "A" : ids[0]!, note: "But only until the end of March." };
-      return ids.includes("change") && nth < 2 ? { option: "change", note: "Too stiff. Shorter, and say thank you." } : { option: "yes" };
+      // The one that keeps the old name, whatever its place: with any other the note makes no sense.
+      const keep = question.options.find(({ button }) => /keep|old|alias|both/i.test(button))?.id;
+      if (!question.text) return { option: keep ?? ids[0]!, note: "The old name only works until the end of March." };
+      return ids.includes("change") && !/thank/i.test(question.text) && nth < 4 ? { option: "change", note: "Too stiff. Shorter, and say thank you." } : { option: "yes" };
     },
     checks: {
       ...always,

@@ -44,7 +44,7 @@ If something is wrong, it names everything at once and how to fix it.
 | `context` | Two or three sentences, at most 500 characters |
 | `options` | At most 7. `id` decides the key: `today`, `yes`, `no`, `A` to `G`, `show`, `comments`, `change`, `done` |
 | `recommend` | What you would take, and why in one sentence. A must with options |
-| `blocked` | `true` only if you can't do anything useful without the answer. It puts you first, so be honest |
+| `blocked` | `true` only if nothing useful is left to do once you have asked. It puts you first, so be honest |
 | `visual` | `true` if it shows on a screen, or has consequences for one. Then a picture is a must |
 
 Other kinds:
@@ -82,7 +82,7 @@ pigeon wait P42
 
 It wakes you with the answer, also after hours. If it was stopped before that, start it again, the answer is kept.
 
-Tell the user in one line that P42 is waiting, nothing more. Then go on with everything that doesn't depend on it. If nothing is left, update a question that was sent with `"blocked":false` to `true`, and end your turn. **Never follow your own recommendation because no answer came.**
+Tell the user in one line that P42 is waiting, nothing more. Then go on with everything that doesn't depend on it. When that is done, end your turn. If the answer becomes all that is missing only later, update `blocked` to `true`. **Never follow your own recommendation because no answer came.**
 
 ## When the answer comes
 

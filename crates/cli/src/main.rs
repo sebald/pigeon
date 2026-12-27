@@ -18,7 +18,7 @@ use pigeon_store::{
     default_home, short_answer_text, thread_text,
 };
 
-use crate::session::Session;
+use crate::session::{CLAUDE_PID, Session};
 
 const POLL: Duration = Duration::from_millis(500);
 
@@ -146,7 +146,7 @@ fn wait(store: &Store, number: u32) -> Result<(), Error> {
         let mut now = Timestamp::now();
         let mut thread = match store.thread(number, now) {
             // Perhaps an update of Pigeon wrote something that only the new command knows.
-            Err(Error::Broken(problem)) => return Err(restart_if_updated(program).unwrap_or(Error::Broken(problem))),
+            Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session).unwrap_or(Error::Broken(problem))),
             thread => thread?,
         };
         if let (State::Answered, Some(answer)) = (thread.state, &thread.answer) {
@@ -209,6 +209,11 @@ fn answers(store: &Store, work: &str, project: Option<&str>) -> Result<(), Error
     }
     if !found {
         print(&format!("No answers are waiting for \"{work}\".\n"))?;
+    }
+    for thread in &threads {
+        if matches!(thread.state, State::Waiting | State::Answered) && !thread.listening {
+            print(&format!("P{0} is still with the user. Run in the background: pigeon wait P{0}\n", thread.number))?;
+        }
     }
     print(&earlier(&threads))?;
     Ok(())
@@ -282,13 +287,18 @@ impl Program {
 
 /// Goes on as the new version, in the same process, so the session notices nothing.
 /// Only returns if there is no new version or it can't be started.
-fn restart_if_updated(started_as: Option<Program>) -> Option<Error> {
+fn restart_if_updated(started_as: Option<Program>, session: Option<Session>) -> Option<Error> {
     let now = Program::current()?;
     if started_as? == now {
         return None;
     }
     let program = std::env::current_exe().ok()?;
-    Some(std::process::Command::new(program).args(std::env::args_os().skip(1)).exec().into())
+    let mut new = std::process::Command::new(program);
+    new.args(std::env::args_os().skip(1));
+    if let Some(session) = session {
+        new.env(CLAUDE_PID, session.id().to_string());
+    }
+    Some(new.exec().into())
 }
 
 /// Unlike `println!` this reports when nobody can read the text.

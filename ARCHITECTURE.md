@@ -121,13 +121,13 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 
 What could go wrong, and what is done about it. Each has a test in `crates/cli/tests/connection.rs`.
 
-1. **The session is killed while it waits.** `pigeon wait` lives on and would take an answer that nobody reads. So it remembers the first process above it that isn't a shell (`crates/cli/src/session.rs`), looks every half second whether that one still runs, and ends with it. If there is no such process or the system doesn't tell, it waits as long as it can.
-2. **The answer was printed, but the session died before it read it.** `answers` also names the last answers that were picked up. A session that comes back hears of an answer that isn't in its transcript.
+1. **The session is killed while it waits.** `pigeon wait` lives on and would take an answer that nobody reads. So it remembers the process of Claude Code (`crates/cli/src/session.rs`): the nearest one above it that is called `claude` or that Claude Code named in `CLAUDE_PID`. It looks every half second whether that one still runs, and ends with it. If none is found, it waits as long as it can: stopping too early would be worse.
+2. **The answer was printed, but the session died before it read it.** `answers` also names the last answers that were picked up. A session that comes back hears of an answer that isn't in its transcript. The hook looks for the title every printed answer has (`answer_title`).
 3. **Two projects call their work the same.** `answers` hands out nothing and asks for `--project`.
 4. **`answers` while another session waits.** The one that waits gets it.
 5. **`ask` was cut off, and the session sends it again.** The same words and pictures from the same session (`sessionId`) get the number they already have, until that answer is picked up.
 6. **An update of Pigeon while a session waits.** If a running `wait` can't understand the log and its own file was replaced, it goes on as the new version, in the same process.
-7. **The tab was closed, or the Mac restarted.** Nobody can be woken then. The hook tells the session when it comes back.
+7. **The tab was closed, or the Mac restarted.** Nobody can be woken then. The hook tells the session when it comes back. A new session in the same folder or repository hears of it too, to take over if it wants.
 8. **`/clear`.** The session has a new id and forgot the question, but `wait` runs on. The hook finds it through the process named in `listening`.
 
 **The hook** (`plugin/hooks/hooks.json`) runs `pigeon session-start` whenever a session starts, comes back, was cleared or compacted. It prints nothing if nothing is open, because every session pays for each word. An older command doesn't know it and stays silent too.

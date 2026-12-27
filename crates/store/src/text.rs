@@ -95,7 +95,8 @@ pub fn thread_text(thread: &Thread) -> String {
     let mut out = format!("P{}: {}\n\n", thread.number, thread.question.title);
     line(&mut out, "State", state);
     if let Some(answer) = &thread.answer {
-        line(&mut out, "Answer", &answer_in_words(&thread.question, answer));
+        // The hook of the plugin looks for this title, to see whether a session has read it.
+        let _ = writeln!(out, "{}{}", answer_title(thread), indented(&answer_in_words(&thread.question, answer)));
     }
     if thread.state == State::Waiting {
         let listening = if thread.listening { "yes" } else { "no" };

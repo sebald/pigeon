@@ -3,8 +3,8 @@
 
 use std::fmt;
 
-/// They only run the command for somebody else.
-const IN_BETWEEN: [&str; 11] = ["sh", "bash", "zsh", "dash", "fish", "timeout", "gtimeout", "env", "nohup", "nice", "caffeinate"];
+/// Claude Code tells every command its own process here.
+pub const CLAUDE_PID: &str = "CLAUDE_PID";
 
 /// A process, and when it started, because numbers are used again.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -20,22 +20,34 @@ impl fmt::Display for Session {
 }
 
 impl Session {
-    /// The first process above this one that isn't a shell. `None` if there is none any
-    /// more, or if the system doesn't tell. Then nobody can know when it ends.
+    /// The nearest process above this one that is Claude Code. `None` if there is none.
+    /// Then nobody can know when it ends, and it is better to wait on than to stop early.
     pub fn current() -> Option<Session> {
+        let named = std::env::var(CLAUDE_PID).ok().and_then(|id| id.parse().ok());
         let mut id = std::os::unix::process::parent_id();
-        // Nobody has that many shells inside each other.
+        // Nobody has that many programs inside each other.
         for _ in 0..32 {
-            if id <= 1 {
-                return None;
-            }
-            let process = look_up(id)?;
-            if !IN_BETWEEN.contains(&process.name.trim_start_matches('-')) {
+            let Some(process) = look_up(id).filter(|_| id > 1) else {
+                break;
+            };
+            if Some(id) == named || process.name == "claude" {
                 return Some(process.session);
             }
             id = process.parent;
         }
-        None
+        // Whatever started this command has ended, but not the session.
+        Some(look_up(named?)?.session)
+    }
+
+    /// Reads what [`Session`] looks like as text.
+    pub fn from_text(text: &str) -> Option<Session> {
+        let (id, started) = text.split_once(':')?;
+        let (seconds, rest) = started.split_once('.')?;
+        Some(Session { id: id.parse().ok()?, started: (seconds.parse().ok()?, rest.parse().ok()?) })
+    }
+
+    pub fn id(&self) -> u32 {
+        self.id
     }
 
     pub fn is_over(&self) -> bool {
