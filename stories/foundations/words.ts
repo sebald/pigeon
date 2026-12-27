@@ -13,7 +13,7 @@ export const PURPOSE: Record<string, string> = {
   "group-hover": "A row in the settings, under the pointer",
   "group-press": "A row in the settings, pressed",
 
-  "shadow-toast": "Under a toast, and under the keys that show while ⌘ is held",
+  "shadow-toast": "Under a toast",
 
   ease: "Nearly everything: fast at once, then it slows down",
   "ease-settle": "Sizes, dialogs and what slides: it takes its time to settle",
