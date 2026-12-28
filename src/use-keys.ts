@@ -275,8 +275,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       if (["Shift", "Meta", "Control", "Alt", "Backspace"].includes(key)) return false;
       const character = key.length === 1 && !metaKey && !ctrlKey;
       const inNote = target instanceof Element && target.closest("[data-note]") !== null;
-      // Still held down from the question before.
-      const kept = repeat && character && inNote && target !== began;
+      // Still held down from the question before, or from full size.
+      const kept = repeat && (character || key === "Enter") && inNote && target !== began;
       if (!repeat) began = target;
       if (kept) return true;
       const goesOn = !(inNote && target === typedIn) && timeStamp - typed < TOO_SOON_MS && (character || key === "Enter");

@@ -154,7 +154,7 @@ test("the button by keyboard: Return and Space open, the focus comes back to it"
   }
 });
 
-test.describe("Space held a bit too long while closing presses nothing below", () => {
+test.describe("a key held a bit too long while closing does nothing below", () => {
   async function closeHeld(page: Page) {
     await page.keyboard.press("Meta+y");
     await expect(full(page)).toBeVisible();
@@ -179,13 +179,31 @@ test.describe("Space held a bit too long while closing presses nothing below", (
     await expect.poll(() => sent(page)).toHaveLength(1);
   });
 
-  test("no restart, and no other list", async ({ page }) => {
+  test("no restart", async ({ page }) => {
     await open(page, "wide", "&update");
     const restart = page.getByRole("button", { name: /Restart/ });
     await restart.focus();
     await closeHeld(page);
     await expect(restart).toBeFocused();
     expect(await page.evaluate(() => (window as unknown as { pigeon: { restarts: number } }).pigeon.restarts)).toBe(0);
+  });
+
+  test("Return held on Close writes no empty lines into the note", async ({ page }) => {
+    await open(page, "wide");
+    await page.keyboard.press("n");
+    await page.keyboard.type("ab");
+    await page.keyboard.press("Meta+y");
+    await full(page).getByRole("button", { name: /^Close/ }).focus();
+    for (let n = 0; n < 4; n++) {
+      await page.keyboard.down("Enter");
+      await page.waitForTimeout(60);
+    }
+    await page.keyboard.up("Enter");
+    await expect(full(page)).toBeHidden();
+    await expect(page.locator("#note")).toBeFocused();
+    await expect(page.locator("#note")).toHaveValue("ab");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#note")).toHaveValue("ab\n");
   });
 
   test("a button held from the start is still pressed once", async ({ page }) => {
