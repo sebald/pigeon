@@ -268,6 +268,12 @@ const beside: [number, Question][] = [
     context: "Before and after, and how the light comes on.",
     media: [wide(title0, "Before: a small lighthouse at night"), wide(title2, "After: the beam falls across the sky"), moving.media[0]!],
   })],
+  [88, question({
+    ...shadow, session: "Harbor Art", project: "Harbor",
+    title: "Are both lights slow enough?",
+    context: "The same light twice, the second one starts later.",
+    media: [moving.media[0]!, { ...moving.media[0]!, alt: "The light comes on a bit later" }],
+  })],
 ];
 
 /** What was finished, newest first. */

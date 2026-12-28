@@ -135,7 +135,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           const shot = near >= 0 ? near : firstShot(thread.question);
           if (shot < 0) return false;
           // What had the focus gets it back, so that one can write on.
-          const from = own !== undefined ? "picture" : place === "question" && target?.closest("button, a, summary, textarea") ? "opener" : place;
+          const from = own !== undefined ? "picture" : target?.matches("body, #title, [data-row]") ? place : "opener";
           pigeon.dispatch({ type: "show", view: { kind: "full", shot, from } });
           return true;
         }

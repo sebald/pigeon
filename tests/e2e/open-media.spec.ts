@@ -17,6 +17,7 @@ test.describe("the button says what there is", () => {
     ["parts", "loose", 1, "Open picture"],
     ["own words", "media", 0, "Open picture"],
     ["pictures and a video of the question", "media", 1, "Open all 3"],
+    ["several videos", "media", 2, "Open 2 videos"],
     ["an answered one", "answered", 0, "Open 3 pictures"],
   ] as const) {
     test(`${name}: ${words}`, async ({ page }) => {
@@ -96,6 +97,35 @@ test.describe("Cmd + Y", () => {
     expect(await sent(page)).toEqual([]);
   });
 
+  test("from the list: a row, and what else is there, get the focus back", async ({ page }) => {
+    await open(page, "wide");
+    await page.keyboard.press("Meta+ArrowLeft");
+    const row = page.locator('[data-row="40"]');
+    const tab = page.locator("#list").getByRole("tab", { selected: true });
+    for (const place of [row, tab]) {
+      await place.focus();
+      await page.keyboard.press("Meta+y");
+      await expect(full(page)).toBeVisible();
+      await page.keyboard.press("Meta+y");
+      await expect(place).toBeFocused();
+    }
+    expect(await sent(page)).toEqual([]);
+  });
+
+  test("in the middle of the parts: back to the part one is at", async ({ page }) => {
+    await open(page, "loose");
+    await down(page, 1);
+    await page.keyboard.press("a");
+    const part = page.getByRole("heading", { name: /How long should it be/ });
+    await expect(part).toBeFocused();
+    for (const key of ["Meta+y", "Space"]) {
+      await page.keyboard.press(key);
+      await expect(full(page)).toBeVisible();
+      await page.keyboard.press(key);
+      await expect(part).toBeFocused();
+    }
+  });
+
   test("opens the picture that has the focus, or whose answer has it, and goes back there", async ({ page }) => {
     await open(page, "wide");
     const picture = page.locator('main [data-shot="2"]');
@@ -146,6 +176,32 @@ test("the hints below no longer say it a second time", async ({ page }) => {
   await expect(page.locator("[data-footer]")).toContainText("next question");
   await expect(page.locator("[data-footer]")).not.toContainText("full size");
 });
+
+for (const font of [150, 200]) {
+  test(`320 px and ${font} % text together: no word breaks, and a key stays in its cap`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await open(page, "wide");
+    await page.addStyleTag({ content: `html { font-size: ${font}% !important }` });
+    await still(page);
+    const broken = await opener(page).evaluate((button) => {
+      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const found: string[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        for (const word of node.textContent!.matchAll(/\S+/g)) {
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const rects = [...range.getClientRects()];
+          const cap = node.parentElement!.closest("kbd")?.getBoundingClientRect() ?? button.getBoundingClientRect();
+          if (new Set(rects.map(({ top }) => Math.round(top))).size > 1 || rects.some(({ left, right }) => left < cap.left || right > cap.right)) found.push(word[0]);
+        }
+      return found;
+    });
+    expect(broken).toEqual([]);
+    const box = (await opener(page).boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  });
+}
 
 for (const [name, size, font] of [["320 px", { width: 320, height: 640 }, ""], ["200 % text", { width: 1280, height: 800 }, "200%"]] as const) {
   test(`${name}: the whole button is there, on one line`, async ({ page }) => {

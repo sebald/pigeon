@@ -19,22 +19,24 @@ export function Opener({ question }: { question: Question }) {
         ? `Open ${shots.length} pictures`
         : `Open ${videos === shots.length ? `${videos} videos` : `all ${shots.length}`}`;
   return (
-    <Button
-      data-opener
-      className="mt-3.5 flex min-h-8 gap-1.5 pr-2 pl-3 text-small small:pr-2 small:pl-3"
-      aria-keyshortcuts={[ariaKeys("full", state.settings), ariaKeys("look", state.settings)].filter(Boolean).join(" ")}
-      onClick={(event) =>
-        // A click with the keyboard has no count.
-        pigeon.dispatch({ type: "show", view: { kind: "full", shot: firstShot(question), from: event.detail === 0 ? "opener" : "question" } })
-      }
-    >
-      <ExpandIcon />
-      {words}
-      {/* Where Space would press something else or write, the one that works everywhere. */}
-      <span className="grid justify-items-end *:col-start-1 *:row-start-1">
-        <Key caps={caps("full", state.settings)} className="with-space" />
-        <Key caps={caps("look", state.settings)} className="without-space" />
-      </span>
-    </Button>
+    <div className="@container mt-3.5">
+      <Button
+        data-opener
+        className="flex min-h-8 gap-1.5 pr-2 pl-3 text-left text-small small:pr-2 small:pl-3 @max-[11.5rem]:pr-3"
+        aria-keyshortcuts={[ariaKeys("full", state.settings), ariaKeys("look", state.settings)].filter(Boolean).join(" ")}
+        onClick={(event) =>
+          // A click with the keyboard has no count.
+          pigeon.dispatch({ type: "show", view: { kind: "full", shot: firstShot(question), from: event.detail === 0 ? "opener" : "question" } })
+        }
+      >
+        <ExpandIcon />
+        {words}
+        {/* Where Space would press something else or write, the one that works everywhere. In a very narrow column the words need the room. */}
+        <span className="grid shrink-0 justify-items-end @max-[11.5rem]:hidden *:col-start-1 *:row-start-1">
+          <Key caps={caps("full", state.settings)} className="with-space" />
+          <Key caps={caps("look", state.settings)} className="without-space" />
+        </span>
+      </Button>
+    </div>
   );
 }
