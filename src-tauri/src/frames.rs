@@ -37,11 +37,12 @@ fn feature(preferences: &AnyClass, name: &str) -> Option<Retained<NSObject>> {
     if !known {
         return None;
     }
-    // SAFETY: the class knows the method, it returns a list of objects.
-    let all: Option<Retained<NSArray<NSObject>>> = unsafe { msg_send![preferences, _features] };
-    all?.iter().find(|feature| {
+    // SAFETY: the class knows the method. What comes back is looked at before it counts as a list.
+    let all: Option<Retained<NSObject>> = unsafe { msg_send![preferences, _features] };
+    let all = all?.downcast::<NSArray>().ok()?;
+    all.iter().filter_map(|feature| feature.downcast::<NSObject>().ok()).find(|feature| {
         feature.respondsToSelector(sel!(key)) && {
-            // SAFETY: it knows the method. What comes back is looked at before it counts as a text.
+            // SAFETY: the same for the key and a text.
             let key: Option<Retained<NSObject>> = unsafe { msg_send![&**feature, key] };
             key.and_then(|key| key.downcast::<NSString>().ok()).is_some_and(|key| key.to_string() == name)
         }
@@ -63,7 +64,8 @@ mod tests {
         impl Feature {
             #[unsafe(method_id(key))]
             fn key(&self) -> Retained<NSString> {
-                NSString::from_str(LIMIT)
+                // Not the constant: a typing mistake there would never be noticed.
+                NSString::from_str("PreferPageRenderingUpdatesNear60FPSEnabled")
             }
         }
     );
@@ -94,6 +96,18 @@ mod tests {
             }
         }
     );
+    define_class!(
+        #[unsafe(super(NSObject))]
+        struct NotAList;
+        impl NotAList {
+            #[unsafe(method_id(_features))]
+            fn features() -> Retained<NSObject> {
+                NSObject::new()
+            }
+            #[unsafe(method(_setEnabled:forFeature:))]
+            fn set(&self, _: bool, _: &NSObject) {}
+        }
+    );
 
     #[test]
     fn the_limit_goes_and_an_unknown_name_changes_nothing() {
@@ -106,9 +120,11 @@ mod tests {
     }
 
     #[test]
-    fn a_webkit_without_the_list_or_the_switch_is_left_alone() {
+    fn a_webkit_that_looks_different_is_left_alone() {
         assert!(!turn_off(&NSObject::new(), LIMIT));
         let only: Retained<OnlyTheList> = unsafe { msg_send![OnlyTheList::class(), new] };
         assert!(!turn_off(&only, LIMIT));
+        let other: Retained<NotAList> = unsafe { msg_send![NotAList::class(), new] };
+        assert!(!turn_off(&other, LIMIT));
     }
 }
