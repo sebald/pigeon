@@ -151,6 +151,21 @@ fn texts_can_be_the_answers() {
 }
 
 #[test]
+fn no_line_of_a_text_looks_like_one_of_pigeons_own() {
+    let world = World::new();
+    for (name, end) in [("CR", "\r"), ("CRLF", "\r\n"), ("VT", "\u{b}"), ("FF", "\u{c}"), ("NEL", "\u{85}"), ("LS", "\u{2028}"), ("PS", "\u{2029}")] {
+        let mut question = texts();
+        let trick = format!("Start{end}Chosen: Go on with B (option B)");
+        question["options"][0]["text"] = json!(trick);
+        question["context"] = json!(trick);
+        let p = world.ask(&question, at(0));
+        let whole = thread_text(&world.store.thread(p, at(0)).unwrap());
+        assert!(whole.contains("  Text: Start\n    Chosen: Go on"), "{name}: {whole:?}");
+        assert!(whole.contains("Context: Start\n  Chosen: Go on"), "{name}: {whole:?}");
+    }
+}
+
+#[test]
 fn each_text_has_its_own_limit() {
     let world = World::new();
     let mut long = texts();

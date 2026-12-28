@@ -200,7 +200,7 @@ fn options(out: &mut String, options: &[Choice]) {
         let _ = writeln!(out, "- {}: {}{more}", choice.id, choice.button);
         if let Some(text) = &choice.text {
             // One step further in than its label.
-            let _ = writeln!(out, "  Text: {}", text.replace('\n', "\n    "));
+            let _ = writeln!(out, "  Text: {}", moved_in(text, "\n    "));
         }
         choice
             .media
@@ -231,7 +231,13 @@ fn line(out: &mut String, label: &str, text: &str) {
 
 /// Further lines are moved in, so none of them can look like a label.
 fn indented(text: &str) -> String {
-    text.replace('\n', "\n  ")
+    moved_in(text, "\n  ")
+}
+
+/// Everything that a terminal, an editor or a model may take for the end of a line counts as one.
+fn moved_in(text: &str, start: &str) -> String {
+    text.replace("\r\n", "\n")
+        .replace(['\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}'], start)
 }
 
 fn picture(out: &mut String, before: &str, media: &Media) {

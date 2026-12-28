@@ -52,8 +52,10 @@ export function answerLine(question: Question, { option, options, parts, note }:
   return withNote(option && buttonOf(question.options, option), note);
 }
 
+/** Everything that may be taken for the end of a line, as in text.rs. */
+const LINE_END = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g;
 const listed = (options: Option[]) =>
-  options.map((o) => `- ${o.id}: ${o.button}${o.caption ? ` (${o.caption})` : ""}${o.explanation ? `, ${o.explanation}` : ""}${o.text ? `\n  Text: ${o.text.replaceAll("\n", "\n    ")}` : ""}`).join("\n");
+  options.map((o) => `- ${o.id}: ${o.button}${o.caption ? ` (${o.caption})` : ""}${o.explanation ? `, ${o.explanation}` : ""}${o.text ? `\n  Text: ${o.text.replace(LINE_END, "\n    ")}` : ""}`).join("\n");
 const advice = (recommend: Recommend | null) => recommend && `Recommended: ${recommend.short} ${recommend.reason}`;
 
 /** For pasting into a session: it may have forgotten the question, so everything goes along. */
