@@ -1,0 +1,25 @@
+P1: Which hat should Pip get?
+
+State: waiting for the user
+A session is listening: no
+Question: Which hat should Pip get?
+Context: Here is B a bit wider.
+Piece of work: pip-hat
+Asked by: Pip's hat · Snowfall
+Folder: /work
+Asked at: 2026-12-27T00:01:40Z
+Version: 4
+Options:
+- A: Use A, tall
+  MEDIA/r4-A.png (Pip, tall)
+- B: Use B, straw, wider
+  MEDIA/r4-B.png (Pip, straw, wider)
+Recommended by the session: A. I'd take A. He looks happier.
+Earlier in this thread, newest first:
+- 2026-12-27T00:01:10Z The user: I lose him
+  in the dark.
+- 2026-12-27T00:01:00Z Pip's hat: What bothers you about Pip? Something is off.
+- 2026-12-27T00:00:30Z The user: Use B, "but wider"
+- 2026-12-27T00:00:00Z Pip's hat: Which hat should Pip get? You wanted Pip to look fancier.
+  MEDIA/r2-A.png (Pip, tall, darker)
+  MEDIA/r2-B.png (Pip, straw)

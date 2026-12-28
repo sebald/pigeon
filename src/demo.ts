@@ -26,7 +26,7 @@ const question = (more: Partial<Question> & Pick<Question, "session" | "project"
   ...more,
 });
 const thread = (number: number, minutes: number, content: Question, more: Partial<Thread> = {}): Thread => ({
-  number, revision: 1, state: "waiting", question: content, askedAt: ago(minutes), change: null, answer: null, history: [], listening: true, reachedAsker: false,
+  number, revision: 1, state: "waiting", question: content, askedAt: ago(minutes), change: null, answer: null, history: [], rounds: [], listening: true, reachedAsker: false,
   ...more,
 });
 

@@ -12,7 +12,7 @@ export const option = (id: string, more: Partial<Option> = {}): Option => ({
 
 export function thread(number: number, more: Partial<Thread> = {}, question: Partial<Question> = {}): Thread {
   return {
-    number, revision: 1, state: "waiting", askedAt: new Date(NOW).toISOString(), change: null, answer: null, history: [], listening: true, reachedAsker: false,
+    number, revision: 1, state: "waiting", askedAt: new Date(NOW).toISOString(), change: null, answer: null, history: [], rounds: [], listening: true, reachedAsker: false,
     question: {
       session: `Session ${number}`, project: "Test", work: "test", title: `Question ${number}?`, context: "",
       text: null, several: false, parts: [],

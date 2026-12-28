@@ -55,6 +55,8 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 
 "Not picked up yet" is `delivered`, once 5 seconds have passed since `deliverAt`.
 
+**Earlier rounds** come from the same log, nothing extra is stored: `history` has them in words, for what the command prints, `rounds` as the whole question with its answer, for the page. A round is the question as it was answered, so its last revision, with that revision's pictures. Every thread in the inbox has its rounds with it. Measured on 2026-12-28 with 20 questions of 10 rounds each: 1 MB with 4,000 characters per round, 6 MB with 28,000, read and written in 11 ms at most.
+
 ## Deleting
 
 Only `done` and `withdrawn` questions are deleted, `deleteAfterDays` after the latest event in their log. The app looks at its start and then every hour (`Store::delete_finished`). Everything in doubt stays: a damaged question, one a session listens to, a link, all of them if the settings can't be read.

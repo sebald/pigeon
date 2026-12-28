@@ -56,6 +56,10 @@ parts: Array<PartAnswer>, note: string | null, at: string, deliverAt: string, };
  * Earlier messages, newest first.
  */
 export type Message = { from: "session" | "user", at: string, text: string, media: Array<Media>, };
+/**
+ * An earlier question of the thread, as it stood when it was answered, with its own pictures.
+ */
+export type Round = { question: Question, askedAt: string, answer: Answer, };
 export type State = "waiting" | "answered" | "delivered" | "done" | "withdrawn";
 export type Thread = { number: number, revision: number, state: State, question: Question, 
 /**
@@ -65,7 +69,15 @@ askedAt: string,
 /**
  * What changed in the last update, if the user hasn't answered since.
  */
-change: string | null, answer: Answer | null, history: Array<Message>, 
+change: string | null, answer: Answer | null, 
+/**
+ * In words, for the command.
+ */
+history: Array<Message>, 
+/**
+ * The same for the page, newest first.
+ */
+rounds: Array<Round>, 
 /**
  * A `pigeon wait` is running for it.
  */

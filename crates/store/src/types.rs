@@ -168,6 +168,17 @@ pub struct Message {
     pub media: Vec<Media>,
 }
 
+/// An earlier question of the thread, as it stood when it was answered, with its own pictures.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Round {
+    pub question: Question,
+    #[cfg_attr(test, ts(type = "string"))]
+    pub asked_at: Timestamp,
+    pub answer: Answer,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -203,7 +214,10 @@ pub struct Thread {
     /// What changed in the last update, if the user hasn't answered since.
     pub change: Option<String>,
     pub answer: Option<Answer>,
+    /// In words, for the command.
     pub history: Vec<Message>,
+    /// The same for the page, newest first.
+    pub rounds: Vec<Round>,
     /// A `pigeon wait` is running for it.
     pub listening: bool,
     /// The last answer that was picked up went to the session that asked, not to another one.
@@ -381,6 +395,7 @@ mod tests {
         declare::<PartAnswer>(&config, &mut wanted);
         declare::<Answer>(&config, &mut wanted);
         declare::<Message>(&config, &mut wanted);
+        declare::<Round>(&config, &mut wanted);
         declare::<State>(&config, &mut wanted);
         declare::<Thread>(&config, &mut wanted);
         declare::<Damaged>(&config, &mut wanted);

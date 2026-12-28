@@ -5,7 +5,7 @@ use jiff::Timestamp;
 
 use crate::error::Error;
 use crate::log::{Event, What};
-use crate::types::{Answer, Author, Choice, Question, Message, PickedUp, State, Thread};
+use crate::types::{Answer, Author, Choice, Question, Message, PickedUp, Round, State, Thread};
 
 /// `None` for a log without a complete event: the question was never sent.
 pub(crate) fn replay(
@@ -49,9 +49,8 @@ pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result
         What::Asked { question, revision } => {
             allow(&thread, &[State::Delivered, State::Done])?;
             next_revision(&mut thread, revision)?;
-            remember(&mut thread);
+            remember(&mut thread, question);
             thread.state = State::Waiting;
-            thread.question = question;
             thread.asked_at = at;
             thread.change = None;
         }
@@ -132,6 +131,7 @@ fn first(number: u32, question: Question, at: Timestamp) -> Thread {
         change: None,
         answer: None,
         history: Vec::new(),
+        rounds: Vec::new(),
         listening: false,
         reached_asker: false,
         picked_up: None,
@@ -149,8 +149,8 @@ fn next_revision(thread: &mut Thread, revision: u32) -> Result<(), Error> {
     Ok(())
 }
 
-/// Moves the finished question and its answer into the history.
-fn remember(thread: &mut Thread) {
+/// Puts the next question in the place of the finished one, which moves into the history with its answer.
+fn remember(thread: &mut Thread, next: Question) {
     let asked = Message {
         from: Author::Session,
         at: thread.asked_at,
@@ -166,6 +166,10 @@ fn remember(thread: &mut Thread) {
             media: Vec::new(),
         };
         thread.history.insert(0, message);
+        let question = std::mem::replace(&mut thread.question, next);
+        thread.rounds.insert(0, Round { question, asked_at: thread.asked_at, answer });
+    } else {
+        thread.question = next;
     }
 }
 

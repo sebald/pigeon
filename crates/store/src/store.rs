@@ -581,7 +581,8 @@ impl Store {
     fn complete(&self, mut thread: Thread) -> Thread {
         let folder = self.folder(thread.number).join("media");
         let in_history = thread.history.iter_mut().flat_map(|m| &mut m.media);
-        for media in all_media_mut(&mut thread.question).chain(in_history) {
+        let in_rounds = thread.rounds.iter_mut().flat_map(|round| all_media_mut(&mut round.question));
+        for media in all_media_mut(&mut thread.question).chain(in_history).chain(in_rounds) {
             // Only the name counts, so a log can't point outside of its folder.
             let name = Path::new(&media.path).file_name().unwrap_or_default();
             media.path = folder.join(name).to_string_lossy().into_owned();
