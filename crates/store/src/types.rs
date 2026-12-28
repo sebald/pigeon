@@ -300,7 +300,7 @@ impl Default for Settings {
             delete_after_days: Some(14),
             sidebar_open: true,
             list_pictures: true,
-            inbox_order: InboxOrder::OldestFirst,
+            inbox_order: InboxOrder::BlockedFirst,
             pigeon_pops_up: true,
             recommended_stands_out: false,
             notifications: true,

@@ -57,7 +57,7 @@ function ListPlay({ arrive, withdraw }: { arrive: (blocked?: boolean) => void; w
       <div className="h-full w-(--list-width) [&>nav]:h-full"><Sidebar /></div>
       <Actions className="content-center justify-center p-10">
         <Do onClick={() => arrive()}>New at the end</Do>
-        <Do onClick={() => arrive(true)}>New and blocked</Do>
+        <Do onClick={() => arrive(true)}>New and blocked, on top</Do>
         {newest && <Do onClick={() => withdraw(newest)}>Take the newest away</Do>}
         <Do onClick={() => waiting[1] && withdraw(waiting[1].number)}>Take the second one away</Do>
       </Actions>

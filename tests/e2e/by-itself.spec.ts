@@ -46,10 +46,6 @@ test("a question that lands in the empty inbox gets the focus, but doesn't take 
 
 test("while Cmd is held a blocked question doesn't move the numbers", async ({ page }) => {
   await open(page, "inbox");
-  // Only then it lands above others.
-  await page.keyboard.press("Meta+,");
-  await page.getByRole("radio", { name: "Blocked first" }).click();
-  await page.keyboard.press("Escape");
   await page.keyboard.down("Meta");
   await arrive(page, true);
   await expect(rows(page).nth(2)).toContainText("Did this one just arrive?");
@@ -57,9 +53,12 @@ test("while Cmd is held a blocked question doesn't move the numbers", async ({ p
   await expect(title(page)).toHaveText("Which title screen?");
 });
 
-test("a blocked question stands where its time puts it, and an answer that is taken back too", async ({ page }) => {
+test("with oldest first a blocked question stands where its time puts it, and an answer that is taken back too", async ({ page }) => {
   const numbers = () => rows(page).locator("[data-row]").evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.row));
   await open(page, "inbox");
+  await page.keyboard.press("Meta+,");
+  await page.getByRole("radio", { name: "Oldest first" }).click();
+  await page.keyboard.press("Escape");
   await arrive(page, true);
   await expect(rows(page).last()).toContainText("Did this one just arrive?");
   await expect(rows(page).last()).toContainText("Blocked");

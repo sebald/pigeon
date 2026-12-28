@@ -169,7 +169,7 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - With Return chosen, Return in the list still goes to the question and on other buttons still presses them. The printed key is hidden while it would do something else.
 - Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
 - "Pictures and icons in the list" takes away what stands left of the titles, and the words get the room (the user, 2026-12-28). One switch for both: only one of them gone would leave the titles ragged. The dot for what is new then stands before the sender, as in a small window. On by default.
-- "Order of the inbox" stands right below it, because both are about the list. "Oldest first" is the default: with blocked ones on top the newest often stood first, and the inbox looked reversed (the user, 2026-12-28). Choosing sorts the list at once and leaves the open question open.
+- "Order of the inbox" stands right below it, because both are about the list. "Blocked first" is the default, "Oldest first" is for whoever reads the inbox strictly by time (the user, 2026-12-28). Choosing sorts the list at once and leaves the open question open.
 - "Highlight the recommendation" tints the whole recommended row and fills its pill. Off by default: a row with a ring looked as if it had the focus, and a tinted one looks a bit as if it were chosen already (the user, 2026-12-27).
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 

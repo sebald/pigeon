@@ -17,8 +17,8 @@ const THEMES: Choice<Theme>[] = [
   { value: "dark", label: "Dark" },
 ];
 const INBOX_ORDER: Choice<InboxOrder>[] = [
-  { value: "oldestFirst", label: "Oldest first" },
   { value: "blockedFirst", label: "Blocked first" },
+  { value: "oldestFirst", label: "Oldest first" },
 ];
 const ACCEPT_WITH: Choice<AcceptWith>[] = [
   { value: "commandReturn", label: <Key caps={["⌘", "↵"]} />, spoken: "Command Return" },
