@@ -75,7 +75,7 @@ export const TEXT: { title: string; pairs: Pair[] }[] = [
   {
     title: "Text",
     pairs: [
-      { front: "ink", back: "surface", where: "The question" },
+      { front: "ink", back: "surface", where: "The question, the numbers on the inbox and the hourglass" },
       { front: "ink", back: "surface-side", where: "The list, notices, options made of words" },
       { front: "ink", back: "surface-press", where: "The selected row, plain buttons, the count" },
       { front: "ink", back: "secondary-hover", where: "A plain button under the pointer, an option with its explanation while it is pressed" },
@@ -86,7 +86,6 @@ export const TEXT: { title: string; pairs: Pair[] }[] = [
       { front: "ink", back: "group-press", where: "A row in the settings, pressed" },
       { front: "ink", back: "toast", where: "A toast" },
       { front: "ink", back: "toast-button", where: "Undo" },
-      { front: "surface", back: "ink", where: "The number on the hourglass" },
     ],
   },
   {

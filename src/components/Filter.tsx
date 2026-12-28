@@ -73,8 +73,7 @@ export function Filter() {
                 {numbered && (
                   <Count
                     of={count}
-                    // An answer that doesn't arrive should be noticed. The other one only says how many.
-                    className={`filter-badge absolute grid place-items-center bottom-[0.6875rem] left-[0.8125rem] h-4 min-w-4 px-1 text-[0.65625rem] leading-4 tabular-nums ${name === "notPickedUp" ? "bg-foreground text-background" : "bg-background"}`}
+                    className="filter-badge absolute grid place-items-center bottom-[0.6875rem] left-[0.8125rem] h-4 min-w-4 bg-background px-1 text-[0.65625rem] leading-4 tabular-nums"
                   />
                 )}
               </span>

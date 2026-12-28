@@ -173,6 +173,27 @@ test("the numbers sit on the corner of their icon and don't touch the next one",
   await expect(tab(page, "Answered").locator(".filter-badge")).toHaveCount(0);
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the numbers on the inbox and on unclaimed have the same colours, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await open(page, "inbox");
+    for (const name of ["Inbox", "Unclaimed"]) {
+      await tab(page, name).click();
+      await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
+      await still(page);
+      const [inbox, unclaimed] = await Promise.all(
+        ["Inbox", "Unclaimed"].map((of) =>
+          tab(page, of).locator(".filter-badge").evaluate((badge) => {
+            const { backgroundColor, color } = getComputedStyle(badge);
+            return { backgroundColor, color };
+          }),
+        ),
+      );
+      expect(unclaimed, `with ${name} selected`).toEqual(inbox);
+    }
+  });
+}
+
 test("an empty list says why, in its middle, and for how long answers stay", async ({ page }) => {
   await open(page, "empty");
   for (const [name, text] of [["Inbox", "You're all caught up."], ["Answered", "Your answers stay here for 14 days."], ["Unclaimed", "Every answer reached its session."]] as const) {
