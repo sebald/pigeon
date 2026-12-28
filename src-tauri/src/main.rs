@@ -2,6 +2,7 @@
 
 mod claude;
 mod feedback;
+mod frames;
 mod looked;
 mod mac;
 mod notify;
@@ -139,6 +140,9 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     update::start(app.handle().clone());
     watch::start(app.handle().clone());
     swipe::start(app.handle().clone());
+    if let Some(window) = app.get_webview_window("main") {
+        frames::as_many_as_the_display(&window);
+    }
     // It starts hidden, see tauri.conf.json. At login it stays that way until it is wanted.
     if !mac::opened_at_login() {
         show(app.handle());

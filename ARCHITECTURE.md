@@ -148,6 +148,8 @@ What is pressed in after an answer (`src/departure.ts`) is only a copy of the qu
 
 **The page sleeps while the window can't be seen.** macOS stops it a few seconds after that, also in the middle of loading something, and a video gives up after ten seconds without an answer. So a video loads only when the window can be seen, and again if the page slept in between (`src/components/Video.tsx`). We don't turn the sleeping off, it saves battery.
 
+**The page draws as often as the display.** WebKit stops at 60 frames a second in an app, Chrome doesn't, so a toast flew up in 8 pictures instead of 17 (measured 2026-12-28 on a 120 Hz display; it takes as long, only the hop ends about 20 ms earlier). `src-tauri/src/frames.rs` turns that limit off. The switch isn't public: if a WebKit doesn't have it, Pigeon runs with 60 as before. A still window draws nothing either way.
+
 **A video starts without sound**, because a web view may refuse sound that nobody asked for. The page still has to cope with a refused `play()`: then it is paused. While the one in full size loads, a canvas behind it shows the frame from the question, so it doesn't fly in empty.
 
 ## What was looked at
