@@ -1,3 +1,5 @@
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { usePigeon } from "../context";
 
 /** Only there when a new version is loaded. It waits until the user has time. */
@@ -11,7 +13,7 @@ export function UpdatePill() {
       data-plain
       aria-label="Restart to update"
       title={`Pigeon ${state.update.next} is ready`}
-      className="glides pressable min-h-7 rounded-full bg-secondary px-3 text-small font-semibold hover:bg-secondary-hover"
+      className={cn(buttonVariants({ variant: "default" }), "glides min-h-7 px-3 text-small")}
       onClick={() => pigeon.restart()}
     >
       {/* The button for the list is beside it, in a small window there isn't room for both. */}

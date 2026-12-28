@@ -245,7 +245,7 @@ function UpdateButton({ about }: { about: string }) {
   const { pigeon, state } = usePigeon();
   const ready = state.update?.state === "ready";
   return (
-    <Button aria-describedby={about} onClick={() => (ready ? pigeon.restart() : pigeon.lookForUpdate())}>
+    <Button variant={ready ? "default" : "secondary"} aria-describedby={about} onClick={() => (ready ? pigeon.restart() : pigeon.lookForUpdate())}>
       {ready ? "Restart to update" : "Look for updates"}
     </Button>
   );

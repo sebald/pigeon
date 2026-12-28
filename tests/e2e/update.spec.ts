@@ -24,6 +24,27 @@ test("a new version appears without disturbing, and restarts at once if nothing 
   expect(await restarts(page)).toBe(1);
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`only once there is a new version is its button violet, in the list and in the settings, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await open(page, "inbox", "&newer");
+    const violet = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.background = "var(--recommend)";
+      const { backgroundColor } = getComputedStyle(probe);
+      probe.remove();
+      return backgroundColor;
+    });
+    await page.keyboard.press("Meta+,");
+    await expect(settings(page).getByText("Looking for a new version…")).toBeVisible();
+    await expect(settings(page).getByRole("button", { name: "Look for updates" })).not.toHaveCSS("background-color", violet);
+    await expect(settings(page).getByRole("button", { name: "Restart to update" })).toHaveCSS("background-color", violet);
+    await page.keyboard.press("Escape");
+    await expect(settings(page)).toBeHidden();
+    await expect(pill(page)).toHaveCSS("background-color", violet);
+  });
+}
+
 test("in a small window it leaves room for the button beside it", async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 600 });
   await open(page, "inbox", "&update");

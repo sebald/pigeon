@@ -58,7 +58,7 @@
   --surface: #ffffff; /* the open question */
   --surface-side: var(--gray-100); /* the list, picture backgrounds, the note field */
   --surface-press: var(--gray-200); /* selected row, plain buttons, count */
-  --recommend: var(--violet-600); /* the recommendation, nothing else */
+  --recommend: var(--violet-600); /* the recommendation, and the few others in DESIGN.md */
   --on-recommend: #ffffff;
   --recommend-soft: color-mix(in oklab, var(--recommend) 14%, var(--surface)); /* behind the word "Recommended" */
   --recommend-shown: var(--violet-100); /* full size: behind the letter of the recommended picture while it is shown */

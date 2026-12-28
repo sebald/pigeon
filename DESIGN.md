@@ -32,7 +32,7 @@ Almost everything is black, white and grey. The colours are the **two inks of th
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
-| Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen" | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it | Links, updates, selection, decoration |
+| Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen". Once there is a new version: "Restart to update" (the user, 2026-12-29) | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it, the button that installs a new version | Links, the "Updated" tag, selection, decoration |
 | Orange, ink 2 | `--blocked` | "This needs you" | The "Blocked" tag and the circle of a toast that says what didn't work, light orange with dark orange words and signs on it (`--on-blocked`) | Deleting, warnings, text on white |
 | Teal | `--answered` | "This is what you answered", "it worked". As a dot in the list: "this is new" (the user, 2026-12-28) | The circle of a toast, the ring and "You chose this" in answered questions, the dot | Recommendations, "checks passed" |
 
@@ -228,7 +228,7 @@ It opens, closes, zooms and moves like a picture, and ← → go through picture
 
 ## A new version
 
-"Restart to update" is a small grey pill at the top right of the list, in the row that is empty otherwise. In a small window only "Update". It glides in and stays, without colour and without a number: it can wait. The settings say the same in words, with the version and "Look for updates".
+"Restart to update" is a small violet pill at the top right of the list, in the row that is empty otherwise. In a small window only "Update". It glides in and stays, without a number: it can wait. The settings say the same in words, with the version and the same violet button (the user, 2026-12-29). Until there is a new version, that one is grey and says "Look for updates".
 
 It only asks before the restart if something would be lost, and then says what: words that aren't sent, or the chance to undo. "Not now" has the focus. A look by itself that didn't work is never mentioned, one the user asked for always is.
 
