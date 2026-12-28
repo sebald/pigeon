@@ -35,8 +35,6 @@ npx @tauri-apps/cli@2 build --debug --bundles app --config src-tauri/bundle.conf
 
 ## For your Claude sessions
 
-> **Connect Claude** comes with the version after 0.3.0. In 0.3.0, install the plugin with `/plugin install pigeon --marketplace sebald/pigeon`, click "Connect" in the settings (⌘ ,) under "Claude sessions", and type `/pigeon` in a session.
-
 Open Pigeon and press **Connect Claude**. From then on every new Claude session asks you in Pigeon instead of in the chat. Nobody has to type anything. Sessions that are already open go on in the chat, there you type `/pigeon`.
 
 It adds two links and turns on "All sessions ask here":
