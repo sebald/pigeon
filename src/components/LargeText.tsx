@@ -48,7 +48,7 @@ export function LargeText({ ref, thread, view }: Props) {
         role="region"
         aria-label={`Text ${option.id === "today" ? "of today" : name}`}
         tabIndex={0}
-        className="fades scrolls relative min-h-0 overflow-y-auto px-10 pt-14 pb-10 -outline-offset-4! small:px-5"
+        className="fades scrolls relative isolate min-h-0 overflow-y-auto px-10 pt-14 pb-10 -outline-offset-4! small:px-5"
         onClick={() => view.answers && pigeon.dispatch({ type: "show", view: { ...view, answers: false } })}
       >
         <Edge side="top" />

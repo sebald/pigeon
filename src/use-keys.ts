@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusNote, focusSend, focusTab, focusTitle, goToText, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, showUnseen, NOTE, optionAt } from "./focus";
+import { focusNote, focusSend, focusTab, focusTitle, goToText, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, showText, showUnseen, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { answersFor, canSee } from "./full-size";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
@@ -127,7 +127,10 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
             return true;
           }
           // The same one that shows the key.
-          const meant = optionAt(target) ?? shownText(state, thread) ?? choices(state, thread).recommended;
+          const shown = shownText(state, thread);
+          const meant = optionAt(target) ?? shown ?? choices(state, thread).recommended;
+          // In a small window it may be further down.
+          if (meant !== null && meant === shown && !showText()) return true;
           if (meant) {
             sink(meant);
             pigeon.choose(meant);
@@ -260,6 +263,9 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         // Shown first, the next press counts, as in full size.
         pigeon.dispatch({ type: "read", number: thread!.number, option: asked.option });
         if (optionAt(target)) goToText(asked.option);
+        requestAnimationFrame(showText);
+      } else if ("option" in asked && thread && asked.option === shownText(state, thread) && !showText()) {
+        // It was too far down to be read. The next press counts.
       } else if ("option" in asked) {
         sink(asked.option);
         pigeon.choose(asked.option);

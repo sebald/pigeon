@@ -56,6 +56,18 @@ export const optionAt = (target: Element | null): string | null =>
 /** To the name of a text, where they are shown one at a time. */
 export const goToText = (option: string) => document.querySelector<HTMLElement>(`main [data-stop="${option}"]:not([inert] *)`)?.focus();
 
+/** Where texts are shown one at a time. false: less than half of the text and its button was in view. Now it is, as far as it fits. */
+export function showText(): boolean {
+  const text = document.querySelector("main [data-reading]:not([inert] *)")?.parentElement;
+  const page = text?.closest("[data-page]")?.getBoundingClientRect();
+  if (!text || !page) return true;
+  const box = text.getBoundingClientRect();
+  const [top, bottom] = [Math.max(0, page.top), Math.min(innerHeight, page.bottom)];
+  if (Math.min(box.bottom, bottom) - Math.max(box.top, top) >= Math.min(box.height, bottom - top) / 2) return true;
+  text.scrollIntoView({ block: box.height > bottom - top ? "start" : "nearest" });
+  return text.getBoundingClientRect().top === box.top;
+}
+
 /** Goes on to the next option. false: there is nothing, the arrow may scroll. */
 export function moveToOption(direction: Direction, target: Element | null, recommended: string | null | undefined): boolean {
   // A text that goes on is scrolled while one is in it.

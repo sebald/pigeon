@@ -166,6 +166,24 @@ fn no_line_of_a_text_looks_like_one_of_pigeons_own() {
 }
 
 #[test]
+fn texts_never_stand_beside_a_picture() {
+    let world = World::new();
+    let picture = json!({ "path": "today.png", "alt": "The harbor" });
+    let mut loose = texts();
+    loose["media"] = json!([picture]);
+    let mut other = texts();
+    other["options"][2]["media"] = picture;
+    for question in [loose, other] {
+        let text = problems(&world, &question);
+        assert!(text.contains("A picture can't stand beside options with a `text`"), "{text}");
+    }
+    // So none is asked for either.
+    let mut visual = texts();
+    visual["visual"] = json!(true);
+    world.ask(&visual, at(0));
+}
+
+#[test]
 fn each_text_has_its_own_limit() {
     let world = World::new();
     let mut long = texts();

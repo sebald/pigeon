@@ -136,6 +136,15 @@ impl Check<'_> {
                 "`text` can't stand beside options with a `text`. Leave it out, each option brings its own".to_string(),
             );
         }
+        // An option with both has its own problem already.
+        let beside = list(fields, "options")
+            .iter()
+            .any(|option| option_gives_media(option) && !option.get("text").is_some_and(Value::is_string));
+        if texts > 0 && (beside || gives_media(fields)) {
+            self.problem(
+                "A picture can't stand beside options with a `text`. Remove it, or ask about it in a question of its own".to_string(),
+            );
+        }
         if texts == 1 {
             self.problem(
                 "Only one option has a `text`. To choose between texts, at least two need one. For a single draft use `text` of the question"
@@ -147,6 +156,7 @@ impl Check<'_> {
         }
         // Media that was tried but is broken has its own problem already.
         if question.visual
+            && texts == 0
             && !gives_media(fields)
             && !list(fields, "options").iter().any(option_gives_media)
         {

@@ -616,6 +616,8 @@ function change(state: State, action: Action): State {
         view: QUESTION,
         notes: without(state.notes, thread.number),
         drafts: without(state.drafts, thread.number),
+        // Whatever was read last, the chosen one is what one wants to see again.
+        reading: input.option ? { ...state.reading, [thread.number]: input.option } : state.reading,
         toasts: [...withoutAnswer(state.toasts, thread.number), sent],
         focus: focusOn(state, "question"),
       };

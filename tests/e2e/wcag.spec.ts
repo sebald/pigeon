@@ -207,11 +207,12 @@ function cutOff(page: Page) {
 
       // Whatever is outside of the window has to be in something that scrolls.
       if (box.bottom > innerHeight + 1 || box.top < -1) {
+        const dialog = scope === document.body ? null : scope;
         let parent: HTMLElement | null = element.parentElement;
         // One that has nothing to scroll right now cuts nothing off, then it is up to the one around it.
-        while (parent && !(/auto|scroll/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight)) parent = parent.parentElement;
-        const scroller = parent ?? root;
-        if (scroller.scrollHeight <= scroller.clientHeight) wrong.push(`${about} can't be scrolled to`);
+        while (parent && !(/auto|scroll/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight)) parent = parent === dialog ? null : parent.parentElement;
+        // The page behind a dialog may scroll, that shows nothing more of the dialog.
+        if (!parent && (dialog || root.scrollHeight <= root.clientHeight)) wrong.push(`${about} can't be scrolled to`);
       }
     }
     // The fade has no content and lies on top on purpose.

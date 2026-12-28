@@ -1,6 +1,6 @@
 /** Questions whose answers are texts: tiles beside each other, like pictures. */
 import { expect, test, type Page } from "@playwright/test";
-import { oneAtATime, open, sent } from "./helpers";
+import { capsOf, oneAtATime, open, sent } from "./helpers";
 
 const tile = (page: Page, id: string) => page.locator(`main [data-option="${id}"]`);
 const more = (page: Page, id: string) => page.getByRole("button", { name: `Read all of ${id}` });
@@ -235,6 +235,65 @@ for (const one of [true, false]) {
   });
 }
 
+for (const [width, height, text] of [[480, 480, 1], [320, 640, 1], [700, 600, 1], [980, 720, 2]] as const) {
+  test(`one at a time, ${width} by ${height}, text ${text * 100} %: a text is in view before a key sends it`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "texts");
+    await page.addStyleTag({ content: `html { font-size: ${text * 100}% }` });
+    await oneAtATime(page);
+    const seen = (id: string) => main(page).getByRole("region", { name: `Text ${id}` }).evaluate((element) => {
+      const [box, view] = [element.getBoundingClientRect(), element.closest("[data-page]")!.getBoundingClientRect()];
+      const [top, bottom] = [Math.max(0, view.top), Math.min(innerHeight, view.bottom)];
+      return (Math.min(box.bottom, bottom) - Math.max(box.top, top)) / Math.min(box.height, bottom - top);
+    });
+    await page.keyboard.press("b");
+    await expect.poll(() => seen("B")).toBeGreaterThan(0.4);
+    expect(await sent(page)).toEqual([]);
+    await page.keyboard.press("b");
+    await expect.poll(() => sent(page)).toMatchObject([{ option: "B" }]);
+
+    // The next question, with Cmd + Return.
+    await expect(page.locator("#title")).toHaveText("Which line goes under the title?");
+    for (let i = 0; i < 2 && (await sent(page)).length < 2; i++) {
+      const before = await seen("B");
+      await page.keyboard.press("Meta+Enter");
+      await page.waitForTimeout(150);
+      if ((await sent(page)).length === 2) expect(before).toBeGreaterThan(0.4);
+    }
+    expect(await sent(page)).toMatchObject([{ option: "B" }, { option: "B" }]);
+  });
+}
+
+test("one at a time: answered, it opens with the chosen text, whatever was read last", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await page.keyboard.press("c");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("a");
+  await page.keyboard.press("a");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "A" }]);
+  await page.keyboard.press("Meta+z");
+  await expect(text(page, "A")).toBeVisible();
+});
+
+test("only the recommended answer is violet, and only the one Cmd + Return takes shows its keys", async ({ page }) => {
+  await open(page, "texts");
+  const look = () => main(page).getByRole("button", { name: /^Go on with/ }).evaluateAll((all) => all.map((button) => `${button.textContent!.slice(0, 12)} ${getComputedStyle(button).backgroundColor}`));
+  const [a, b, c] = await look();
+  const violet = a!.slice(13);
+  expect(b).not.toContain(violet);
+  expect(c).not.toContain(violet);
+  expect(await Promise.all(["A", "B", "C"].map((id) => capsOf(answer(page, id))))).toEqual([["⌘↵"], ["B"], ["C"]]);
+  await oneAtATime(page);
+  expect(await look()).toEqual([a]);
+  await name(page, "C").click();
+  await expect.poll(async () => (await look())[0]).toBe(b!.replace("with B", "with C"));
+  await page.keyboard.press("n");
+  await page.keyboard.press("Escape");
+  expect(await capsOf(answer(page, "C"))).toEqual(["⌘↵"]);
+});
+
+const main = (page: Page) => page.getByRole("main");
 const full = (page: Page) => page.getByRole("dialog");
 const large = (page: Page, id: string) => full(page).getByRole("region", { name: `Text ${id}` });
 

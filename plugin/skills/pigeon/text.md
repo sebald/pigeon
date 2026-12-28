@@ -7,7 +7,7 @@ Each option brings its own `text`: the whole draft, at most 4000 characters, as 
 - `explanation` says in one short sentence what is different about this one. It stands below the text, so don't repeat the text.
 - Only real alternatives, each ready to be used as it is. No letter, heading or remark of yours inside the text.
 - `no` for "none of them" needs no `text`. The user can always write a note, like "B, but shorter".
-- Not together with a picture, `caption`, `several`, `parts` or a `text` beside `options`.
+- Not together with `caption`, `several`, `parts`, a `text` beside `options`, or any picture, also not beside them or in another option.
 
 ```json
 "title": "Which post about Harbor should we go on with?",
