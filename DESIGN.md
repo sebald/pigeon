@@ -112,6 +112,13 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, no line, only a soft fill of its own colour (12 %), no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, like the times in the list it stands in for. Letters in Geist Mono 11 medium, ⌘ ⇧ ↵ and arrows are icons, 11 px like the letters and with lines of the same thickness (1.1 px, stroke 2.42) and in the same colour (the user, 2026-12-27). Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, as quiet as the contrast allows. On violet it takes the colour of the words. Everything that has a key shows it.
 
+**While one types, an answer is only as wide as its words** (the user, 2026-12-28), because its key does nothing then. When the note field is left, it grows and the key is back.
+
+- Nothing else moves for it: every answer keeps the place it needs with its key, and is only drawn smaller in it (`src/key-room.ts`). The answers of one line close up, but none goes to another line, and the note field and the pictures stay where they are.
+- Below pictures the edge they share stays: the left one, or the right one if the answers stand beside the words.
+- Rows over the whole width stay as wide as they are.
+- As long as the pointer is down nothing grows. So a click always takes the answer it began on.
+
 ## Icons
 
 [Hugeicons](https://hugeicons.com), the free set, stroke rounded (the user, 2026-12-27). All of them are in `src/components/Icons.tsx`, nothing is drawn by hand.
@@ -235,6 +242,7 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | The answered row in the list | Turns teal while the question is pressed in, then fades, the others close the gap. One that a session took back leaves without teal | 100, 90, 180 ms |
 | A new question | Glides into its gap from the right, 64 px, the others make room, its grey fades only when it has arrived. If it opens by itself, the question glides in too | 250, 380, 900 ms |
 | Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %), and darker, as if pushed in. Up again on a spring of its own that goes a bit too far, that is its weight. The ring of the recommended one goes along. Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
+| The note field gets the focus, or loses it | The keys of the answers go at once and the answers shrink to their words. Afterwards they grow and the key fades in with it. Straight there, no bounce, and they can turn around at any moment | 110, 200 ms |
 | Parts of a question | The open one is a grey card: the question in Outfit 18 and right below it its answers, as one piece (the user, 2026-12-27). When its question has the focus, the glow is around the whole card. The others are one line each, above and below, with their answers, all of it in `--ink-soft` (the user, 2026-12-27). All parts share one room, as high as the longest needs, so the whole never changes its size. Each part is a card of its own: the answered one is put away upwards onto the pile and becomes its line, with the tick and the answer, and the next one comes up after it, with a gap between them (the user picked this out of five, 2026-12-27). It is heavy: slow to get going, fast at the end, it stops at once, what lies on it slides on by 2 px and the pile gives way by as much. Nothing lies on top of each other, no bounce | about 270 ms (200 was a bit too fast for the user), then the 2 px settle |
 | Details, earlier messages | Unfold and push along what is below, the arrow turns. Pictures keep their size | 200, 130 ms |
 | How many are waiting | The new number glides in | 200 ms |
