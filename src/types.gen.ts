@@ -86,6 +86,7 @@ export type Inbox = { waiting: Array<Thread>, notPickedUp: Array<Thread>, answer
 export type Theme = "system" | "light" | "dark";
 export type AcceptWith = "commandReturn" | "return";
 export type InboxOrder = "oldestFirst" | "blockedFirst";
+export type TextsToChoose = "sideBySide" | "oneAtATime";
 export type Settings = { theme: Theme, 
 /**
  * What takes the recommendation. Merging and the like always ask again, with other keys.
@@ -111,6 +112,10 @@ pigeonPopsUp: boolean,
  * The recommended row in a list of options is tinted, not only labelled.
  */
 recommendedStandsOut: boolean, 
+/**
+ * How the options are shown if they are texts.
+ */
+textsToChoose: TextsToChoose, 
 /**
  * One when the first question comes into an empty inbox.
  */

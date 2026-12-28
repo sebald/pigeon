@@ -239,6 +239,7 @@ fn settings_have_defaults_and_keep_what_the_user_wrote() {
     assert!(settings.pigeon_pops_up, "a file from before this setting existed");
     assert!(!settings.recommended_stands_out);
     assert_eq!(settings.inbox_order, InboxOrder::BlockedFirst, "this one too");
+    assert_eq!(settings.texts_to_choose, TextsToChoose::SideBySide, "and this one");
     assert!(settings.notifications && settings.automatic_updates);
     assert_eq!(world.store.settings().unwrap(), settings);
 

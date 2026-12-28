@@ -13,9 +13,10 @@ import { Edge } from "./Edge";
 import { Behind, Draft, Facts } from "./Extras";
 import { FieldHints, Hints } from "./Hints";
 import { NoteField } from "./NoteField";
-import { choices, draftOf, inPart } from "../state";
+import { choices, draftOf, inPart, shownText } from "../state";
 import { Key } from "./Key";
 import { Opener } from "./Opener";
+import { OneText } from "./OneText";
 import { Parts } from "./Parts";
 import { Pictures } from "./Pictures";
 import { Rows } from "./Rows";
@@ -44,15 +45,16 @@ export function QuestionView({ thread }: { thread: Thread }) {
 
   // Follows the focus: this is the one Cmd + Return would take, see use-keys.ts.
   const [focused, setFocused] = useState<string | null>(null);
-  const meant = focused ?? recommended;
+  const shown = shownText(state, thread);
+  const meant = focused ?? shown ?? recommended;
   const following = {
     onFocus: (event: FocusEvent) => setFocused(optionAt(event.target)),
     onBlur: () => setFocused(null),
   };
 
   const { plan, page, above, list, below } = usePlan(pictures.map((shot) => shot.media));
-  const tiles = useRef<HTMLUListElement>(null);
-  const textPlan = useTextPlan({ page, above, list: tiles, below }, texts.length);
+  const tiles = useRef<HTMLElement>(null);
+  const textPlan = useTextPlan({ page, above, list: tiles, below }, shown ? 1 : texts.length);
 
   return (
     <>
@@ -76,7 +78,8 @@ export function QuestionView({ thread }: { thread: Thread }) {
           <Opener question={question} />
         </div>
         {pictures.length > 0 && <Pictures ref={list} question={question} shots={pictures} plan={plan} meant={meant} />}
-        {texts.length > 0 && <Texts ref={tiles} question={question} plan={textPlan} meant={meant} />}
+        {shown && <OneText ref={tiles} thread={thread} shown={shown} height={textPlan?.height} meant={meant} />}
+        {texts.length > 0 && !shown && <Texts ref={tiles} question={question} plan={textPlan} meant={meant} />}
         <div ref={below} className="flow-root">
           {question.text && <Draft text={question.text} />}
           {asRows && (

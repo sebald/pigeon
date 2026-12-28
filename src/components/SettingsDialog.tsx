@@ -9,7 +9,7 @@ import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
 import { ariaKeys } from "../keys";
 import { QUESTION } from "../state";
-import type { AcceptWith, InboxOrder, Settings, Theme } from "../types.gen";
+import type { AcceptWith, InboxOrder, Settings, TextsToChoose, Theme } from "../types.gen";
 import { Key } from "./Key";
 
 const THEMES: Choice<Theme>[] = [
@@ -20,6 +20,10 @@ const THEMES: Choice<Theme>[] = [
 const INBOX_ORDER: Choice<InboxOrder>[] = [
   { value: "blockedFirst", label: "Blocked first" },
   { value: "oldestFirst", label: "Oldest first" },
+];
+const TEXTS_TO_CHOOSE: Choice<TextsToChoose>[] = [
+  { value: "sideBySide", label: "Side by side" },
+  { value: "oneAtATime", label: "One at a time" },
 ];
 const ACCEPT_WITH: Choice<AcceptWith>[] = [
   { value: "commandReturn", label: <Key caps={["⌘", "↵"]} />, spoken: "Command Return" },
@@ -94,6 +98,16 @@ export function SettingsDialog() {
               checked={settings.recommendedStandsOut}
               onChange={(recommendedStandsOut) => change({ recommendedStandsOut })}
             />
+            <Row name="Texts to choose from" about="Like three drafts of a post">
+              {(names) => (
+                <Segmented
+                  value={settings.textsToChoose}
+                  choices={TEXTS_TO_CHOOSE}
+                  onChange={(textsToChoose) => change({ textsToChoose })}
+                  {...names}
+                />
+              )}
+            </Row>
           </Group>
           <Group title="Answering">
             <Row name="Take the recommendation with" about="Merging and deleting always ask again">

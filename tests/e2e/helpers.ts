@@ -29,6 +29,13 @@ export const deliver = (page: Page, number: number) =>
 export const rows = (page: Page) => list(page).locator("li:not([data-leaving])");
 export const row = (page: Page, name: string) => list(page).getByRole("button", { name });
 
+/** Texts to choose from, as the settings offer it. */
+export async function oneAtATime(page: Page) {
+  await page.keyboard.press("Meta+,");
+  await page.getByRole("radio", { name: "One at a time" }).click();
+  await page.keyboard.press("Escape");
+}
+
 /** Nothing moves any more. */
 export const still = (page: Page) =>
   page.waitForFunction(() => !document.querySelector(".card") && !document.documentElement.hasAttribute("data-moving") && document.getAnimations().every((animation) => animation.playState !== "running"));

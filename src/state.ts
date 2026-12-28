@@ -75,6 +75,8 @@ export type State = {
   /** What the user has typed, per question. */
   notes: Record<number, string>;
   drafts: Record<number, Draft>;
+  /** The text one is reading, if they are shown one at a time. Without one: see `shownText`. */
+  reading: Record<number, string>;
   /** Oldest first. */
   toasts: Toast[];
   /** When a question changed while Pigeon was open. */
@@ -117,6 +119,7 @@ export type Action =
   /** The open question was in front for long enough. */
   | { type: "seen" }
   | { type: "answer"; option: string | null; now: number }
+  | { type: "read"; number: number; option: string }
   | { type: "refused"; thread: Thread; note: string; draft?: Draft; error: AnswerError; now: number }
   | { type: "undo"; number: number }
   | { type: "tooLate"; number: number; now: number }
@@ -128,7 +131,7 @@ export const FILTER_NAMES: Record<Filter, string> = { waiting: "Inbox", answered
 
 /** For when the file can't be read. The same as in crates/store. */
 export const SETTINGS: Settings = {
-  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, listPictures: true, inboxOrder: "blockedFirst", pigeonPopsUp: true, recommendedStandsOut: false,
+  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, listPictures: true, inboxOrder: "blockedFirst", pigeonPopsUp: true, recommendedStandsOut: false, textsToChoose: "sideBySide",
   notifications: true, automaticUpdates: true, allSessionsAsk: false,
 };
 export const QUESTION: View = { kind: "question" };
@@ -152,6 +155,7 @@ export function start(settings: Settings, selected: number | null = null, looked
     view: QUESTION,
     notes: {},
     drafts: {},
+    reading: {},
     toasts: [],
     changedAt: {},
     brought: null,
@@ -205,6 +209,13 @@ export function choices(state: State, thread: Thread): { options: Option[]; reco
 /** Several answers go out together, and what is written goes along. It can't be sent alone. */
 export const together = (state: State, thread: Thread) =>
   thread.question.several || (thread.question.parts.length > 0 && !inPart(state, thread));
+
+/** The one text that can be seen, if they are shown one at a time. It is the one that is meant, wherever the focus is. */
+export function shownText(state: State, { number, question, answer }: Thread): string | null {
+  if (state.settings.textsToChoose !== "oneAtATime") return null;
+  const texts = question.options.filter((option) => option.text !== null).map((option) => option.id);
+  return [state.reading[number], answer?.option, question.recommend?.option].find((id) => id && texts.includes(id)) ?? texts[0] ?? null;
+}
 
 export const inPart = (state: State, thread: Thread) => draftOf(state, thread).open < thread.question.parts.length;
 
@@ -518,6 +529,9 @@ function change(state: State, action: Action): State {
         const ticked = options.map((o) => o.id).filter((id) => (id === action.option ? !on : draft.ticked.includes(id)));
         return { ...state, drafts: { ...state.drafts, [state.selected!]: { ...draft, ticked } } };
       });
+
+    case "read":
+      return { ...state, reading: { ...state.reading, [action.number]: action.option } };
 
     case "answerPart":
       return withDraft(state, (draft, { parts: asked }, number) => {

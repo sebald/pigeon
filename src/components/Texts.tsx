@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type Ref } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { usePigeon } from "../context";
 import { textsOf, type TextOption } from "../texts";
 import type { Question } from "../types.gen";
@@ -12,7 +12,7 @@ type Props = {
   meant: string | null;
   /** Already answered, with this one. Then it is marked, and nothing can be chosen. */
   taken?: string | null;
-  ref: Ref<HTMLUListElement>;
+  ref: RefObject<HTMLElement | null>;
 };
 
 /** Answers that are texts, side by side like pictures: the text, what the session says about it, its button. All level across a row. */
@@ -20,7 +20,7 @@ export function Texts({ question, plan, meant, taken, ref }: Props) {
   const { pigeon } = usePigeon();
   return (
     <ul
-      ref={ref}
+      ref={(ul) => void (ref.current = ul)}
       aria-label="Texts"
       // use-text-plan.ts knows these margins.
       className="mt-5 mb-2 grid gap-x-5"

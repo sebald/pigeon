@@ -1,6 +1,6 @@
 /** Questions whose answers are texts: tiles beside each other, like pictures. */
 import { expect, test, type Page } from "@playwright/test";
-import { open, sent } from "./helpers";
+import { oneAtATime, open, sent } from "./helpers";
 
 const tile = (page: Page, id: string) => page.locator(`main [data-option="${id}"]`);
 const more = (page: Page, id: string) => page.getByRole("button", { name: `Read all of ${id}` });
@@ -64,5 +64,66 @@ test("an answered one shows all texts and marks the chosen one", async ({ page }
   await expect(tile(page, "B")).toContainText("You chose this");
   await expect(tile(page, "A")).not.toContainText("Recommended");
   await expect(tile(page, "C")).toContainText("Do you have ten minutes");
+  await expect(answer(page, "B")).toHaveCount(0);
+});
+
+const name = (page: Page, id: string) => tile(page, id).locator("[data-stop]");
+const text = (page: Page, id: string) => page.getByRole("region", { name: `Text ${id}` });
+
+test("one at a time: a click shows a text and answers nothing, its button is in sight without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "texts");
+  await oneAtATime(page);
+  await expect(text(page, "A")).toBeVisible();
+  for (const id of ["B", "C", "A"]) {
+    await name(page, id).click();
+    await expect(text(page, id)).toBeVisible();
+    await expect(answer(page, id)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("main").getByRole("button", { name: /^Go on with/ })).toHaveCount(1);
+  }
+  expect(await sent(page)).toEqual([]);
+  await name(page, "C").click();
+  await answer(page, "C").click();
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "C" }]);
+});
+
+test("one at a time: the arrows change the text, Tab goes on to it and its button", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(name(page, "A")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(text(page, "B")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(text(page, "B")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(answer(page, "B")).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "B" }]);
+});
+
+test("one at a time: in a text that goes on, up and down scroll it, and the next one starts at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await open(page, "texts");
+  await oneAtATime(page);
+  const scrolled = (id: string) => text(page, id).evaluate((element) => element.scrollTop);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(text(page, "A")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => scrolled("A")).toBeGreaterThan(0);
+  await expect(text(page, "A")).toBeFocused();
+  await name(page, "B").click();
+  expect(await scrolled("B")).toBe(0);
+});
+
+test("one at a time: an answered one opens with the chosen text", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await page.keyboard.press("Meta+0");
+  await page.getByRole("navigation", { name: "Questions" }).getByRole("button", { name: /Which post about Harbor/ }).click();
+  await expect(name(page, "B")).toContainText("You chose this");
+  await expect(text(page, "B")).toContainText("At four in the morning");
   await expect(answer(page, "B")).toHaveCount(0);
 });

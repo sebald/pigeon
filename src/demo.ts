@@ -437,6 +437,7 @@ export function demo(query: URLSearchParams): Bridge {
     inboxOrder: "blockedFirst",
     pigeonPopsUp: true,
     recommendedStandsOut: false,
+    textsToChoose: "sideBySide",
     notifications: true,
     automaticUpdates: true,
     allSessionsAsk: query.has("all"),

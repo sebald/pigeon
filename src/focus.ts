@@ -55,11 +55,13 @@ export const optionAt = (target: Element | null): string | null =>
 
 /** Goes on to the next option. false: there is nothing, the arrow may scroll. */
 export function moveToOption(direction: Direction, target: Element | null, recommended: string | null | undefined): boolean {
+  // A text that goes on is scrolled while one is in it.
+  if ((direction === "up" || direction === "down") && target?.matches("[data-reading]") && target.scrollHeight > target.clientHeight) return false;
   // One per option: its picture if there is one, otherwise its button.
   const stops = [...document.querySelectorAll<HTMLElement>("main [data-stop]:not([inert] *)")];
   const from = stops.findIndex((stop) => stop.dataset.stop === optionAt(target));
   if (from < 0) {
-    const first = stops.find((stop) => stop.dataset.stop === recommended) ?? stops[0];
+    const first = stops.find((stop) => stop.ariaCurrent === "true" || (stop.dataset.stop === recommended && stop.tabIndex >= 0)) ?? stops[0];
     first?.focus();
     return first !== undefined;
   }

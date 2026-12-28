@@ -75,6 +75,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 - **In the question, the arrows move through the options the way they lie on the screen:** left and right in a row, all four directions in a 2 × 2 grid, left and right through buttons without pictures. From the title, an arrow goes to the recommended option. ↓ from the last row goes on to the note field, ↑ from the first row back to the title. Where there is nothing to move to, the arrows scroll.
 - Tab goes through everything in the question in reading order: every picture, every button, earlier messages, details, note field. Nothing can only be reached with the mouse.
 - **The option with the focus is the one meant:** Space shows it in full size, ⌘ Return takes it. The ⌘ Return key moves onto its button, so one sees before pressing what will be sent. Without a focused option it is the recommended one. Violet stays on the recommended one.
+- **Texts one at a time:** the arrows go through the names and show each text at once. The names are one stop for Tab, then come the text and its button. In a text that goes on, ↑ ↓ scroll it. A click on a name only shows its text.
 - In the note field ⌘ + arrows belong to the text as soon as there is some, as everywhere on the Mac. Esc leaves it first.
 - Esc always goes one step back: list of answers → full size, confirmation or full size → question, note field → question.
 - After an answer the focus is on the next question. After closing something it is back where it was.
@@ -189,6 +190,7 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - "Pictures and icons in the list" takes away what stands left of the titles, and the words get the room (the user, 2026-12-28). One switch for both: only one of them gone would leave the titles ragged. The dot for what is new then stands before the sender, as in a small window. On by default.
 - "Order of the inbox" stands right below it, because both are about the list. "Blocked first" is the default, "Oldest first" is for whoever reads the inbox strictly by time (the user, 2026-12-28). Choosing sorts the list at once and leaves the open question open.
 - "Highlight the recommendation" tints the whole recommended row and fills its pill. Off by default: a row with a ring looked as if it had the focus, and a tinted one looks a bit as if it were chosen already (the user, 2026-12-27).
+- "Texts to choose from" is "Side by side" by default, like pictures, or "One at a time" (the user, 2026-12-28: both, and a setting to switch). It stands last in Look.
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 
 ## When something arrives

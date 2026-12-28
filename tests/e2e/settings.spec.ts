@@ -34,6 +34,10 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("switch", { name: "Highlight the recommendation" })).not.toBeChecked();
   await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("radio", { name: "Side by side" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog(page).getByRole("radio", { name: "One at a time" })).toBeChecked();
+  await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowRight");
   await expect(dialog(page).getByRole("radio", { name: "Return", exact: true })).toBeChecked();
   await page.keyboard.press("Tab");
@@ -71,7 +75,7 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("button", { name: "Share an idea" })).toBeFocused();
   expect(await saved(page)).toMatchObject({
-    theme: "dark", inboxOrder: "oldestFirst", acceptWith: "return", letterKeys: false, undoSeconds: 5, deleteAfterDays: null, notifications: false, automaticUpdates: false, allSessionsAsk: true,
+    theme: "dark", inboxOrder: "oldestFirst", textsToChoose: "oneAtATime", acceptWith: "return", letterKeys: false, undoSeconds: 5, deleteAfterDays: null, notifications: false, automaticUpdates: false, allSessionsAsk: true,
   });
 
   await page.keyboard.press("Escape");
@@ -505,6 +509,7 @@ test("the line between two rows goes from edge to edge", async ({ page }) => {
     { left: "0px", missing: 0 },
     { left: "0px", missing: 0 },
     { left: "0px", missing: 0 },
+    { left: "0px", missing: 0 },
   ]);
 });
 
@@ -562,8 +567,8 @@ for (const [where, key] of [["Settings", "Meta+,"], ["Keys", "?"], ["the full-si
 }
 
 for (const [what, more, chosen] of [
-  ["the defaults", "", ["System", "Blocked first", "Command Return", "10 seconds", "14 days"]],
-  ["numbers from the settings file that aren't offered", "&undo=60&days=21", ["System", "Blocked first", "Command Return", "60 seconds", "21 days"]],
+  ["the defaults", "", ["System", "Blocked first", "Side by side", "Command Return", "10 seconds", "14 days"]],
+  ["numbers from the settings file that aren't offered", "&undo=60&days=21", ["System", "Blocked first", "Side by side", "Command Return", "60 seconds", "21 days"]],
 ] as const) {
   test(`in every group of choices one is chosen: ${what}`, async ({ page }) => {
     await open(page, "inbox", more);

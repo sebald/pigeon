@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { Scene } from "../../src/demo";
-import { open, still, toasts } from "./helpers";
+import { oneAtATime, open, still, toasts } from "./helpers";
 
 const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => Promise<void> }[] = [
   { name: "inbox", scene: "inbox" },
@@ -84,6 +84,13 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
   ...["long", "short", "five"].map((name, i) => ({
     name: `texts: ${name}`, scene: "texts" as const,
     act: async (page: Page) => {
+      for (let n = 0; n < i; n++) await page.keyboard.press("Meta+ArrowDown");
+    },
+  })),
+  ...["long", "short", "five"].map((name, i) => ({
+    name: `one text at a time: ${name}`, scene: "texts" as const,
+    act: async (page: Page) => {
+      await oneAtATime(page);
       for (let n = 0; n < i; n++) await page.keyboard.press("Meta+ArrowDown");
     },
   })),
@@ -192,7 +199,8 @@ function cutOff(page: Page) {
       // Whatever is outside of the window has to be in something that scrolls.
       if (box.bottom > innerHeight + 1 || box.top < -1) {
         let parent: HTMLElement | null = element.parentElement;
-        while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
+        // One that has nothing to scroll right now cuts nothing off, then it is up to the one around it.
+        while (parent && !(/auto|scroll/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight)) parent = parent.parentElement;
         const scroller = parent ?? root;
         if (scroller.scrollHeight <= scroller.clientHeight) wrong.push(`${about} can't be scrolled to`);
       }

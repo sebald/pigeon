@@ -261,6 +261,8 @@ pub struct Settings {
     pub pigeon_pops_up: bool,
     /// The recommended row in a list of options is tinted, not only labelled.
     pub recommended_stands_out: bool,
+    /// How the options are shown if they are texts.
+    pub texts_to_choose: TextsToChoose,
     /// One when the first question comes into an empty inbox.
     pub notifications: bool,
     /// Looks for a new version by itself and loads it. It never restarts by itself.
@@ -296,6 +298,16 @@ pub enum InboxOrder {
     BlockedFirst,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum TextsToChoose {
+    /// Like pictures, each opens large.
+    SideBySide,
+    /// One whole text, and a list to go through them.
+    OneAtATime,
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -309,6 +321,7 @@ impl Default for Settings {
             inbox_order: InboxOrder::BlockedFirst,
             pigeon_pops_up: true,
             recommended_stands_out: false,
+            texts_to_choose: TextsToChoose::SideBySide,
             notifications: true,
             automatic_updates: true,
             all_sessions_ask: false,
@@ -375,6 +388,7 @@ mod tests {
         declare::<Theme>(&config, &mut wanted);
         declare::<AcceptWith>(&config, &mut wanted);
         declare::<InboxOrder>(&config, &mut wanted);
+        declare::<TextsToChoose>(&config, &mut wanted);
         declare::<Settings>(&config, &mut wanted);
         declare::<AnswerInput>(&config, &mut wanted);
         declare::<AnswerError>(&config, &mut wanted);
