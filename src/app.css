@@ -97,6 +97,8 @@
   --color-focus: var(--focus);
   --color-recommend: var(--recommend);
   --color-recommend-soft: var(--recommend-soft);
+  --color-recommend-shown: var(--recommend-shown);
+  --color-on-recommend-shown: var(--on-recommend-shown);
   --color-recommend-tint: var(--recommend-tint);
   --color-recommend-tint-hover: var(--recommend-tint-hover);
   --color-blocked: var(--blocked);
@@ -845,7 +847,7 @@
 .full .fades {
   transition: opacity var(--time-dialog) var(--ease);
 }
-.full[data-ending-style] .fades {
+.full[data-ending-style] :is(.fades, [data-answers]) {
   opacity: 0;
 }
 @starting-style {

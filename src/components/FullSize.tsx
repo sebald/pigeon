@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { CloseButton, Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePigeon } from "../context";
@@ -10,7 +10,7 @@ import type { Thread } from "../types.gen";
 import { useFlight } from "../use-flight";
 import { useLast } from "../use-last";
 import { fitted, move, place, zoomBy, zoomStep, type Point, type Zoom } from "../zoom";
-import { AnswerButton } from "./AnswerButton";
+import { FullSizeAnswers } from "./FullSizeAnswers";
 import { MinusIcon, PlusIcon } from "./Icons";
 import { Key } from "./Key";
 import { Player, type PlayerHandle } from "./Video";
@@ -67,6 +67,7 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
   const pressed = useRef<Point>(null);
   const media = shown?.media;
   const src = media && picture(media.path);
+  const best = shown?.option != null && shown.option.id === question.recommend?.option;
 
   useImperativeHandle(ref, () => ({
     move: (dx, dy) => media && setZoom((z) => move(z, dx, dy, media, stage)),
@@ -114,7 +115,9 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
           const from = pressed.current;
           pressed.current = null;
           // Otherwise it was moved.
-          if (from && Math.hypot(clientX - from.x, clientY - from.y) < CLICK_PX) player.current?.playOrPause();
+          if (!from || Math.hypot(clientX - from.x, clientY - from.y) >= CLICK_PX) return;
+          if (view.answers) pigeon.dispatch({ type: "show", view: { ...view, answers: false } });
+          else player.current?.playOrPause();
         }}
         onPointerMove={(event) =>
           event.currentTarget.hasPointerCapture(event.pointerId) && push(event.movementX, event.movementY)
@@ -132,15 +135,31 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
         aria-keyshortcuts={ariaKeys("close", settings)}
         onClick={() => pigeon.dispatch({ type: "show", view: QUESTION })}
       />
-      <div className="fades relative flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 bg-background px-4 py-2">
+      <div
+        className="relative isolate flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-2"
+        // The list stays below the x, unless the window is very low.
+        style={{ "--room": `${Math.max(stage.height - 58, Math.min(stage.height - 8, 240))}px` } as CSSProperties}
+      >
+        <div className="fades absolute inset-0 -z-10 bg-background" />
         {shots.length > 1 && (
           <Group label={shots.some((shot) => shot.media.kind === "video") ? "Pictures and videos" : "Pictures"}>
             <Key caps={caps("left", settings)} className="mx-1.5" />
-            {shots.map(({ label }, i) => (
-              <Button key={i} variant="ghost" aria-pressed={i === view.shot} onClick={() => show(i)}>
-                {label}
-              </Button>
-            ))}
+            {shots.map(({ label, option }, i) => {
+              const recommended = option !== null && option.id === question.recommend?.option;
+              return (
+                <Button
+                  key={i}
+                  variant="ghost"
+                  aria-pressed={i === view.shot}
+                  title={recommended ? "Recommended" : undefined}
+                  className={recommended ? "text-recommend not-aria-pressed:hover:bg-recommend-soft not-aria-pressed:active:bg-recommend-soft aria-pressed:bg-recommend-shown aria-pressed:text-on-recommend-shown" : ""}
+                  onClick={() => show(i)}
+                >
+                  {label}
+                  {recommended && <span className="sr-only">Recommended</span>}
+                </Button>
+              );
+            })}
             <Key caps={caps("right", settings)} className="mx-1.5" />
           </Group>
         )}
@@ -167,11 +186,16 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
             <Mover label="right" of="moveRight" onClick={() => push(-stage.width / 4, 0)} />
           </Group>
         )}
-        <DialogTitle className="ml-auto text-muted-foreground">{question.title}</DialogTitle>
-        {shown.option && isWaiting(state, thread.number) && <AnswerButton option={shown.option} recommended={shown.option.id === question.recommend?.option} meant />}
+        {/* It never takes a line from the picture: two small ones are as high as a button. */}
+        <DialogTitle className="fades flex min-w-0 flex-[1_1_8rem] justify-end text-small leading-[1.4] text-muted-foreground">
+          {/* Not aligned right: Chrome puts the … outside then, where it is cut off. */}
+          <span className="line-clamp-2 wrap-anywhere">{question.title}</span>
+        </DialogTitle>
+        {isWaiting(state, thread.number) && <FullSizeAnswers thread={thread} view={view} />}
       </div>
       <p aria-live="polite" className="sr-only">
         {film && shown.option ? `${shown.label}, video` : shown.label}
+        {best && ", recommended"}
       </p>
     </>
   );
@@ -179,7 +203,7 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
 
 function Group({ label, children, ref }: { label: string; children?: React.ReactNode; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div ref={ref} role="group" aria-label={label} className="flex empty:hidden flex-wrap items-center rounded-button bg-secondary p-[3px]">
+    <div ref={ref} role="group" aria-label={label} className="fades flex max-w-full shrink-0 empty:hidden flex-wrap items-center rounded-button bg-secondary p-[3px]">
       {children}
     </div>
   );

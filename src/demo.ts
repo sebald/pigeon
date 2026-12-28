@@ -235,10 +235,23 @@ const everything = question({
   details: `Line one.\nLine two, with an address: https://example.com/${"a-very-long-path/".repeat(8)}`,
 });
 
-/** Questions with more than one choice whose picture belongs to no answer: in full size one doesn't see what is ticked or which part is open. */
+/** Questions whose pictures belong to no answer, with every way to answer that may stand beside them. */
 const loose: [number, Question][] = [
   [82, question({ ...kinds[1]![1], visual: true, media: [wide(title0, "The lighthouse at night")] })],
   [83, question({ ...kinds[4]![1], visual: true, media: [wide(title1, "The first frame of the tutorial")] })],
+  [84, question({
+    session: "Harbor Art", project: "Harbor", visual: true,
+    title: "Publish the new title screen?",
+    context: "The first picture is today's version, the second one is new.",
+    media: [wide(title0, "A small lighthouse on a rock at night"), wide(title1, "The lighthouse is so large that it fills the picture")],
+    options: [
+      option("yes", "Yes, publish it", { confirm: { title: "Publish the title screen?", text: "Everybody sees it right away. You can't undo this from here." } }),
+      option("change", "Change it"),
+      option("no", "Not yet"),
+    ],
+    recommend: advise("yes", "I'd publish it.", "It is finished, and the shop waits for it."),
+  })],
+  [85, question({ ...menu, visual: true, media: [wide(title3, "The menu on a phone")] })],
 ];
 
 /** What was finished, newest first. */

@@ -70,6 +70,19 @@ export function moveToOption(direction: Direction, target: Element | null, recom
   return direction === "up";
 }
 
+const answersElement = () => document.querySelector<HTMLElement>("[data-answers]");
+/** The list of all answers in full size as a whole, none of them. */
+export const focusAnswers = () => answersElement()?.focus();
+/** Up and down in that list. false: it isn't open or doesn't have the focus. */
+export function moveInAnswers(direction: "up" | "down", target: Element | null): boolean {
+  const list = answersElement();
+  if (!list?.contains(target)) return false;
+  const stops = [...list.querySelectorAll<HTMLElement>("button")];
+  const from = stops.findIndex((stop) => stop === target);
+  stops[direction === "down" ? Math.min(from + 1, stops.length - 1) : Math.max(from - 1, 0)]?.focus();
+  return true;
+}
+
 /** Follows the state. At once, so that the next key already finds the new place. And only once each. */
 export function useFocusWhereItBelongs(focus: State["focus"]) {
   const focused = useRef(0);

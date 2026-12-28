@@ -16,7 +16,7 @@ export const TOO_SOON_MS = 700;
 export type View =
   | { kind: "question" }
   /** Full size. `shot` is the position in shots(question), `from` is where the focus goes back to. */
-  | { kind: "full"; shot: number; from: Place | "picture" }
+  | { kind: "full"; shot: number; from: Place | "picture"; /** The list with all answers is open. */ answers?: boolean }
   /** The confirmation before merging, publishing and so on. */
   | { kind: "confirm"; option: string; refused?: { missing: string[]; count: number } }
   /** All keys on one sheet. */
@@ -194,9 +194,6 @@ export function choices(state: State, thread: Thread): { options: Option[]; reco
 }
 
 export const inPart = (state: State, thread: Thread) => draftOf(state, thread).open < thread.question.parts.length;
-
-/** Full size shows neither ticks nor parts. What would answer them goes back to the question first, so that nothing is answered unseen. */
-export const hidesChoices = ({ view }: State, { question }: Thread) => view.kind === "full" && (question.several || question.parts.length > 0);
 
 /** The part whose answer Cmd + Z takes back, as long as nothing of that question is sent. */
 export function lastPart(state: State): number | null {

@@ -125,6 +125,14 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
       await page.getByRole("button", { name: "Zoom in" }).click();
     },
   },
+  ...(["wide", "many", "loose"] as const).map((scene) => ({
+    name: `full size with all answers, ${scene === "loose" ? "several" : scene}`, scene,
+    act: async (page: Page) => {
+      if (scene === "loose") await expect(page.getByRole("checkbox").first()).toBeVisible();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "All answers" }).click();
+    },
+  })),
 ];
 
 for (const { name, scene, more, act } of looks) {

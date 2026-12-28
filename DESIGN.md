@@ -17,7 +17,7 @@ Binding for everything in the app. What the app does: `SPEC.md`.
 - Pixel art is only enlarged by whole numbers.
 - **A video is used like a picture.** In the question it is a button with a play sign in the middle, and it never plays there: a click, Space or Return opens it in full size. So no key and no click can mean two things.
 
-- No shadows, no gradients, no shine, except the shadow under toasts, because only they lie on top of something (the user, 2026-12-26). Areas are told apart by grey tones, not by lines or shadows.
+- No shadows, no gradients, no shine, except the shadow under toasts (the user, 2026-12-26) and under the list of answers in full size, because only they lie on top of something that isn't dimmed. Areas are told apart by grey tones, not by lines or shadows.
 - A dialog lies on a dimmed background. That is enough to lift it.
 - Round everywhere: buttons, tags and the toast are fully round, fields and rows 20 px, pictures 24 px, dialogs 28 px. The list and the question are two straight blocks, no panel on top of the page (the user, 2026-12-27).
 - The user's pictures are the most colourful thing on the screen.
@@ -50,7 +50,7 @@ Rules:
 - At most one violet button per question. If nothing is recommended, there is none.
 - If the recommendation is "no" or "keep today's", that button is violet. The colour follows the recommendation, not the "yes".
 - In the full-size view the answer button is violet only while the recommended picture is shown.
-- A colour never stands alone. There is always a word with it.
+- A colour never stands alone. There is always a word with it. The one exception: in full size the letter of the recommended picture is only violet, on light violet while it is shown (the user, 2026-12-28). The word is in the list of all answers, and screen readers hear it with the letter.
 - Every text has a contrast of at least 4.5 to 1 (WCAG 2.2), in light and dark. For APCA the target is 75 for main text and 60 for the rest (`tests/e2e/wcag.spec.ts` checks the contrast on every screen). Checked for all pairs on 2026-12-26. Check again after changing a value.
 - A new meaning gets a grey first. A new colour only with the user's okay.
 - Keyboard focus is a glow: a flat band, 4 px thick, violet and see-through (`--focus`), right around the element (in the list just inside of the row), no gradient, no blur. Around the recommended picture it goes outside of the ring. Violet is allowed here because the glow is lighter and thicker than the ring (the user, 2026-12-26). It keeps 3 to 1 against every surface. **Only for the keyboard** (the user, 2026-12-27): it goes as soon as the pointer moves or presses, and is back with the next key, at the same place. Only the note field shows it for the pointer too, so one sees where one writes.
@@ -74,7 +74,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 - Tab goes through everything in the question in reading order: every picture, every button, earlier messages, details, note field. Nothing can only be reached with the mouse.
 - **The option with the focus is the one meant:** Space shows it in full size, ⌘ Return takes it. The ⌘ Return key moves onto its button, so one sees before pressing what will be sent. Without a focused option it is the recommended one. Violet stays on the recommended one.
 - In the note field ⌘ + arrows belong to the text as soon as there is some, as everywhere on the Mac. Esc leaves it first.
-- Esc always goes one step back: confirmation or full size → question, note field → question.
+- Esc always goes one step back: list of answers → full size, confirmation or full size → question, note field → question.
 - After an answer the focus is on the next question. After closing something it is back where it was.
 - **If writing is all one can do, the field has the focus as soon as the question opens.** Its name for screen readers is the title of the question, its description the context, so the question is still read out. While it is empty, ⌘ + arrows go on through the questions.
 - A title gets the focus only so that it is read out. Nothing is shown for it (the user, 2026-12-27).
@@ -103,7 +103,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 - **Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
 - Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes and a sentence below the button says what to hold. That is enough: the keys on the button never light up or move (the user, 2026-12-27).
-- **Full size never answers what one can't see there.** It shows neither ticks nor parts, so with several answers or parts ⌘ Return and the letters of its answers only go back to the question. The next press counts. "Change it" goes back too, to the note field.
+- **Full size never answers what one can't see there.** Its button and ⌘ Return take the answer of the picture one sees, or the recommended one if it belongs to none. The letter of another answer, and ⌘ Return with several answers, open the list of all answers first. The next press counts. Parts and own words are answered in the question, so there the keys only go back to it. "Change it" goes to the note field.
 - Ctrl works wherever ⌘ does.
 - Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return.
 - All keys live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there.
@@ -183,6 +183,15 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 ## When something arrives
 
 It appears in the list. With the list closed, the button for it carries the same count. When Pigeon itself changes what is open (a question was withdrawn, updated or came back), answers don't count for 0.7 seconds, and the rest of a sentence never becomes keys. While ⌘ is held the numbers stay with their questions.
+
+## Answering in full size
+
+**One picture at a time, as large as the window allows** (the user, 2026-12-28). Nothing below it may make it smaller: the title is cut off after two small lines instead of taking a line of its own.
+
+- One button for the picture one sees. "All answers" opens the others as a list, with the recommendation and its reason. It lies over the picture only while it is open (the user chose this out of three, 2026-12-28).
+- If no picture belongs to an answer, like with a yes or no, up to three answers stand there directly.
+- The list stays while one goes through the pictures. Esc, Space or a click on the picture close it, moving the picture doesn't. ↑ ↓ go through it, and as in the question the one with the focus is the one meant.
+- Tried and removed: a violet button for the recommended one beside the button of the picture (two buttons, and it wasn't clear which one ⌘ Return takes), and all answers in a row (made the picture smaller).
 
 ## Videos in full size
 

@@ -61,6 +61,8 @@
   --recommend: var(--violet-600); /* the recommendation, nothing else */
   --on-recommend: #ffffff;
   --recommend-soft: color-mix(in oklab, var(--recommend) 14%, var(--surface)); /* behind the word "Recommended" */
+  --recommend-shown: var(--violet-100); /* full size: behind the letter of the recommended picture while it is shown */
+  --on-recommend-shown: var(--violet-600);
   --recommend-tint: color-mix(in oklab, var(--recommend) 12%, var(--surface)); /* the whole row, if the user wants it to stand out */
   --recommend-tint-hover: color-mix(in oklab, var(--recommend) 20%, var(--surface));
   --blocked: var(--orange-200); /* it needs the user: blocked, or something didn't work */
@@ -89,6 +91,8 @@
   --recommend: var(--violet-300);
   --on-recommend: var(--gray-950);
   --recommend-soft: color-mix(in oklab, var(--recommend) 24%, var(--surface));
+  --recommend-shown: var(--violet-700);
+  --on-recommend-shown: var(--violet-200);
   --recommend-tint: color-mix(in oklab, var(--recommend) 30%, var(--surface));
   --recommend-tint-hover: color-mix(in oklab, var(--recommend) 38%, var(--surface));
   --blocked: var(--orange-200);

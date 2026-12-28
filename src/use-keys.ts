@@ -1,13 +1,14 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusNote, focusTab, focusTitle, LIST, moveToOption, NOTE, optionAt } from "./focus";
+import { focusAnswers, focusNote, focusTab, focusTitle, LIST, moveInAnswers, moveToOption, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
+import { answersFor, canSee } from "./full-size";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
 import { stayWhilePressed } from "./key-room";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, shots } from "./pictures";
-import { choices, hidesChoices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
+import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
 import { touchedByKey } from "./use-looking";
 
 /** The button for a key gets pressed with it, like under a finger. */
@@ -43,8 +44,21 @@ const MOVED_PX = 12;
 export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | null>) {
   // Before anything is painted: what one sees already has its keys.
   useLayoutEffect(() => {
-    /** Not to the picture or the list, where full size came from: there Return would do something else than answer. */
-    const backToQuestion = () => pigeon.dispatch({ type: "focus", place: "question" });
+    /** In full size: the letter of an option, or null for Cmd + Return. What one can't see there is shown first, the next press counts. */
+    function answerInFull(asked: string | null, target: Element | null) {
+      const state = pigeon.get();
+      const { view } = state;
+      const thread = openThread(state);
+      if (!thread || view.kind !== "full") return;
+      const answers = answersFor(thread.question, view.shot);
+      const open = view.answers === true;
+      // Not to the picture or the list, where full size came from: there Return would do something else than answer.
+      if (answers.back) return pigeon.dispatch({ type: "focus", place: "question" });
+      if (asked === null && thread.question.several && open) return pigeon.send(null);
+      const option = asked ?? (thread.question.several ? null : (optionAt(target) ?? answers.meant));
+      if (option !== null && canSee(answers, open, option)) pigeon.choose(option);
+      else if (!open) pigeon.dispatch({ type: "show", view: { ...view, answers: true } });
+    }
 
     /** false: nothing to do here, the browser may have the key. */
     function run(command: Command, where: Where, target: Element | null): boolean {
@@ -90,8 +104,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           return move("down");
         case "take": {
           if (!thread || !isWaiting(state, thread.number)) return false;
-          if (hidesChoices(state, thread)) {
-            backToQuestion();
+          if (view.kind === "full") {
+            answerInFull(null, target);
             return true;
           }
           const { several, parts } = thread.question;
@@ -99,11 +113,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
             pigeon.send(null);
             return true;
           }
-          // The same one that shows the key: in full size the picture one is looking at.
-          const meant =
-            view.kind === "full"
-              ? shots(thread.question)[view.shot]?.option?.id
-              : (optionAt(target) ?? choices(state, thread).recommended);
+          // The same one that shows the key.
+          const meant = optionAt(target) ?? choices(state, thread).recommended;
           if (meant) {
             sink(meant);
             pigeon.choose(meant);
@@ -122,6 +133,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           if (!thread || view.kind !== "full") return false;
           const count = shots(thread.question).length;
           const shot = (view.shot + (command === "right" ? 1 : count - 1)) % count;
+          // An answer in the list that has the focus would still be the one meant.
+          if (optionAt(target)) focusAnswers();
           pigeon.dispatch({ type: "show", view: { ...view, shot } });
           return true;
         }
@@ -129,6 +142,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           return fullSize.current?.playOrPause() ?? false;
         case "moveUp":
         case "moveDown":
+          if (moveInAnswers(command === "moveUp" ? "up" : "down", target)) return true;
           fullSize.current?.move(0, command === "moveUp" ? MOVE : -MOVE);
           return true;
         case "moveLeft":
@@ -169,6 +183,11 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           pigeon.dispatch({ type: "show", view: { kind: "settings" } });
           return true;
         case "close":
+          // One step at a time.
+          if (view.kind === "full" && view.answers) {
+            pigeon.dispatch({ type: "show", view: { ...view, answers: false } });
+            return true;
+          }
           pigeon.dispatch({ type: "show", view: QUESTION });
           return true;
         case "confirm":
@@ -200,8 +219,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       if (asked === null) return false;
       if (typeof asked === "string") {
         if (!run(asked, where, target)) return false;
-      } else if ("option" in asked && thread && hidesChoices(state, thread)) {
-        backToQuestion();
+      } else if ("option" in asked && state.view.kind === "full") {
+        answerInFull(asked.option, target);
       } else if ("option" in asked) {
         sink(asked.option);
         pigeon.choose(asked.option);

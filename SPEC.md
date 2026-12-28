@@ -54,7 +54,7 @@ The app sends a question back to the session if a required part is missing or to
 ## Answering
 
 - If the options have pictures, each button sits right under its picture. Otherwise the buttons are at the bottom.
-- One can also answer from the full-size view.
+- One can also answer from the full-size view: the picture one sees with its button, every other answer from a list (the user, 2026-12-28). Only questions with parts and those that need own words lead back to the question.
 - Quick answers are buttons: Yes / No, Use the recommendation, Use A / B / ..., Show me. Only the ones that fit the question are shown.
 - A note field at the bottom goes along with the click. Or the user writes their own answer.
 - One click sends. "Undo" stays for about 10 seconds, and the next question opens right away. Then a short "Delivered" once a session has taken the answer (the user, 2026-12-28).
