@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { answerInput, draftOf, numbersOf, tooSoon, lastPart, DELIVERED_MS, ON_ITS_WAY_MS, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
+import { answerInput, looksBack, draftOf, numbersOf, tooSoon, lastPart, DELIVERED_MS, ON_ITS_WAY_MS, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
 import { ago, inbox, NOW, opened, option, settings, thread, UNDO_MS } from "./fixtures";
 import type { Thread } from "../../src/types.gen";
 
@@ -450,5 +450,39 @@ describe("what a restart would take away", () => {
     const sent = reduce(three(), { type: "answer", option: "A", now: NOW });
     expect(lostByRestart(sent)).toEqual(["Your last answer goes out as usual, but you can't take it back any more."]);
     expect(lostByRestart(reduce(sent, { type: "tick", now: NOW + UNDO_MS }))).toEqual([]);
+  });
+});
+
+describe("looking back", () => {
+  const before = { question: thread(1).question, askedAt: ago(90).askedAt, answer: { revision: 1, option: "A", options: null, parts: [], note: null, at: ago(80).askedAt, deliverAt: ago(80).askedAt } };
+  const back = (question: Partial<Thread["question"]> = {}) =>
+    reduce(opened(inbox([thread(1, { revision: 2, rounds: [before] }, question), thread(2)])), { type: "lookBack", on: true });
+
+  test("nothing can be answered, opened or confirmed until one is back", () => {
+    const actions: Action[] = [
+      { type: "answer", option: "A", now: NOW },
+      { type: "show", view: { kind: "full", shot: 0, from: "question" } },
+      { type: "show", view: { kind: "confirm", option: "A" } },
+    ];
+    const state = back();
+    for (const action of actions) expect(reduce(state, action)).toBe(state);
+    expect(answerInput(state, "A", NOW)).toBeNull();
+    expect(answerInput(reduce(state, { type: "lookBack", on: false }), "A", NOW)).not.toBeNull();
+  });
+
+  test("no tick and no part either", () => {
+    const several = back({ several: true });
+    expect(reduce(several, { type: "toggle", option: "A" })).toBe(several);
+    const parts = back({ options: [], parts: [{ title: "One?", context: null, options: [option("A")], recommend: { option: "A", options: [], short: "", reason: "" } }] });
+    expect(reduce(parts, { type: "answerPart", option: "A" })).toBe(parts);
+  });
+
+  test("it ends when another question opens, and a question asked once has nothing to look back at", () => {
+    const state = back();
+    expect(looksBack(state)).toBe(true);
+    const other = reduce(state, { type: "select", number: 2, place: "question" });
+    expect(looksBack(other)).toBe(false);
+    expect(looksBack(reduce(other, { type: "lookBack", on: true }))).toBe(false);
+    expect(looksBack(reduce(other, { type: "select", number: 1, place: "question" }))).toBe(false);
   });
 });

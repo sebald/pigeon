@@ -111,8 +111,11 @@ test("with many rounds the newest comes into view, and a clicked one stays under
   await still(page);
   await expect(rounds(page).nth(11).getByRole("button").first()).toBeInViewport({ ratio: 1 });
   await expect(back(page)).toBeInViewport({ ratio: 1 });
-  const there = rounds(page).nth(10).getByRole("button").first();
-  await there.scrollIntoViewIfNeeded();
+  await expect(rounds(page).nth(11).getByRole("img").first()).toBeInViewport({ ratio: 0.95 });
+  // The open one above it closes and takes its height away.
+  await rounds(page).nth(6).getByRole("button").first().click();
+  const there = rounds(page).nth(7).getByRole("button").first();
+  await there.evaluate((line) => line.scrollIntoView({ block: "center" }));
   const before = (await there.boundingBox())!;
   await there.click();
   await still(page);
@@ -172,12 +175,11 @@ test("in one column the way back stays, and never lies on what has the focus", a
   await button(page).click();
   await still(page);
   await expect(back(page)).toBeInViewport({ ratio: 1 });
-  for (let i = 0; i < 6; i++) {
-    await page.keyboard.press("Shift+Tab");
-    const covered = await page.evaluate(() => {
-      const box = document.activeElement!.getBoundingClientRect();
-      return document.activeElement!.closest("ol") !== null && box.top < document.querySelector("main .sticky, main [class*='narrow:sticky']")!.getBoundingClientRect().bottom;
-    });
-    expect(covered).toBe(false);
-  }
+  const line = rounds(page).nth(9).getByRole("button").first();
+  // Half behind it, so for the browser it is in view already.
+  await line.evaluate((element) => scrollBy({ top: element.getBoundingClientRect().top - 20, behavior: "instant" }));
+  await line.focus();
+  await still(page);
+  const [bar, box] = [(await back(page).boundingBox())!, (await line.boundingBox())!];
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
 });
