@@ -364,6 +364,7 @@ const everyKind = (): Round[] => [
   round(DAY * 3, kinds[2]![1], { option: "change", note: "Shorter, and say thanks first." }),
   round(DAY * 4, kinds[1]![1], { options: ["A", "C"], note: "The rest can wait." }),
   round(DAY * 5, mixed, { option: "A", note: "but twice as fast" }),
+  round(DAY * 6, texts[0]![1], { option: "B", note: "but shorter" }),
 ];
 
 /** What was finished, newest first. */

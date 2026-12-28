@@ -127,7 +127,7 @@ test("every kind of question can be read again", async ({ page }) => {
   await open(page, "earlier");
   await page.keyboard.press("Meta+ArrowDown");
   await button(page).click();
-  const names = ["A: Comes on slowly", "Contrast of the hints", "Change it", "The problem", "Yes, publish it"];
+  const names = ["B: Starts with a story.", "A: Comes on slowly", "Contrast of the hints", "Change it", "The problem", "Yes, publish it"];
   await expect(rounds(page)).toHaveCount(names.length + 1);
   const see = async (n: number) => {
     const line = rounds(page).nth(n).getByRole("button").first();
@@ -135,13 +135,18 @@ test("every kind of question can be read again", async ({ page }) => {
     await expect(line).toContainText(names[n]!);
     return rounds(page).nth(n);
   };
-  await expect((await see(0)).locator("video[controls]")).toHaveCount(1);
-  await expect((await see(1)).getByText("your answer")).toHaveCount(2);
-  await expect((await see(2)).getByText("Good catch!")).toBeVisible();
-  const parts = await see(3);
+  const drafts = await see(0);
+  await expect(drafts.getByText("At four in the morning")).toBeVisible();
+  await expect(drafts.getByText("I have made a small game")).toHaveCount(0);
+  await drafts.getByRole("button", { name: /^A: Says right away/ }).click();
+  await expect(drafts.getByText("I have made a small game")).toBeVisible();
+  await expect((await see(1)).locator("video[controls]")).toHaveCount(1);
+  await expect((await see(2)).getByText("your answer")).toHaveCount(2);
+  await expect((await see(3)).getByText("Good catch!")).toBeVisible();
+  const parts = await see(4);
   await expect(parts).toContainText("How long should it be?");
   await expect(parts).toContainText("“Only the Mac's”");
-  await expect((await see(4)).getByRole("img")).toHaveCount(2);
+  await expect((await see(5)).getByRole("img")).toHaveCount(2);
 });
 
 test("a finished question shows its earlier answers too", async ({ page }) => {

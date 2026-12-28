@@ -65,7 +65,9 @@ export function chosenWords({ options, parts }: Question, answer: Answer): strin
   if (answer.options) return answer.options.map((id) => buttonOf(options, id)).join(", ") || "None of them";
   if (answer.option === null) return null;
   const option = options.find((o) => o.id === answer.option);
-  return option?.caption && option.id !== "today" ? `${option.id}: ${option.caption}` : buttonOf(options, answer.option);
+  // Of a text to choose from it is what the session says about it.
+  const words = option && (option.caption ?? (option.text ? option.explanation : null));
+  return words && option.id !== "today" ? `${option.id}: ${words}` : buttonOf(options, answer.option);
 }
 
 /** Everything that may be taken for the end of a line, as in text.rs. */

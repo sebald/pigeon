@@ -222,7 +222,7 @@ It appears in the list. With the list closed, the button for it carries the same
 **The page shows the way from the first question to now.** It takes the place of the question, the line with the sender stays.
 
 - The oldest round is on top, "Now" at the end, like one would tell it. Each has its day, small what was asked, and in semibold what the user said. The chosen picture stands small on the right.
-- One round is open, at first the newest, and it is in view. It shows the question as it was, with that time's own pictures. The chosen one is large with a teal ring and "You chose this", the others are small. If nothing was chosen, all have the same size. "Today" of back then is called "As it was".
+- One round is open, at first the newest, and it is in view. It shows the question as it was, with that time's own pictures. The chosen one is large with a teal ring and "You chose this", the others are small. If nothing was chosen, all have the same size. "Today" of back then is called "As it was". Of texts to choose from the chosen one can be read right away, the others unfold.
 - A choice is said so that it still means something: "A: A plain hat", not "Use A". A long answer is cut after two lines, open it is there as a whole.
 - A clicked line stays under the pointer, also when another round above it closes.
 - **While one looks back nothing can be answered,** by no key, and there is no button for it. Nothing there is violet. A note that was begun is still there afterwards, and if the session changes the question, it comes back by itself.

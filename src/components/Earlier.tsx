@@ -4,10 +4,12 @@ import { EARLIER, TITLE } from "../focus";
 import { caps } from "../keys";
 import { isPixelArt, shots, type Shot } from "../pictures";
 import { looksBack } from "../state";
+import { textsOf, type TextOption } from "../texts";
 import { chosenWords, clock, day, partSaid } from "../text";
 import type { Answer, Media, Option, Question, Round, Thread } from "../types.gen";
 import { Edge } from "./Edge";
 import { Details, Draft, Facts } from "./Extras";
+import { Folded } from "./Folded";
 import { CheckIcon, HistoryIcon, MoreIcon } from "./Icons";
 import { Key } from "./Key";
 import { Button } from "./ui/button";
@@ -178,12 +180,14 @@ function Small({ round }: { round: Round }) {
 /** The question as it was, with its own pictures. Nothing in it can be chosen. */
 function Whole({ round: { question, answer } }: { round: Round }) {
   const all = shots(question);
-  const inWords = question.options.filter((option) => !option.media);
+  const texts = textsOf(question);
+  const inWords = question.options.filter((option) => !option.media && !option.text);
   const taken = [answer.option, ...(answer.options ?? [])];
   return (
     <div className="glides pt-1 pb-3">
       {question.context && <p className="max-w-[76ch] whitespace-pre-line text-muted-foreground">{question.context}</p>}
       {all.length > 0 && <Pictures all={all} taken={answer.option} />}
+      {texts.length > 0 && <Texts texts={texts} taken={answer.option} />}
       {question.text && <Draft text={question.text} />}
       {inWords.length > 0 && (
         <ul aria-label="Answers" className="mt-2 max-w-[47.5rem]">
@@ -218,6 +222,32 @@ const Choice = ({ option: { button, explanation }, yours }: { option: Option; yo
     </span>
   </li>
 );
+
+/** The chosen one can be read right away, the others unfold. */
+function Texts({ texts, taken }: { texts: TextOption[]; taken: string | null }) {
+  const name = (id: string) => (id === "today" ? "As it was" : id);
+  return (
+    <div className="mt-4 max-w-[47.5rem]">
+      {texts.filter(({ id }) => id === taken).map(({ id, text }) => (
+        <figure key={id} className="mb-3 pl-1.5">
+          <div className="rounded-picture bg-muted outline-3 outline-offset-3 outline-answered">
+            <p className={READING}>{text}</p>
+          </div>
+          <figcaption className="pt-3.5 pl-0.5">
+            <b className="font-semibold">{name(id)}</b>
+            <span className="ml-2 font-semibold text-answered">You chose this</span>
+          </figcaption>
+        </figure>
+      ))}
+      {texts.filter(({ id }) => id !== taken).map(({ id, text, explanation }) => (
+        <Folded key={id} title={explanation ? `${name(id)}: ${explanation}` : name(id)}>
+          <p className={`mb-2 rounded-picture bg-muted ${READING}`}>{text}</p>
+        </Folded>
+      ))}
+    </div>
+  );
+}
+const READING = "px-5 py-4 wrap-break-word whitespace-pre-line [unicode-bidi:plaintext]";
 
 /** The chosen one is large, the others beside it are small. If none was chosen, all are the same. */
 function Pictures({ all, taken }: { all: Shot[]; taken: string | null }) {
