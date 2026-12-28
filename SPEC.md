@@ -16,7 +16,7 @@ It has to stay small. Plannotator was tried and removed because it did far more 
 - One inbox for all projects.
 - Narrow list on the left, open question on the right.
 - Each row: a small preview of the picture, or an icon for what the question asks (the user, 2026-12-27), sender, question, how long it has been waiting. The sender is the session name plus the project: "Pip's hat · Snowfall".
-- Blocked sessions come first, marked "Blocked". Then the longest waiting. There are no other priorities.
+- The longest waiting is on top, by the time its row shows, so a new question comes in at the bottom (the user, 2026-12-28). Blocked ones are marked "Blocked" but don't jump ahead, and one that is asked again waits from then on.
 - To skip a question, click another one. There is no "Later" and no snooze.
 - **A dot marks what is new** (the user, 2026-12-27), so one sees what one has already looked at without deciding.
   - Looked at means: it was open in front of the user for a second, and they opened it themselves or did something with it (scrolled, clicked, typed, went on to another one). What Pigeon opens by itself stays new until then. The key that answered the question before doesn't count.

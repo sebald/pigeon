@@ -1,5 +1,6 @@
 import type { Mac, Update } from "./bridge";
 import { enough, follow, isNew, mark, prune, touch, type Looked, type Looking } from "./looked";
+import { inOrder } from "./order";
 import { partWords, sender } from "./text";
 import type { AnswerError, AnswerInput, Inbox, Media, Option, PartAnswer, Question, Settings, Thread } from "./types.gen";
 
@@ -65,8 +66,6 @@ export type State = {
   drafts: Record<number, Draft>;
   /** Oldest first. */
   toasts: Toast[];
-  /** The waiting questions, and between them the ones whose answer can still be taken back. */
-  order: number[];
   /** When a question changed while Pigeon was open. */
   changedAt: Record<number, number>;
   /** The question that Pigeon opened by itself, because the one before went away or an answer came back. */
@@ -139,7 +138,6 @@ export function start(settings: Settings, selected: number | null = null, looked
     notes: {},
     drafts: {},
     toasts: [],
-    order: [],
     changedAt: {},
     brought: null,
     looked,
@@ -285,11 +283,9 @@ function without<T>(record: Record<number, T>, number: number): Record<number, T
 
 /** Opens a question again whose answer didn't go out. */
 function putBack(state: State, thread: Thread, note: string, draft?: Draft): State {
-  const { inbox, order } = state;
+  const { inbox } = state;
   const missing = inbox && !inbox.waiting.some((t) => t.number === thread.number);
-  const waiting = missing
-    ? [...inbox.waiting, thread].sort((a, b) => order.indexOf(a.number) - order.indexOf(b.number))
-    : inbox?.waiting;
+  const waiting = missing ? inOrder([...inbox.waiting, thread]) : inbox?.waiting;
   return {
     ...state,
     inbox: inbox && waiting ? { ...inbox, waiting, answered: inbox.answered.filter((t) => t.number !== thread.number) } : inbox,
@@ -302,27 +298,14 @@ function putBack(state: State, thread: Thread, note: string, draft?: Draft): Sta
   };
 }
 
-/** Answered questions that can still come back keep their place, next to a question that was next to them. */
-function keepOrder(state: State, waiting: Thread[]): number[] {
-  const order = waiting.map((t) => t.number);
-  const sent = new Set(state.toasts.map((toast) => toast.kind === "sent" && toast.thread.number));
-  for (const [i, number] of [...state.order.entries()].reverse()) {
-    if (!sent.has(number) || order.includes(number)) continue;
-    const after = state.order.slice(i + 1).find((n) => order.includes(n));
-    const before = state.order.slice(0, i).findLast((n) => order.includes(n));
-    const position = after !== undefined ? order.indexOf(after) : before !== undefined ? order.indexOf(before) + 1 : 0;
-    order.splice(position, 0, number);
-  }
-  return order;
-}
-
 function loaded(state: State, action: Extract<Action, { type: "loaded" }>): State {
-  const { inbox, now } = action;
+  const { now } = action;
+  const inbox = { ...action.inbox, waiting: inOrder(action.inbox.waiting) };
   const before = new Map(all(state.inbox).map((t) => [t.number, t]));
   // One that was answered and is asked again counts as new.
   const waited = new Map(state.inbox?.waiting.map((t) => [t.number, t]));
   const damaged = inbox.damaged.filter((d) => !state.inbox?.damaged.some((known) => known.number === d.number));
-  let next: State = { ...state, inbox, order: keepOrder(state, inbox.waiting) };
+  let next: State = { ...state, inbox };
 
   const changed = inbox.waiting.filter((t) => t.revision > (waited.get(t.number)?.revision ?? Infinity));
   if (changed.length > 0) {

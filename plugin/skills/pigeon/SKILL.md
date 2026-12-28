@@ -46,7 +46,7 @@ If something is wrong, it names everything at once and how to fix it.
 | `context` | Two or three sentences, at most 500 characters |
 | `options` | At most 7. `id` decides the key: `today`, `yes`, `no`, `A` to `G`, `show`, `comments`, `change`, `done` |
 | `recommend` | What you would take, and why in one sentence. A must with options |
-| `blocked` | `true` only if nothing useful is left to do once you have asked. It puts you first, so be honest |
+| `blocked` | `true` only if nothing useful is left to do once you have asked. It marks your question and makes Pigeon's icon jump, so be honest |
 | `visual` | `true` if it shows on a screen, or has consequences for one. Then a picture is a must |
 
 Other kinds:

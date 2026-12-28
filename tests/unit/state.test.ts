@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { answerInput, draftOf, numbersOf, tooSoon, lastPart, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
-import { inbox, NOW, opened, option, thread, UNDO_MS } from "./fixtures";
+import { ago, inbox, NOW, opened, option, thread, UNDO_MS } from "./fixtures";
+import type { Thread } from "../../src/types.gen";
 
 const three = () => opened(inbox([thread(1), thread(2), thread(3)]));
 
@@ -74,7 +75,7 @@ describe("several answers in a row", () => {
 
   test("the place also survives reading the inbox in between, with a new question in it", () => {
     const answered = answer(answer(three()));
-    const loaded = reduce(answered, { type: "loaded", inbox: inbox([thread(9), thread(3)]), now: NOW });
+    const loaded = reduce(answered, { type: "loaded", inbox: inbox([thread(9, ago(5)), thread(3)]), now: NOW });
     expect(numbers(undo(loaded, 2))).toEqual([9, 2, 3]);
     expect(numbers(undo(undo(loaded, 2), 1))).toEqual([9, 1, 2, 3]);
   });
@@ -120,6 +121,36 @@ test("the focus stays in the place where the keys were pressed, and an answer mo
   expect(stepped).toMatchObject({ selected: 2, focus: { place: "list" } });
   const answered = reduce(stepped, { type: "answer", option: "A", now: NOW });
   expect(answered.focus).toEqual({ place: "question", count: stepped.focus.count + 1 });
+});
+
+describe("the order of the inbox", () => {
+  const shown = (state: State) => rowsOf(state).map((t) => t.number);
+  const again: Partial<Thread> = { revision: 2, history: [{ from: "session", at: ago(90).askedAt, text: "Before", media: [] }] };
+  /** 5 waits longest, 1 was asked again just now, 4 and 2 are blocked, 3 came at the same moment as 2. */
+  const mixed = () => [
+    thread(4, ago(10), { blocked: true }), thread(3, ago(20)), thread(2, ago(20), { blocked: true }), thread(1, { ...ago(1), ...again }), thread(5, ago(60)),
+  ];
+
+  test("the longest waiting is on top, blocked or asked again or not, and at the same moment the number decides", () => {
+    const state = opened(inbox(mixed()));
+    expect(shown(state)).toEqual([5, 2, 3, 4, 1]);
+    expect(state.selected).toBe(5);
+  });
+
+  test("the time decides, not how it is written", () => {
+    const state = opened(inbox([thread(1, { askedAt: "2026-12-26T11:00:00.5Z" }), thread(2, { askedAt: "2026-12-26T11:00:00Z" })]));
+    expect(shown(state)).toEqual([2, 1]);
+  });
+
+  test("the next question, the arrows and an undo go by it too", () => {
+    const second = reduce(opened(inbox(mixed())), { type: "step", by: 1, place: "question" });
+    expect(second.selected).toBe(2);
+    const answered = reduce(second, { type: "answer", option: "A", now: NOW });
+    expect(answered.selected).toBe(3);
+    const loaded = reduce(answered, { type: "loaded", inbox: inbox([...mixed().filter((t) => t.number !== 2), thread(6, {}, { blocked: true })]), now: NOW });
+    expect(shown(loaded)).toEqual([5, 3, 4, 1, 6]);
+    expect(shown(reduce(loaded, { type: "undo", number: 2 }))).toEqual([5, 2, 3, 4, 1, 6]);
+  });
 });
 
 describe("the three lists", () => {
@@ -316,7 +347,7 @@ describe("Pigeon opens another question by itself", () => {
 
 test("while Cmd is held the numbers stay with their questions, only one's own answer moves them", () => {
   const held = reduce(three(), { type: "hold", on: true });
-  const loaded = reduce(held, { type: "loaded", inbox: inbox([thread(9), thread(1), thread(3)]), now: NOW });
+  const loaded = reduce(held, { type: "loaded", inbox: inbox([thread(9, ago(5)), thread(1), thread(3)]), now: NOW });
   expect(numbersOf(loaded)).toEqual([1, 2, 3]);
   expect(numbersOf(reduce(loaded, { type: "hold", on: false }))).toEqual([9, 1, 3]);
   expect(numbersOf(reduce(held, { type: "answer", option: "A", now: NOW }))).toEqual([2, 3]);

@@ -254,8 +254,8 @@ const old: Thread[] = [
 ];
 
 function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
-  const rest = [thread(41, 12, datePicker), thread(40, 180, titleScreen), thread(39, 120, shadow), thread(43, 25, menu)];
-  const hat = (more: Partial<Thread> = {}, content = pip()) => thread(42, 40, content, more);
+  const rest = [thread(41, 210, datePicker), thread(40, 180, titleScreen), thread(39, 120, shadow), thread(43, 25, menu)];
+  const hat = (more: Partial<Thread> = {}, content = pip()) => thread(42, 240, content, more);
   const inbox = (waiting: Thread[]): Inbox => ({ waiting, notPickedUp: [corners], answered: old, damaged: [] });
   switch (scene) {
     case "inbox":
@@ -263,7 +263,7 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
     case "wide":
       return { inbox: inbox(rest), first: 40 };
     case "three":
-      return { inbox: inbox([thread(44, 5, three), ...rest]), first: 44 };
+      return { inbox: inbox([thread(44, 300, three), ...rest]), first: 44 };
     case "pull-request":
       return { inbox: inbox([hat(), ...rest]), first: 41 };
     case "thread": {
@@ -284,11 +284,11 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
     case "kinds":
       return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "video":
-      return { inbox: inbox([thread(45, 5, moving), ...rest]), first: 45 };
+      return { inbox: inbox([thread(45, 300, moving), ...rest]), first: 45 };
     case "loose":
       return { inbox: { waiting: loose.map(([number, content], i) => thread(number, 200 - i * 20, content)), notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "mixed":
-      return { inbox: inbox([thread(46, 5, mixed), ...rest]), first: 46 };
+      return { inbox: inbox([thread(46, 300, mixed), ...rest]), first: 46 };
     case "many":
       return { inbox: inbox([thread(1042, 60 * 24 * 3, everything, { history: pipHistory }), ...rest, ...crowd()]), first: null };
   }
@@ -338,8 +338,6 @@ export function demo(query: URLSearchParams): Bridge {
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
   const answered = new Map<number, Thread>();
-  // Like in the store, a question that comes back is where it was.
-  const order = inbox.waiting.map((t) => t.number);
   let newest = 98;
   let changed = () => {};
   let openSettings = () => {};
@@ -364,8 +362,7 @@ export function demo(query: URLSearchParams): Bridge {
     },
     arrive(blocked = false) {
       const next = thread(++newest, 0, { ...menu, session: "Newcomer", title: "Did this one just arrive?", blocked });
-      inbox.waiting = blocked ? [next, ...inbox.waiting] : [...inbox.waiting, next];
-      order.splice(blocked ? 0 : order.length, 0, next.number);
+      inbox.waiting = [...inbox.waiting, next];
       changed();
     },
     withdraw(number) {
@@ -423,7 +420,7 @@ export function demo(query: URLSearchParams): Bridge {
       answered.delete(number);
       hooks.sent.pop();
       inbox.answered = inbox.answered.filter((t) => t.number !== number);
-      inbox.waiting = [...inbox.waiting, back].sort((a, b) => order.indexOf(a.number) - order.indexOf(b.number));
+      inbox.waiting = [...inbox.waiting, back];
       changed();
     },
     settings: async () => ({ ...settings }),

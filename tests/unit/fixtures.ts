@@ -3,6 +3,9 @@ import type { Inbox, Question, Option, Settings, Thread } from "../../src/types.
 
 export const NOW = Date.parse("2026-12-26T12:00:00Z");
 
+/** Asked that many minutes before. */
+export const ago = (minutes: number) => ({ askedAt: new Date(NOW - minutes * 60_000).toISOString() });
+
 export const option = (id: string, more: Partial<Option> = {}): Option => ({
   id, button: `Use ${id}`, caption: null, explanation: null, media: null, confirm: null, ...more,
 });

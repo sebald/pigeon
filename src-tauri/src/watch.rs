@@ -119,7 +119,9 @@ fn first_question<'a>(seen: &mut Option<Last>, inbox: &'a Inbox, quiet: bool) ->
         .iter()
         .filter(|thread| last.asked.insert((thread.number, thread.asked_at)))
         .collect();
-    new.first().copied().filter(|_| was_empty && !quiet)
+    // Of several the most urgent, wherever it stands in the list: blocked, then asked again, then the longest waiting.
+    let first = new.into_iter().min_by_key(|thread| (!thread.question.blocked, thread.history.is_empty()));
+    first.filter(|_| was_empty && !quiet)
 }
 
 /// True once per blocked question. The ones already there at the start don't count.
@@ -246,5 +248,13 @@ mod tests {
         let together = ask(12);
         ask(12);
         assert_eq!(look(12, false), Some(together), "two at once: one notification");
+
+        for number in [together, together + 1] {
+            store.withdraw(number, "Done.", at(13)).unwrap();
+        }
+        assert_eq!(look(13, false), None);
+        ask(14);
+        let blocked = store.ask(question(true), None, at(15)).unwrap();
+        assert_eq!(look(15, false), Some(blocked), "of several the blocked one, also if it came later");
     }
 }

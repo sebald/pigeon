@@ -22,7 +22,7 @@ fn append(world: &World, number: u32, text: &str) {
 }
 
 #[test]
-fn blocked_first_then_came_back_then_longest_waiting() {
+fn the_longest_waiting_comes_first_blocked_or_not() {
     let world = World::new();
     let blocked = with(question(), "blocked", json!(true));
     let back = world.ask(&question(), at(0));
@@ -34,12 +34,13 @@ fn blocked_first_then_came_back_then_longest_waiting() {
     world.store.answer(pick(back, 1, "A"), at(50), 0).unwrap();
     world.store.mark_picked_up(back, None, at(50), |_| Ok(())).unwrap();
     let again = world.check(&question()).unwrap();
+    let same_moment = world.ask(&question(), at(60));
     world.store.ask(again, Some(back), at(60)).unwrap();
 
     let inbox = world.store.inbox(at(70)).unwrap();
     assert_eq!(
         numbers(&inbox.waiting),
-        [blocked_old, blocked_new, back, old, new]
+        [old, new, blocked_old, blocked_new, back, same_moment]
     );
 }
 

@@ -225,7 +225,7 @@ pub struct Damaged {
     pub problem: String,
 }
 
-/// `waiting` is sorted: blocked first, then came back, then longest waiting.
+/// `waiting` has the longest waiting first, by `asked_at`.
 /// `answered` has the newest answer first, also those that can still be taken back.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]

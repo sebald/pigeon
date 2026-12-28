@@ -117,7 +117,7 @@ test("order, lists and the open question stay as they are, and only the inbox ha
   const before = opened(inbox([thread(1), thread(2)], [thread(8)], [thread(9)]));
   const after = go(before, SEEN, TOUCHED);
   expect(after.inbox).toBe(before.inbox);
-  expect(after).toMatchObject({ selected: before.selected, order: before.order, filter: before.filter, said: before.said, focus: before.focus });
+  expect(after).toMatchObject({ selected: before.selected, filter: before.filter, said: before.said, focus: before.focus });
   for (const to of ["answered", "notPickedUp"] as const) {
     const state = go(before, { type: "filter", to });
     expect(state.inbox![to].some((t) => isUnseen(state, t))).toBe(false);

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { arrive, deliver, field, list, open, sent, still, title, toasts, update, withdraw } from "./helpers";
+import { arrive, deliver, field, list, open, rows, sent, still, title, toasts, update, withdraw } from "./helpers";
 
 test("a key right after a question was withdrawn doesn't answer the next one", async ({ page }) => {
   await open(page, "wide");
@@ -51,6 +51,20 @@ test("while Cmd is held a blocked question doesn't move the numbers", async ({ p
   await expect(list(page).getByRole("button", { name: "Did this one just arrive?" })).toBeVisible();
   await page.keyboard.press("2");
   await expect(title(page)).toHaveText("Merge the date picker fix?");
+});
+
+test("a blocked question stands where its time puts it, and an answer that is taken back too", async ({ page }) => {
+  const numbers = () => rows(page).locator("[data-row]").evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.row));
+  await open(page, "inbox");
+  await arrive(page, true);
+  await expect(rows(page).last()).toContainText("Did this one just arrive?");
+  await expect(rows(page).last()).toContainText("Blocked");
+  const before = await numbers();
+  await page.keyboard.press("Meta+3");
+  await page.keyboard.press("a");
+  await expect(rows(page)).toHaveCount(5);
+  await page.keyboard.press("Meta+z");
+  await expect.poll(numbers).toEqual(before);
 });
 
 test("with the list closed its button says how many are waiting", async ({ page }) => {

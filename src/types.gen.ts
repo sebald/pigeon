@@ -71,7 +71,7 @@ listening: boolean, };
  */
 export type Damaged = { number: number, problem: string, };
 /**
- * `waiting` is sorted: blocked first, then came back, then longest waiting.
+ * `waiting` has the longest waiting first, by `asked_at`.
  * `answered` has the newest answer first, also those that can still be taken back.
  */
 export type Inbox = { waiting: Array<Thread>, notPickedUp: Array<Thread>, answered: Array<Thread>, damaged: Array<Damaged>, };

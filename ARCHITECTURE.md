@@ -142,6 +142,8 @@ The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()
 
 What is pressed in after an answer (`src/departure.ts`) is only a copy of the question. The next one is already there below it and has the keyboard, so an animation can never hold up or break anything. The toasts are React elements, but where they are is worked out in `src/toast-stack.ts`.
 
+**The order of the inbox is made in one place on the page,** `src/order.ts`: for what was read, and for an answer that is taken back. The next question, the arrows and the numbers go by that list. The store gives the longest waiting first too.
+
 **An answer never counts for something the user hasn't seen:** the store refuses an old revision, and the page ignores answers for 0.7 seconds after it changed the open question by itself (`tooSoon` in `src/state.ts`), and the rest of a sentence whose note field went away.
 
 **The page sleeps while the window can't be seen.** macOS stops it a few seconds after that, also in the middle of loading something, and a video gives up after ten seconds without an answer. So a video loads only when the window can be seen, and again if the page slept in between (`src/components/Video.tsx`). We don't turn the sleeping off, it saves battery.

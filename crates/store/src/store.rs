@@ -363,10 +363,7 @@ impl Store {
         let (mut waiting, rest): (Vec<_>, Vec<_>) = threads
             .into_iter()
             .partition(|thread| thread.state == State::Waiting);
-        waiting.sort_by_key(|thread| {
-            let new = thread.history.is_empty();
-            (!thread.question.blocked, new, thread.asked_at)
-        });
+        waiting.sort_by_key(|thread| (thread.asked_at, thread.number));
         let (mut not_picked_up, mut answered): (Vec<_>, Vec<_>) = rest
             .into_iter()
             .partition(|thread| overdue_at(thread).is_some_and(|at| now >= at));
