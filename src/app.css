@@ -217,7 +217,14 @@
   margin-right: calc(var(--typing) * var(--room, 0px) * -1);
   opacity: calc(1 - var(--typing));
 }
-/* At the right edge of its picture, and it stays there. */
+/* "Send" beside the note field: the other way round, its key only works while one types. */
+.keyed-in-field {
+  --typing: 1;
+}
+:root:is(:has([data-note]:focus-within), [data-still-typing]) .keyed-in-field {
+  --typing: 0;
+}
+/* At the right edge of its picture or of the page, and it stays there. */
 .keyed-right {
   --way: var(--room, 0px);
 }

@@ -53,6 +53,28 @@ for (const [name, more] of [["with letters", ""], ["without letters", "&letters=
   });
 }
 
+test("Send beside the field is only its words when one leaves it, and nothing else moves", async ({ page }) => {
+  await open(page, "pull-request");
+  await type(page);
+  await page.keyboard.type("Looks good");
+  await still(page);
+  const [send] = await boxes(page, "[data-note] [data-slot=button]");
+  const rest = await boxes(page, REST);
+
+  await page.keyboard.press("Escape");
+  await still(page);
+  const [left] = await boxes(page, "[data-note] [data-slot=button]");
+  expect(left!.width).toBeLessThan(send!.width - 15);
+  close([left!.right], [send!.right]);
+  expect(await boxes(page, REST)).toEqual(rest);
+
+  await type(page);
+  expect(await boxes(page, "[data-note] [data-slot=button]")).toEqual([send]);
+  // Clicked while one types: it doesn't get away from under the pointer.
+  await button(page, "Send only this").click();
+  expect(await sent(page)).toMatchObject([{ option: null, note: "Looks good" }]);
+});
+
 test("nothing else moves in between, in no window: no line breaks at another place", async ({ page }) => {
   for (const [scene, width] of [["pull-request", 700], ["pull-request", 560], ["pull-request", 320], ["many", 700], ["many", 320], ["inbox", 1200], ["wide", 1440], ["three", 1440]] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -196,6 +218,6 @@ test("after an answer the next question has its keys from the start", async ({ p
   await expect(title(page)).toHaveText("Which title screen?");
   expect(await page.locator("main .keyed").evaluateAll((all) => all.map((one) => getComputedStyle(one).getPropertyValue("--typing")))).toEqual(["0", "0", "0", "0"]);
   // What goes down is still as it was.
-  const copy = await page.locator(".card .keyed").evaluateAll((all) => all.map((one) => getComputedStyle(one).getPropertyValue("--typing")));
+  const copy = await page.locator(".card .keyed:not(.keyed-in-field)").evaluateAll((all) => all.map((one) => getComputedStyle(one).getPropertyValue("--typing")));
   expect(copy.every((value) => value === "1")).toBe(true);
 });

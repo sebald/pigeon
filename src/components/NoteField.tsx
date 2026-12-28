@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
 import { CONTEXT, NOTE, TITLE } from "../focus";
+import { useKeyRoom } from "../key-room";
 import { ariaKeys, caps } from "../keys";
 import { CHANGE, inPart, together as goesTogether } from "../state";
 import type { Thread } from "../types.gen";
@@ -40,18 +41,6 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
             ? "Add a note before you choose, or write your own answer"
             : "Add a note, or write your own answer";
 
-  const button = (
-    <Button
-      className={`pr-2.5 ${big ? "-mr-2.5 mb-2" : "glides my-1 ml-2"}`}
-      disabled={!sendable}
-      aria-keyshortcuts={ariaKeys("send", settings)}
-      onClick={() => pigeon.sendWritten()}
-    >
-      {send}
-      <Key caps={caps("write", settings)} where={["note"]} className={big ? "" : "invisible group-focus-within:visible"} />
-    </Button>
-  );
-
   return (
     <div data-note className={`group flex ${big ? "my-[18px] max-w-[47.5rem]" : "items-end"}`}>
       <Grow
@@ -87,10 +76,34 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
           <Hint of="leave" does="to add it to an answer" />
         </span>
       )}
-      {big && button}
+      {big && (
+        <Button className="-mr-2.5 mb-2 pr-2.5" disabled={!sendable} aria-keyshortcuts={ariaKeys("send", settings)} onClick={() => pigeon.sendWritten()}>
+          {send}
+          <Key caps={caps("write", settings)} where={["note"]} />
+        </Button>
+      )}
       {hints && !sendable && <Hints withPictures={withPictures} className="@max-[46rem]:hidden" />}
       </Grow>
-      <Grow side="width" className="shrink-0">{!big && sendable && button}</Grow>
+      <Grow side="width" className="shrink-0">{!big && sendable && <SendBeside>{send}</SendBeside>}</Grow>
+    </div>
+  );
+}
+
+/** Its key only works in the field. Without it, it is only as wide as its words, and the field stays as it is: key-room.ts. */
+function SendBeside({ children }: { children: string }) {
+  const { pigeon, state } = usePigeon();
+  const keys = caps("write", state.settings);
+  const place = useKeyRoom(keys);
+  return (
+    <div className="glides my-1 ml-2">
+      <div ref={place} className="keyed keyed-in-field keyed-right">
+        <Button className="min-w-0 shrink grow overflow-clip pr-2.5" aria-keyshortcuts={ariaKeys("send", state.settings)} onClick={() => pigeon.sendWritten()}>
+          <span className="inline-flex items-center gap-1.5">
+            {children}
+            <Key caps={keys} where={["note"]} className="invisible group-focus-within:visible" />
+          </span>
+        </Button>
+      </div>
     </div>
   );
 }
