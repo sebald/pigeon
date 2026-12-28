@@ -21,7 +21,7 @@ export type Skills =
   | { state: "latest"; version: string }
   | { state: "old"; version: string; next: string; id: string };
 
-/** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to where the app was before. `other`: something Pigeon didn't make has that name. `off`, `homeless`: as for the command. The same as in src-tauri/src/skill_link.rs. */
+/** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `off`, `homeless`: as for the command, `off` also with a `PIGEON_HOME` only. The same as in src-tauri/src/skill_link.rs. */
 export type SkillLink = "off" | "homeless" | "missing" | "moved" | "other" | "linked";
 
 /** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
