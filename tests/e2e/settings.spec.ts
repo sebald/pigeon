@@ -57,6 +57,10 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Space");
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("button", { name: "Look for updates" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("button", { name: "Report a bug" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("button", { name: "Share an idea" })).toBeFocused();
   expect(await saved(page)).toMatchObject({
     theme: "dark", acceptWith: "return", letterKeys: false, undoSeconds: 5, deleteAfterDays: null, notifications: false, automaticUpdates: false,
   });
@@ -341,6 +345,20 @@ test("feedback opens the right form, and the settings stay open", async ({ page 
   await dialog(page).getByRole("button", { name: "Share an idea" }).click();
   expect(await page.evaluate(() => (window as unknown as Hooks).pigeon.feedback)).toEqual(["bug", "idea"]);
   await expect(dialog(page)).toBeVisible();
+});
+
+test("feedback is a group of its own, the last one, also for the keyboard", async ({ page }) => {
+  await open(page, "inbox", "&claude"); // "Claude sessions" has buttons too
+  await page.keyboard.press("Meta+,");
+  const group = (name: string) => dialog(page).getByRole("region", { name, exact: true });
+  await expect(dialog(page).getByRole("heading", { level: 3 })).toHaveText(["Look", "Answering", "Cleaning up", "Pigeon", "Claude sessions", "Feedback"]);
+  await expect(group("Feedback").getByRole("button")).toHaveText(["Report a bug", "Share an idea"]);
+  await expect(group("Pigeon").getByRole("button")).toHaveText(["Look for updates"]);
+  await group("Claude sessions").getByRole("button").last().focus();
+  for (const name of ["Report a bug", "Share an idea"]) {
+    await page.keyboard.press("Tab");
+    await expect(group("Feedback").getByRole("button", { name })).toBeFocused();
+  }
 });
 
 test("the line between two rows goes from edge to edge", async ({ page }) => {

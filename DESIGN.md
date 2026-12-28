@@ -152,12 +152,13 @@ Whatever goes on above or below fades into the background over the last 56 px an
 
 A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Settings…".
 
-- One page without a side menu, 600 px wide, five small groups: Look, Answering, Cleaning up, Pigeon, Claude sessions. A side menu comes only when one page no longer fits.
+- One page without a side menu, 600 px wide, six small groups: Look, Answering, Cleaning up, Pigeon, Claude sessions, Feedback. A side menu comes only when one page no longer fits.
 - One row per setting: name and one short line on the left, the control on the right.
 - All choices are visible at once, as a segmented control (a radio group: arrows move, Tab goes to the next row). On and off is a switch: on is filled violet, off only an outline, so it never looks switched on in dark. No dropdowns.
 - **A click anywhere on a row does what its control does** (the user, 2026-12-27): it turns the switch, takes the next of several choices, or presses the button. So all rows answer the pointer the same way: the whole row, with the grey on it getting stronger too. A click on the control itself is only that: "Dark" takes Dark. A row has one control, or else it wouldn't be clear what a click does. A row without one ("Command pigeon", when all is well) doesn't answer.
 - For the keyboard and screen readers nothing changes, the control is the only stop. A button that belongs to a row stands below, outside of what can be clicked.
 - Tried and removed: only rows with a switch answered (looked like the others were broken), and only the switch answered (looked odd).
+- "Feedback" (a bug, an idea) is a group of its own (the user, 2026-12-28). It stands last: everything above it changes or shows how Pigeon works, these two only open a page in the browser.
 - If the Mac itself has turned something off, the row says so and has a button to the right page there.
 - "Claude sessions" only says how things are, and has a button only when something is to do. If that button goes away because it worked, the focus stays on its row.
 - **The title and Close stay while the rest scrolls**, in every dialog (the user, 2026-12-27). What goes on above fades out below them. They stay inside what scrolls, so the arrow keys scroll while Close has the focus. Only in a window lower than 20 rem they scroll along, otherwise little would be left to read. Close is only an ×, without a word or its key, also in the full-size view: everybody knows it (the user, 2026-12-27). Esc closes too, and screen readers hear "Close".

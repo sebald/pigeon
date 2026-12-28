@@ -155,6 +155,14 @@ export function SettingsDialog() {
                 {(names) => state.update?.state !== "off" && <UpdateButton about={names["aria-describedby"]} />}
               </Row>
             )}
+          </Group>
+          {mac && (
+            <Group title="Claude sessions">
+              <CommandRow command={mac.command} problem={state.commandProblem} />
+              <SkillsRow skills={mac.skills} />
+            </Group>
+          )}
+          <Group title="Feedback">
             <Row name="Found a bug?" about="Opens a public issue on GitHub">
               {(names) => (
                 <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.giveFeedback("bug")}>
@@ -170,12 +178,6 @@ export function SettingsDialog() {
               )}
             </Row>
           </Group>
-          {mac && (
-            <Group title="Claude sessions">
-              <CommandRow command={mac.command} problem={state.commandProblem} />
-              <SkillsRow skills={mac.skills} />
-            </Group>
-          )}
         </div>
       </DialogSheet>
     </Dialog>
