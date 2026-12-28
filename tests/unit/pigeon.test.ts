@@ -305,7 +305,14 @@ describe("connecting Claude", () => {
     const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked" }), linkSkill: async () => { throw "no room"; } }).bridge, SETTINGS, stage);
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await pigeon.connect();
-    expect(pigeon.get()).toMatchObject({ skillProblem: "no room", commandProblem: null, connected: false });
+    expect(pigeon.get()).toMatchObject({ skillProblem: "no room", commandProblem: null, turned: null });
+    expect(pigeon.get().settings.allSessionsAsk).toBe(false);
+  });
+
+  test("the switch isn't on if that couldn't be saved", async () => {
+    const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked", skillLink: "linked" }), saveSettings: () => Promise.reject("the disk is full") }).bridge, SETTINGS, stage);
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.connect();
     expect(pigeon.get().settings.allSessionsAsk).toBe(false);
   });
 

@@ -90,7 +90,8 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     load();
   }
 
-  function changeSettings(change: Partial<Settings>) {
+  function changeSettings(change: Partial<Settings>): Promise<unknown> {
+    const before = state.settings.allSessionsAsk;
     const next = { ...state.settings, ...change };
     dispatch({ type: "settings", settings: next });
     // In the queue, so that the next answer already waits as long as was chosen.
@@ -99,8 +100,11 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
         await bridge.saveSettings(next);
       } catch (error) {
         dispatch({ type: "tell", tone: "problem", text: `Couldn't save the settings: ${words(error)}`, now: Date.now() });
+        // The sessions read this one from the file, so here it must not say anything else.
+        if ("allSessionsAsk" in change) dispatch({ type: "settings", settings: { ...state.settings, allSessionsAsk: before } });
       }
     });
+    return queue;
   }
 
   bridge.onChanged(load);
@@ -114,13 +118,13 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     });
   });
   bridge.onInFront(() => void askMac());
-  void askMac().then(() => {
-    // The empty inbox says it itself. With questions in it nobody would notice that no new ones come.
-    const lost = state.settings.allSessionsAsk && state.mac && ["none", "half"].includes(connectionOf(state.mac).state);
-    if (lost) dispatch({ type: "tell", tone: "problem", text: "Claude isn't connected any more. Connect it again in the settings", now: Date.now() });
-  });
   bridge.onUpdate((update) => dispatch({ type: "update", update }));
   load();
+  void askMac().then(() => queue).then(() => {
+    // The empty inbox says it itself. With questions in it nobody would notice that no new ones come.
+    const lost = state.settings.allSessionsAsk && state.mac && ["none", "half"].includes(connectionOf(state.mac).state);
+    if (lost && state.inbox?.waiting.length) dispatch({ type: "tell", tone: "problem", text: "Claude isn't connected any more. Connect it again in the settings", now: Date.now() });
+  });
 
   return {
     get: () => state,
@@ -195,10 +199,11 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
         const { command, skill } = connectionOf(state.mac);
         const commandProblem = command === "there" ? null : await bridge.linkCommand().then(() => null, words);
         const skillProblem = skill === "there" ? null : await bridge.linkSkill().then(() => null, words);
+        dispatch({ type: "turned", to: null });
         await askMac({ commandProblem, skillProblem });
         if (!isReady(state.mac)) return;
-        changeSettings({ allSessionsAsk: true });
-        dispatch({ type: "connected", yes: true });
+        dispatch({ type: "turned", to: "connected" });
+        await changeSettings({ allSessionsAsk: true });
       } finally {
         connecting = false;
       }
@@ -210,8 +215,8 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
       try {
         const { command, skillLink } = state.mac;
         // First of all no session is told to ask here any more.
-        changeSettings({ allSessionsAsk: false });
-        dispatch({ type: "connected", yes: false });
+        await changeSettings({ allSessionsAsk: false });
+        dispatch({ type: "turned", to: "disconnected" });
         const skillProblem = skillLink === "linked" ? await bridge.unlinkSkill().then(() => null, words) : null;
         const commandProblem = command === "linked" ? await bridge.unlinkCommand().then(() => null, words) : null;
         await askMac({ commandProblem, skillProblem });

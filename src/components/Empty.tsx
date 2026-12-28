@@ -10,20 +10,20 @@ import { Title } from "./Title";
 
 /** Nobody is waiting. Before Claude is connected nobody can, then this is where one starts. */
 export function Empty() {
-  const { mac, connected } = usePigeon().state;
+  const { mac, turned, settings } = usePigeon().state;
   const { state } = mac ? connectionOf(mac) : { state: "ready" };
   if (state === "homeless")
     return <Page title="Let Claude ask you here" about="First move Pigeon into your Applications folder, and open it from there." />;
   if (state === "none" || state === "half")
     return (
-      <Page title="Let Claude ask you here" about="Then every new Claude session on this Mac leaves its questions here, instead of in the chat." long>
+      <Page title="Let Claude ask you here" about="Then every new Claude session on this Mac asks its questions here instead of in the chat." long>
         <Connect />
       </Page>
     );
   return (
     <Page
       title="Nobody is waiting"
-      about={connected ? "Connected. Every Claude session you start from now on asks you here. Those that are open now go on asking in the chat." : "New questions land here."}
+      about={turned === "connected" && settings.allSessionsAsk ? "Connected. Start a new Claude session, and it asks you here. Sessions that are already open go on in the chat." : "New questions land here."}
     />
   );
 }
@@ -57,7 +57,8 @@ function Connect() {
   const { pigeon, state } = usePigeon();
   const mac = state.mac!;
   const { command, skill, state: now } = connectionOf(mac);
-  const { commandProblem, skillProblem } = state;
+  // Why taking it back didn't work stands in the settings, where it was tried.
+  const [commandProblem, skillProblem] = state.turned === "disconnected" ? [null, null] : [state.commandProblem, state.skillProblem];
   const inTheWay = IN_THE_WAY[mac.skillLink];
   const wrong = commandProblem !== null || skillProblem !== null || inTheWay !== undefined;
   /** The button goes away when it worked. */
@@ -68,11 +69,11 @@ function Connect() {
   return (
     <>
       <ul className="mt-5 overflow-clip rounded-field bg-muted text-left">
-        <Line need={commandProblem ? "wrong" : command} name="Adds a link in ~/.local/bin" about={commandProblem ? `Didn't work: ${commandProblem}` : "The command pigeon, with it a session sends its questions"} />
+        <Line need={commandProblem ? "wrong" : command} name="A link in ~/.local/bin" about={commandProblem ? `Didn't work: ${commandProblem}` : "To the command pigeon. Sessions send their questions with it"} />
         <Line
           need={skillProblem ? "wrong" : skill}
-          name="Adds a link in ~/.claude/skills"
-          about={inTheWay ?? (skillProblem ? `Didn't work: ${skillProblem}` : "The skill /pigeon, with it a session knows how to ask")}
+          name="A link in ~/.claude/skills"
+          about={inTheWay ?? (skillProblem ? `Didn't work: ${skillProblem}` : "To the skill /pigeon. It tells sessions how to ask")}
         />
       </ul>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -82,29 +83,29 @@ function Connect() {
         {mac.skillLink === "other" && <Button onClick={() => pigeon.showSkillLink()}>Show in Finder</Button>}
       </div>
       <p className="mt-3 text-small text-balance text-muted-foreground">
-        Nothing else changes, also not your CLAUDE.md and settings.json. “Disconnect” in the settings takes it all back.
+        It also turns on “All sessions ask here”. Your CLAUDE.md and settings.json stay as they are. “Disconnect” in the settings (⌘ ,) takes it all back.
       </p>
       <p className="mt-2 text-small text-balance text-muted-foreground">
-        Sessions may then use this skill without asking you. Outside auto mode, Claude Code may still ask before a question is sent.
+        Sessions load this skill without asking you first. Before one sends a question, Claude Code may ask you, except in auto mode.
       </p>
     </>
   );
 }
 
 function Line({ need, name, about }: { need: Need; name: string; about: string }) {
+  const there = need === "there";
   return (
     <li className="relative flex items-start gap-3 px-4 py-[11px] not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:h-px not-first:before:bg-secondary">
       {need !== "missing" && (
-        <span className={`mt-px grid size-5 shrink-0 place-items-center rounded-full ${need === "there" ? "bg-answered text-background" : "bg-blocked text-on-blocked"}`}>
-          {need === "there" ? <CheckIcon className="size-3" /> : <ProblemIcon className="size-3" />}
+        <span className={`mt-px grid size-5 shrink-0 place-items-center rounded-full ${there ? "bg-answered text-background" : "bg-blocked text-on-blocked"}`}>
+          {there ? <CheckIcon className="size-3" /> : <ProblemIcon className="size-3" />}
         </span>
       )}
       <span className="min-w-0 wrap-anywhere">
         <span className="block font-semibold">
           {name}
-          {need === "there" && <span className="sr-only">, done</span>}
         </span>
-        <span role="status" className="block text-small text-muted-foreground">{about}</span>
+        <span role="status" className="block text-small text-muted-foreground">{there ? "Already there" : about}</span>
       </span>
     </li>
   );

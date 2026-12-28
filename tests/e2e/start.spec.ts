@@ -12,13 +12,13 @@ test("a new user connects Claude with one press, right where they are", async ({
   await expect(title(page)).toHaveText("Let Claude ask you here");
   await expect(list(page)).toContainText("Claude isn't connected yet.");
   // What is written where, before anything is.
-  for (const text of ["~/.local/bin", "~/.claude/skills", "“Disconnect” in the settings takes it all back", "without asking you", "Outside auto mode"]) await expect(main(page)).toContainText(text);
+  for (const text of ["~/.local/bin", "~/.claude/skills", "turns on “All sessions ask here”", "takes it all back", "without asking you", "except in auto mode"]) await expect(main(page)).toContainText(text);
   expect(await asks(page)).toBe(false);
   await main(page).getByRole("button", { name: "Connect Claude" }).focus();
   await page.keyboard.press("Enter");
   await expect(title(page)).toHaveText("Nobody is waiting");
   await expect(title(page)).toBeFocused();
-  await expect(main(page)).toContainText("Every Claude session you start from now on asks you here");
+  await expect(main(page)).toContainText("Start a new Claude session, and it asks you here");
   await expect(list(page)).toContainText("You're all caught up.");
   expect(await asks(page)).toBe(true);
 });
@@ -26,7 +26,7 @@ test("a new user connects Claude with one press, right where they are", async ({
 test("whoever has one of the two gets only the other", async ({ page }) => {
   await open(page, "empty", "&claude");
   await changeMac(page, { command: "linked" });
-  await expect(main(page).getByText("Adds a link in ~/.local/bin, done")).toBeVisible();
+  await expect(main(page).getByRole("listitem").filter({ hasText: "~/.local/bin" }).getByText("Already there")).toBeVisible();
   await main(page).getByRole("button", { name: "Add what is missing" }).click();
   await expect(title(page)).toHaveText("Nobody is waiting");
 });
@@ -36,7 +36,7 @@ test("what is in the way is left alone, and nothing is turned on", async ({ page
   await expect(main(page)).toContainText("Pigeon leaves it alone");
   await expect(main(page).getByRole("button", { name: "Show in Finder" })).toBeVisible();
   await main(page).getByRole("button", { name: "Try again" }).click();
-  await expect(main(page).getByText("Adds a link in ~/.local/bin, done")).toBeVisible();
+  await expect(main(page).getByRole("listitem").filter({ hasText: "~/.local/bin" }).getByText("Already there")).toBeVisible();
   await expect(main(page).getByRole("button", { name: "Try again" })).toBeFocused();
   expect(await asks(page)).toBe(false);
   // The user moved it away and comes back.
@@ -79,6 +79,15 @@ test("on a narrow window everything can be reached", async ({ page }) => {
   await button.scrollIntoViewIfNeeded();
   await expect(button).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-  await main(page).getByText("Outside auto mode").scrollIntoViewIfNeeded();
-  await expect(main(page).getByText("Outside auto mode")).toBeInViewport({ ratio: 1 });
+  await main(page).getByText("except in auto mode").scrollIntoViewIfNeeded();
+  await expect(main(page).getByText("except in auto mode")).toBeInViewport({ ratio: 1 });
+});
+
+test("the inbox only says connected as long as it is true", async ({ page }) => {
+  await open(page, "empty", "&claude");
+  await main(page).getByRole("button", { name: "Connect Claude" }).click();
+  await page.keyboard.press("Meta+,");
+  await page.getByRole("switch", { name: "All sessions ask here" }).click();
+  await page.keyboard.press("Escape");
+  await expect(main(page)).toContainText("New questions land here.");
 });

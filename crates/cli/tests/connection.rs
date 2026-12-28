@@ -643,3 +643,24 @@ fn a_session_that_waits_gets_its_answer_after_disconnecting() {
     until(|| fs::read_to_string(world.path("printed")).unwrap().contains("still arrives"));
     end(session);
 }
+
+#[test]
+fn a_session_finds_the_command_also_if_its_folder_is_not_on_the_path() {
+    let folder = tempfile::tempdir().unwrap();
+    let home = folder.path().to_str().unwrap();
+    let file = folder.path().join("env");
+    let bin = folder.path().join(".local/bin");
+    let start = |path: &str| start_with(folder.path(), &[("HOME", home), ("PATH", path), ("CLAUDE_ENV_FILE", file.to_str().unwrap())]);
+    // The hook puts the folder at the end, as in plugin/hooks/hooks.json.
+    let without = format!("/usr/bin:/bin:{}", bin.display());
+    start(&without);
+    assert!(!file.exists(), "there is no command");
+    fs::create_dir_all(&bin).unwrap();
+    std::os::unix::fs::symlink(PIGEON, bin.join("pigeon")).unwrap();
+    start(&format!("{}:{without}", bin.display()));
+    assert!(!file.exists(), "it was on the path already");
+    fs::write(&file, "export MINE=1\n").unwrap();
+    start(&without);
+    start(&without);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "export MINE=1\nexport PATH=\"$PATH:$HOME/.local/bin\"\n");
+}

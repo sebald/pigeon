@@ -70,10 +70,11 @@ impl Places {
             SkillLink::Homeless
         } else if self.is_own() {
             SkillLink::Moved
-        } else if self.link.symlink_metadata().is_err_and(|error| error.kind() == ErrorKind::NotFound) {
-            SkillLink::Missing
-        } else {
+        } else if self.link.symlink_metadata().is_ok() {
             SkillLink::Other
+        } else {
+            // Also if the folder can't be opened. A click then says why.
+            SkillLink::Missing
         }
     }
 

@@ -5,7 +5,7 @@
 
 use std::fmt::Write;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use pigeon_store::{ANSWERED, Error, State, Store, Thread, Timestamp, answer_title};
@@ -37,6 +37,22 @@ fn somebody_is_there() -> bool {
 fn all_ask(store: &Store) -> bool {
     // Settings that can't be read turn nothing on, and don't keep a session from its questions.
     store.settings().is_ok_and(|settings| settings.all_sessions_ask) && somebody_is_there()
+}
+
+/// `~/.local/bin` isn't on every Mac's `PATH`. Then the session wouldn't find the command. Claude
+/// Code runs what stands in this file before each command of this session, nothing else changes.
+/// The hook itself has put the folder at the end once, so once means that it wasn't there.
+pub fn find_the_command() -> io::Result<()> {
+    let (Some(file), Some(home), Some(path)) = (std::env::var_os("CLAUDE_ENV_FILE"), std::env::home_dir(), std::env::var_os("PATH")) else { return Ok(()) };
+    let folder = home.join(".local/bin");
+    if !folder.join("pigeon").exists() || std::env::split_paths(&path).filter(|one| *one == folder).count() != 1 {
+        return Ok(());
+    }
+    let line = "export PATH=\"$PATH:$HOME/.local/bin\"\n";
+    if std::fs::read_to_string(&file).is_ok_and(|before| before.contains(line)) {
+        return Ok(());
+    }
+    io::Write::write_all(&mut std::fs::OpenOptions::new().append(true).create(true).open(file)?, line.as_bytes())
 }
 
 /// What a session is about to do.

@@ -383,6 +383,37 @@ test.describe("Claude sessions", () => {
     await expect(group(page).getByRole("button", { name: "Keep up to date" })).toBeFocused();
   });
 
+  test("a double click counts once, both ways", async ({ page }) => {
+    await open(page, "inbox", "&claude");
+    await page.keyboard.press("Meta+,");
+    await group(page).getByRole("button", { name: "Connect" }).dblclick();
+    await expect(group(page).getByRole("switch", { name: "All sessions ask here" })).toBeChecked();
+    await group(page).getByRole("button", { name: "Disconnect" }).dblclick();
+    await expect(connection(page)).toContainText("Disconnected.");
+    await expect(group(page).getByRole("switch")).toHaveCount(0);
+  });
+
+  test("if it can't be taken back, Try again tries just that again", async ({ page }) => {
+    await open(page, "empty", "&all&link=linked");
+    await page.keyboard.press("Meta+,");
+    await changeMac(page, { refuses: "it isn't Pigeon's" });
+    await group(page).getByRole("button", { name: "Disconnect" }).click();
+    await expect(connection(page)).toContainText("That didn't work: it isn't Pigeon's");
+    await changeMac(page, {});
+    await group(page).getByRole("button", { name: "Try again" }).click();
+    await expect(connection(page)).toContainText("Disconnected.");
+    expect(await saved(page)).toMatchObject({ allSessionsAsk: false });
+  });
+
+  test("with a command of one's own the skill can be taken back too", async ({ page }) => {
+    await open(page, "inbox", "&all&link=linked");
+    await page.keyboard.press("Meta+,");
+    await changeMac(page, { command: "other" });
+    await expect(group(page).getByRole("button", { name: "Keep up to date" })).toBeVisible();
+    await group(page).getByRole("button", { name: "Disconnect" }).click();
+    await expect(connection(page)).toContainText("Disconnected.");
+  });
+
   test("old skills: hands over the line for the terminal, and notices when they are new", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await open(page, "inbox");

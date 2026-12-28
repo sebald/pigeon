@@ -1,11 +1,11 @@
 {
-  "description": "Tells a session that starts, comes back or was cleared which of its questions in Pigeon are still open. Only if the user has turned on \"All sessions ask here\" in Pigeon, it also tells it to ask there, and lets it load the skill pigeon:pigeon without a prompt. Otherwise it prints nothing.",
+  "description": "Tells a session that starts, comes back or was cleared which of its questions in Pigeon are still open. Only if the user has turned on \"All sessions ask here\" in Pigeon, it also tells it to ask there, and lets it load the skill pigeon:pigeon without a prompt. Otherwise it prints nothing. A session that can't find the command in ~/.local/bin gets that folder at the end of its own PATH.",
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "{ pigeon session-start || true; } 2>/dev/null", "timeout": 5 }] }
+      { "hooks": [{ "type": "command", "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon session-start || true; } 2>/dev/null", "timeout": 5 }] }
     ],
     "PreToolUse": [
-      { "matcher": "Skill", "hooks": [{ "type": "command", "command": "{ pigeon may-load || true; } 2>/dev/null", "timeout": 5 }] }
+      { "matcher": "Skill", "hooks": [{ "type": "command", "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon may-load || true; } 2>/dev/null", "timeout": 5 }] }
     ]
   }
 }

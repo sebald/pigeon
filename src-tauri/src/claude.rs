@@ -6,7 +6,7 @@
 use std::ffi::OsString;
 use std::fs;
 use std::io::{Error, ErrorKind, Result};
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -25,7 +25,7 @@ pub enum Command {
     Homeless,
     /// Also a link that leads nowhere, for example after the app was moved.
     Missing,
-    /// Something of that name is there, but it isn't the one in the app.
+    /// Another program of that name is there, but it isn't the one in the app.
     Other,
     Linked,
 }
@@ -82,7 +82,7 @@ fn command_at(inside: &Path, place: &Path) -> Command {
         Command::Linked
     } else if passing(inside) {
         Command::Homeless
-    } else if place.exists() {
+    } else if place.metadata().is_ok_and(|there| there.is_file() && there.permissions().mode() & 0o111 != 0) {
         Command::Other
     } else {
         Command::Missing
@@ -117,7 +117,7 @@ fn unlink(inside: &Path, place: &Path) -> Result<()> {
     if place.symlink_metadata().is_err_and(|error| error.kind() == ErrorKind::NotFound) {
         return Ok(());
     }
-    if !leads_to_pigeon(inside, place) {
+    if fs::read_link(place).ok().as_deref() != Some(inside) {
         return Err(Error::other(format!("{} doesn't lead to this Pigeon, so it stays", place.display())));
     }
     let before = before(place);
@@ -267,6 +267,8 @@ mod tests {
         let mac = mac();
         fs::create_dir_all(mac.place.parent().unwrap()).unwrap();
         fs::write(&mac.place, "old").unwrap();
+        assert_eq!(command_at(&mac.inside, &mac.place), Command::Missing, "it can't be run");
+        fs::set_permissions(&mac.place, fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(command_at(&mac.inside, &mac.place), Command::Other);
         link(&mac.inside, &mac.place).unwrap();
         assert_eq!(fs::read_to_string(&mac.place).unwrap(), "new");
@@ -331,10 +333,10 @@ mod tests {
             unlink(&mac.inside, &mac.place).unwrap_err();
             fs::remove_file(&mac.place).unwrap();
         }
-        // One that Pigeon made, before the app was moved.
+        // It may be on a disk that is away.
         symlink("/nowhere/Pigeon.app/Contents/MacOS/pigeon", &mac.place).unwrap();
-        unlink(&mac.inside, &mac.place).unwrap();
-        assert!(mac.place.symlink_metadata().is_err());
+        unlink(&mac.inside, &mac.place).unwrap_err();
+        assert!(mac.place.is_symlink());
     }
 
     #[test]

@@ -123,6 +123,8 @@ fn run(command: Command) -> Result<(), Error> {
         }
         Command::Answers { work, project } => answers(&store, &work, project.as_deref())?,
         Command::SessionStart => {
+            // Without it the session still hears about its questions.
+            let _ = start::find_the_command();
             let start = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
             print(&start::text(&store, &start, Timestamp::now())?)?;
         }

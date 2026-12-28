@@ -39,7 +39,7 @@ Open Pigeon and press **Connect Claude**. From then on every new Claude session 
 
 It adds two links and turns on "All sessions ask here":
 
-- `~/.local/bin/pigeon`, the command that sends the questions. `~/.local/bin` has to be on your `PATH`. If something with that name was there, "Keep up to date" in the settings replaces it and keeps it as `pigeon-before`.
+- `~/.local/bin/pigeon`, the command that sends the questions. If the folder isn't on your `PATH`, sessions find the command all the same. If you have a command of that name already, it stays, and "Keep up to date" in the settings replaces it and keeps yours as `pigeon-before`.
 - `~/.claude/skills/pigeon`, the skill `/pigeon` and two hooks. One tells a session that starts to ask you in Pigeon, and which of its questions are still open. The other lets it load this skill without asking you.
 
 Both lead into the app, so every update brings the new ones along. Your `CLAUDE.md` and `settings.json` stay as they are.

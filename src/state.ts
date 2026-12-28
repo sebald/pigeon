@@ -63,8 +63,8 @@ export type State = {
   /** Why the command couldn't be set up. */
   commandProblem: string | null;
   skillProblem: string | null;
-  /** Since Pigeon was opened. Then it says what happens now. */
-  connected: boolean;
+  /** What the user did last, since Pigeon was opened. Then it says what happens now, and "Try again" means the same. */
+  turned: "connected" | "disconnected" | null;
   selected: number | null;
   filter: Filter;
   /** The question that was open before the user looked at an old one. The inbox comes back with it. */
@@ -96,7 +96,7 @@ export type Action =
   | { type: "update"; update: Update }
   /** Without a problem in it that one stays as it is. */
   | { type: "mac"; mac: Mac; loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null }
-  | { type: "connected"; yes: boolean }
+  | { type: "turned"; to: State["turned"] }
   | { type: "select"; number: number; place: Place }
   | { type: "step"; by: 1 | -1; place: Place }
   | { type: "focus"; place: Place | "note" }
@@ -142,7 +142,7 @@ export function start(settings: Settings, selected: number | null = null, looked
     loginProblem: null,
     commandProblem: null,
     skillProblem: null,
-    connected: false,
+    turned: null,
     selected,
     filter: "waiting",
     resume: null,
@@ -469,8 +469,8 @@ function change(state: State, action: Action): State {
       };
     }
 
-    case "connected":
-      return { ...state, connected: action.yes };
+    case "turned":
+      return { ...state, turned: action.to };
 
     case "select":
       return {
