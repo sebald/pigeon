@@ -9,6 +9,8 @@ use tauri::WebviewWindow;
 
 const LIMIT: &str = "PreferPageRenderingUpdatesNear60FPSEnabled";
 
+/// No test can start WebKit, so this at least notices when nobody calls it any more.
+#[deny(dead_code)]
 pub fn as_many_as_the_display(window: &WebviewWindow) {
     let _ = window.with_webview(|webview| {
         // SAFETY: Tauri hands over its living WKWebView, on the main thread. Both names are public.
