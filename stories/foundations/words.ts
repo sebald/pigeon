@@ -100,6 +100,7 @@ export const TEXT: { title: string; pairs: Pair[] }[] = [
       { front: "ink-soft", back: "group-hover", where: "The same under the pointer" },
       { front: "ink-soft", back: "group-press", where: "The same, pressed" },
       { front: "ink-soft", back: "toast", where: "Who gets the answer" },
+      { front: "surface", back: "ink", where: "The button that connects Claude" },
     ],
   },
   {

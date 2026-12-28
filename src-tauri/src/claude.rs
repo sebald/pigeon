@@ -3,6 +3,7 @@
 //! The command lies inside the app, and `~/.local/bin/pigeon` only points to it. So an update
 //! of the app brings the new command along. If Claude Code has installed the skills, here is
 //! only read which version it has. How they get there without it: `skill_link.rs`.
+use std::ffi::OsString;
 use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::os::unix::fs::symlink;
@@ -22,6 +23,7 @@ pub enum Command {
     Off,
     /// The app lies where it won't stay: in its disk image, or where the Mac runs a fresh download.
     Homeless,
+    /// Also a link that leads nowhere, for example after the app was moved.
     Missing,
     /// Something of that name is there, but it isn't the one in the app.
     Other,
@@ -40,8 +42,19 @@ pub enum Skills {
 }
 
 pub fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").filter(|home| !home.is_empty()).map(PathBuf::from)
+    home_of(std::env::var_os("PIGEON_HOME"), std::env::var_os("PIGEON_USER_HOME"), std::env::var_os("HOME"))
 }
+
+/// A test build has a `PIGEON_HOME`. It must never change the command or the skill that the
+/// user really works with by accident, so it needs a home folder that is given just as explicitly.
+fn home_of(pigeon_home: Option<OsString>, given: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
+    match pigeon_home.filter(|folder| !folder.is_empty()) {
+        Some(_) => given.map(PathBuf::from).filter(|folder| folder.is_absolute()),
+        None => home.filter(|home| !home.is_empty()).map(PathBuf::from),
+    }
+}
+
+pub const NO_HOME: &str = "There is no home folder. A copy that runs with PIGEON_HOME needs PIGEON_USER_HOME too";
 
 fn inside() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.join("pigeon"))
@@ -69,7 +82,7 @@ fn command_at(inside: &Path, place: &Path) -> Command {
         Command::Linked
     } else if passing(inside) {
         Command::Homeless
-    } else if place.symlink_metadata().is_ok() {
+    } else if place.exists() {
         Command::Other
     } else {
         Command::Missing
@@ -80,12 +93,42 @@ fn command_at(inside: &Path, place: &Path) -> Command {
 #[tauri::command(async)]
 pub fn link_command() -> std::result::Result<(), String> {
     let (Some(inside), Some(home)) = (inside(), home()) else {
-        return Err("There is no home folder.".into());
+        return Err(NO_HOME.into());
     };
     link(&inside, &place(&home)).map_err(|error| error.to_string())
 }
 
-/// A file that was there is kept next to it as `pigeon-before`. There is never a moment without the command.
+/// Only when the user clicks.
+#[tauri::command(async)]
+pub fn unlink_command() -> std::result::Result<(), String> {
+    let (Some(inside), Some(home)) = (inside(), home()) else {
+        return Err(NO_HOME.into());
+    };
+    unlink(&inside, &place(&home)).map_err(|error| error.to_string())
+}
+
+/// Whether it leads into this app, or to where a copy of it was.
+fn leads_to_pigeon(inside: &Path, place: &Path) -> bool {
+    fs::read_link(place).is_ok_and(|target| target == inside || (target.ends_with("Contents/MacOS/pigeon") && !place.exists()))
+}
+
+/// Only the link, and what was there before it comes back.
+fn unlink(inside: &Path, place: &Path) -> Result<()> {
+    if place.symlink_metadata().is_err_and(|error| error.kind() == ErrorKind::NotFound) {
+        return Ok(());
+    }
+    if !leads_to_pigeon(inside, place) {
+        return Err(Error::other(format!("{} doesn't lead to this Pigeon, so it stays", place.display())));
+    }
+    let before = before(place);
+    if before.symlink_metadata().is_ok() { fs::rename(before, place) } else { fs::remove_file(place) }
+}
+
+fn before(place: &Path) -> PathBuf {
+    place.with_file_name("pigeon-before")
+}
+
+/// A file or another link that was there is kept next to it as `pigeon-before`. There is never a moment without the command.
 fn link(inside: &Path, place: &Path) -> Result<()> {
     match command_at(inside, place) {
         Command::Linked => return Ok(()),
@@ -99,12 +142,12 @@ fn link(inside: &Path, place: &Path) -> Result<()> {
     if let Some(folder) = place.parent() {
         fs::create_dir_all(folder)?;
     }
-    if place.symlink_metadata().is_ok_and(|there| there.is_file()) {
-        let before = place.with_file_name("pigeon-before");
+    if let Ok(there) = place.symlink_metadata() && !leads_to_pigeon(inside, place) {
+        let before = before(place);
         if before.symlink_metadata().is_ok() {
             return Err(Error::new(ErrorKind::AlreadyExists, format!("{} is in the way", before.display())));
         }
-        fs::hard_link(place, before)?;
+        if there.is_symlink() { symlink(fs::read_link(place)?, before)? } else { fs::hard_link(place, before)? }
     }
     let new = place.with_file_name(format!(".pigeon-{}", std::process::id()));
     let _ = fs::remove_file(&new);
@@ -246,10 +289,64 @@ mod tests {
     fn a_link_to_an_app_that_is_gone_is_replaced() {
         let mac = mac();
         fs::create_dir_all(mac.place.parent().unwrap()).unwrap();
-        symlink("/nowhere/pigeon", &mac.place).unwrap();
-        assert_eq!(command_at(&mac.inside, &mac.place), Command::Other);
+        symlink("/nowhere/Old Pigeon.app/Contents/MacOS/pigeon", &mac.place).unwrap();
+        assert_eq!(command_at(&mac.inside, &mac.place), Command::Missing);
         link(&mac.inside, &mac.place).unwrap();
         assert_eq!(command_at(&mac.inside, &mac.place), Command::Linked);
+        assert!(before(&mac.place).symlink_metadata().is_err(), "nothing of the user's was there");
+    }
+
+    #[test]
+    fn taking_it_back_brings_back_what_was_there() {
+        type Make = fn(&Path);
+        let make: [(&str, Make); 3] = [
+            ("nothing", |_| {}),
+            ("a file", |place| fs::write(place, "old").unwrap()),
+            ("a link of the user's", |place| symlink("/bin/ls", place).unwrap()),
+        ];
+        for (what, make) in make {
+            let mac = mac();
+            fs::create_dir_all(mac.place.parent().unwrap()).unwrap();
+            make(&mac.place);
+            let look = || (fs::read_link(&mac.place).ok(), fs::read(&mac.place).ok());
+            let was = look();
+            link(&mac.inside, &mac.place).unwrap();
+            unlink(&mac.inside, &mac.place).unwrap();
+            assert_eq!(look(), was, "{what}");
+            assert!(before(&mac.place).symlink_metadata().is_err(), "{what}");
+            assert!(mac.inside.exists());
+        }
+    }
+
+    #[test]
+    fn what_is_not_pigeons_link_is_not_taken_back() {
+        let mac = mac();
+        fs::create_dir_all(mac.place.parent().unwrap()).unwrap();
+        unlink(&mac.inside, &mac.place).unwrap();
+        fs::write(&mac.place, "mine").unwrap();
+        unlink(&mac.inside, &mac.place).unwrap_err();
+        fs::remove_file(&mac.place).unwrap();
+        for target in ["/bin/ls", "/nowhere/pigeon"] {
+            symlink(target, &mac.place).unwrap();
+            unlink(&mac.inside, &mac.place).unwrap_err();
+            fs::remove_file(&mac.place).unwrap();
+        }
+        // One that Pigeon made, before the app was moved.
+        symlink("/nowhere/Pigeon.app/Contents/MacOS/pigeon", &mac.place).unwrap();
+        unlink(&mac.inside, &mac.place).unwrap();
+        assert!(mac.place.symlink_metadata().is_err());
+    }
+
+    #[test]
+    fn a_test_build_never_gets_the_real_home_by_accident() {
+        let home = |pigeon: Option<&str>, given: Option<&str>| home_of(pigeon.map(Into::into), given.map(Into::into), Some("/Users/me".into()));
+        for (pigeon, given) in [(None, None), (Some(""), None), (None, Some("/try"))] {
+            assert_eq!(home(pigeon, given), Some("/Users/me".into()));
+        }
+        for given in [None, Some(""), Some("try")] {
+            assert_eq!(home(Some("/try/pigeon"), given), None);
+        }
+        assert_eq!(home(Some("/try/pigeon"), Some("/try/me")), Some("/try/me".into()));
     }
 
     #[test]

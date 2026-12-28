@@ -7,7 +7,6 @@
 //!
 //! **Only a link Pigeon made itself is ever changed or removed.** Which one that is stands in
 //! a note in the app's own folder. Whatever else has that name stays, also a broken link.
-use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Error, ErrorKind, Result};
 use std::os::unix::ffi::OsStrExt;
@@ -34,6 +33,10 @@ pub enum SkillLink {
     /// Something of that name is there, and Pigeon didn't make it.
     Other,
     Linked,
+    /// Not needed: Claude Code has the plugin itself.
+    Installed,
+    /// It has it, but turned off. Then it would not load the link either.
+    TurnedOff,
 }
 
 pub struct Places {
@@ -45,31 +48,21 @@ pub struct Places {
     note: PathBuf,
 }
 
-/// The folder of Claude Code. A test build has a `PIGEON_HOME`, and must never write into the
-/// user's real folder by accident: it needs one that is given just as explicitly.
-fn claude_folder(pigeon_home: Option<OsString>, given: Option<OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
-    match pigeon_home.filter(|folder| !folder.is_empty()) {
-        Some(_) => given.map(PathBuf::from).filter(|folder| folder.is_absolute()),
-        None => Some(home?.join(".claude")),
-    }
-}
-
 impl Places {
     fn of(app: &AppHandle) -> Option<Places> {
         let pigeon_home = std::env::var_os("PIGEON_HOME").filter(|home| !home.is_empty());
-        let claude = claude_folder(pigeon_home.clone(), std::env::var_os("PIGEON_CLAUDE_FOLDER"), claude::home())?;
         let folder = match pigeon_home {
             Some(home) => home.into(),
             None => app.path().app_data_dir().ok()?,
         };
         Some(Places {
             plugin: std::env::current_exe().ok()?.parent()?.parent()?.join("Resources/plugin"),
-            link: claude.join("skills/pigeon"),
+            link: claude::home()?.join(".claude/skills/pigeon"),
             note: folder.join("skill-link"),
         })
     }
 
-    pub fn state(&self) -> SkillLink {
+    fn state(&self) -> SkillLink {
         let Ok(plugin) = self.plugin.join(".claude-plugin/plugin.json").canonicalize() else { return SkillLink::Off };
         if self.link.join(".claude-plugin/plugin.json").canonicalize().is_ok_and(|there| there == plugin) {
             SkillLink::Linked
@@ -81,6 +74,14 @@ impl Places {
             SkillLink::Missing
         } else {
             SkillLink::Other
+        }
+    }
+
+    fn state_beside(&self, installed: &Installed) -> SkillLink {
+        match installed {
+            Installed::On => SkillLink::Installed,
+            Installed::TurnedOff => SkillLink::TurnedOff,
+            Installed::No => self.state(),
         }
     }
 
@@ -130,7 +131,7 @@ impl Places {
         let _lock = self.lock()?;
         self.reachable()?;
         match self.state() {
-            SkillLink::Linked => Ok(()),
+            SkillLink::Linked | SkillLink::Installed | SkillLink::TurnedOff => Ok(()),
             SkillLink::Off => Err(Error::new(ErrorKind::NotFound, "This copy of Pigeon doesn't have the skill in it")),
             SkillLink::Homeless => Err(Error::other("Move Pigeon into your Applications folder first")),
             SkillLink::Other => Err(Error::new(ErrorKind::AlreadyExists, format!("{} is already there. Pigeon leaves it alone", self.link.display()))),
@@ -190,11 +191,11 @@ impl Places {
 }
 
 pub fn state(app: &AppHandle) -> SkillLink {
-    Places::of(app).map_or(SkillLink::Off, |places| places.state())
+    Places::of(app).map_or(SkillLink::Off, |places| places.state_beside(&claude::installed()))
 }
 
 fn places(app: &AppHandle) -> std::result::Result<Places, String> {
-    Places::of(app).ok_or_else(|| "This copy of Pigeon runs with a PIGEON_HOME of its own, so it leaves the real ~/.claude alone. To try it, set PIGEON_CLAUDE_FOLDER to a full path too.".into())
+    Places::of(app).ok_or_else(|| claude::NO_HOME.into())
 }
 
 /// Only when the user clicks.
@@ -207,6 +208,13 @@ pub fn link_skill(app: AppHandle) -> std::result::Result<(), String> {
 #[tauri::command(async)]
 pub fn unlink_skill(app: AppHandle) -> std::result::Result<(), String> {
     places(&app)?.remove().map_err(|error| error.to_string())
+}
+
+/// So that the user can look at what is in the way.
+#[tauri::command(async)]
+pub fn show_skill_link(app: AppHandle) -> std::result::Result<(), String> {
+    let place = places(&app)?.link;
+    std::process::Command::new("/usr/bin/open").arg("-R").arg(place).status().map(drop).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -368,18 +376,6 @@ mod tests {
     }
 
     #[test]
-    fn a_test_build_never_gets_the_real_folder_by_accident() {
-        let folder = |pigeon: Option<&str>, given: Option<&str>| claude_folder(pigeon.map(Into::into), given.map(Into::into), Some("/Users/me".into()));
-        assert_eq!(folder(None, None), Some("/Users/me/.claude".into()));
-        assert_eq!(folder(Some(""), None), Some("/Users/me/.claude".into()));
-        assert_eq!(folder(None, Some("/try")), Some("/Users/me/.claude".into()), "only for a test build");
-        for given in [None, Some(""), Some("try")] {
-            assert_eq!(folder(Some("/try/pigeon"), given), None);
-        }
-        assert_eq!(folder(Some("/try/pigeon"), Some("/try/claude")), Some("/try/claude".into()));
-    }
-
-    #[test]
     fn an_update_at_the_same_place_needs_nothing() {
         let mac = mac();
         mac.add().unwrap();
@@ -395,6 +391,8 @@ mod tests {
         let before = mac.claude();
         mac.places.add(&Installed::On).unwrap();
         mac.places.add(&Installed::TurnedOff).unwrap_err();
+        assert_eq!(mac.places.state_beside(&Installed::On), SkillLink::Installed);
+        assert_eq!(mac.places.state_beside(&Installed::TurnedOff), SkillLink::TurnedOff);
         assert_eq!(mac.claude(), before);
     }
 

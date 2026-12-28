@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import type { Command, Skills, Update } from "../bridge";
+import type { Mac, Skills, Update } from "../bridge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogSheet } from "@/components/ui/dialog";
 import { Segmented, type Choice } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
+import { connectionOf } from "../connection";
 import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
 import { ariaKeys } from "../keys";
@@ -172,8 +173,18 @@ export function SettingsDialog() {
           </Group>
           {mac && (
             <Group title="Claude sessions">
-              <CommandRow command={mac.command} problem={state.commandProblem} />
-              <SkillsRow skills={mac.skills} />
+              <ConnectionRow mac={mac} />
+              {connectionOf(mac).state === "ready" ? (
+                <SwitchRow
+                  name="All sessions ask here"
+                  about="Every new one, without /pigeon. Off: only where you type it"
+                  checked={settings.allSessionsAsk}
+                  onChange={(allSessionsAsk) => change({ allSessionsAsk })}
+                />
+              ) : (
+                <Row name="All sessions ask here" about="Needs the connection above">{() => null}</Row>
+              )}
+              {mac.skills.state !== "missing" && <SkillsRow skills={mac.skills} />}
             </Group>
           )}
           <Group title="Feedback">
@@ -226,29 +237,58 @@ function UpdateButton({ about }: { about: string }) {
   );
 }
 
-/** Whether sessions can run `pigeon`, in words that need no knowledge of a command. */
-const COMMAND: Record<Command, string> = {
-  off: "This copy of Pigeon can't connect to Claude sessions",
-  homeless: "Move Pigeon into your Applications folder first",
-  missing: "Claude sessions can't send you questions yet",
-  other: "Works, but isn't updated with the app",
-  linked: "Claude sessions can send you questions",
-};
-
-function CommandRow({ command, problem }: { command: Command; problem: string | null }) {
-  const { pigeon } = usePigeon();
-  const row = useRef<HTMLDivElement>(null);
-  /** The button goes away when it worked. The focus stays in its row. */
-  async function link() {
-    await pigeon.linkCommand();
-    if (!row.current?.querySelector("button")) row.current?.focus();
+function connectionWords(mac: Mac, problem: string | null): string {
+  if (problem) return `That didn't work: ${problem}`;
+  const { state, command } = connectionOf(mac);
+  switch (state) {
+    case "off":
+      return "This copy of Pigeon can't connect to Claude sessions";
+    case "homeless":
+      return "Move Pigeon into your Applications folder first";
+    case "none":
+      return "Adds two links, in ~/.local/bin and ~/.claude/skills";
+    case "half":
+      return `The ${command === "there" ? "skill in ~/.claude/skills" : "command in ~/.local/bin"} is missing`;
+    case "ready":
+      if (mac.command === "other") return "Works, but the command isn't updated with the app";
+      return mac.skillLink === "linked" ? "Two links, in ~/.local/bin and ~/.claude/skills" : "A link in ~/.local/bin, and the plugin in Claude Code";
   }
+}
+
+/** Sets up everything a session needs, and takes back what Pigeon added. */
+function ConnectionRow({ mac }: { mac: Mac }) {
+  const { pigeon, state } = usePigeon();
+  const row = useRef<HTMLDivElement>(null);
+  const { state: now } = connectionOf(mac);
+  const [left, setLeft] = useState(false);
+  /** The button may go away or become another one. The focus stays in its row. */
+  async function then(what: () => Promise<void>) {
+    await what();
+    if (!row.current?.contains(document.activeElement)) row.current?.focus();
+  }
+  const problem = state.commandProblem ?? state.skillProblem;
+  const button =
+    now === "ready"
+      ? mac.command === "other"
+        ? { words: "Keep up to date", run: pigeon.linkCommand }
+        : { words: "Disconnect", run: () => pigeon.disconnect().then(() => setLeft(true)) }
+      : now === "none" || now === "half"
+        ? { words: problem ? "Try again" : now === "none" ? "Connect" : "Add what is missing", run: () => pigeon.connect().then(() => setLeft(false)) }
+        : null;
   return (
-    <Row ref={row} name="Connection to Claude" about={problem ? `That didn't work: ${problem}` : COMMAND[command]} live>
+    <Row
+      ref={row}
+      name="Connection to Claude"
+      about={left && !problem && now !== "ready" ? "Disconnected. Sessions that wait for an answer still get it" : connectionWords(mac, problem)}
+      live
+      // A click beside the button must not take the connection away.
+      onlyButton={button?.words === "Disconnect"}
+    >
       {(names) =>
-        (command === "missing" || command === "other") && (
-          <Button aria-describedby={names["aria-describedby"]} onClick={() => void link()}>
-            {command === "missing" ? "Connect" : "Keep up to date"}
+        button && (
+          // Its own button, without the focus of the one before: Return twice must not connect and disconnect.
+          <Button key={String(button.words === "Disconnect")} aria-describedby={names["aria-describedby"]} onClick={() => void then(button.run)}>
+            {button.words}
           </Button>
         )
       }
@@ -256,12 +296,10 @@ function CommandRow({ command, problem }: { command: Command; problem: string | 
   );
 }
 
-const INSTALL = "claude plugin install pigeon --marketplace sebald/pigeon";
-
 function skillsWords(skills: Skills): string {
   switch (skills.state) {
     case "missing":
-      return "Not installed. With it, a session asks you here";
+      return "Not installed";
     case "unknown":
       return "Can't tell which version Claude Code has";
     case "latest":
@@ -274,7 +312,7 @@ function skillsWords(skills: Skills): string {
 /** Claude Code installs them, so all Pigeon does is hand over the line for that. */
 function SkillsRow({ skills }: { skills: Skills }) {
   const { pigeon } = usePigeon();
-  const line = skills.state === "missing" ? INSTALL : skills.state === "old" ? `claude plugin update ${skills.id}` : null;
+  const line = skills.state === "old" ? `claude plugin update ${skills.id}` : null;
   const [copied, setCopied] = useState<{ line: string; worked: boolean } | null>(null);
   const told = copied !== null && copied.line === line;
   const about = !told ? skillsWords(skills) : copied.worked ? "Copied. Run it in a terminal, then /reload-plugins in open sessions" : `Couldn't copy it. Run: ${line}`;
@@ -283,7 +321,7 @@ function SkillsRow({ skills }: { skills: Skills }) {
       {(names) =>
         line && (
           <Button aria-describedby={names["aria-describedby"]} onClick={async () => setCopied({ line, worked: await pigeon.copyLine(line) })}>
-            {skills.state === "missing" ? "Copy install command" : "Copy update command"}
+            Copy update command
           </Button>
         )
       }
@@ -344,22 +382,25 @@ type RowProps = {
   live?: boolean;
   /** Its control. Without one there is nothing to click, and the row doesn't look like it. */
   children: (names: Names) => ReactNode;
+  /** Then a click beside its button does nothing: for what one doesn't want to do by accident. */
+  onlyButton?: boolean;
   /** A button that belongs to it, outside of what can be clicked. */
   below?: ReactNode;
 };
 
 /** A click anywhere on it does what its control does. Only for the pointer: for the keyboard and screen readers the control is the one stop. */
-function Row({ ref, name, about, live, children, below }: RowProps) {
+function Row({ ref, name, about, live, onlyButton, children, below }: RowProps) {
   const names = useNames();
   const control = children(names);
+  const wide = control && !onlyButton;
   const onControl = (event: MouseEvent) => (event.target as Element).closest(CONTROL) !== null;
   return (
     <div ref={ref} tabIndex={ref ? -1 : undefined} role={ref ? "group" : undefined} aria-labelledby={ref ? names["aria-labelledby"] : undefined} className={LINE}>
       <div
-        className={`${ROW} ${control ? "does" : ""}`}
+        className={`${ROW} ${wide ? "does" : ""}`}
         // Otherwise the focus would leave the dialog's controls before the click.
-        onMouseDown={(event) => control && !onControl(event) && event.preventDefault()}
-        onClick={(event) => control && !onControl(event) && act(event.currentTarget)}
+        onMouseDown={(event) => wide && !onControl(event) && event.preventDefault()}
+        onClick={(event) => wide && !onControl(event) && act(event.currentTarget)}
       >
         <Words name={name} about={about} names={names} live={live} />
         {control}

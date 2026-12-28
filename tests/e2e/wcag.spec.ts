@@ -15,6 +15,8 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
   { name: "not-picked-up", scene: "not-picked-up" },
   { name: "answered", scene: "answered" },
   { name: "empty", scene: "empty" },
+  { name: "empty, Claude isn't connected", scene: "empty", more: "&claude" },
+  { name: "empty, something is in the way", scene: "empty", more: "&claude&link=other" },
   { name: "many", scene: "many" },
   {
     name: "toasts", scene: "inbox",

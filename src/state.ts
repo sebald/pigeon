@@ -62,6 +62,9 @@ export type State = {
   loginProblem: string | null;
   /** Why the command couldn't be set up. */
   commandProblem: string | null;
+  skillProblem: string | null;
+  /** Since Pigeon was opened. Then it says what happens now. */
+  connected: boolean;
   selected: number | null;
   filter: Filter;
   /** The question that was open before the user looked at an old one. The inbox comes back with it. */
@@ -92,7 +95,8 @@ export type Action =
   | { type: "settings"; settings: Settings }
   | { type: "update"; update: Update }
   /** Without a problem in it that one stays as it is. */
-  | { type: "mac"; mac: Mac; loginProblem?: string | null; commandProblem?: string | null }
+  | { type: "mac"; mac: Mac; loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null }
+  | { type: "connected"; yes: boolean }
   | { type: "select"; number: number; place: Place }
   | { type: "step"; by: 1 | -1; place: Place }
   | { type: "focus"; place: Place | "note" }
@@ -137,6 +141,8 @@ export function start(settings: Settings, selected: number | null = null, looked
     mac: null,
     loginProblem: null,
     commandProblem: null,
+    skillProblem: null,
+    connected: false,
     selected,
     filter: "waiting",
     resume: null,
@@ -451,13 +457,20 @@ function change(state: State, action: Action): State {
       return news ? say(next, "A new version of Pigeon is ready") : next;
     }
 
-    case "mac":
+    case "mac": {
+      // A reason is out of date once the user has changed something there.
+      const old = <Problem>(what: "command" | "skillLink", problem: Problem) => (state.mac?.[what] === action.mac[what] ? problem : null);
       return {
         ...state,
         mac: action.mac,
         loginProblem: action.loginProblem === undefined ? state.loginProblem : action.loginProblem,
-        commandProblem: action.commandProblem === undefined ? state.commandProblem : action.commandProblem,
+        commandProblem: action.commandProblem === undefined ? old("command", state.commandProblem) : action.commandProblem,
+        skillProblem: action.skillProblem === undefined ? old("skillLink", state.skillProblem) : action.skillProblem,
       };
+    }
+
+    case "connected":
+      return { ...state, connected: action.yes };
 
     case "select":
       return {

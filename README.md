@@ -35,18 +35,22 @@ npx @tauri-apps/cli@2 build --debug --bundles app --config src-tauri/bundle.conf
 
 ## For your Claude sessions
 
-Pigeon is a Claude Code plugin too. It brings one skill and one hook:
+Open Pigeon and press **Connect Claude**. From then on every new Claude session asks you in Pigeon instead of in the chat. Nobody has to type anything. Sessions that are already open go on in the chat, there you type `/pigeon`.
 
-- `/pigeon`: type it in a session, and from then on that session asks you in Pigeon instead of in the chat.
-- The hook tells a session that starts, comes back or was cleared which of its questions are still open. If there are none, it says nothing.
+It adds two links and turns on "All sessions ask here":
 
-```
-/plugin install pigeon --marketplace sebald/pigeon
-```
+- `~/.local/bin/pigeon`, the command that sends the questions. `~/.local/bin` has to be on your `PATH`. If something with that name was there, "Keep up to date" in the settings replaces it and keeps it as `pigeon-before`.
+- `~/.claude/skills/pigeon`, the skill `/pigeon` and two hooks. One tells a session that starts to ask you in Pigeon, and which of its questions are still open. The other lets it load this skill without asking you.
 
-The sessions also need the command `pigeon`. It is inside the app: open the settings (⌘ ,) and click "Connect" under "Claude sessions". That makes `~/.local/bin/pigeon` point to it, so every update of the app brings the new command along. `~/.local/bin` has to be on your `PATH`. If you built the command yourself before, the button says "Keep up to date", and your own is kept as `pigeon-before`.
+Both lead into the app, so every update brings the new ones along. Your `CLAUDE.md` and `settings.json` stay as they are.
 
-The settings also say whether the skill is up to date, and hand you the line that updates it.
+- **Not in this one session:** type `/pigeon off`, or say that you want to be asked in the chat.
+- **Only where you type `/pigeon`:** turn off "All sessions ask here" in the settings (⌘ ,), under "Claude sessions".
+- **Not at all:** "Disconnect", right above it, takes both links away again. Sessions that wait for an answer still get it.
+- **Scripts** (`claude -p`) are never told to ask, nobody could answer there.
+- **Outside auto mode** Claude Code may ask you before a session sends a question.
+
+If you have installed the plugin in Claude Code (`/plugin install pigeon --marketplace sebald/pigeon`), that one is used, and Pigeon only adds the command. Then the settings say whether it is up to date, and hand you the line that updates it.
 
 ## Tests
 

@@ -630,3 +630,16 @@ fn only_loading_pigeons_own_skill_is_allowed_and_only_with_the_switch_on() {
         assert_eq!(may_load(folder.path(), other, "1"), "", "{other}");
     }
 }
+
+#[test]
+fn a_session_that_waits_gets_its_answer_after_disconnecting() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let link = world.path("pigeon");
+    std::os::unix::fs::symlink(PIGEON, &link).unwrap();
+    let session = world.session(&p, &format!("'{}' wait {p} > '{}'; true", link.display(), world.path("printed").display()));
+    fs::remove_file(&link).unwrap();
+    world.answer(&p, "still arrives");
+    until(|| fs::read_to_string(world.path("printed")).unwrap().contains("still arrives"));
+    end(session);
+}

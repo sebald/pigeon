@@ -1,4 +1,4 @@
-/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed, &newer: there is one as soon as it looks. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &undo=60, &days=21: other times than the settings offer. &looked=42,40: those were looked at before. &remember: a reload is like a restart, what was looked at stays. Not part of the built app. */
+/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed, &newer: there is one as soon as it looks. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &link=other: what is in the way of the skill, or another state of its link. &undo=60, &days=21: other times than the settings offer. &looked=42,40: those were looked at before. &remember: a reload is like a restart, what was looked at stays. Not part of the built app. */
 import hat0 from "../design/examples/hat-today.png";
 import hatA from "../design/examples/hat-a.png";
 import hatB from "../design/examples/hat-b.png";
@@ -7,7 +7,7 @@ import title1 from "../design/examples/harbor-a.png";
 import title2 from "../design/examples/harbor-b.png";
 import title3 from "../design/examples/harbor-c.png";
 import light from "../design/examples/harbor-light.mp4";
-import type { Bridge, Mac, Update } from "./bridge";
+import type { Bridge, Mac, SkillLink, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
@@ -392,7 +392,7 @@ export function demo(query: URLSearchParams): Bridge {
     openAtLogin: false, loginBlocked: query.has("blocked"), notificationsBlocked: query.has("blocked"),
     command: query.has("claude") ? "missing" : "linked",
     skills: query.has("claude") ? { state: "missing" } : { state: "latest", version: "0.2.0" },
-    skillLink: "missing",
+    skillLink: (query.get("link") as SkillLink | null) ?? (query.has("claude") ? "missing" : "installed"),
   };
   let updated: (update: Update) => void = () => {};
   let version: Update | null = null;
@@ -523,14 +523,21 @@ export function demo(query: URLSearchParams): Bridge {
       if (refused) throw refused;
       mac.command = "linked";
     },
+    async unlinkCommand() {
+      if (refused) throw refused;
+      mac.command = "missing";
+    },
     async linkSkill() {
       if (refused) throw refused;
+      if (mac.skillLink === "other") throw "it is still there";
+      if (mac.skillLink === "turnedOff") throw "it is still turned off";
       mac.skillLink = "linked";
     },
     async unlinkSkill() {
       if (refused) throw refused;
       mac.skillLink = "missing";
     },
+    showSkillLink: async () => {},
     onInFront(run) {
       inFront = run;
     },

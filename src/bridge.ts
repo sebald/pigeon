@@ -21,8 +21,8 @@ export type Skills =
   | { state: "latest"; version: string }
   | { state: "old"; version: string; next: string; id: string };
 
-/** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `off`, `homeless`: as for the command, `off` also with a `PIGEON_HOME` only. The same as in src-tauri/src/skill_link.rs. */
-export type SkillLink = "off" | "homeless" | "missing" | "moved" | "other" | "linked";
+/** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `installed`: Claude Code has the plugin itself, no link is needed. `turnedOff`: it has it, but turned off. `off`, `homeless`: as for the command, `off` also with a `PIGEON_HOME` only. The same as in src-tauri/src/skill_link.rs. */
+export type SkillLink = "off" | "homeless" | "missing" | "moved" | "other" | "linked" | "installed" | "turnedOff";
 
 /** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
 export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills; skillLink: SkillLink };
@@ -57,9 +57,13 @@ export type Bridge = {
   giveFeedback(what: "bug" | "idea"): Promise<unknown>;
   /** Makes the command in the app the one that sessions use. Rejects with the reason. */
   linkCommand(): Promise<unknown>;
+  /** Takes it back, and what was there before comes back. */
+  unlinkCommand(): Promise<unknown>;
   /** The skill in the app becomes the one of all sessions, by one link in ~/.claude/skills. Reject with the reason. */
   linkSkill(): Promise<unknown>;
   unlinkSkill(): Promise<unknown>;
+  /** What has that name, in the Finder. */
+  showSkillLink(): Promise<unknown>;
   /** The window has the keyboard again. */
   onInFront(run: () => void): void;
   lookForUpdate(): Promise<unknown>;
@@ -96,8 +100,10 @@ const app: Bridge = {
   openMacSettings: (page) => invoke("open_mac_settings", { page }),
   giveFeedback: (what) => invoke("give_feedback", { what }),
   linkCommand: () => invoke("link_command"),
+  unlinkCommand: () => invoke("unlink_command"),
   linkSkill: () => invoke("link_skill"),
   unlinkSkill: () => invoke("unlink_skill"),
+  showSkillLink: () => invoke("show_skill_link"),
   onInFront: (run) => void listen("in-front", run),
   lookForUpdate: () => invoke("look_for_update"),
   restartToUpdate: () => invoke("restart_to_update"),

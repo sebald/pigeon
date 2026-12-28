@@ -62,11 +62,16 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("button", { name: "Look for updates" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("button", { name: "Disconnect" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("switch", { name: "All sessions ask here" })).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("button", { name: "Report a bug" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("button", { name: "Share an idea" })).toBeFocused();
   expect(await saved(page)).toMatchObject({
-    theme: "dark", inboxOrder: "oldestFirst", acceptWith: "return", letterKeys: false, undoSeconds: 5, deleteAfterDays: null, notifications: false, automaticUpdates: false,
+    theme: "dark", inboxOrder: "oldestFirst", acceptWith: "return", letterKeys: false, undoSeconds: 5, deleteAfterDays: null, notifications: false, automaticUpdates: false, allSessionsAsk: true,
   });
 
   await page.keyboard.press("Escape");
@@ -339,27 +344,40 @@ for (const colorScheme of ["light", "dark"] as const) {
 test.describe("Claude sessions", () => {
   const group = (page: Page) => dialog(page).getByRole("region", { name: "Claude sessions" });
 
-  test("when all is well it only says so", async ({ page }) => {
-    await open(page, "inbox");
+  const connection = (page: Page) => group(page).getByRole("group", { name: "Connection to Claude" });
+
+  test("when all is well it says so, and takes back only with its own button", async ({ page }) => {
+    await open(page, "inbox", "&all");
     await page.keyboard.press("Meta+,");
-    await expect(group(page)).toContainText("Claude sessions can send you questions");
     await expect(group(page)).toContainText("Version 0.2.0, up to date");
-    await expect(group(page).getByRole("button")).toHaveCount(0);
+    await expect(group(page).getByRole("switch", { name: "All sessions ask here" })).toBeChecked();
+    // Beside the button nothing happens.
+    await group(page).getByText("Connection to Claude").click();
+    await expect(group(page).getByRole("switch")).toBeChecked();
+    await group(page).getByRole("button", { name: "Disconnect" }).click();
+    await expect(connection(page)).toContainText("Disconnected. Sessions that wait for an answer still get it");
+    await expect(connection(page)).toBeFocused();
+    await expect(group(page).getByRole("switch")).toHaveCount(0);
+    expect(await saved(page)).toMatchObject({ allSessionsAsk: false });
   });
 
-  test("the command is set up with one press, and the focus stays there", async ({ page }) => {
+  test("everything is set up with one press, and a second one doesn't take it back", async ({ page }) => {
     await open(page, "inbox", "&claude");
     await page.keyboard.press("Meta+,");
+    await expect(connection(page)).toContainText("Adds two links, in ~/.local/bin and ~/.claude/skills");
     await group(page).getByRole("button", { name: "Connect" }).focus();
     await page.keyboard.press("Enter");
-    await expect(group(page)).toContainText("Claude sessions can send you questions");
-    await expect(group(page).getByRole("group", { name: "Connection to Claude" })).toBeFocused();
+    await expect(group(page).getByRole("switch", { name: "All sessions ask here" })).toBeChecked();
+    await expect(connection(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(group(page).getByRole("button", { name: "Disconnect" })).toBeVisible();
+    expect(await saved(page)).toMatchObject({ allSessionsAsk: true });
   });
 
   test("says why the command couldn't be set up, and offers it again", async ({ page }) => {
     await open(page, "inbox", "&claude");
     await page.keyboard.press("Meta+,");
-    await changeMac(page, { command: "other", refuses: "the folder is locked" });
+    await changeMac(page, { command: "other", skillLink: "installed", refuses: "the folder is locked" });
     await group(page).getByRole("button", { name: "Keep up to date" }).click();
     await expect(group(page)).toContainText("That didn't work: the folder is locked");
     await expect(group(page).getByRole("button", { name: "Keep up to date" })).toBeFocused();

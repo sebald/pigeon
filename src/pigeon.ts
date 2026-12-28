@@ -1,4 +1,5 @@
 import type { Bridge } from "./bridge";
+import { connectionOf, isReady } from "./connection";
 import type { Stage } from "./departure";
 import { answerInput, CHANGE, inPart, isDeed, isWaiting, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
 import { answerToCopy } from "./text";
@@ -33,6 +34,8 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
   const refused = new Set<number>();
   // From then on an answer might not be written down any more.
   let restarting = false;
+  // Two clicks at once are one.
+  let connecting = false;
 
   function dispatch(action: Action) {
     const before = state.looked;
@@ -40,14 +43,14 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     if (isDeed(action)) state = reduce(state, { type: "touched", now: Date.now(), writes: action.type === "write" });
     if (state.looked !== before) saveLooked(state.looked);
     for (const run of listeners) run();
-    if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, commandProblem: null });
+    if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, commandProblem: null, skillProblem: null });
   }
   /** In the queue, so a restart waits for it. If it fails, a question is new once more: nothing to bother the user with. */
   function saveLooked(looked: Looked) {
     queue = queue.then(() => bridge.saveLooked(looked)).catch(() => {});
   }
   /** Every time anew: the user may have changed it in the Mac's own settings. */
-  async function askMac(problems: { loginProblem?: string | null; commandProblem?: string | null } = {}) {
+  async function askMac(problems: { loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null } = {}) {
     const mac = await bridge.mac().catch(() => null);
     if (mac) dispatch({ type: "mac", mac, ...problems });
   }
@@ -111,7 +114,11 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     });
   });
   bridge.onInFront(() => void askMac());
-  void askMac();
+  void askMac().then(() => {
+    // The empty inbox says it itself. With questions in it nobody would notice that no new ones come.
+    const lost = state.settings.allSessionsAsk && state.mac && ["none", "half"].includes(connectionOf(state.mac).state);
+    if (lost) dispatch({ type: "tell", tone: "problem", text: "Claude isn't connected any more. Connect it again in the settings", now: Date.now() });
+  });
   bridge.onUpdate((update) => dispatch({ type: "update", update }));
   load();
 
@@ -180,6 +187,39 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     async linkCommand() {
       await askMac({ commandProblem: await bridge.linkCommand().then(() => null, words) });
     },
+    /** Adds what is missing, and turns on that all sessions ask here. Only when the user clicks. */
+    async connect() {
+      if (connecting || !state.mac) return;
+      connecting = true;
+      try {
+        const { command, skill } = connectionOf(state.mac);
+        const commandProblem = command === "there" ? null : await bridge.linkCommand().then(() => null, words);
+        const skillProblem = skill === "there" ? null : await bridge.linkSkill().then(() => null, words);
+        await askMac({ commandProblem, skillProblem });
+        if (!isReady(state.mac)) return;
+        changeSettings({ allSessionsAsk: true });
+        dispatch({ type: "connected", yes: true });
+      } finally {
+        connecting = false;
+      }
+    },
+    /** Takes back what Pigeon added, and nothing else. */
+    async disconnect() {
+      if (connecting || !state.mac) return;
+      connecting = true;
+      try {
+        const { command, skillLink } = state.mac;
+        // First of all no session is told to ask here any more.
+        changeSettings({ allSessionsAsk: false });
+        dispatch({ type: "connected", yes: false });
+        const skillProblem = skillLink === "linked" ? await bridge.unlinkSkill().then(() => null, words) : null;
+        const commandProblem = command === "linked" ? await bridge.unlinkCommand().then(() => null, words) : null;
+        await askMac({ commandProblem, skillProblem });
+      } finally {
+        connecting = false;
+      }
+    },
+    showSkillLink: () => void bridge.showSkillLink().catch(() => {}),
     /** For the terminal. Says whether it worked, the settings lie over the toasts. */
     copyLine: (line: string) => bridge.copy(line).then(() => true, () => false),
     openMacSettings: (page: "login" | "notifications") => void bridge.openMacSettings(page),

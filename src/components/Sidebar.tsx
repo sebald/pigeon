@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { connectionOf } from "../connection";
 import { usePigeon } from "../context";
 import { focusQuestion, LIST, tabOf } from "../focus";
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from "../keys";
@@ -49,11 +50,12 @@ const numberOf = (thread: Thread) => thread.number;
 
 /** An empty list: its own icon and why there is nothing. */
 function EmptyList({ of }: { of: Filter }) {
-  const { deleteAfterDays } = usePigeon().state.settings;
+  const { settings: { deleteAfterDays }, mac } = usePigeon().state;
+  const connection = mac && connectionOf(mac).state;
   const Icon = FILTER_ICONS[of];
   const [title, about] = {
     // Not the words of the main window, both are often seen together.
-    waiting: ["No open questions", "You're all caught up."],
+    waiting: ["No open questions", connection === null || connection === "ready" || connection === "off" ? "You're all caught up." : "Claude isn't connected yet."],
     answered: ["Nothing answered yet", `Your answers stay here${deleteAfterDays === null ? "" : ` for ${deleteAfterDays} days`}.`],
     notPickedUp: ["All picked up", "Every answer reached its session."],
   }[of];
