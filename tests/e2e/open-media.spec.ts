@@ -188,7 +188,7 @@ test.describe("a key held a bit too long while closing does nothing below", () =
     expect(await page.evaluate(() => (window as unknown as { pigeon: { restarts: number } }).pigeon.restarts)).toBe(0);
   });
 
-  test("Return held on Close writes no empty lines into the note", async ({ page }) => {
+  test("Return held on Close neither sends the note nor writes into it", async ({ page }) => {
     await open(page, "wide");
     await page.keyboard.press("n");
     await page.keyboard.type("ab");
@@ -202,8 +202,7 @@ test.describe("a key held a bit too long while closing does nothing below", () =
     await expect(full(page)).toBeHidden();
     await expect(page.locator("#note")).toBeFocused();
     await expect(page.locator("#note")).toHaveValue("ab");
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#note")).toHaveValue("ab\n");
+    expect(await sent(page)).toEqual([]);
   });
 
   test("a button held from the start is still pressed once", async ({ page }) => {
