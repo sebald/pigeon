@@ -42,6 +42,9 @@ const MOVED_PX = 12;
 export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | null>) {
   // Before anything is painted: what one sees already has its keys.
   useLayoutEffect(() => {
+    /** Not to the picture or the list, where full size came from: there Return would do something else than answer. */
+    const backToQuestion = () => pigeon.dispatch({ type: "focus", place: "question" });
+
     /** false: nothing to do here, the browser may have the key. */
     function run(command: Command, where: Where, target: Element | null): boolean {
       const state = pigeon.get();
@@ -86,7 +89,10 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           return move("down");
         case "take": {
           if (!thread || !isWaiting(state, thread.number)) return false;
-          if (hidesChoices(state, thread)) return run("close", where, target);
+          if (hidesChoices(state, thread)) {
+            backToQuestion();
+            return true;
+          }
           const { several, parts } = thread.question;
           if (several || (parts.length > 0 && !inPart(state, thread))) {
             pigeon.send(null);
@@ -194,7 +200,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       if (typeof asked === "string") {
         if (!run(asked, where, target)) return false;
       } else if ("option" in asked && thread && hidesChoices(state, thread)) {
-        run("close", where, target);
+        backToQuestion();
       } else if ("option" in asked) {
         sink(asked.option);
         pigeon.choose(asked.option);

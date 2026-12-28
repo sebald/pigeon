@@ -146,6 +146,22 @@ test.describe("full size never answers what one can't see there", () => {
     });
   }
 
+  for (const from of ["picture", "list"]) {
+    test(`with Return chosen, opened from the ${from}: the next Return counts, it doesn't open the picture again`, async ({ page }) => {
+      await open(page, "loose", "&accept=return");
+      if (from === "list") await page.keyboard.press("Meta+ArrowLeft");
+      else await page.getByRole("button", { name: /show in full size/ }).focus();
+      await page.keyboard.press("Space");
+      await expect(full(page)).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(full(page)).toBeHidden();
+      await expect(title(page)).toBeFocused();
+      expect(await sent(page)).toEqual([]);
+      await page.keyboard.press("Enter");
+      await expect.poll(() => sent(page)).toMatchObject([{ options: ["A", "B"] }]);
+    });
+  }
+
   test("parts, all answered: Cmd + Return goes back first, then sends", async ({ page }) => {
     await open(page, "loose");
     await page.keyboard.press("Meta+ArrowDown");
