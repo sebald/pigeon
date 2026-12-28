@@ -220,4 +220,4 @@ Next: Codiff, videos, "Reopen session".
 | `pnpm test:rust` | Store, command and the Mac part. `crates/cli/tests/many.rs` runs many real processes at once and kills some of them |
 | `pnpm test:skill` | The skill `/pigeon` with real Claude sessions, the real command and made-up answers (`tests/skill/`). Costs usage, so only by hand, after a change to the skill. `--runs 3` because sessions differ, `--without` to see what the skill is good for. That its examples are valid questions is checked for free in `test:rust` |
 
-GitHub runs all of them on every push, except the skill tests (`.github/workflows/test.yml`).
+GitHub runs all of them on every push, except the skill tests (`.github/workflows/test.yml`). The Rust tests run on a Mac only if something they read has changed (`.github/mac-needed.sh`); the storage tests also run on Linux every time. If GitHub has no machine free, the run starts again by itself, at most twice (`.github/try-again.sh`).

@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Linux, because GitHub is often short of Macs. Only the part below needs one.
+  # Linux, because GitHub is often short of Macs. Only the last part needs one.
   page:
     name: Types, lint, rules of the page
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
@@ -58,9 +58,44 @@ jobs:
       # What needed the second try is listed as "flaky" at the end.
       - run: pnpm test:e2e --shard=${{ matrix.part }}/3 --workers=1 --retries=1
 
+  storage:
+    name: Storage and the skill's examples
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test -p pigeon-store --locked
+
+  mac-needed:
+    name: Is a Mac needed?
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      mac: ${{ steps.look.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: look
+        run: .github/mac-needed.sh | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Everything in Rust, the storage too: Pigeon only runs on Macs.
   rust:
     name: Storage, command and the Mac part
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    needs: mac-needed
+    # Not == 'true': without an answer it runs.
+    if: needs.mac-needed.outputs.mac != 'false'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
