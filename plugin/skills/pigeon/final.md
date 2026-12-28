@@ -23,7 +23,7 @@ The user can't read every change, so give them the evidence: before and after, w
   { "id": "no", "button": "Not yet" },
   { "id": "comments", "button": "See my comments" }
 ],
-"recommend": { "option": "yes", "short": "I'd merge it.", "reason": "It beats the goal, and a second check found nothing that breaks." }
+"recommend": { "option": "yes", "short": "I\u0027d merge it.", "reason": "It beats the goal, and a second check found nothing that breaks." }
 ```
 
 - `session`, `project`, `work`, `blocked` and `visual` are needed too.

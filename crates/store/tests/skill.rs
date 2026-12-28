@@ -52,3 +52,26 @@ fn every_example_in_the_skill_is_a_question_pigeon_takes() {
         }
     }
 }
+
+/// Sessions put the question between two of them in a command. One inside would end it there,
+/// and the shell would take what follows for commands.
+#[test]
+fn no_example_has_an_apostrophe_that_would_end_the_command() {
+    let skill = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugin/skills/pigeon");
+    for file in ["SKILL.md", "final.md", "parts.md", "text.md"] {
+        let text = std::fs::read_to_string(skill.join(file)).unwrap();
+        for block in text.split("```json\n").skip(1) {
+            let block = block.split("```").next().unwrap();
+            assert!(!block.contains('\''), "{file}: write \\u0027 instead\n{block}");
+        }
+    }
+}
+
+/// These run without a prompt once the skill is loaded. The user agreed to exactly them (P30, 2026-12-28).
+#[test]
+fn the_skill_allows_only_the_commands_for_questions() {
+    let skill = include_str!("../../../plugin/skills/pigeon/SKILL.md");
+    let allowed = skill.lines().find_map(|line| line.strip_prefix("allowed-tools: ")).unwrap();
+    let commands = ["ask", "wait", "update", "withdraw", "show", "answers"].map(|name| format!("Bash(pigeon {name} *)"));
+    assert_eq!(allowed, commands.join(", "));
+}

@@ -8,9 +8,9 @@ The fields that are not shown (`session`, `project`, `work`, `context`, `blocked
 "title": "May I send this reply to the reviewer?",
 "text": "Good catch! The first check only looks at the form ...",
 "options": [
-  { "id": "yes", "button": "Yes, send it", "confirm": { "title": "Send this reply?", "text": "It's posted on the pull request, where everybody can read it." } },
+  { "id": "yes", "button": "Yes, send it", "confirm": { "title": "Send this reply?", "text": "It\u0027s posted on the pull request, where everybody can read it." } },
   { "id": "change", "button": "Change it" },
-  { "id": "no", "button": "Don't send" }
+  { "id": "no", "button": "Don\u0027t send" }
 ],
-"recommend": { "option": "yes", "short": "I'd send it.", "reason": "It answers the question and names the next step." }
+"recommend": { "option": "yes", "short": "I\u0027d send it.", "reason": "It answers the question and names the next step." }
 ```

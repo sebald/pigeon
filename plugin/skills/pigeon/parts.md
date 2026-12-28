@@ -16,7 +16,7 @@ They are asked one after the other and sent together. No `options`, `several` or
       { "id": "A", "button": "The problem", "explanation": "Shows the slow way first. People see what they gain." },
       { "id": "B", "button": "The result", "explanation": "Shows the finished task first. Faster, but the benefit is less clear." }
     ],
-    "recommend": { "option": "A", "short": "I'd take A.", "reason": "It makes people want the rest." }
+    "recommend": { "option": "A", "short": "I\u0027d take A.", "reason": "It makes people want the rest." }
   }
 ]
 ```

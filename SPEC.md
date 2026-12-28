@@ -99,7 +99,7 @@ The app sends a question back to the session if a required part is missing or to
 
 Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
-- `/pigeon` (built, `plugin/skills/pigeon/`): how a session asks, waits, updates, withdraws, and what a good question looks like. Claude never starts it by itself, unless the user has turned on "All sessions ask here". But another session may ask for it. It stays lean: only the messages, and those have to work flawlessly.
+- `/pigeon` (built, `plugin/skills/pigeon/`): how a session asks, waits, updates, withdraws, and what a good question looks like. Claude never starts it by itself, unless the user has turned on "All sessions ask here". But another session may ask for it. It stays lean: only the messages, and those have to work flawlessly. Once it is loaded, a session sends questions without a prompt until the user's next message, in every mode, and also without "All sessions ask here" (the user, 2026-12-28). For that it puts the question into the command, not into a file, and the skill allows only `ask`, `wait`, `update`, `withdraw`, `show` and `answers`.
 - A hook that tells a session at its start which of its questions are still open (`plugin/hooks/`). Silent if there are none. With "All sessions ask here" it also tells the session to ask in Pigeon.
 
 `/crew`, the way the user works with several sessions, was part of it for a day and is now a skill of the user's own (2026-12-27): it uses Pigeon, but Pigeon doesn't need it.
