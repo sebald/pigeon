@@ -182,7 +182,7 @@ export function SettingsDialog() {
                   onChange={(allSessionsAsk) => change({ allSessionsAsk })}
                 />
               ) : (
-                <Row name="All sessions ask here" about="Needs the connection above">{() => null}</Row>
+                <Row name="All sessions ask here" about="Comes on with the connection above">{() => null}</Row>
               )}
               {mac.command === "other" && <CommandRow />}
               {mac.skills.state !== "missing" && <SkillsRow skills={mac.skills} />}
@@ -247,9 +247,9 @@ function connectionWords(mac: Mac, problem: string | null): string {
     case "homeless":
       return "Move Pigeon into your Applications folder first";
     case "none":
-      return "Adds two links, in ~/.local/bin and ~/.claude/skills, and turns on the switch below";
+      return "Adds a link in ~/.local/bin and one in ~/.claude/skills";
     case "half":
-      return `The ${command === "there" ? "skill in ~/.claude/skills" : "command in ~/.local/bin"} is missing. Adding it turns on the switch below`;
+      return `The ${command === "there" ? "skill in ~/.claude/skills" : "command in ~/.local/bin"} is missing`;
     case "ready":
       return `${mac.command === "linked" ? "A link in ~/.local/bin" : "Your own command"}, and ${mac.skillLink === "linked" ? "a link in ~/.claude/skills" : "the plugin in Claude Code"}`;
   }

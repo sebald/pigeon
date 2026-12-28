@@ -364,7 +364,11 @@ test.describe("Claude sessions", () => {
   test("everything is set up with one press, and a second one doesn't take it back", async ({ page }) => {
     await open(page, "inbox", "&claude");
     await page.keyboard.press("Meta+,");
-    await expect(connection(page)).toContainText("Adds two links, in ~/.local/bin and ~/.claude/skills");
+    await expect(connection(page)).toContainText("Adds a link in ~/.local/bin and one in ~/.claude/skills");
+    await expect(group(page)).toContainText("Comes on with the connection above");
+    // Beside the words, like every other button here.
+    const [words, button] = await Promise.all([connection(page).getByText("Connection to Claude").boundingBox(), connection(page).getByRole("button").boundingBox()]);
+    expect(button!.x).toBeGreaterThan(words!.x + words!.width);
     await group(page).getByRole("button", { name: "Connect" }).focus();
     await page.keyboard.press("Enter");
     await expect(group(page).getByRole("switch", { name: "All sessions ask here" })).toBeChecked();
