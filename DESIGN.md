@@ -103,7 +103,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 - **Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
 - Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes and a sentence below the button says what to hold. That is enough: the keys on the button never light up or move (the user, 2026-12-27).
-- **Full size never answers what one can't see there.** It shows neither ticks nor parts, so with several answers or parts ⌘ Return and the letters only go back to the question. The next press counts. "Change it" goes back too, to the note field.
+- **Full size never answers what one can't see there.** It shows neither ticks nor parts, so with several answers or parts ⌘ Return and the letters of its answers only go back to the question. The next press counts. "Change it" goes back too, to the note field.
 - Ctrl works wherever ⌘ does.
 - Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return.
 - All keys live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there.
