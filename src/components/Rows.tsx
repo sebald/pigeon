@@ -43,7 +43,7 @@ export function Rows({ options, recommended, meant, ticked, label, onCard, given
               {ticked ? <Box on={on ?? false} /> : letter}
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-3">
-                  <b data-words className="flex-1 font-semibold">
+                  <b data-words className="flex-[1_0_min(100%,6rem)] font-semibold">
                     {button}
                   </b>
                   {best && <span className={`rounded-full px-2.5 font-bold ${tinted ? "bg-primary text-primary-foreground" : "bg-recommend-soft text-recommend"}`}>Recommended</span>}

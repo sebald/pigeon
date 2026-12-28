@@ -5,6 +5,7 @@ import { optionAt } from "../focus";
 import { answersFor } from "../full-size";
 import { ariaKeys, caps } from "../keys";
 import { draftOf, type View } from "../state";
+import { shots } from "../pictures";
 import type { Thread } from "../types.gen";
 import { AnswerButton } from "./AnswerButton";
 import { Edge } from "./Edge";
@@ -27,11 +28,15 @@ export function FullSizeAnswers({ thread, view }: Props) {
   const recommended = several ? null : (recommend?.option ?? null);
   const { ticked } = draftOf(state, thread);
 
+  // The button changes with the picture. As wide as the widest of them, so nothing moves while one goes through.
+  const all = list ? [...new Set(shots(question).flatMap((_, i) => answersFor(question, i).near))] : [];
+
   // The one with the focus is the one meant, as in the question. use-keys.ts does the same.
   const [focused, setFocused] = useState<string | null>(null);
   const now = focused ?? meant;
   const following = {
-    onFocus: (event: FocusEvent) => setFocused(optionAt(event.target)),
+    // The button of the picture is another answer with the next picture, and stays the one meant.
+    onFocus: ({ target }: FocusEvent) => setFocused(!list || panel.current?.contains(target) ? optionAt(target) : null),
     onBlur: () => setFocused(null),
   };
 
@@ -57,11 +62,19 @@ export function FullSizeAnswers({ thread, view }: Props) {
             <Key caps={caps("take", settings)} />
           </Button>
         )}
-        {near.map((option) => (
-          <div key={option.id} data-option={option.id} className="max-w-full">
-            <AnswerButton option={option} recommended={option.id === recommended} meant={option.id === now} className="max-w-full" />
-          </div>
-        ))}
+        <div className={list ? "grid max-w-full justify-items-end empty:hidden *:[grid-area:1/1]" : "contents"}>
+          {all.map((option) => (
+            <div key={option.id} aria-hidden className="invisible max-w-full">
+              <AnswerButton option={option} recommended={false} meant className="max-w-full" />
+            </div>
+          ))}
+          {near.map((option) => (
+            // The same button for every picture, so it keeps the focus.
+            <div key={list ? "shown" : option.id} data-option={option.id} className="max-w-full">
+              <AnswerButton option={option} recommended={option.id === recommended} meant={option.id === now} className="max-w-full" />
+            </div>
+          ))}
+        </div>
         {list && (
           <Button
             ref={toggle}
@@ -72,7 +85,11 @@ export function FullSizeAnswers({ thread, view }: Props) {
             onClick={() => pigeon.dispatch({ type: "show", view: { ...view, answers: !open } })}
           >
             All answers
-            {!meant && !open && <Key caps={caps("take", settings)} />}
+            {!meant && (
+              <span className={open ? "invisible" : undefined}>
+                <Key caps={caps("take", settings)} />
+              </span>
+            )}
             <MoreIcon className={`size-4 ${open ? "rotate-90" : "-rotate-90"}`} />
           </Button>
         )}
@@ -104,7 +121,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
             onCard
           />
           {several && (
-            <Button variant="default" className="mb-4 pr-2.5" aria-keyshortcuts={ariaKeys("take", settings)} onClick={() => pigeon.send(null)}>
+            <Button data-send variant="default" className="mb-4 pr-2.5" aria-keyshortcuts={ariaKeys("take", settings)} onClick={() => pigeon.send(null)}>
               {ticked.length > 0 ? `Send ${ticked.length} of ${options.length}` : "None of them"}
               <Key caps={caps("take", settings)} />
             </Button>

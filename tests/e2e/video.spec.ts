@@ -126,7 +126,7 @@ test("left and right go through pictures and videos in their order, only the sho
   await ready(page);
   await page.keyboard.press("Space"); // the recommended one is the video
   await plays(page);
-  await expect(shown(page)).toHaveText("A");
+  await expect(shown(page)).toHaveText("ARecommended"); // the word is only for screen readers
   await page.keyboard.press("ArrowRight");
   await expect(shown(page)).toHaveText("B");
   await expect(full(page).getByRole("img", { name: /falls across the sky/ })).toBeVisible();
@@ -135,7 +135,7 @@ test("left and right go through pictures and videos in their order, only the sho
   await page.keyboard.press("ArrowRight");
   await expect(shown(page)).toHaveText("Today");
   await page.keyboard.press("ArrowRight");
-  await expect(shown(page)).toHaveText("A");
+  await expect(shown(page)).toHaveText("ARecommended"); // the word is only for screen readers
   await plays(page);
   expect(await capsOf(full(page).getByRole("button", { name: "Use A" }))).toEqual(["⌘↵"]);
   await page.keyboard.press("Meta+Enter");

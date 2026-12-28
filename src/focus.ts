@@ -71,12 +71,26 @@ export function moveToOption(direction: Direction, target: Element | null, recom
 }
 
 const answersElement = () => document.querySelector<HTMLElement>("[data-answers]");
-/** The list of all answers in full size as a whole, none of them. */
-export const focusAnswers = () => answersElement()?.focus();
-/** Up and down in that list. false: it isn't open or doesn't have the focus. */
+/** If one of the answers in that list has the focus, the list as a whole gets it. */
+export function leaveAnswer(target: Element | null) {
+  const list = answersElement();
+  if (list?.contains(target)) list.focus();
+}
+/** false: at least half of it was outside of what one sees of the list. Now it is there. null: the button that sends the ticks. */
+export function showAnswer(option: string | null): boolean {
+  const list = answersElement();
+  const row = list?.querySelector(option === null ? "[data-send]" : `[data-option="${option}"]`);
+  if (!list || !row) return false;
+  const [box, view] = [row.getBoundingClientRect(), list.getBoundingClientRect()];
+  const seen = Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top);
+  if (seen >= Math.min(box.height, view.height) / 2) return true;
+  row.scrollIntoView({ block: "nearest" });
+  return false;
+}
+/** Up and down in that list, also from outside of it. false: it isn't open. */
 export function moveInAnswers(direction: "up" | "down", target: Element | null): boolean {
   const list = answersElement();
-  if (!list?.contains(target)) return false;
+  if (!list) return false;
   const stops = [...list.querySelectorAll<HTMLElement>("button")];
   const from = stops.findIndex((stop) => stop === target);
   stops[direction === "down" ? Math.min(from + 1, stops.length - 1) : Math.max(from - 1, 0)]?.focus();

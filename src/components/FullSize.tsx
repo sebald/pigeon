@@ -137,8 +137,8 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
       />
       <div
         className="relative isolate flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-2"
-        // The list stays below the x, unless the window is very low.
-        style={{ "--room": `${Math.max(stage.height - 58, Math.min(stage.height - 8, 240))}px` } as CSSProperties}
+        // The list stays below the x, which grows with the text, unless the window is very low.
+        style={{ "--room": `max(${stage.height}px - 3.625rem, ${Math.min(stage.height - 8, 240)}px)` } as CSSProperties}
       >
         <div className="fades absolute inset-0 -z-10 bg-background" />
         {shots.length > 1 && (
@@ -186,10 +186,10 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
             <Mover label="right" of="moveRight" onClick={() => push(-stage.width / 4, 0)} />
           </Group>
         )}
-        {/* It never takes a line from the picture: two small ones are as high as a button. */}
-        <DialogTitle className="fades flex min-w-0 flex-[1_1_8rem] justify-end text-small leading-[1.4] text-muted-foreground">
+        {/* Never takes room from the picture: it is only there where some is left, and two small lines are as high as a button. */}
+        <DialogTitle className="fades @container -ml-3.5 flex min-w-0 flex-[1_1_0] justify-end text-small leading-[1.4] text-muted-foreground">
           {/* Not aligned right: Chrome puts the … outside then, where it is cut off. */}
-          <span className="line-clamp-2 wrap-anywhere">{question.title}</span>
+          <span className="ml-3.5 hidden wrap-anywhere @min-[8rem]:line-clamp-2">{question.title}</span>
         </DialogTitle>
         {isWaiting(state, thread.number) && <FullSizeAnswers thread={thread} view={view} />}
       </div>

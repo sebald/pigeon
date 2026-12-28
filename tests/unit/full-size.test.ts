@@ -15,9 +15,8 @@ test("a picture of an answer: that one has the button and Cmd + Return, the rest
   const q = question({ options: [option("today", true), option("A", true), option("no")], recommend: best("A") });
   const answers = answersFor(q, 0);
   expect([ids(answers), answers.meant, answers.list]).toEqual([["today"], "today", true]);
-  expect(canSee(answers, false, "today")).toBe(true);
-  expect(canSee(answers, false, "A")).toBe(false);
-  expect(canSee(answers, true, "A")).toBe(true);
+  expect(canSee(answers, "today")).toBe(true);
+  expect(canSee(answers, "A")).toBe(false);
 });
 
 test("a picture of no answer: up to three stand there, Cmd + Return takes the recommended one", () => {

@@ -102,6 +102,61 @@ test("the list never covers the x, however long it is", async ({ page }) => {
   }
 });
 
+test("200 % text: the list doesn't cover the x either", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await look(page, "many");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await all(page).click();
+  await still(page);
+  const [x, list] = [(await button(page, "Close").boundingBox())!, (await answers(page).boundingBox())!];
+  expect(list.y).toBeGreaterThanOrEqual(x.y + x.height);
+});
+
+test("with the focus on the picture's button it goes along with the picture, and so does Cmd + Return", async ({ page }) => {
+  await look(page, "wide");
+  await button(page, "Use A").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(button(page, "Use B")).toBeFocused();
+  expect(await capsOf(button(page, "Use B"))).toEqual(["⌘↵"]);
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "B" }]);
+});
+
+test("opened with its button, the arrows go into the list", async ({ page }) => {
+  await look(page, "wide");
+  await all(page).click();
+  await page.keyboard.press("ArrowDown");
+  await expect(answers(page).getByRole("button", { name: /Keep today/ })).toBeFocused();
+});
+
+test("an answer further down in the list is shown before it can be sent", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await look(page, "many");
+  await all(page).click();
+  const none = answers(page).getByRole("button", { name: /None of them/ });
+  await expect(none).not.toBeInViewport();
+  await page.keyboard.press("x");
+  await expect(none).toBeInViewport();
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press("x");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "no" }]);
+});
+
+for (const [scene, pictures] of [["inbox", 3], ["wide", 4], ["many", 5]] as const) {
+  test(`${scene}: nothing moves while one goes through the pictures, at any width`, async ({ page }) => {
+    await look(page, scene);
+    for (const width of [320, 480, 700, 760, 800, 840, 880, 960, 1100]) {
+      await page.setViewportSize({ width, height: 700 });
+      const tops = new Set<number>();
+      for (let i = 0; i < pictures; i++) {
+        await page.keyboard.press("ArrowRight");
+        tops.add(Math.round((await full(page).getByRole("group", { name: "Zoom" }).boundingBox())!.y));
+      }
+      expect([width, tops.size]).toEqual([width, 1]);
+    }
+  });
+}
+
 test("a click on the picture closes the list, moving the picture doesn't", async ({ page }) => {
   await look(page, "wide");
   await all(page).click();
@@ -195,11 +250,12 @@ test("own words: the button leads to the field", async ({ page }) => {
 const before: [scene: Scene, down: number, right: number, width: number, height: number, picture: number][] = [
   ["wide", 0, 1, 1440, 900, 1440], ["wide", 0, 1, 1100, 700, 1100], ["wide", 0, 1, 320, 640, 320],
   ["many", 0, 0, 1440, 900, 468], ["many", 0, 0, 1100, 700, 390], ["many", 0, 2, 1100, 700, 390], ["many", 0, 2, 700, 760, 390], ["many", 0, 2, 320, 640, 234],
+  ["inbox", 0, 0, 800, 560, 312], ["inbox", 0, 0, 800, 680, 390], ["inbox", 0, 0, 800, 800, 468], ["inbox", 0, 0, 320, 640, 312], ["three", 0, 0, 760, 560, 753], ["wide", 0, 0, 840, 480, 840],
   ["mixed", 0, 0, 1100, 700, 720], ["mixed", 0, 0, 700, 760, 700],
   ["loose", 0, 0, 700, 760, 700], ["loose", 0, 0, 320, 640, 320], ["loose", 2, 0, 1100, 700, 1100], ["loose", 2, 0, 320, 640, 320],
 ];
 for (const [scene, down, right, width, height, picture] of before) {
-  test(`${scene} ${down} ${right}, ${width} px: the picture is as large as before, and nothing sticks out`, async ({ page }) => {
+  test(`${scene} ${down} ${right}, ${width} by ${height}: the picture is as large as before, and nothing sticks out`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await look(page, scene, { down, right });
     await still(page);

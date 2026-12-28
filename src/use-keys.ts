@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusAnswers, focusNote, focusTab, focusTitle, LIST, moveInAnswers, moveToOption, NOTE, optionAt } from "./focus";
+import { focusNote, focusTab, focusTitle, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { answersFor, canSee } from "./full-size";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
@@ -54,10 +54,14 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const open = view.answers === true;
       // Not to the picture or the list, where full size came from: there Return would do something else than answer.
       if (answers.back) return pigeon.dispatch({ type: "focus", place: "question" });
-      if (asked === null && thread.question.several && open) return pigeon.send(null);
-      const option = asked ?? (thread.question.several ? null : (optionAt(target) ?? answers.meant));
-      if (option !== null && canSee(answers, open, option)) pigeon.choose(option);
-      else if (!open) pigeon.dispatch({ type: "show", view: { ...view, answers: true } });
+      const { several } = thread.question;
+      const option = asked ?? (several ? null : (optionAt(target) ?? answers.meant));
+      if (!open && (option === null || !canSee(answers, option))) {
+        pigeon.dispatch({ type: "show", view: { ...view, answers: true } });
+        requestAnimationFrame(() => showAnswer(option));
+      } else if (option === null ? !several || !showAnswer(null) : !canSee(answers, option) && !showAnswer(option)) return;
+      else if (option === null) pigeon.send(null);
+      else pigeon.choose(option);
     }
 
     /** false: nothing to do here, the browser may have the key. */
@@ -134,7 +138,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           const count = shots(thread.question).length;
           const shot = (view.shot + (command === "right" ? 1 : count - 1)) % count;
           // An answer in the list that has the focus would still be the one meant.
-          if (optionAt(target)) focusAnswers();
+          leaveAnswer(target);
           pigeon.dispatch({ type: "show", view: { ...view, shot } });
           return true;
         }

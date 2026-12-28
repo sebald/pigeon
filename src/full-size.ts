@@ -25,5 +25,5 @@ export function answersFor(question: Question, shot: number): Answers {
   return { near: options.filter((option) => option.id === meant), list: true, meant, back: false };
 }
 
-/** Nothing is ever answered that one can't see. */
-export const canSee = ({ near }: Answers, listOpen: boolean, option: string) => listOpen || near.some(({ id }) => id === option);
+/** Without the list. Nothing is ever answered that one can't see. */
+export const canSee = ({ near }: Answers, option: string) => near.some(({ id }) => id === option);
