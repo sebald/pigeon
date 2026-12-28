@@ -155,7 +155,8 @@ export function commandFor(press: Press, context: Context): Asked | null {
   if (found) {
     if (!isOn(found, settings)) return null;
     if (found.chosen && focused && focused !== "option") return null;
-    if (found.yields && focused) return null;
+    // Held down since full size closed, Space would press what has just got the focus back.
+    if (found.yields && focused) return press.repeat ? "nothing" : null;
     if (press.repeat && !found.repeats) return "nothing";
     return found.command === "go" ? { go: Number(key) } : found.command;
   }

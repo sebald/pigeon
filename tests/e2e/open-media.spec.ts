@@ -154,6 +154,50 @@ test("the button by keyboard: Return and Space open, the focus comes back to it"
   }
 });
 
+test.describe("Space held a bit too long while closing presses nothing below", () => {
+  async function closeHeld(page: Page) {
+    await page.keyboard.press("Meta+y");
+    await expect(full(page)).toBeVisible();
+    // The first one closes, the others are what a held key does.
+    for (let n = 0; n < 4; n++) {
+      await page.keyboard.down("Space");
+      await page.waitForTimeout(60);
+    }
+    await page.keyboard.up("Space");
+    await expect(full(page)).toBeHidden();
+  }
+
+  test("no answer, and the next tap still presses it", async ({ page }) => {
+    await open(page, "wide");
+    await page.locator('[data-row="39"]').click();
+    const no = page.locator("main").getByRole("button", { name: "No, remove it" });
+    await no.focus();
+    await closeHeld(page);
+    await expect(no).toBeFocused();
+    expect(await sent(page)).toEqual([]);
+    await page.keyboard.press("Space");
+    await expect.poll(() => sent(page)).toHaveLength(1);
+  });
+
+  test("no restart, and no other list", async ({ page }) => {
+    await open(page, "wide", "&update");
+    const restart = page.getByRole("button", { name: /Restart/ });
+    await restart.focus();
+    await closeHeld(page);
+    await expect(restart).toBeFocused();
+    expect(await page.evaluate(() => (window as unknown as { pigeon: { restarts: number } }).pigeon.restarts)).toBe(0);
+  });
+
+  test("a button held from the start is still pressed once", async ({ page }) => {
+    await open(page, "wide");
+    await page.locator('[data-row="39"]').click();
+    await page.locator("main").getByRole("button", { name: "No, remove it" }).focus();
+    for (let n = 0; n < 3; n++) await page.keyboard.down("Space");
+    await page.keyboard.up("Space");
+    await expect.poll(() => sent(page)).toHaveLength(1);
+  });
+});
+
 test("it shows Space only where Space opens the pictures, otherwise Cmd + Y", async ({ page }) => {
   await open(page, "wide");
   await page.locator('[data-row="39"]').click();

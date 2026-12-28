@@ -146,6 +146,8 @@ describe("the two places", () => {
     expect(commandFor(press(" "), context({ where: "list", focused: "control" }))).toBe("full");
     expect(commandFor(press(" "), context())).toBe("full");
     expect(commandFor(press(" "), context({ focused: "control" }))).toBeNull();
+    // Held down since full size closed, it would press what has just got the focus back.
+    expect(commandFor(press(" ", { repeat: true }), context({ focused: "control" }))).toBe("nothing");
   });
   test("Cmd + Y looks at the pictures wherever the focus is, and closes them again", () => {
     for (const where of ["list", "question", "note"] as const) {
