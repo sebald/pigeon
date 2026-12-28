@@ -12,9 +12,12 @@ function Play({ of, label }: { of: number; label: string }) {
   const view = { kind: "full", shot: 0, from: "question" } as const;
   return (
     <Dialog open>
-      <FullSizeBar thread={thread} view={view} height={400}>
-        <Picker label={label} thread={thread} view={view} />
-      </FullSizeBar>
+      {/* Its list opens upwards. */}
+      <div className="pt-[25rem]">
+        <FullSizeBar thread={thread} view={view} height={400}>
+          <Picker label={label} thread={thread} view={view} />
+        </FullSizeBar>
+      </div>
     </Dialog>
   );
 }
