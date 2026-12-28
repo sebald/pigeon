@@ -81,6 +81,9 @@ enum Command {
     /// For the hook of the plugin: what a session has to know when it starts
     #[command(hide = true)]
     SessionStart,
+    /// For the hook of the plugin: whether a session may load the skill without asking the user
+    #[command(hide = true)]
+    MayLoad,
 }
 
 fn main() -> ExitCode {
@@ -122,6 +125,10 @@ fn run(command: Command) -> Result<(), Error> {
         Command::SessionStart => {
             let start = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
             print(&start::text(&store, &start, Timestamp::now())?)?;
+        }
+        Command::MayLoad => {
+            let tool = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
+            print(start::may_load(&store, &tool))?;
         }
     }
     Ok(())

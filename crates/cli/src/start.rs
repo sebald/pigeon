@@ -33,6 +33,36 @@ fn somebody_is_there() -> bool {
     }
 }
 
+/// Whoever wants all sessions to ask here has asked for the skill too.
+fn all_ask(store: &Store) -> bool {
+    // Settings that can't be read turn nothing on, and don't keep a session from its questions.
+    store.settings().is_ok_and(|settings| settings.all_sessions_ask) && somebody_is_there()
+}
+
+/// What a session is about to do.
+#[derive(Deserialize)]
+pub struct Tool {
+    tool_name: String,
+    tool_input: Input,
+}
+
+#[derive(Deserialize)]
+struct Input {
+    #[serde(default)]
+    skill: String,
+}
+
+/// Outside auto mode Claude Code asks the user before a session loads a skill by itself. This
+/// says yes for them (they agreed on 2026-12-28), to this one skill and nothing else. Without
+/// a word from here Claude Code does what it always does.
+pub fn may_load(store: &Store, tool: &Tool) -> &'static str {
+    if tool.tool_name == "Skill" && tool.tool_input.skill == "pigeon:pigeon" && all_ask(store) {
+        r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"All sessions ask here is on in Pigeon"}}"#
+    } else {
+        ""
+    }
+}
+
 /// What Claude Code writes to the hook, as far as it matters here.
 #[derive(Deserialize)]
 pub struct Start {
@@ -77,9 +107,7 @@ pub fn text(store: &Store, start: &Start, now: Timestamp) -> Result<String, Erro
             others.push(format!("{about}, {answered}"));
         }
     }
-    // Settings that can't be read turn nothing on, and don't keep a session from its questions.
-    let all_ask = store.settings().is_ok_and(|settings| settings.all_sessions_ask);
-    let mut out = if all_ask && somebody_is_there() { ASK_HERE.to_string() } else { String::new() };
+    let mut out = if all_ask(store) { ASK_HERE.to_string() } else { String::new() };
     list(&mut out, "Open questions of this session in Pigeon:", &own);
     list(
         &mut out,

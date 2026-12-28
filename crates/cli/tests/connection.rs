@@ -594,3 +594,39 @@ fn settings_that_cannot_be_read_turn_nothing_on_and_hide_no_question() {
     let told = world.starts("one", "resume", &world.here(), "");
     assert!(told.contains(&p) && !told.contains(TOLD), "{told}");
 }
+
+/// What the hook says when Claude Code is about to use a tool.
+fn may_load(home: &Path, input: &str, attended: &str) -> String {
+    let mut hook = common::command(PIGEON, home);
+    let mut hook = hook.env("CLAUDE_CODE_SESSION_ATTENDED", attended).arg("may-load").stdin(Stdio::piped()).spawn().unwrap();
+    hook.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    String::from_utf8(hook.wait_with_output().unwrap().stdout).unwrap()
+}
+
+#[test]
+fn only_loading_pigeons_own_skill_is_allowed_and_only_with_the_switch_on() {
+    let folder = tempfile::tempdir().unwrap();
+    let settings = |text: &str| fs::write(folder.path().join("settings.json"), text).unwrap();
+    let own = r#"{ "tool_name": "Skill", "tool_input": { "skill": "pigeon:pigeon" } }"#;
+    assert_eq!(may_load(folder.path(), own, "1"), "", "nothing without settings");
+    for off in [r#"{ "allSessionsAsk": false }"#, "{ broken"] {
+        settings(off);
+        assert_eq!(may_load(folder.path(), own, "1"), "", "{off}");
+    }
+    settings(r#"{ "allSessionsAsk": true }"#);
+    let said: Value = serde_json::from_str(&may_load(folder.path(), own, "1")).unwrap();
+    assert_eq!(said["hookSpecificOutput"]["hookEventName"], "PreToolUse");
+    assert_eq!(said["hookSpecificOutput"]["permissionDecision"], "allow");
+    assert_eq!(may_load(folder.path(), own, "0"), "", "nobody is there");
+    for other in [
+        r#"{ "tool_name": "Skill", "tool_input": { "skill": "pigeon" } }"#,
+        r#"{ "tool_name": "Skill", "tool_input": { "skill": "pigeon:pigeon-2" } }"#,
+        r#"{ "tool_name": "Skill", "tool_input": { "skill": "deploy", "args": "pigeon:pigeon" } }"#,
+        r#"{ "tool_name": "Bash", "tool_input": { "command": "rm -r /", "skill": "pigeon:pigeon" } }"#,
+        r#"{ "tool_name": "Skill" }"#,
+        "",
+        "[]",
+    ] {
+        assert_eq!(may_load(folder.path(), other, "1"), "", "{other}");
+    }
+}
