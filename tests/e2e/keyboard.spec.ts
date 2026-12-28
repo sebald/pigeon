@@ -19,7 +19,7 @@ test("Cmd + Return takes the recommendation, the next question is there, Cmd + Z
   expect(await sent(page)).toEqual([]);
 });
 
-test("a note goes along with the letter, and Cmd + Return in the field sends only the text", async ({ page }) => {
+test("a note goes along with the letter, and Return in the field sends only the text, whatever its lines", async ({ page }) => {
   await open(page, "inbox");
   await page.keyboard.press("n");
   await page.keyboard.type("bitte an der Nase"); // letters are only text here
@@ -31,16 +31,18 @@ test("a note goes along with the letter, and Cmd + Return in the field sends onl
   await page.keyboard.press("n");
   expect(await capsOf(page.getByRole("button", { name: "Use A", exact: true }))).toEqual([]);
   await page.keyboard.type("None");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("of them");
-  expect(await capsOf(page.getByRole("button", { name: "Send" }))).toEqual(["⌘↵"]);
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("of ");
+  await page.keyboard.press("Alt+Enter");
+  await page.keyboard.type("them");
+  expect(await capsOf(page.getByRole("button", { name: "Send only this" }))).toEqual(["↵"]);
   await page.keyboard.press("Meta+ArrowDown"); // belongs to the text
   await expect(title(page)).toHaveText("Which title screen?");
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("Enter");
   await expect(title(page)).toHaveText("Keep the fog on the water?");
   expect(await sent(page)).toEqual([
     { number: 42, revision: 1, option: "A", options: null, parts: [], note: "bitte an der Nase" },
-    { number: 40, revision: 1, option: null, options: null, parts: [], note: "None\nof them" },
+    { number: 40, revision: 1, option: null, options: null, parts: [], note: "None\nof \nthem" },
   ]);
 });
 

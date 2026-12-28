@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusNote, focusTab, focusTitle, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, showUnseen, NOTE, optionAt } from "./focus";
+import { focusNote, focusSend, focusTab, focusTitle, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, showUnseen, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { answersFor, canSee } from "./full-size";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
@@ -8,7 +8,7 @@ import { stayWhilePressed } from "./key-room";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, shots } from "./pictures";
-import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
+import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, together, TOO_SOON_MS, type State } from "./state";
 import { touchedByKey } from "./use-looking";
 
 /** The button for a key gets pressed with it, like under a finger. */
@@ -158,6 +158,17 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         case "leave":
           focusTitle();
           return true;
+        case "write":
+          // It would send ticks nobody has looked at yet. So it only goes to the button that does.
+          if (thread && together(state, thread)) focusSend();
+          else pigeon.sendWritten();
+          return true;
+        case "newLine":
+          return false;
+        case "insertLine":
+          // Unlike setting the value, Cmd + Z knows about it.
+          document.execCommand("insertText", false, "\n");
+          return true;
         case "send":
           pigeon.sendWritten();
           return true;
@@ -259,7 +270,9 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       if (kept) return true;
       const goesOn = !(inNote && target === typedIn) && timeStamp - typed < TOO_SOON_MS && (character || key === "Enter");
       if (inNote && !goesOn) typedIn = target;
-      typed = goesOn || (inNote && character) ? timeStamp : -Infinity;
+      // Who expected a new line writes on after Return.
+      const sends = inNote && key === "Enter" && !metaKey && !ctrlKey;
+      typed = goesOn || (inNote && character) || sends ? timeStamp : -Infinity;
       return goesOn;
     }
 

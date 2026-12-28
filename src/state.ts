@@ -193,6 +193,10 @@ export function choices(state: State, thread: Thread): { options: Option[]; reco
   return { options, recommended: recommend?.option ?? null };
 }
 
+/** Several answers go out together, and what is written goes along. It can't be sent alone. */
+export const together = (state: State, thread: Thread) =>
+  thread.question.several || (thread.question.parts.length > 0 && !inPart(state, thread));
+
 export const inPart = (state: State, thread: Thread) => draftOf(state, thread).open < thread.question.parts.length;
 
 /** The part whose answer Cmd + Z takes back, as long as nothing of that question is sent. */

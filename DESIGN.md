@@ -88,12 +88,13 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **⌘ ↑ ↓** | Previous, next question |
 | **⌘ 1 to ⌘ 9** | That question in the list, from anywhere, also while typing |
 | **Hold ⌘** | After a third of a second the numbers glide onto the rows. Nothing else comes up, however long it is held: only keys that belong to something on the page show themselves, all of them are behind `?` and in the settings (the user, 2026-12-28). Gone when released. Not mentioned in the hints below a question (the user, 2026-12-27) |
-| **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written |
+| **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written, like Return |
+| **Return** in the note field | Sends what is written, see below. ⇧ Return or ⌥ Return makes a new line |
 | A, B, C ... | Takes that option |
 | T, Y, X, C, S, D | Today's version, yes, no, my comments or a change, show me, done |
 | Space | Full size, and back |
 | P | In full size: pauses a video, and plays it |
-| N | Into the note field. Return there makes a new line |
+| N | Into the note field |
 | **⌘ Z** | Takes back the last answer, or the last step in a question with several parts. In the note field it belongs to the text as soon as something was typed |
 | ⌘ B | Closes and opens the list |
 | ⌘ , | Settings |
@@ -101,7 +102,11 @@ There are two places: the **list** and the **question**. One of them has the foc
 | ? | All keys on one sheet, until it is closed. Also a row in the settings, for those without letters |
 | Esc | One step back |
 
-- **Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
+- **Outside the note field, Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
+- **In the note field Return sends, like in a chat** (the user's wish, 2026-12-28). There one has written something first, so it isn't an accident. It has no setting, and the one for taking the recommendation changes nothing here. What keeps it safe:
+  - **The button says what goes out:** "Send" if the field is the only answer, "Send only this" beside answers, "Send as a change" under a text to check, "Take only this" in a part. So a note meant for B isn't sent without B unseen, and "Esc to add it to an answer" stands in the field while something is written.
+  - **It never sends ticks or parts.** With several answers, or at the end of the parts, Return goes to the button that sends them, and a second one presses it.
+  - Nothing happens with an empty field, only spaces, a Return held down, one that confirms a word of an input method, or one within 0.7 seconds after the question changed by itself. Who expected a new line and writes on answers nothing with it.
 - Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes and a sentence below the button says what to hold. That is enough: the keys on the button never light up or move (the user, 2026-12-27).
 - **Full size never answers what one can't see there.** Its button and ⌘ Return take the answer of the picture one sees, or the recommended one if it belongs to none. The letter of another answer, and ⌘ Return with several answers, open the list of all answers first. The next press counts. Parts and own words are answered in the question, so there the keys only go back to it. "Change it" goes to the note field.
 - Ctrl works wherever ⌘ does.
@@ -110,7 +115,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 ### How a key looks
 
-Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, no line, only a soft fill of its own colour (12 %), no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, like the times in the list it stands in for. Letters in Geist Mono 11 medium, ⌘ ⇧ ↵ and arrows are icons, 11 px like the letters and with lines of the same thickness (1.1 px, stroke 2.42) and in the same colour (the user, 2026-12-27). Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, as quiet as the contrast allows. On violet it takes the colour of the words. Everything that has a key shows it.
+Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, no line, only a soft fill of its own colour (12 %), no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, like the times in the list it stands in for. Letters in Geist Mono 11 medium, ⌘ ⇧ ⌥ ↵ and arrows are icons, 11 px like the letters and with lines of the same thickness (1.1 px, stroke 2.42) and in the same colour (the user, 2026-12-27). Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, as quiet as the contrast allows. On violet it takes the colour of the words. Everything that has a key shows it.
 
 **While one types, an answer is only as wide as its words** (the user, 2026-12-28), because its key does nothing then. When the note field is left, it grows and the key is back.
 

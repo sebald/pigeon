@@ -98,6 +98,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
           {together ? (
             <Button
               data-part-now={hasParts || undefined}
+              data-send
               variant="default"
               className={`pr-2.5 ${hasParts ? "glides" : ""}`}
               aria-keyshortcuts={ariaKeys("take", settings)}

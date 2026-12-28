@@ -22,7 +22,7 @@ export type Stage = {
 type Copy = { card: HTMLElement; content: HTMLElement; show(): void };
 
 /** They would be found instead of the real ones. */
-const NAMES = ["id", "data-page", "data-footer", "data-note", "data-field", "data-only", "data-stop", "data-shot", "data-part-now", "data-confirm"];
+const NAMES = ["id", "data-page", "data-footer", "data-note", "data-field", "data-only", "data-stop", "data-shot", "data-part-now", "data-send", "data-confirm"];
 
 const make = (className: string) => Object.assign(document.createElement("div"), { className });
 const childrenOf = (element: HTMLElement) => [...element.children] as HTMLElement[];

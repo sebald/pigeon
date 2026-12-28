@@ -10,11 +10,11 @@ export type Command =
   | "next" | "previous" | "first" | "last" | "toList" | "toQuestion"
   | "optionLeft" | "optionRight" | "optionUp" | "optionDown"
   | "take" | "full" | "note" | "undo" | "filter" | "inbox" | "sidebar" | "keys" | "settings" | "close"
-  | "send" | "leave" | "confirm" | "nothing"
+  | "write" | "newLine" | "insertLine" | "send" | "leave" | "confirm" | "nothing"
   | "right" | "left" | "play" | "moveUp" | "moveDown" | "moveLeft" | "moveRight";
 
 /** Cmd or Ctrl is "Mod". */
-type With = "Mod" | "Shift" | "Mod+Shift";
+type With = "Mod" | "Alt" | "Shift" | "Mod+Shift";
 
 type Key = {
   command: Command | "go";
@@ -71,7 +71,12 @@ export const KEYS: Key[] = [
   { command: "keys", key: "?", where: PLACES, caps: ["?"], does: "All keys, until you close them", letter: true },
   { command: "settings", key: ",", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", ","], aria: "Meta+,", does: "Settings" },
 
+  // Like in a chat. What can only go along with ticks or parts isn't sent by it, see use-keys.ts.
+  { command: "write", key: "Enter", where: ["note"], caps: ["↵"], does: "Sends what is written" },
   { command: "send", key: "Enter", with: "Mod", where: ["note"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Sends what is written" },
+  // The browser makes the first one. Not every one makes the second.
+  { command: "newLine", key: "Enter", with: "Shift", where: ["note"], caps: ["⇧", "↵"], does: "New line", repeats: true },
+  { command: "insertLine", key: "Enter", with: "Alt", where: ["note"], caps: ["⌥", "↵"], does: "New line", repeats: true },
   { command: "leave", key: "Escape", where: ["note"], caps: ["Esc"], does: "Back to the question" },
 
   { command: "left", key: "ArrowLeft", where: ["full"], caps: ["←"], does: "Other option, same place", repeats: true },
@@ -105,6 +110,8 @@ export type Press = {
   shiftKey: boolean;
   repeat: boolean;
   isComposing: boolean;
+  /** 229: an input method has it. WebKit says so for the Return that confirms a word, but not isComposing. */
+  keyCode: number;
 };
 
 export type Context = {
@@ -123,7 +130,7 @@ export type Asked = Command | { option: string } | { go: number } | { missing: s
 
 export function commandFor(press: Press, context: Context): Asked | null {
   const { where, focused, settings } = context;
-  if (press.isComposing || (press.metaKey && press.ctrlKey)) return null;
+  if (press.isComposing || press.keyCode === 229 || (press.metaKey && press.ctrlKey)) return null;
   const mod = press.metaKey || press.ctrlKey;
   // Some keyboards need Shift for these two. It says nothing there.
   const shift = press.shiftKey && press.key !== "?" && press.key !== "/";

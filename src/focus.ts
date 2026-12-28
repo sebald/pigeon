@@ -40,6 +40,9 @@ export function focusPart() {
   goal?.scrollIntoView({ block: "nearest" });
 }
 
+/** What sends several answers together. */
+export const focusSend = () => document.querySelector<HTMLElement>("main [data-send]")?.focus();
+
 export function focusNote(): boolean {
   const note = document.getElementById(NOTE);
   note?.focus();

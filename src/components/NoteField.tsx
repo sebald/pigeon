@@ -2,10 +2,10 @@ import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
 import { CONTEXT, NOTE, TITLE } from "../focus";
 import { ariaKeys, caps } from "../keys";
-import { CHANGE, inPart } from "../state";
+import { CHANGE, inPart, together as goesTogether } from "../state";
 import type { Thread } from "../types.gen";
 import { Grow } from "./Grow";
-import { Hints } from "./Hints";
+import { Hint, Hints } from "./Hints";
 import { Key } from "./Key";
 
 type Props = {
@@ -21,13 +21,16 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
   const note = state.notes[thread.number] ?? "";
-  const { options, several, parts } = thread.question;
+  const { options, parts } = thread.question;
   const now = inPart(state, thread);
-  const together = several || (parts.length > 0 && !now);
+  const together = goesTogether(state, thread);
   const sendable = note.trim() !== "" && !together;
+  const change = options.some((option) => option.id === CHANGE);
+  // Without an option, and it says so: a note for one of them would lose it.
+  const send = big ? "Send" : now ? "Take only this" : change ? "Send as a change" : "Send only this";
   const placeholder = big
     ? "Write your answer"
-    : options.some((option) => option.id === CHANGE)
+    : change
       ? "Add a note, or say what should change"
       : now
         ? "Or write your own answer"
@@ -50,7 +53,7 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
         data-only={big || undefined}
         // It has the focus as soon as the question opens, so its name has to say what the question is.
         aria-labelledby={big ? `${TITLE} ${NOTE}-name` : undefined}
-        aria-describedby={big ? CONTEXT : undefined}
+        aria-describedby={`${big ? `${CONTEXT} ` : ""}${NOTE}-keys`}
         aria-label={big ? undefined : together ? "Your note" : "Your note or own answer"}
         aria-keyshortcuts={ariaKeys("note", settings)}
         placeholder={placeholder}
@@ -63,6 +66,15 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
         className={`my-2.5 field-sizing-content min-w-0 flex-1 ${big ? "max-h-80 self-stretch" : "max-h-40"} resize-none outline-none placeholder:text-muted-foreground placeholder:opacity-100`}
       />
       {big && <span id={`${NOTE}-name`} hidden>Your answer</span>}
+      <span id={`${NOTE}-keys`} hidden>
+        {together ? "Return goes to the button that sends." : `Return: ${send}.`} Shift Return makes a new line.
+        {!big && !together && " Escape, then an answer: your note goes along."}
+      </span>
+      {!big && sendable && (
+        <span aria-hidden className="invisible shrink-0 text-small text-muted-foreground group-focus-within:visible @max-[30rem]:hidden">
+          <Hint of="leave" does="to add it to an answer" />
+        </span>
+      )}
       {hints && !sendable && <Hints withPictures={withPictures} className="@max-[46rem]:hidden" />}
       </Grow>
       <Grow side="width" className="shrink-0">
@@ -73,8 +85,8 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
           aria-keyshortcuts={ariaKeys("send", settings)}
           onClick={() => pigeon.sendWritten()}
         >
-          {now ? "Take this" : "Send"}
-          <Key caps={caps("send", settings)} where={["note"]} className={big ? "" : "invisible group-focus-within:visible"} />
+          {send}
+          <Key caps={caps("write", settings)} where={["note"]} className={big ? "" : "invisible group-focus-within:visible"} />
         </Button>
       )}
       </Grow>

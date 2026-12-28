@@ -26,7 +26,7 @@ export function FieldHints({ empty }: { empty: boolean }) {
   );
 }
 
-function Hint({ of, does }: { of: Command; does: string }) {
+export function Hint({ of, does }: { of: Command; does: string }) {
   const { settings } = usePigeon().state;
   const keys = caps(of, settings);
   if (keys.length === 0) return null;

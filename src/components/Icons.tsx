@@ -5,6 +5,7 @@ import ArrowLeft from "@hugeicons/core-free-icons/ArrowLeft02Icon";
 import ArrowRight from "@hugeicons/core-free-icons/ArrowRight02Icon";
 import ArrowUp from "@hugeicons/core-free-icons/ArrowUp02Icon";
 import Shift from "@hugeicons/core-free-icons/ArrowUpBigIcon";
+import Option from "@hugeicons/core-free-icons/OptionIcon";
 import Cancel from "@hugeicons/core-free-icons/Cancel01Icon";
 import Chevron from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import CheckCircle from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
@@ -76,6 +77,6 @@ const LIKE_LETTERS = 2.42;
 
 /** The signs on keys that are drawn, not written. */
 export const SIGNS: Record<string, ReturnType<typeof make>> = {
-  "⌘": make(Command, LIKE_LETTERS), "⇧": make(Shift, LIKE_LETTERS), "↵": make(Return, LIKE_LETTERS),
+  "⌘": make(Command, LIKE_LETTERS), "⇧": make(Shift, LIKE_LETTERS), "⌥": make(Option, LIKE_LETTERS), "↵": make(Return, LIKE_LETTERS),
   "↑": make(ArrowUp, LIKE_LETTERS), "↓": make(ArrowDown, LIKE_LETTERS), "←": make(ArrowLeft, LIKE_LETTERS), "→": make(ArrowRight, LIKE_LETTERS),
 };

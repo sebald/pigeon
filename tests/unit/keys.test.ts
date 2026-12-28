@@ -3,7 +3,7 @@ import { caps, commandFor, KEYS, optionCaps, optionWhere, sheet, whereOf, type C
 import { option } from "./fixtures";
 
 const press = (key: string, more: Partial<Press> = {}): Press => ({
-  key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, isComposing: false, ...more,
+  key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, isComposing: false, keyCode: 0, ...more,
 });
 const cmd = (key: string, more: Partial<Press> = {}) => press(key, { metaKey: true, ...more });
 const context = (more: Partial<Context> = {}): Context => ({
@@ -54,11 +54,26 @@ describe("Return", () => {
     expect(commandFor(press("Enter", { repeat: true }), context({ focused: "control" }))).toBe("nothing");
     expect(commandFor(press("Enter", { repeat: true }), context({ where: "confirm", focused: "control" }))).toBe("nothing");
   });
-  test("in the note field makes a new line, with Cmd sends", () => {
-    expect(commandFor(press("Enter"), context({ where: "note" }))).toBeNull();
-    expect(commandFor(press("Enter", { repeat: true }), context({ where: "note" }))).toBeNull();
-    expect(commandFor(cmd("Enter"), context({ where: "note" }))).toBe("send");
-    expect(commandFor(cmd("Enter", { isComposing: true }), context({ where: "note" }))).toBeNull();
+  test("in the note field sends, with or without Cmd and whatever takes the recommendation, but not while held", () => {
+    for (const settings of [ON, RETURN]) {
+      const note = context({ where: "note", settings });
+      expect(commandFor(press("Enter"), note)).toBe("write");
+      expect(commandFor(cmd("Enter"), note)).toBe("send");
+      expect(commandFor(press("Enter", { repeat: true }), note)).toBe("nothing");
+      expect(caps("write", settings)).toEqual(["↵"]);
+    }
+  });
+  test("in the note field makes a new line with Shift or Option, also while held", () => {
+    for (const repeat of [false, true]) {
+      expect(commandFor(press("Enter", { shiftKey: true, repeat }), context({ where: "note" }))).toBe("newLine");
+      expect(commandFor(press("Enter", { altKey: true, repeat }), context({ where: "note" }))).toBe("insertLine");
+    }
+  });
+  test("that confirms a word of an input method sends nothing, also in WebKit, where only the key code says so", () => {
+    for (const more of [{ isComposing: true }, { keyCode: 229 }]) {
+      expect(commandFor(press("Enter", more), context({ where: "note" }))).toBeNull();
+      expect(commandFor(cmd("Enter", more), context({ where: "note" }))).toBeNull();
+    }
   });
   test("answers the confirmation only with Cmd and Shift", () => {
     for (const focused of ["confirm", "control", null] as const) {
@@ -193,10 +208,9 @@ describe("Return alone, for those who chose it", () => {
     expect(commandFor(cmd("Enter"), mine())).toBe("take");
     expect(commandFor(press("Enter", { repeat: true }), mine())).toBe("nothing");
   });
-  test("still belongs to other buttons, the list and the note field, and never answers a confirmation", () => {
+  test("still belongs to other buttons and the list, and never answers a confirmation", () => {
     expect(commandFor(press("Enter"), mine({ focused: "control" }))).toBeNull();
     expect(commandFor(press("Enter"), mine({ where: "list", focused: "control" }))).toBeNull();
-    expect(commandFor(press("Enter"), mine({ where: "note" }))).toBeNull();
     expect(commandFor(press("Enter"), mine({ where: "confirm", focused: "confirm" }))).toEqual({ missing: ["⌘", "⇧"] });
   });
   test("is printed, but not while the focus is in the list", () => {

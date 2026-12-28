@@ -8,7 +8,7 @@ import { Key } from "./Key";
 
 /** What a screen reader says for the signs. */
 const SPOKEN: Record<string, string> = {
-  "⌘": "Command", "⇧": "Shift", "↵": "Return", "↑": "Up", "↓": "Down", "←": "Left", "→": "Right",
+  "⌘": "Command", "⇧": "Shift", "⌥": "Option", "↵": "Return", "↑": "Up", "↓": "Down", "←": "Left", "→": "Right",
   Esc: "Escape", "?": "Question mark", "/": "Slash",
 };
 const spoken = (keys: string[][]) => keys.map((key) => key.map((cap) => SPOKEN[cap] ?? cap).join(" ")).join(", ");

@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import type { Scene } from "../../src/demo";
-import { open, sent, still, title, toasts } from "./helpers";
+import { open, sent, still, title, toasts, update } from "./helpers";
 
 type Kind = {
   name: string;
@@ -274,4 +274,117 @@ test("a tick is drawn, and wiped away", async ({ page }) => {
   await expect(tick).toHaveCSS("stroke-dashoffset", "0px");
   await page.keyboard.press("c");
   await expect(tick).toHaveCSS("stroke-dashoffset", "28px");
+});
+
+/** Return in the field, for every kind of question that has one. */
+const written: (Pick<Kind, "scene" | "at" | "title"> & { button: string; sends: object })[] = [
+  { scene: "inbox", title: "Which hat", button: "Send only this", sends: { option: null, note: "Hm" } },
+  { scene: "kinds", title: "Where should the label", button: "Send only this", sends: { option: null, note: "Hm" } },
+  { scene: "wide", at: 1, title: "Keep the fog", button: "Send only this", sends: { option: null, note: "Hm" } },
+  { scene: "pull-request", title: "Merge the date picker fix?", button: "Send only this", sends: { option: null, note: "Hm" } },
+  { scene: "kinds", at: 2, title: "May I send this reply", button: "Send as a change", sends: { option: "change", note: "Hm" } },
+  { scene: "kinds", at: 3, title: "Please sign in", button: "Send only this", sends: { option: null, note: "Hm" } },
+  { scene: "kinds", at: 5, title: "Is the new menu clear", button: "Send", sends: { option: null, note: "Hm" } },
+];
+for (const { scene, at, title: name, button, sends } of written) {
+  test(`Return in the field: ${name}`, async ({ page }) => {
+    await goTo(page, scene, at);
+    await expect(title(page)).toContainText(name);
+    await page.locator("#note").focus();
+    await page.waitForTimeout(800); // for one that Pigeon opened itself
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("  ");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#note")).toHaveValue("  ");
+    expect(await sent(page)).toEqual([]);
+    await page.keyboard.type("Hm");
+    await expect(page.getByRole("button", { name: button, exact: true })).toBeEnabled();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sent(page)).toMatchObject([sends]);
+    // What was written is there again.
+    await page.keyboard.press("Meta+z");
+    await expect(page.locator("#note")).toHaveValue("Hm");
+  });
+}
+
+test("Return in the field of several: goes to the button, and only there it sends the ticks with the note", async ({ page }) => {
+  await goTo(page, "kinds", 1);
+  await page.keyboard.press("n");
+  await page.keyboard.type("After the release");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Send 2 of 4" })).toBeFocused();
+  await page.keyboard.press("Enter"); // pressed twice by accident
+  expect(await sent(page)).toEqual([]);
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ options: ["A", "B"], note: "After the release" }]);
+});
+
+test("Return in the field of a part: takes the words for it, and at the end goes to the button", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  await page.keyboard.press("n");
+  await page.keyboard.type("A question");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "How long should it be?" })).toBeFocused();
+  await page.waitForTimeout(800);
+  await page.keyboard.press("a");
+  await page.keyboard.press("a");
+  const all = page.getByRole("button", { name: "Send all 3 answers" });
+  await expect(all).toBeFocused();
+  await page.keyboard.press("n");
+  await page.keyboard.type("Thanks");
+  await page.keyboard.press("Enter");
+  await expect(all).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ note: "Thanks", parts: [{ option: null, note: "A question" }, { option: "A" }, { option: "A" }] }]);
+});
+
+test("a note for an answer: the field says that Return leaves the answer out, and Esc keeps both", async ({ page }) => {
+  await open(page, "inbox");
+  const hint = page.getByText("to add it to an answer");
+  await expect(hint).toHaveCount(0);
+  await page.keyboard.press("n");
+  await page.keyboard.type("but smaller");
+  await expect(hint).toBeVisible();
+  await expect(page.locator("#note")).toHaveAccessibleDescription("Return: Send only this. Shift Return makes a new line. Escape, then an answer: your note goes along.");
+  await page.keyboard.press("Escape");
+  await expect(hint).toBeHidden();
+  await page.keyboard.press("b");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "B", note: "but smaller" }]);
+});
+
+test("who expected a new line and writes on after Return answers nothing with it", async ({ page }) => {
+  await open(page, "inbox");
+  await page.keyboard.press("n");
+  await page.keyboard.type("None.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("xyc xyc xyc xyc", { delay: 80 });
+  await expect(title(page)).toHaveText("Merge the date picker fix?");
+  expect(await sent(page)).toMatchObject([{ number: 42, note: "None." }]);
+});
+
+test("in the field: pasted lines send nothing, nor does a held Return or the one that confirms a word in WebKit", async ({ page }) => {
+  await goTo(page, "kinds", 5);
+  await page.keyboard.insertText("One\n\nTwo");
+  const kept = await page.evaluate(() => {
+    const down = (init: KeyboardEventInit) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }));
+    return [down({ keyCode: 229 } as KeyboardEventInit), down({ repeat: true })];
+  });
+  expect(kept).toEqual([true, false]); // the first one belongs to the input method
+  await expect(page.locator("#note")).toHaveValue("One\n\nTwo");
+  expect(await sent(page)).toEqual([]);
+});
+
+test("Return right after the question changed by itself doesn't send yet, and nothing gets lost", async ({ page }) => {
+  await goTo(page, "kinds", 5);
+  await page.keyboard.type("Yes");
+  await update(page, 43, "Shorter.");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#note")).toHaveValue("Yes");
+  expect(await sent(page)).toEqual([]);
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ number: 43, note: "Yes" }]);
 });
