@@ -182,7 +182,7 @@ impl Places {
 
     fn take_away(&self) -> Result<()> {
         if !self.is_own() {
-            return Err(Error::other(format!("Pigeon didn't make {}, so it stays", self.link.display())));
+            return Err(Error::other(format!("Pigeon can't tell that it made {}, so it stays. If you don't need it, you can delete it yourself", self.link.display())));
         }
         // It can't take a folder: for that there is another call.
         fs::remove_file(&self.link)
@@ -326,7 +326,8 @@ mod tests {
         symlink(&mac.places.plugin, &mac.places.link).unwrap();
         assert_eq!(mac.places.state(), SkillLink::Linked);
         mac.add().unwrap();
-        mac.places.remove().unwrap_err();
+        let why = mac.places.remove().unwrap_err().to_string();
+        assert!(why.contains(mac.places.link.to_str().unwrap()) && why.contains("delete it yourself"), "{why}");
         assert_eq!(mac.places.state(), SkillLink::Linked);
     }
 
