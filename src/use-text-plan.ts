@@ -5,7 +5,7 @@ import { columnsFor } from "./texts";
 export type TextPlan = { columns: number; height: number };
 
 /** Lower than this a tile says nothing, then the question scrolls instead. In text sizes. */
-const LOWEST = 9;
+const LOWEST = 8;
 /** Above and below the tiles, as in Texts.tsx, and between two rows of them. */
 const MARGINS = 20 + 8;
 const BETWEEN = 16;

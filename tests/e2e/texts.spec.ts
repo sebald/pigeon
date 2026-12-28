@@ -118,6 +118,49 @@ test("one at a time: in a text that goes on, up and down scroll it, and the next
   expect(await scrolled("B")).toBe(0);
 });
 
+test("one at a time: Space shows the text large, left and right go through the names as with pictures", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(name(page, "B")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await expect(text(page, "B")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(name(page, "A")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(large(page, "B")).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(full(page)).toHaveCount(0);
+  expect(await sent(page)).toEqual([]);
+});
+
+test("one at a time: the button stays where it is, however long the text", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("Meta+ArrowDown");
+  const places = new Set<number>();
+  for (const id of ["A", "B", "C", "D", "E"]) {
+    await name(page, id).click();
+    places.add(Math.round((await answer(page, id).boundingBox())!.y));
+  }
+  expect(places.size).toBe(1);
+});
+
+test("five texts: every answer is in sight without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "texts");
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("Meta+ArrowDown");
+  const [bottom, room] = await page.locator("[data-page]").evaluate((element) => [element.scrollHeight, element.clientHeight]);
+  expect(bottom).toBeLessThanOrEqual(room! + 1);
+  for (const id of ["A", "D", "E"]) await expect(answer(page, id)).toBeInViewport({ ratio: 1 });
+});
+
 test("one at a time: an answered one opens with the chosen text", async ({ page }) => {
   await open(page, "texts");
   await oneAtATime(page);

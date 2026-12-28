@@ -68,6 +68,11 @@ export function moveToOption(direction: Direction, target: Element | null, recom
     first?.focus();
     return first !== undefined;
   }
+  // Their names stand below each other, but one goes through them as through pictures.
+  if ((direction === "left" || direction === "right") && stops.some((stop) => stop.ariaCurrent)) {
+    stops[from + (direction === "right" ? 1 : -1)]?.focus();
+    return true;
+  }
   const next = neighbour(stops.map((stop) => stop.getBoundingClientRect()), from, direction);
   if (next !== null) {
     stops[next]?.focus();
