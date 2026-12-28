@@ -15,8 +15,8 @@ export const TOO_SOON_MS = 700;
 
 export type View =
   | { kind: "question" }
-  /** Full size. `shot` is the position in shots(question), `from` is where the focus goes back to. */
-  | { kind: "full"; shot: number; from: Place | "picture"; /** The list with all answers is open. */ answers?: boolean }
+  /** Full size. `shot` is the position in shots(question), `from` is where the focus goes back to, "opener": what had it. */
+  | { kind: "full"; shot: number; from: Place | "picture" | "opener"; /** The list with all answers is open. */ answers?: boolean }
   /** The confirmation before merging, publishing and so on. */
   | { kind: "confirm"; option: string; refused?: { missing: string[]; count: number } }
   /** All keys on one sheet. */

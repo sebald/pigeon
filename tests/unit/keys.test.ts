@@ -147,6 +147,15 @@ describe("the two places", () => {
     expect(commandFor(press(" "), context())).toBe("full");
     expect(commandFor(press(" "), context({ focused: "control" }))).toBeNull();
   });
+  test("Cmd + Y looks at the pictures wherever the focus is, and closes them again", () => {
+    for (const where of ["list", "question", "note"] as const) {
+      expect(commandFor(cmd("y"), context({ where }))).toBe("look");
+      expect(commandFor(cmd("y"), context({ where, focused: "option" }))).toBe("look");
+    }
+    expect(commandFor(cmd("y"), context({ where: "full", focused: "control" }))).toBe("close");
+    expect(commandFor(cmd("y"), context({ where: "confirm" }))).toBeNull();
+    expect(commandFor(press("y"), context())).toEqual({ option: "yes" });
+  });
   test("the timeline of a video keeps up and down, left and right still go to the next one", () => {
     const at = context({ where: "full", focused: "time" });
     expect(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].map((key) => commandFor(press(key), at))).toEqual([null, null, "left", "right"]);

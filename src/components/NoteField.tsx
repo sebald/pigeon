@@ -82,7 +82,7 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
           <Key caps={caps("write", settings)} where={["note"]} />
         </Button>
       )}
-      {hints && !sendable && <Hints withPictures={withPictures} className="@max-[46rem]:hidden" />}
+      {hints && !sendable && <Hints className="@max-[46rem]:hidden" />}
       </Grow>
       <Grow side="width" className="shrink-0">{!big && sendable && <SendBeside>{send}</SendBeside>}</Grow>
     </div>

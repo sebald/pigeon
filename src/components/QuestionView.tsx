@@ -13,6 +13,7 @@ import { FieldHints, Hints } from "./Hints";
 import { NoteField } from "./NoteField";
 import { choices, draftOf, inPart } from "../state";
 import { Key } from "./Key";
+import { Opener } from "./Opener";
 import { Parts } from "./Parts";
 import { Pictures } from "./Pictures";
 import { Rows } from "./Rows";
@@ -66,6 +67,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
               this version.
             </p>
           )}
+          <Opener question={question} />
         </div>
         {pictures.length > 0 && <Pictures ref={list} question={question} shots={pictures} plan={plan} meant={meant} />}
         <div ref={below} className="flow-root">
@@ -122,7 +124,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
           ) : ownWords ? (
             <FieldHints empty={!state.notes[thread.number]} />
           ) : (
-            <Hints withPictures={pictures.length > 0} className="@max-[44rem]:hidden" />
+            <Hints className="@max-[44rem]:hidden" />
           )}
         </div>
       </div>

@@ -188,6 +188,15 @@
   visibility: hidden;
 }
 
+/* On the button that opens the pictures: Space, unless what has the focus takes that key for itself. */
+.without-space,
+:root:has([data-note]:focus-within, :is(button, a, summary, input):not([data-shot], [data-opener], [data-row]):focus) .with-space {
+  visibility: hidden;
+}
+:root:has([data-note]:focus-within, :is(button, a, summary, input):not([data-shot], [data-opener], [data-row]):focus) .without-space {
+  visibility: visible;
+}
+
 /*
  * An answer is as wide as what one sees on it. While somebody types, it gives the
  * room of its key away, and gets it back a bit slower, with the key. Its place stays

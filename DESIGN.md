@@ -15,6 +15,8 @@ Binding for everything in the app. What the app does: `SPEC.md`.
 - Pictures are as large as the window allows, with no card or frame around them. Only the recommended one gets a ring.
 - Nothing is said twice. "Blocked" and the waiting time are only in the list.
 - Pixel art is only enlarged by whole numbers.
+- **One grey button opens them** (the user, 2026-12-28): "Open picture", "Open 4 pictures", "Play video", or "Open all 3" for both together. It stands on a line of its own, below the text and right above the pictures, so one sees what it belongs to. At the top right of the window that wasn't clear, and beside the text it looked cramped (the user). It starts with the recommended one, never answers anything, and isn't there without media. Its key is Space, or ⌘ Y while Space would press something else or write. So the hints at the bottom don't mention it.
+  - Tried and not taken: a sign on every picture (covers it), all pictures side by side in one large view (full size shows one, as large as possible; the user).
 - **A video is used like a picture.** In the question it is a button with a play sign in the middle, and it never plays there: a click, Space or Return opens it in full size. So no key and no click can mean two things.
 
 - No shadows, no gradients, no shine, except the shadow under toasts (the user, 2026-12-26) and under the list of answers in full size, because only they lie on top of something that isn't dimmed. Areas are told apart by grey tones, not by lines or shadows.
@@ -92,7 +94,8 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **Return** in the note field | Sends what is written, see below. ⇧ Return or ⌥ Return makes a new line |
 | A, B, C ... | Takes that option |
 | T, Y, X, C, S, D | Today's version, yes, no, my comments or a change, show me, done |
-| Space | Full size, and back |
+| Space | Full size, and back. On a focused button it presses that |
+| **⌘ Y** | The same, but it works wherever the focus is, also while typing. The Mac's other key for Quick Look |
 | P | In full size: pauses a video, and plays it |
 | N | Into the note field |
 | **⌘ Z** | Takes back the last answer, or the last step in a question with several parts. In the note field it belongs to the text as soon as something was typed |

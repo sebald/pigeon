@@ -8,6 +8,7 @@ import { usePlan } from "../use-plan";
 import { Edge } from "./Edge";
 import { Behind, Draft, Facts } from "./Extras";
 import { CheckIcon } from "./Icons";
+import { Opener } from "./Opener";
 import { Pictures } from "./Pictures";
 import { Title } from "./Title";
 
@@ -45,6 +46,7 @@ export function Finished({ thread }: { thread: Thread }) {
             </Button>
           </>
         )}
+        <Opener question={question} />
       </div>
       {pictures.length > 0 && <Pictures ref={list} question={question} shots={pictures} plan={plan} meant={null} taken={answer?.option ?? null} />}
       <div ref={below} className="flow-root">

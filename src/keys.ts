@@ -9,7 +9,7 @@ export type KeySettings = Pick<Settings, "letterKeys" | "acceptWith">;
 export type Command =
   | "next" | "previous" | "first" | "last" | "toList" | "toQuestion"
   | "optionLeft" | "optionRight" | "optionUp" | "optionDown"
-  | "take" | "full" | "note" | "undo" | "filter" | "inbox" | "sidebar" | "keys" | "settings" | "close"
+  | "take" | "full" | "look" | "note" | "undo" | "filter" | "inbox" | "sidebar" | "keys" | "settings" | "close"
   | "write" | "newLine" | "insertLine" | "send" | "leave" | "confirm" | "nothing"
   | "right" | "left" | "play" | "moveUp" | "moveDown" | "moveLeft" | "moveRight";
 
@@ -62,6 +62,8 @@ export const KEYS: Key[] = [
   // In the list it looks at the picture like in the Finder, there Return goes to the question.
   { command: "full", key: " ", where: ["list"] },
   { command: "full", key: " ", where: ["question"], caps: ["Space"], aria: "Space", does: "Full size, and back", yields: true },
+  // The Mac's other key for looking at something. It works wherever the focus is, also while typing.
+  { command: "look", key: "y", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "Y"], aria: "Meta+Y", does: "Full size, and back" },
   { command: "note", key: "n", where: PLACES, caps: ["N"], aria: "N", does: "Into the note field", letter: true },
   // In the note field it belongs to what was typed there, see use-keys.ts.
   { command: "undo", key: "z", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "Z"], aria: "Meta+Z", does: "Takes back the last answer" },
@@ -90,6 +92,7 @@ export const KEYS: Key[] = [
   { command: "moveDown", key: "ArrowDown", with: "Shift", where: ["full"], repeats: true },
   { command: "close", key: "Escape", where: ["full", "confirm", "keys", "settings", "restart"], caps: ["Esc"], aria: "Escape", does: "Back to the question" },
   { command: "close", key: " ", where: ["full"], yields: true },
+  { command: "close", key: "y", with: "Mod", where: ["full"] },
   { command: "close", key: "?", where: ["keys"], letter: true },
 
   { command: "confirm", key: "Enter", with: "Mod+Shift", where: ["confirm"], caps: ["⌘", "⇧", "↵"], aria: "Meta+Shift+Enter", does: "Yes, do it" },

@@ -11,7 +11,7 @@ import type { Bridge, Mac, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed", "loose"] as const;
+export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed", "loose", "media"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -254,6 +254,22 @@ const loose: [number, Question][] = [
   [85, question({ ...menu, visual: true, media: [wide(title3, "The menu on a phone")] })],
 ];
 
+/** Media that belongs to the question: beside own words, and pictures together with a video. */
+const beside: [number, Question][] = [
+  [86, question({
+    session: "Harbor Art", project: "Harbor", visual: true,
+    title: "What do you think of this mood?",
+    context: "I would like to hear it in your own words before I go on.",
+    media: [wide(title3, "A dark night, only the lamp is lit")],
+  })],
+  [87, question({
+    ...shadow, session: "Harbor Art", project: "Harbor",
+    title: "Is the harbor calm enough now?",
+    context: "Before and after, and how the light comes on.",
+    media: [wide(title0, "Before: a small lighthouse at night"), wide(title2, "After: the beam falls across the sky"), moving.media[0]!],
+  })],
+];
+
 /** What was finished, newest first. */
 const old: Thread[] = [
   thread(36, 100, pip({ title: "Which scarf should Pip get?", context: "He looks a bit cold. I drew two." }), answeredWith(70, { option: "A", note: "but a bit shorter" })),
@@ -300,6 +316,8 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
       return { inbox: inbox([thread(45, 300, moving), ...rest]), first: 45 };
     case "loose":
       return { inbox: { waiting: loose.map(([number, content], i) => thread(number, 200 - i * 20, content)), notPickedUp: [], answered: [], damaged: [] }, first: null };
+    case "media":
+      return { inbox: { waiting: beside.map(([number, content], i) => thread(number, 200 - i * 20, content)), notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "mixed":
       return { inbox: inbox([thread(46, 300, mixed), ...rest]), first: 46 };
     case "many":

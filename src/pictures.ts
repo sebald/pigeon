@@ -49,6 +49,8 @@ const TILE = { wide: 13, tall: 10, most: 40 };
 const BESIDE = 20;
 /** What stands under a picture, for choosing the columns. Not the real height, that one depends on the columns. */
 const CAPTION = 4;
+/** A picture is at least this high, in text sizes. Below it several rows scroll instead of all being seen at once. */
+const LOWEST = 9.5;
 /** A second row has to make the pictures this much larger. */
 const WORTH_IT = 1.25;
 
@@ -102,8 +104,8 @@ function arrange(pictures: Size[], { width, height, caption, em }: Space, column
     sizes = pictures.map((p) => ({ width: p.width * scale, height: p.height * scale }));
   } else {
     // If one has to scroll for the next row anyway, they fill their column instead of staying small.
-    const scrolls = rows > 1 && room < 10 * em;
-    const tallest = Math.max(scrolls ? height - caption : room, 10 * em);
+    const scrolls = rows > 1 && room < LOWEST * em;
+    const tallest = Math.max(scrolls ? height - caption : room, LOWEST * em);
     sizes = pictures.map((p) => {
       const scale = Math.min(1, column / p.width, tallest / p.height);
       return { width: p.width * scale, height: p.height * scale };

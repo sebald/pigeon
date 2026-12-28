@@ -125,11 +125,18 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           }
           return true;
         }
-        case "full": {
+        case "full":
+        case "look": {
           if (!thread) return false;
-          const shot = firstShot(thread.question);
+          // The picture that has the focus, or whose answer has it.
+          const own = target?.closest<HTMLElement>("[data-shot]")?.dataset.shot;
+          const option = optionAt(target);
+          const near = own !== undefined ? Number(own) : shots(thread.question).findIndex((shot) => option !== null && shot.option?.id === option);
+          const shot = near >= 0 ? near : firstShot(thread.question);
           if (shot < 0) return false;
-          pigeon.dispatch({ type: "show", view: { kind: "full", shot, from: place } });
+          // What had the focus gets it back, so that one can write on.
+          const from = own !== undefined ? "picture" : place === "question" && target?.closest("button, a, summary, textarea") ? "opener" : place;
+          pigeon.dispatch({ type: "show", view: { kind: "full", shot, from } });
           return true;
         }
         case "left":

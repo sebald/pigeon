@@ -1,4 +1,5 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import Expand from "@hugeicons/core-free-icons/ArrowExpand01Icon";
 import Alert from "@hugeicons/core-free-icons/Alert02Icon";
 import ArrowDown from "@hugeicons/core-free-icons/ArrowDown02Icon";
 import ArrowLeft from "@hugeicons/core-free-icons/ArrowLeft02Icon";
@@ -47,6 +48,7 @@ export const ListIcon = make(SidebarLeft, 1.75);
 export const MoreIcon = make(Chevron, 2);
 export const MinusIcon = make(Minus, 2.25);
 export const PlusIcon = make(Plus, 2.25);
+export const ExpandIcon = make(Expand, 2);
 export const PlayIcon = make(Play, 2);
 export const SoundIcon = make(Volume, 2);
 

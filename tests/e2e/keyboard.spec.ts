@@ -432,11 +432,12 @@ test.describe("moving through the options", () => {
 test("Tab reaches everything in the question, in reading order", async ({ page }) => {
   await open(page, "inbox");
   const names: string[] = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     await page.keyboard.press("Tab");
     names.push(await page.evaluate(() => document.activeElement!.id || document.activeElement!.querySelector("img")?.alt || document.createTreeWalker(document.activeElement!, NodeFilter.SHOW_TEXT).nextNode()!.textContent!.trim()));
   }
   expect(names).toEqual([
+    "Open 3 pictures",
     expect.stringContaining("small red cap"), "Keep today's",
     expect.stringContaining("tall top hat"), "Use A",
     expect.stringContaining("wide straw hat"), "Use B",

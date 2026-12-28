@@ -3,11 +3,10 @@ import { caps, printedWhere, type Command } from "../keys";
 import { Key } from "./Key";
 
 /** The keys one needs most right now, for the eye only: screen readers get them from the buttons. */
-export function Hints({ withPictures, className = "" }: { withPictures: boolean; className?: string }) {
+export function Hints({ className = "" }: { className?: string }) {
   return (
     <span aria-hidden className={`flex shrink-0 gap-4 text-small text-muted-foreground ${className}`}>
       <Hint of="note" does="note" />
-      {withPictures && <Hint of="full" does="full size" />}
       <Hint of="next" does="next question" />
     </span>
   );

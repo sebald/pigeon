@@ -28,9 +28,10 @@ export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
   const thread = useLast(open && openThread(state));
   const view = useLast<Full>(open);
   const popup = useRef<HTMLDivElement>(null);
-  useFocusBack(open !== null, () => {
+  useFocusBack(open !== null, (opener) => {
     if (state.selected !== thread?.number) return null;
     if (view?.from === "list") return rowElement();
+    if (view?.from === "opener") return opener;
     return view?.from === "picture" ? document.querySelector<HTMLElement>(`[data-shot="${view.shot}"]`) : null;
   });
   if (!thread || !view) return null;
