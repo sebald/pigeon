@@ -1,5 +1,7 @@
 # Texts
 
+Long texts too go into the one line of the command: `\n` for a line break, `\u0027` for every apostrophe. **Then compare each text with `pigeon show P42`, word by word**: a forgotten apostrophe can vanish without an error, and the user would say yes to a text that isn't yours. If something is missing, `pigeon update` it.
+
 ## Texts to choose from
 
 Each option brings its own `text`: the whole draft, at most 4000 characters, as plain text. The user reads them side by side, opens each large, and takes one right there. Two to five are good, more are hard to compare.
@@ -16,7 +18,7 @@ Each option brings its own `text`: the whole draft, at most 4000 characters, as 
   { "id": "B", "button": "Go on with B", "explanation": "Starts with a story.", "text": "At four in the morning a fishing boat asks for the light.\n\nThat is night seven in Harbor ..." },
   { "id": "no", "button": "None of them yet" }
 ],
-"recommend": { "option": "A", "short": "I'd take A.", "reason": "It sounds most like you telling a friend about it." }
+"recommend": { "option": "A", "short": "I\u0027d take A.", "reason": "It sounds most like you telling a friend about it." }
 ```
 
 Taking one only chooses it. Sending or publishing it is a question of its own, see `final.md`.
@@ -28,8 +30,6 @@ If `pigeon ask` says that `text` in an option isn't a field it knows, the user's
 The fields that are not shown (`session`, `project`, `work`, `context`, `blocked`, `visual`) are needed too.
 
 `text` is the whole draft, at most 4000 characters. It is shown as plain text. `change` can only be sent with a note that says what should change. Then change it and ask again in the same thread.
-
-Long texts too go into the one line of the command: `\n` for a line break, `\u0027` for every apostrophe. **Then compare the text with `pigeon show P42`, word by word**: a forgotten apostrophe can vanish without an error, and the user would say yes to a text that isn't yours. If something is missing, `pigeon update` it.
 
 ```json
 "title": "May I send this reply to the reviewer?",
