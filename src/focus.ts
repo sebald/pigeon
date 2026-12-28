@@ -70,7 +70,7 @@ export function moveToOption(direction: Direction, target: Element | null, recom
   return direction === "up";
 }
 
-const answersElement = () => document.querySelector<HTMLElement>("[data-answers]");
+const answersElement = () => document.querySelector<HTMLElement>("[data-all-answers]");
 /** If one of the answers in that list has the focus, the list as a whole gets it. */
 export function leaveAnswer(target: Element | null) {
   const list = answersElement();

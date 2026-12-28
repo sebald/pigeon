@@ -103,7 +103,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
           role="group"
           aria-label="All answers"
           tabIndex={-1}
-          data-answers
+          data-all-answers
           className="glides scrolls absolute right-4 bottom-full z-10 max-h-(--room) w-[min(26rem,calc(100%-2rem))] overflow-y-auto rounded-dialog bg-muted px-4 pt-4 [box-shadow:var(--shadow-toast)] outline-none [--edge:var(--muted)]"
         >
           <Edge side="top" />

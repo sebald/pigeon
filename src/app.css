@@ -847,7 +847,7 @@
 .full .fades {
   transition: opacity var(--time-dialog) var(--ease);
 }
-.full[data-ending-style] :is(.fades, [data-answers]) {
+.full[data-ending-style] :is(.fades, [data-all-answers]) {
   opacity: 0;
 }
 @starting-style {

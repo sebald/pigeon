@@ -5,7 +5,7 @@ import { capsOf, open, sent, still, title } from "./helpers";
 const full = (page: Page) => page.getByRole("dialog");
 const button = (page: Page, name: string | RegExp) => full(page).getByRole("button", { name });
 const all = (page: Page) => button(page, "All answers");
-const answers = (page: Page) => full(page).locator("[data-answers]");
+const answers = (page: Page) => full(page).locator("[data-all-answers]");
 
 async function look(page: Page, scene: Scene, { down = 0, right = 0, more = "" } = {}) {
   await open(page, scene, more);
