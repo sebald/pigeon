@@ -44,6 +44,7 @@ The app sends a question back to the session if a required part is missing or to
 **Media is a must if the question is visual:** screenshot, wireframe or video.
 
 - Pictures sit side by side in one row whenever each is wide enough (wide ones 208 px, tall ones 160 px), and fill it, up to 640 px each. A grid only if it has no hole and makes them at least a quarter larger, or if one row doesn't fit. Every tile has the same three lines, picture, words and answer, and they are level across a row, however long a text is (the user, 2026-12-28). From 320 px on the answer stands beside the words, in narrower tiles below them, always the same way for all. Videos stand among them with a play sign, and play in a loop in full size.
+- **Texts to choose from stand side by side like pictures** (the user, 2026-12-28): the text, what the session says about it, its answer, all level across a row. Each is at least 17 text sizes wide, otherwise there is another row. A text that doesn't fit fades out and says "Read all of B", a short one stands there whole. Plain text, never read as HTML, and one from right to left starts at the right.
 - Options that look different each get their own picture, same place and same size.
 - Movement needs a video.
 - If something can't be shown yet, a rough wireframe.
@@ -172,5 +173,6 @@ Settled with the user on 2026-12-26 after going through 197 real questions. To c
 7. Your own words
 8. Something only the user can do
 9. A few whose answers depend on each other. All stand on one page, one is open. An answer folds into a line and the next one opens. Nothing is sent before all have an answer, and the session gets them together. Until then every answer can be changed, and ⌘ Z goes back one step. For now only with words, not with pictures
+10. Texts to choose from, like three drafts of a post
 
 **Tests cover every kind.** Each one has a made-up question in `src/demo.ts`. `tests/e2e/kinds.spec.ts` answers it by keyboard and takes it back, `wcag.spec.ts` checks it for accessibility in light, dark, narrow and with large text. A new kind comes with the same.

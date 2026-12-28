@@ -1,11 +1,13 @@
-import { useState, type FocusEvent } from "react";
+import { useRef, useState, type FocusEvent } from "react";
 import { usePigeon } from "../context";
 import { Button } from "@/components/ui/button";
 import { CONTEXT, optionAt } from "../focus";
 import { ariaKeys, caps, whereOf } from "../keys";
 import { shots } from "../pictures";
+import { textsOf } from "../texts";
 import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
+import { useTextPlan } from "../use-text-plan";
 import { AnswerButton } from "./AnswerButton";
 import { Edge } from "./Edge";
 import { Behind, Draft, Facts } from "./Extras";
@@ -17,6 +19,7 @@ import { Opener } from "./Opener";
 import { Parts } from "./Parts";
 import { Pictures } from "./Pictures";
 import { Rows } from "./Rows";
+import { Texts } from "./Texts";
 import { Title } from "./Title";
 
 /** After this long an update isn't "just now" any more. */
@@ -27,7 +30,8 @@ export function QuestionView({ thread }: { thread: Thread }) {
   const { settings } = state;
   const { question } = thread;
   const pictures = shots(question);
-  const withoutPicture = question.options.filter((option) => !option.media);
+  const texts = textsOf(question);
+  const withoutPicture = question.options.filter((option) => !option.media && !option.text);
   const { recommended } = choices(state, thread);
   const { ticked } = draftOf(state, thread);
   const hasParts = question.parts.length > 0;
@@ -47,6 +51,8 @@ export function QuestionView({ thread }: { thread: Thread }) {
   };
 
   const { plan, page, above, list, below } = usePlan(pictures.map((shot) => shot.media));
+  const tiles = useRef<HTMLUListElement>(null);
+  const textPlan = useTextPlan({ page, above, list: tiles, below }, texts.length);
 
   return (
     <>
@@ -70,6 +76,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
           <Opener question={question} />
         </div>
         {pictures.length > 0 && <Pictures ref={list} question={question} shots={pictures} plan={plan} meant={meant} />}
+        {texts.length > 0 && <Texts ref={tiles} question={question} plan={textPlan} meant={meant} />}
         <div ref={below} className="flow-root">
           {question.text && <Draft text={question.text} />}
           {asRows && (

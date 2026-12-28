@@ -26,7 +26,8 @@ export function AnswerButton({ option, recommended, meant, className }: Props) {
       <Button
         variant={recommended ? "default" : "secondary"}
         className={cn("min-w-0 shrink grow overflow-clip", (meant || settings.letterKeys) && "pr-2.5 small:pr-2")}
-        data-stop={option.media ? undefined : option.id}
+        // Its picture or text is what the arrows stop at.
+        data-stop={option.media || option.text ? undefined : option.id}
         aria-keyshortcuts={optionAriaKeys(option.id, meant, settings)}
         onClick={() => pigeon.choose(option.id)}
       >

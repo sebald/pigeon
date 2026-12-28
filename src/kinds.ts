@@ -9,7 +9,7 @@ export type Kind = "pullRequest" | "final" | "text" | "onlyYou" | "ownWords" | "
 export function kindOf({ pullRequest, options, text, several, parts }: Question): Kind {
   if (pullRequest) return "pullRequest";
   if (options.some((option) => option.confirm)) return "final";
-  if (text) return "text";
+  if (text || options.some((option) => option.text)) return "text";
   if (options.some((option) => option.id === "done")) return "onlyYou";
   if (parts.length > 0) return "parts";
   if (options.length === 0) return "ownWords";

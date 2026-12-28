@@ -937,3 +937,8 @@
     transition: none;
   }
 }
+
+/* A tile with a text, see Texts.tsx. One that goes on fades out behind "Read all". */
+.text-tile[data-goes-on] > p {
+  mask-image: linear-gradient(to top, transparent 3.25rem, black 5.25rem);
+}

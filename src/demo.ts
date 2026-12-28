@@ -11,7 +11,7 @@ import type { Bridge, Mac, Ours, SkillLink, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed", "loose", "media"] as const;
+export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed", "loose", "media", "texts"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -276,6 +276,61 @@ const beside: [number, Question][] = [
   })],
 ];
 
+/** Questions whose answers are texts: long ones that share a paragraph, two short ones, five of different length. */
+const quietHour = "What I enjoy most is the quiet part. For an hour a week I sit down, draw one small thing and put it into the game. Nobody waits for it and there is no plan with dates. Some weeks it is a cloud, some weeks only the colour of a boat. After a year of that there is suddenly a whole coast, and I still like to look at it (the sound is not mine, my neighbour plays the accordion).";
+const address = "Free, in the browser, also on a phone: harbor.example/play";
+const posts: [string, string, string][] = [
+  ["A", "Says right away what it is, then what I like about it.", `I have made a small game about a lighthouse, and it is done.
+
+It is called Harbor. You look after the light for one night. Ships come in, fog comes up, and now and then somebody on the radio asks for something odd, like the score of a football match. You decide who gets the light first, and who has to wait a little.
+
+There are thirty nights, and a first evening that shows you how everything works. That is the one in the video.
+
+${quietHour}
+
+${address}`],
+  ["B", "Starts with a story. That there are thirty nights comes late.", `At four in the morning a fishing boat asks for the light, and so does a ferry with two hundred people on board.
+
+That is night seven in Harbor, a small game about a lighthouse. You turn the lamp, you listen to the radio, and you can't help everybody at once. Nobody drowns. But the baker on the island will remember that his flour came too late, and he will mention it.
+
+It has thirty nights. Most of them are calmer than this one.
+
+${quietHour}
+
+${address}`],
+  ["C", "The shortest one, but it sounds a bit like an advert.", `Do you have ten minutes and a window seat?
+
+Then look after a lighthouse for a night. Harbor is a small game about ships, fog and people who talk too much on the radio. One night takes ten minutes, and you can stop after each of them.
+
+${quietHour}
+
+${address}`],
+];
+const drafts = (list: [string, string, string][], best: string, reason: string, more: Partial<Question> = {}): Question =>
+  question({
+    session: "Harbor post", project: "Harbor",
+    title: "Which post about Harbor should we go on with?",
+    context: "Three drafts for the day the game comes out. Your own words about the quiet hour are in all of them. Nothing gets posted, you do that yourself.",
+    options: [...list.map(([id, explanation, text]) => option(id, `Go on with ${id}`, { explanation, text })), option("no", "None of them yet")],
+    recommend: advise(best, `I'd take ${best}.`, reason),
+    ...more,
+  });
+const texts: [number, Question][] = [
+  [91, drafts(posts, "A", "It sounds most like you telling a friend about it.")],
+  [92, drafts([["A", "Plain, says what you get.", "Look after a lighthouse for thirty nights."], ["B", "Makes curious, says less.", "Somebody has to keep the light on. Tonight it's you."]], "B", "People stop at it, and the picture beside it says the rest.", {
+    session: "Harbor page", title: "Which line goes under the title?", context: "It stands below the name of the game on its page, beside a picture of the lighthouse.",
+  })],
+  [93, drafts([
+    ["A", "Calm and complete.", posts[0]![2]],
+    ["B", "One sentence and the address.", "<i>Harbor</i>, a small game about a lighthouse. harbor.example/play"],
+    ["C", "A story first.", posts[1]![2]],
+    ["D", "Only the quiet part.", quietHour],
+    ["E", "In Hebrew, for the players there.", "שומר המגדלור 🗼\n\nמשחק קטן על ים, ערפל ואור."],
+  ], "A", "It is long, but people who follow you read long posts.", {
+    session: "Harbor first", title: "Which post about Harbor should go out first?", context: "Five drafts, from one sentence to a long one. All of them can go out sooner or later, this is only about the first.",
+  })],
+];
+
 /** What was finished, newest first. */
 const old: Thread[] = [
   thread(36, 100, pip({ title: "Which scarf should Pip get?", context: "He looks a bit cold. I drew two." }), answeredWith(70, { option: "A", note: "but a bit shorter" })),
@@ -324,6 +379,14 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
       return { inbox: { waiting: loose.map(([number, content], i) => thread(number, 200 - i * 20, content)), notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "media":
       return { inbox: { waiting: beside.map(([number, content], i) => thread(number, 200 - i * 20, content)), notPickedUp: [], answered: [], damaged: [] }, first: null };
+    case "texts":
+      return {
+        inbox: {
+          waiting: texts.map(([number, content], i) => thread(number, 200 - i * 20, content)), notPickedUp: [], damaged: [],
+          answered: [thread(90, 300, texts[0]![1], answeredWith(190, { option: "B", note: "but shorter" }))],
+        },
+        first: null,
+      };
     case "mixed":
       return { inbox: inbox([thread(46, 300, mixed), ...rest]), first: 46 };
     case "many":

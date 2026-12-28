@@ -16,6 +16,7 @@ test("the icon follows from what the question asks for", () => {
   expect(kind({ options: [], parts: [{ title: "", context: null, options: [option("A"), option("B")], recommend: { option: "A", options: [], short: "", reason: "" } }] })).toBe("parts");
   expect(kind({ options: [option("done"), option("no")] })).toBe("onlyYou");
   expect(kind({ text: "Good catch!" })).toBe("text");
+  expect(kind({ options: [option("A", { text: "One" }), option("B", { text: "Two" })] })).toBe("text");
   expect(kind({ options: [final, option("no")] })).toBe("final");
   expect(kind({ pullRequest: "https://github.com/a/b/pull/1" })).toBe("pullRequest");
 });

@@ -81,6 +81,12 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
       await page.mouse.down();
     },
   },
+  ...["long", "short", "five"].map((name, i) => ({
+    name: `texts: ${name}`, scene: "texts" as const,
+    act: async (page: Page) => {
+      for (let n = 0; n < i; n++) await page.keyboard.press("Meta+ArrowDown");
+    },
+  })),
   { name: "video", scene: "video" },
   { name: "pictures and a video", scene: "mixed" },
   ...["playing", "paused"].map((name) => ({

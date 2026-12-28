@@ -1,15 +1,19 @@
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
 import { CONTEXT } from "../focus";
 import { shots } from "../pictures";
 import { answerLine } from "../text";
+import { textsOf } from "../texts";
 import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
+import { useTextPlan } from "../use-text-plan";
 import { Edge } from "./Edge";
 import { Behind, Draft, Facts } from "./Extras";
 import { CheckIcon } from "./Icons";
 import { Opener } from "./Opener";
 import { Pictures } from "./Pictures";
+import { Texts } from "./Texts";
 import { Title } from "./Title";
 
 /** A question that has its answer: to look at, nothing can be chosen any more. */
@@ -18,9 +22,12 @@ export function Finished({ thread }: { thread: Thread }) {
   const { question, answer, listening } = thread;
   const stuck = state.inbox!.notPickedUp.some((t) => t.number === thread.number);
   const pictures = shots(question);
-  const inWords = question.options.filter((option) => !option.media);
+  const inWords = question.options.filter((option) => !option.media && !option.text);
   const taken = [answer?.option, ...(answer?.options ?? [])];
+  const texts = textsOf(question);
   const { plan, page, above, list, below } = usePlan(pictures.map((shot) => shot.media));
+  const tiles = useRef<HTMLUListElement>(null);
+  const textPlan = useTextPlan({ page, above, list: tiles, below }, texts.length);
 
   return (
     <div ref={page} data-page className="scrolls min-h-0 flex-1 overflow-y-auto px-10 pb-8 small:px-5 narrow:overflow-visible">
@@ -49,6 +56,7 @@ export function Finished({ thread }: { thread: Thread }) {
         <Opener question={question} />
       </div>
       {pictures.length > 0 && <Pictures ref={list} question={question} shots={pictures} plan={plan} meant={null} taken={answer?.option ?? null} />}
+      {texts.length > 0 && <Texts ref={tiles} question={question} plan={textPlan} meant={null} taken={answer?.option ?? null} />}
       <div ref={below} className="flow-root">
         {question.text && <Draft text={question.text} />}
         {inWords.length > 0 && (
