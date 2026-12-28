@@ -123,7 +123,7 @@ export const FILTER_NAMES: Record<Filter, string> = { waiting: "Inbox", answered
 /** For when the file can't be read. The same as in crates/store. */
 export const SETTINGS: Settings = {
   theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, listPictures: true, inboxOrder: "blockedFirst", pigeonPopsUp: true, recommendedStandsOut: false,
-  notifications: true, automaticUpdates: true,
+  notifications: true, automaticUpdates: true, allSessionsAsk: false,
 };
 export const QUESTION: View = { kind: "question" };
 /** This option needs a note that says what. */

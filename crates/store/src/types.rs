@@ -263,6 +263,8 @@ pub struct Settings {
     pub notifications: bool,
     /// Looks for a new version by itself and loads it. It never restarts by itself.
     pub automatic_updates: bool,
+    /// Every session is told at its start to ask here, without `/pigeon`. Only the user turns it on.
+    pub all_sessions_ask: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -307,6 +309,7 @@ impl Default for Settings {
             recommended_stands_out: false,
             notifications: true,
             automatic_updates: true,
+            all_sessions_ask: false,
         }
     }
 }

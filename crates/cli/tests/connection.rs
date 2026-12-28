@@ -546,3 +546,51 @@ fn a_cleared_session_hears_what_it_still_waits_for() {
     let text = out(&waiting.wait_with_output().unwrap());
     assert!(text.contains("for the cleared one") && text.contains("pigeon show P1"), "{text}");
 }
+
+/// What a session is told at its start if the user wants to be asked here by all of them.
+const TOLD: &str = "All sessions ask here";
+
+fn start_with(home: &Path, env: &[(&str, &str)]) -> String {
+    let start = r#"{ "session_id": "new", "cwd": "/", "source": "startup" }"#;
+    let mut hook = common::command(PIGEON, home);
+    hook.env_remove("CLAUDE_CODE_SESSION_ATTENDED").env_remove("CLAUDE_CODE_ENTRYPOINT").envs(env.iter().copied());
+    let mut hook = hook.arg("session-start").stdin(Stdio::piped()).spawn().unwrap();
+    hook.stdin.take().unwrap().write_all(start.as_bytes()).unwrap();
+    out(&hook.wait_with_output().unwrap())
+}
+
+#[test]
+fn every_session_is_told_to_ask_here_only_if_the_user_wants_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let settings = |text: &str| fs::write(folder.path().join("settings.json"), text).unwrap();
+    assert_eq!(start_with(folder.path(), &[]), "", "nothing without settings");
+    settings(r#"{ "theme": "dark" }"#);
+    assert_eq!(start_with(folder.path(), &[]), "", "nor with those from before");
+    settings(r#"{ "allSessionsAsk": true }"#);
+    let told = start_with(folder.path(), &[("CLAUDE_CODE_SESSION_ATTENDED", "1"), ("CLAUDE_CODE_ENTRYPOINT", "cli")]);
+    assert!(told.contains(TOLD) && told.contains("pigeon:pigeon") && told.contains("/pigeon off"), "{told}");
+    assert!(told.len() < 800, "every session pays for it");
+    assert_eq!(start_with(folder.path(), &[]), told, "an older Claude Code doesn't say whether somebody is there");
+    settings(r#"{ "allSessionsAsk": false }"#);
+    assert_eq!(start_with(folder.path(), &[]), "");
+}
+
+#[test]
+fn a_script_without_anybody_there_is_not_told_to_ask() {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("settings.json"), r#"{ "allSessionsAsk": true }"#).unwrap();
+    // It would wait for the answer for hours.
+    assert_eq!(start_with(folder.path(), &[("CLAUDE_CODE_SESSION_ATTENDED", "0")]), "");
+    assert_eq!(start_with(folder.path(), &[("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")]), "");
+    let there = [("CLAUDE_CODE_SESSION_ATTENDED", "1"), ("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")];
+    assert!(start_with(folder.path(), &there).contains(TOLD), "what Claude Code says itself counts more");
+}
+
+#[test]
+fn settings_that_cannot_be_read_turn_nothing_on_and_hide_no_question() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    fs::write(world.path("home/settings.json"), "{ broken").unwrap();
+    let told = world.starts("one", "resume", &world.here(), "");
+    assert!(told.contains(&p) && !told.contains(TOLD), "{told}");
+}

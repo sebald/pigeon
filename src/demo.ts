@@ -376,6 +376,7 @@ export function demo(query: URLSearchParams): Bridge {
     recommendedStandsOut: false,
     notifications: true,
     automaticUpdates: true,
+    allSessionsAsk: query.has("all"),
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
   const answered = new Map<number, Thread>();

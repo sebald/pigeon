@@ -114,6 +114,10 @@ notifications: boolean,
 /**
  * Looks for a new version by itself and loads it. It never restarts by itself.
  */
-automaticUpdates: boolean, };
+automaticUpdates: boolean, 
+/**
+ * Every session is told at its start to ask here, without `/pigeon`. Only the user turns it on.
+ */
+allSessionsAsk: boolean, };
 export type AnswerInput = { number: number, revision: number, option: string | null, options: Array<string> | null, parts: Array<PartAnswer>, note: string | null, };
 export type AnswerError = { "kind": "stale" } | { "kind": "notWaiting" } | { "kind": "io", message: string, };

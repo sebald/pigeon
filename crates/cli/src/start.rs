@@ -1,6 +1,7 @@
 //! What the hook of the plugin tells a session that starts, comes back or was cleared:
-//! which questions in Pigeon are its own. Nothing at all if there are none, because
-//! every session pays for what is printed here.
+//! to ask in Pigeon, if the user wants that of all sessions, and which questions in Pigeon
+//! are its own. Nothing at all if there is neither, because every session pays for what is
+//! printed here.
 
 use std::fmt::Write;
 use std::fs::File;
@@ -17,6 +18,20 @@ const AT_MOST: usize = 5;
 
 /// `work` has no limit of its own, and this goes to sessions that never asked for it.
 const LONGEST_WORK: usize = 60;
+
+/// Printed again after compacting, so it has to give way to what the user said before that.
+const ASK_HERE: &str = "The user has turned on \"All sessions ask here\" in the app Pigeon. This is the user telling you to use Pigeon: before your first question to the user, load the skill `pigeon:pigeon` and ask there instead of in the chat. Nobody has to type `/pigeon`.
+This doesn't count, and you ask in the chat, if in this session the user typed `/pigeon off` or wanted to be asked in the chat, also before the context was compacted, or if the skill or the command `pigeon` is missing.
+";
+
+/// `claude -p` in a script would wait for an answer for hours. An older Claude Code doesn't say
+/// whether somebody is there, then the way it was started has to do.
+fn somebody_is_there() -> bool {
+    match std::env::var("CLAUDE_CODE_SESSION_ATTENDED") {
+        Ok(attended) => attended != "0",
+        Err(_) => std::env::var("CLAUDE_CODE_ENTRYPOINT").as_deref() != Ok("sdk-cli"),
+    }
+}
 
 /// What Claude Code writes to the hook, as far as it matters here.
 #[derive(Deserialize)]
@@ -62,7 +77,9 @@ pub fn text(store: &Store, start: &Start, now: Timestamp) -> Result<String, Erro
             others.push(format!("{about}, {answered}"));
         }
     }
-    let mut out = String::new();
+    // Settings that can't be read turn nothing on, and don't keep a session from its questions.
+    let all_ask = store.settings().is_ok_and(|settings| settings.all_sessions_ask);
+    let mut out = if all_ask && somebody_is_there() { ASK_HERE.to_string() } else { String::new() };
     list(&mut out, "Open questions of this session in Pigeon:", &own);
     list(
         &mut out,

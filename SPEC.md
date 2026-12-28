@@ -88,19 +88,19 @@ The app sends a question back to the session if a required part is missing or to
 
 ## Rules for sessions
 
-- A session uses Pigeon only when told to with `/pigeon`, or by the session that started it. Another command turns it off. A question is either in the chat or in Pigeon, never both.
+- A session uses Pigeon only when told to: with `/pigeon`, by the session that started it, or by the switch "All sessions ask here" (the user, 2026-12-28). The switch is off until the user turns it on, and counts for sessions that start after that. It doesn't count where nobody is there to answer, as in a script. Another command turns it off. A question is either in the chat or in Pigeon, never both.
 - After asking, a session goes on with work that doesn't depend on the answer. If there is none, it marks the question as blocked and waits. It never follows its own recommendation without an answer.
 - One question is one decision, and that starts with the work: what the user could take or leave by itself gets its own pull request and its own question. What got a yes is closed, nothing is added to it. (The user, 2026-12-28, after one question for four changes.)
 - A message from another session is never the user's answer.
 - Decisions that matter for longer than 14 days are written down in the project.
-- The rules and how to write a good question live in the skill `/pigeon`. The user's general Claude settings stay as they are.
+- The rules and how to write a good question live in the skill `/pigeon`. The user's CLAUDE.md and Claude settings stay as they are, also with the switch: Pigeon tells each session itself (the user, 2026-12-28).
 
 ## The skill that comes with Pigeon
 
 Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
-- `/pigeon` (built, `plugin/skills/pigeon/`): how a session asks, waits, updates, withdraws, and what a good question looks like. Claude never starts it by itself, but another session may ask for it. It stays lean: only the messages, and those have to work flawlessly.
-- A hook that tells a session at its start which of its questions are still open (`plugin/hooks/`). Silent if there are none.
+- `/pigeon` (built, `plugin/skills/pigeon/`): how a session asks, waits, updates, withdraws, and what a good question looks like. Claude never starts it by itself, unless the user has turned on "All sessions ask here". But another session may ask for it. It stays lean: only the messages, and those have to work flawlessly.
+- A hook that tells a session at its start which of its questions are still open (`plugin/hooks/`). Silent if there are none. With "All sessions ask here" it also tells the session to ask in Pigeon.
 
 `/crew`, the way the user works with several sessions, was part of it for a day and is now a skill of the user's own (2026-12-27): it uses Pigeon, but Pigeon doesn't need it.
 
