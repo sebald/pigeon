@@ -40,11 +40,23 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
             ? "Add a note before you choose, or write your own answer"
             : "Add a note, or write your own answer";
 
+  const button = (
+    <Button
+      className={`pr-2.5 ${big ? "-mr-2.5 mb-2" : "glides my-1 ml-2"}`}
+      disabled={!sendable}
+      aria-keyshortcuts={ariaKeys("send", settings)}
+      onClick={() => pigeon.sendWritten()}
+    >
+      {send}
+      <Key caps={caps("write", settings)} where={["note"]} className={big ? "" : "invisible group-focus-within:visible"} />
+    </Button>
+  );
+
   return (
-    <div data-note className={`group flex ${big ? "my-[18px] max-w-[47.5rem] flex-col gap-2 items-start" : "items-end"}`}>
+    <div data-note className={`group flex ${big ? "my-[18px] max-w-[47.5rem]" : "items-end"}`}>
       <Grow
         data-field
-        inner={`flex gap-3 px-4.5 ${big ? "min-h-32" : "min-h-11 items-center"}`}
+        inner={`flex gap-3 px-4.5 ${big ? "min-h-32 flex-col items-end gap-0" : "min-h-11 items-center"}`}
         className={`@container min-w-0 rounded-[1.375rem] bg-muted ${big ? "w-full" : "flex-1"} has-[textarea:focus-visible]:outline-4 has-[textarea:focus-visible]:outline-focus`}
       >
       <textarea
@@ -63,7 +75,7 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
           event.target.dataset.typed = "";
           pigeon.dispatch({ type: "write", number: thread.number, note: event.target.value });
         }}
-        className={`my-2.5 field-sizing-content min-w-0 flex-1 ${big ? "max-h-80 self-stretch" : "max-h-40"} resize-none outline-none placeholder:text-muted-foreground placeholder:opacity-100`}
+        className={`my-2.5 field-sizing-content min-w-0 flex-1 ${big ? "mb-1 max-h-80 self-stretch" : "max-h-40"} resize-none outline-none placeholder:text-muted-foreground placeholder:opacity-100`}
       />
       {big && <span id={`${NOTE}-name`} hidden>Your answer</span>}
       <span id={`${NOTE}-keys`} hidden>
@@ -75,21 +87,10 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
           <Hint of="leave" does="to add it to an answer" />
         </span>
       )}
+      {big && button}
       {hints && !sendable && <Hints withPictures={withPictures} className="@max-[46rem]:hidden" />}
       </Grow>
-      <Grow side="width" className="shrink-0">
-      {(big || sendable) && (
-        <Button
-          className={`pr-2.5 ${big ? "mt-1" : "glides my-1 ml-2"}`}
-          disabled={!sendable}
-          aria-keyshortcuts={ariaKeys("send", settings)}
-          onClick={() => pigeon.sendWritten()}
-        >
-          {send}
-          <Key caps={caps("write", settings)} where={["note"]} className={big ? "" : "invisible group-focus-within:visible"} />
-        </Button>
-      )}
-      </Grow>
+      <Grow side="width" className="shrink-0">{!big && sendable && button}</Grow>
     </div>
   );
 }
