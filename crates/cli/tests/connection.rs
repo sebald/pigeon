@@ -659,8 +659,8 @@ fn a_session_finds_the_command_also_if_its_folder_is_not_on_the_path() {
     std::os::unix::fs::symlink(PIGEON, bin.join("pigeon")).unwrap();
     start(&format!("{}:{without}", bin.display()));
     assert!(!file.exists(), "it was on the path already");
-    fs::write(&file, "export MINE=1\n").unwrap();
+    fs::write(&file, b"export MINE=\xff").unwrap();
     start(&without);
     start(&without);
-    assert_eq!(fs::read_to_string(&file).unwrap(), "export MINE=1\nexport PATH=\"$PATH:$HOME/.local/bin\"\n");
+    assert_eq!(fs::read(&file).unwrap(), b"export MINE=\xff\nexport PATH=\"$PATH:$HOME/.local/bin\"\n");
 }

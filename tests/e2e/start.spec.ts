@@ -61,7 +61,7 @@ test("from the disk image it first has to be moved", async ({ page }) => {
 });
 
 test("whoever is connected sees nothing new, and a copy that can't connect offers nothing", async ({ page }) => {
-  await open(page, "empty");
+  await open(page, "empty", "&all");
   await expect(main(page)).toContainText("New questions land here.");
   await changeMac(page, { command: "off", skillLink: "off" });
   await expect(title(page)).toHaveText("Nobody is waiting");
@@ -89,5 +89,13 @@ test("the inbox only says connected as long as it is true", async ({ page }) => 
   await page.keyboard.press("Meta+,");
   await page.getByRole("switch", { name: "All sessions ask here" }).click();
   await page.keyboard.press("Escape");
-  await expect(main(page)).toContainText("New questions land here.");
+  await expect(main(page)).toContainText("Claude sessions ask you here once you type /pigeon there.");
+});
+
+test("a program of the user's called pigeon: says before the click where it goes", async ({ page }) => {
+  await open(page, "empty", "&claude");
+  await changeMac(page, { command: "other" });
+  await expect(main(page)).toContainText("Your own one of that name is kept as pigeon-before, and “Disconnect” brings it back");
+  await main(page).getByRole("button", { name: "Connect Claude" }).click();
+  await expect(main(page)).toContainText("Connected.");
 });

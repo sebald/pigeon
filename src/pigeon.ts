@@ -43,14 +43,14 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     if (isDeed(action)) state = reduce(state, { type: "touched", now: Date.now(), writes: action.type === "write" });
     if (state.looked !== before) saveLooked(state.looked);
     for (const run of listeners) run();
-    if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, commandProblem: null, skillProblem: null });
+    if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, commandProblem: null, skillProblem: null, askProblem: null });
   }
   /** In the queue, so a restart waits for it. If it fails, a question is new once more: nothing to bother the user with. */
   function saveLooked(looked: Looked) {
     queue = queue.then(() => bridge.saveLooked(looked)).catch(() => {});
   }
   /** Every time anew: the user may have changed it in the Mac's own settings. */
-  async function askMac(problems: { loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null } = {}) {
+  async function askMac(problems: { loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null; askProblem?: string | null } = {}) {
     const mac = await bridge.mac().catch(() => null);
     if (mac) dispatch({ type: "mac", mac, ...problems });
   }
@@ -90,21 +90,25 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     load();
   }
 
-  function changeSettings(change: Partial<Settings>): Promise<unknown> {
+  /** Says why if it couldn't be saved. */
+  function changeSettings(change: Partial<Settings>): Promise<string | null> {
     const before = state.settings.allSessionsAsk;
     const next = { ...state.settings, ...change };
     dispatch({ type: "settings", settings: next });
     // In the queue, so that the next answer already waits as long as was chosen.
-    queue = queue.then(async () => {
+    const saved = queue.then(async () => {
       try {
         await bridge.saveSettings(next);
+        return null;
       } catch (error) {
         dispatch({ type: "tell", tone: "problem", text: `Couldn't save the settings: ${words(error)}`, now: Date.now() });
         // The sessions read this one from the file, so here it must not say anything else.
         if ("allSessionsAsk" in change) dispatch({ type: "settings", settings: { ...state.settings, allSessionsAsk: before } });
+        return words(error);
       }
     });
-    return queue;
+    queue = saved;
+    return saved;
   }
 
   bridge.onChanged(load);
@@ -188,10 +192,6 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
       await askMac({ loginProblem: await bridge.openAtLogin(on).then(() => null, words) });
     },
     giveFeedback: (what: "bug" | "idea") => void bridge.giveFeedback(what),
-    async linkCommand() {
-      await askMac({ commandProblem: await bridge.linkCommand().then(() => null, words) });
-    },
-    /** Adds what is missing, and turns on that all sessions ask here. Only when the user clicks. */
     async connect() {
       if (connecting || !state.mac) return;
       connecting = true;
@@ -200,10 +200,11 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
         const commandProblem = command === "there" ? null : await bridge.linkCommand().then(() => null, words);
         const skillProblem = skill === "there" ? null : await bridge.linkSkill().then(() => null, words);
         dispatch({ type: "turned", to: null });
-        await askMac({ commandProblem, skillProblem });
+        await askMac({ commandProblem, skillProblem, askProblem: null });
         if (!isReady(state.mac)) return;
-        dispatch({ type: "turned", to: "connected" });
-        await changeSettings({ allSessionsAsk: true });
+        const askProblem = await changeSettings({ allSessionsAsk: true });
+        if (askProblem === null) dispatch({ type: "turned", to: "connected" });
+        else await askMac({ askProblem });
       } finally {
         connecting = false;
       }
@@ -213,13 +214,14 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
       if (connecting || !state.mac) return;
       connecting = true;
       try {
-        const { command, skillLink } = state.mac;
-        // First of all no session is told to ask here any more.
-        await changeSettings({ allSessionsAsk: false });
+        const { ours } = state.mac;
+        // First of all no session is told to ask here any more. If that fails, everything stays: told to ask but without the command is worse.
+        const askProblem = await changeSettings({ allSessionsAsk: false });
         dispatch({ type: "turned", to: "disconnected" });
-        const skillProblem = skillLink === "linked" ? await bridge.unlinkSkill().then(() => null, words) : null;
-        const commandProblem = command === "linked" ? await bridge.unlinkCommand().then(() => null, words) : null;
-        await askMac({ commandProblem, skillProblem });
+        if (askProblem !== null) return await askMac({ commandProblem: null, skillProblem: null, askProblem });
+        const skillProblem = ours.skill ? await bridge.unlinkSkill().then(() => null, words) : null;
+        const commandProblem = ours.command ? await bridge.unlinkCommand().then(() => null, words) : null;
+        await askMac({ commandProblem, skillProblem, askProblem: null });
       } finally {
         connecting = false;
       }

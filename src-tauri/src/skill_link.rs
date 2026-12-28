@@ -7,7 +7,7 @@
 //!
 //! **Only a link Pigeon made itself is ever changed or removed.** Which one that is stands in
 //! a note in the app's own folder. Whatever else has that name stays, also a broken link.
-use std::fs::{self, File, OpenOptions};
+use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, symlink};
@@ -15,15 +15,16 @@ use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
-use crate::claude::{self, Installed};
+use crate::claude::{self, Installed, lock, reachable};
 
 /// The same as `SkillLink` in src/bridge.ts.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SkillLink {
-    /// This copy of the app was built without the plugin, or runs with a `PIGEON_HOME` only.
+    /// This copy of the app was built without the plugin, or runs with a `PIGEON_HOME` only,
+    /// or Claude Code has its folder somewhere else (`CLAUDE_CONFIG_DIR`).
     Off,
     /// The app lies where it won't stay.
     Homeless,
@@ -50,15 +51,10 @@ pub struct Places {
 
 impl Places {
     fn of(app: &AppHandle) -> Option<Places> {
-        let pigeon_home = std::env::var_os("PIGEON_HOME").filter(|home| !home.is_empty());
-        let folder = match pigeon_home {
-            Some(home) => home.into(),
-            None => app.path().app_data_dir().ok()?,
-        };
         Some(Places {
             plugin: std::env::current_exe().ok()?.parent()?.parent()?.join("Resources/plugin"),
             link: claude::home()?.join(".claude/skills/pigeon"),
-            note: folder.join("skill-link"),
+            note: claude::own_folder(app)?.join("skill-link"),
         })
     }
 
@@ -99,29 +95,6 @@ impl Places {
         self.mark().is_ok_and(|mark| fs::read(&self.note).is_ok_and(|note| note == mark))
     }
 
-    /// One at a time, also between two copies of the app. It ends when the file is dropped.
-    fn lock(&self) -> Result<File> {
-        if let Some(folder) = self.note.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let file = OpenOptions::new().write(true).create(true).truncate(false).open(self.note.with_extension("lock"))?;
-        file.lock()?;
-        Ok(file)
-    }
-
-    /// `~/.claude` or its skills folder can be a link to a disk that is away for a moment. Then
-    /// "not found" doesn't mean that Pigeon's link is gone.
-    fn reachable(&self) -> Result<()> {
-        for folder in self.link.ancestors().skip(1).take(2) {
-            match folder.symlink_metadata() {
-                Err(error) if error.kind() == ErrorKind::NotFound => {}
-                Ok(_) if folder.metadata().is_ok() => {}
-                _ => return Err(Error::other(format!("{} can't be reached right now. Nothing was changed", folder.display()))),
-            }
-        }
-        Ok(())
-    }
-
     fn add(&self, installed: &Installed) -> Result<()> {
         match installed {
             // Claude Code would not load the link beside it, also if it is turned off.
@@ -129,8 +102,8 @@ impl Places {
             Installed::TurnedOff => return Err(Error::other("The plugin pigeon is turned off in Claude Code. Turn it on there with /plugin")),
             Installed::No => {}
         }
-        let _lock = self.lock()?;
-        self.reachable()?;
+        let _lock = lock(&self.note)?;
+        reachable(&self.link)?;
         match self.state() {
             SkillLink::Linked | SkillLink::Installed | SkillLink::TurnedOff => Ok(()),
             SkillLink::Off => Err(Error::new(ErrorKind::NotFound, "This copy of Pigeon doesn't have the skill in it")),
@@ -172,8 +145,8 @@ impl Places {
 
     /// Only the link, never what it leads to.
     fn remove(&self) -> Result<()> {
-        let _lock = self.lock()?;
-        self.reachable()?;
+        let _lock = lock(&self.note)?;
+        reachable(&self.link)?;
         // Its note may stay: it fits no other link.
         if self.link.symlink_metadata().is_err_and(|error| error.kind() == ErrorKind::NotFound) {
             return Ok(());
@@ -191,8 +164,11 @@ impl Places {
     }
 }
 
-pub fn state(app: &AppHandle) -> SkillLink {
-    Places::of(app).map_or(SkillLink::Off, |places| places.state_beside(&claude::installed()))
+/// How it is, and whether there is something of Pigeon's to take back, also beside the plugin from Claude Code.
+pub fn state(app: &AppHandle) -> (SkillLink, bool) {
+    // Claude Code then looks somewhere else, and only `~/.claude` is known here.
+    let elsewhere = std::env::var_os("CLAUDE_CONFIG_DIR").is_some_and(|folder| !folder.is_empty());
+    Places::of(app).map_or((SkillLink::Off, false), |places| (if elsewhere { SkillLink::Off } else { places.state_beside(&claude::installed()) }, places.is_own()))
 }
 
 fn places(app: &AppHandle) -> std::result::Result<Places, String> {
@@ -391,6 +367,7 @@ mod tests {
         let mac = mac();
         let before = mac.claude();
         mac.places.add(&Installed::On).unwrap();
+        assert!(!mac.places.is_own());
         mac.places.add(&Installed::TurnedOff).unwrap_err();
         assert_eq!(mac.places.state_beside(&Installed::On), SkillLink::Installed);
         assert_eq!(mac.places.state_beside(&Installed::TurnedOff), SkillLink::TurnedOff);

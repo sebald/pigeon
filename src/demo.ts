@@ -7,7 +7,7 @@ import title1 from "../design/examples/harbor-a.png";
 import title2 from "../design/examples/harbor-b.png";
 import title3 from "../design/examples/harbor-c.png";
 import light from "../design/examples/harbor-light.mp4";
-import type { Bridge, Mac, SkillLink, Update } from "./bridge";
+import type { Bridge, Mac, Ours, SkillLink, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
@@ -344,7 +344,7 @@ export type Demo = {
   clickNotification(number: number): void;
   updated(update: Update): void;
   /** As if changed in the Mac's own settings, and then back to Pigeon. `refuses`: it doesn't let itself be turned on. */
-  changeMac(change: Partial<Mac & { refuses: string }>): void;
+  changeMac(change: Partial<Mac & { refuses: string; saves: boolean }>): void;
   settings(): Settings;
   /** How often it was asked to restart. */
   restarts: number;
@@ -388,7 +388,10 @@ export function demo(query: URLSearchParams): Bridge {
   let openQuestion: (number: number) => void = () => {};
   let inFront = () => {};
   let refused: string | undefined;
-  const mac: Mac = {
+  /** Only if it isn't what one would expect from the state. */
+  let ours: Partial<Ours> = {};
+  let saves = true;
+  const mac: Omit<Mac, "ours"> = {
     openAtLogin: false, loginBlocked: query.has("blocked"), notificationsBlocked: query.has("blocked"),
     command: query.has("claude") ? "missing" : "linked",
     skills: query.has("claude") ? { state: "missing" } : { state: "latest", version: "0.2.0" },
@@ -430,8 +433,10 @@ export function demo(query: URLSearchParams): Bridge {
     openSettings: () => openSettings(),
     clickNotification: (number) => openQuestion(number),
     updated: (update) => updated(update),
-    changeMac({ refuses, ...change }) {
+    changeMac({ refuses, ours: own, saves: can = true, ...change }) {
       refused = refuses;
+      saves = can;
+      if (own) ours = own;
       Object.assign(mac, change);
       inFront();
     },
@@ -478,6 +483,7 @@ export function demo(query: URLSearchParams): Bridge {
     },
     settings: async () => ({ ...settings }),
     async saveSettings(next) {
+      if (!saves) throw "the disk is full";
       Object.assign(settings, next);
       localStorage.setItem("sidebar", next.sidebarOpen ? "open" : "closed");
     },
@@ -510,7 +516,7 @@ export function demo(query: URLSearchParams): Bridge {
       updated = (update) => run((version = update));
       updated(query.has("update") ? next : { version: "0.1.0", state: "quiet" });
     },
-    mac: async () => ({ ...mac }),
+    mac: async () => ({ ...mac, ours: { command: mac.command === "linked", skill: mac.skillLink === "linked" || mac.skillLink === "moved", ...ours } }),
     async openAtLogin(on) {
       if (refused) throw refused;
       mac.openAtLogin = on && !mac.loginBlocked;
@@ -525,6 +531,7 @@ export function demo(query: URLSearchParams): Bridge {
     },
     async unlinkCommand() {
       if (refused) throw refused;
+      delete ours.command;
       mac.command = "missing";
     },
     async linkSkill() {
@@ -535,7 +542,8 @@ export function demo(query: URLSearchParams): Bridge {
     },
     async unlinkSkill() {
       if (refused) throw refused;
-      mac.skillLink = "missing";
+      delete ours.skill;
+      if (mac.skillLink !== "installed") mac.skillLink = "missing";
     },
     showSkillLink: async () => {},
     onInFront(run) {

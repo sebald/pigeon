@@ -378,13 +378,15 @@ test.describe("Claude sessions", () => {
     expect(await saved(page)).toMatchObject({ allSessionsAsk: true });
   });
 
-  test("says why the command couldn't be set up, and offers it again", async ({ page }) => {
-    await open(page, "inbox", "&claude");
+  test("a program of the user's with that name isn't taken for the command, and it says what happens to it", async ({ page }) => {
+    await open(page, "inbox", "&link=linked");
     await page.keyboard.press("Meta+,");
-    await changeMac(page, { command: "other", skillLink: "installed", refuses: "the folder is locked" });
-    await group(page).getByRole("button", { name: "Keep up to date" }).click();
-    await expect(group(page)).toContainText("That didn't work: the folder is locked");
-    await expect(group(page).getByRole("button", { name: "Keep up to date" })).toBeFocused();
+    await changeMac(page, { command: "other", refuses: "the folder is locked" });
+    await expect(connection(page)).toContainText("The command in ~/.local/bin is missing. Your own pigeon there is kept as pigeon-before");
+    await group(page).getByRole("button", { name: "Add what is missing" }).click();
+    await expect(connection(page)).toContainText("That didn't work: the folder is locked");
+    await expect(group(page).getByRole("button", { name: "Try again" })).toBeFocused();
+    await expect(group(page).getByRole("switch")).toHaveCount(0);
   });
 
   test("a double click counts once, both ways", async ({ page }) => {
@@ -409,13 +411,37 @@ test.describe("Claude sessions", () => {
     expect(await saved(page)).toMatchObject({ allSessionsAsk: false });
   });
 
-  test("with a command of one's own the skill can be taken back too", async ({ page }) => {
+  test("what is there of Pigeon's can be taken back, also if it is only half or leads nowhere", async ({ page }) => {
+    await open(page, "inbox", "&claude&all");
+    await page.keyboard.press("Meta+,");
+    for (const change of [{ command: "linked", skillLink: "other" }, { command: "missing", skillLink: "moved", ours: { command: true, skill: true } }] as const) {
+      await changeMac(page, change);
+      await expect(group(page).getByRole("button", { name: change.command === "linked" ? "Add what is missing" : "Connect", exact: true })).toBeVisible();
+      await group(page).getByRole("button", { name: "Disconnect" }).click();
+      await expect(connection(page)).toContainText("Disconnected.");
+      await expect(group(page).getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+    }
+  });
+
+  test("never says disconnected while something of Pigeon's is left", async ({ page }) => {
     await open(page, "inbox", "&all&link=linked");
     await page.keyboard.press("Meta+,");
-    await changeMac(page, { command: "other" });
-    await expect(group(page).getByRole("button", { name: "Keep up to date" })).toBeVisible();
     await group(page).getByRole("button", { name: "Disconnect" }).click();
     await expect(connection(page)).toContainText("Disconnected.");
+    await changeMac(page, { command: "linked" });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Meta+,");
+    await expect(connection(page)).toContainText("The skill in ~/.claude/skills is missing");
+    await expect(group(page).getByRole("button", { name: "Disconnect" })).toBeVisible();
+  });
+
+  test("says in its row if it couldn't be saved, and changes nothing", async ({ page }) => {
+    await open(page, "inbox", "&all&link=linked");
+    await page.keyboard.press("Meta+,");
+    await changeMac(page, { saves: false });
+    await group(page).getByRole("button", { name: "Disconnect" }).click();
+    await expect(connection(page)).toContainText("That didn't work: the disk is full");
+    await expect(group(page).getByRole("switch")).toBeChecked();
   });
 
   test("old skills: hands over the line for the terminal, and notices when they are new", async ({ page, context }) => {

@@ -35,7 +35,7 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     onOpenSettings() {},
     onOpenQuestion() {},
     onUpdate() {},
-    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing" }),
+    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing", ours: { command: true, skill: false } }),
     openAtLogin: async () => {},
     openMacSettings: async () => {},
     linkCommand: async () => {},
@@ -155,7 +155,7 @@ describe("a click on the notification", () => {
 
 describe("open at login", () => {
   test("shows what the Mac says, also after it was changed there", async () => {
-    const mac: Mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing" };
+    const mac: Mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing", ours: { command: true, skill: false } };
     let front = () => {};
     const { bridge } = store([1], { mac: async () => ({ ...mac }), onInFront: (run) => void (front = run) });
     const pigeon = createPigeon(bridge, settings, stage);
@@ -285,7 +285,7 @@ test("a question that got damaged is named, not said to be taken back", () => {
 });
 
 describe("connecting Claude", () => {
-  const needs = (change: Partial<Mac>): Mac => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "missing", skills: { state: "missing" }, skillLink: "missing", ...change });
+  const needs = (change: Partial<Mac>): Mac => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "missing", skills: { state: "missing" }, skillLink: "missing", ours: { command: false, skill: false }, ...change });
 
   test("two clicks at once are one, and only what is missing is added", async () => {
     let mac = needs({});
@@ -316,10 +316,51 @@ describe("connecting Claude", () => {
     expect(pigeon.get().settings.allSessionsAsk).toBe(false);
   });
 
+  test("connected is only said once the switch is saved", async () => {
+    let save: (why: unknown) => void = () => {};
+    const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked", skillLink: "linked" }), saveSettings: () => new Promise((_, no) => { save = no; }) }).bridge, SETTINGS, stage);
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    const done = pigeon.connect();
+    await vi.waitFor(() => expect(pigeon.get().settings.allSessionsAsk).toBe(true));
+    await new Promise((run) => setTimeout(run));
+    expect(pigeon.get().turned).toBeNull();
+    save("the disk is full");
+    await done;
+    expect(pigeon.get()).toMatchObject({ turned: null, askProblem: "the disk is full" });
+  });
+
+  test("if turning it off can't be saved, the links stay and it says why", async () => {
+    const did: string[] = [];
+    const pigeon = createPigeon(store([], {
+      mac: async () => needs({ command: "linked", skillLink: "linked", ours: { command: true, skill: true } }),
+      saveSettings: () => Promise.reject("the disk is full"),
+      unlinkCommand: async () => void did.push("command"),
+      unlinkSkill: async () => void did.push("skill"),
+    }).bridge, { ...SETTINGS, allSessionsAsk: true }, stage);
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.disconnect();
+    expect(did).toEqual([]);
+    expect(pigeon.get()).toMatchObject({ askProblem: "the disk is full", settings: { allSessionsAsk: true } });
+  });
+
+  test("Pigeon's own skill goes too if the plugin came later, and a link that leads nowhere", async () => {
+    for (const change of [{ command: "linked", skillLink: "installed" }, { command: "missing", skillLink: "moved" }] as const) {
+      const did: string[] = [];
+      const pigeon = createPigeon(store([], {
+        mac: async () => needs({ ...change, ours: { command: true, skill: true } }),
+        unlinkCommand: async () => void did.push("command"),
+        unlinkSkill: async () => void did.push("skill"),
+      }).bridge, { ...SETTINGS, allSessionsAsk: true }, stage);
+      await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+      await pigeon.disconnect();
+      expect(did).toEqual(["skill", "command"]);
+    }
+  });
+
   test("disconnecting takes back only what Pigeon added", async () => {
     const did: string[] = [];
     const pigeon = createPigeon(store([], {
-      mac: async () => needs({ command: "linked", skillLink: "installed" }),
+      mac: async () => needs({ command: "linked", skillLink: "installed", ours: { command: true, skill: false } }),
       unlinkCommand: async () => void did.push("command"),
       unlinkSkill: async () => void did.push("skill"),
     }).bridge, { ...SETTINGS, allSessionsAsk: true }, stage);

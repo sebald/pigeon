@@ -10,7 +10,7 @@ use objc2_service_management::{SMAppService, SMAppServiceStatus};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::{claude, notify, skill_link};
+use crate::{claude, command_link, notify, skill_link};
 
 /// The same as `Mac` in src/bridge.ts.
 #[derive(Serialize)]
@@ -20,21 +20,32 @@ pub struct Mac {
     /// The user turned it off there, and only there it can be turned on again.
     login_blocked: bool,
     notifications_blocked: bool,
-    command: claude::Command,
+    command: command_link::Command,
     skills: claude::Skills,
     skill_link: skill_link::SkillLink,
+    /// Which of the two links Pigeon can take back.
+    ours: Ours,
+}
+
+#[derive(Serialize)]
+pub struct Ours {
+    command: bool,
+    skill: bool,
 }
 
 #[tauri::command(async)]
 pub fn mac(app: AppHandle) -> Mac {
     let login = unsafe { SMAppService::mainAppService().status() };
+    let (command, command_ours) = command_link::state(&app);
+    let (skill_link, skill_ours) = skill_link::state(&app);
     Mac {
         open_at_login: login == SMAppServiceStatus::Enabled,
         login_blocked: login == SMAppServiceStatus::RequiresApproval,
         notifications_blocked: notify::blocked(),
-        command: claude::command(),
+        command,
         skills: claude::skills(),
-        skill_link: skill_link::state(&app),
+        skill_link,
+        ours: Ours { command: command_ours, skill: skill_ours },
     }
 }
 

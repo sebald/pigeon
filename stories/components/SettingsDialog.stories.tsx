@@ -22,4 +22,4 @@ const OLD = { command: "other", skills: { state: "old", version: "0.1.1", next: 
 /** Everything applies at once. */
 export const Default = meta.story({ name: "Settings", render: () => <Alone scene="inbox"><Play /></Alone> });
 export const NothingForClaude = meta.story({ name: "Claude isn't connected", render: () => <Alone scene="inbox">{(hooks) => <Claude hooks={hooks} change={MISSING} />}</Alone> });
-export const OldForClaude = meta.story({ name: "Command and skills old", render: () => <Alone scene="inbox">{(hooks) => <Claude hooks={hooks} change={OLD} />}</Alone> });
+export const OldForClaude = meta.story({ name: "Own command, skills old", render: () => <Alone scene="inbox">{(hooks) => <Claude hooks={hooks} change={OLD} />}</Alone> });

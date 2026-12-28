@@ -39,16 +39,17 @@ Open Pigeon and press **Connect Claude**. From then on every new Claude session 
 
 It adds two links and turns on "All sessions ask here":
 
-- `~/.local/bin/pigeon`, the command that sends the questions. If the folder isn't on your `PATH`, sessions find the command all the same. If you have a command of that name already, it stays, and "Keep up to date" in the settings replaces it and keeps yours as `pigeon-before`.
+- `~/.local/bin/pigeon`, the command that sends the questions. If the folder isn't on your `PATH`, sessions find the command all the same. If something of that name is there already, it is kept as `pigeon-before`, and "Disconnect" brings it back.
 - `~/.claude/skills/pigeon`, the skill `/pigeon` and two hooks. One tells a session that starts to ask you in Pigeon, and which of its questions are still open. The other lets it load this skill without asking you.
 
 Both lead into the app, so every update brings the new ones along. Your `CLAUDE.md` and `settings.json` stay as they are.
 
 - **Not in this one session:** type `/pigeon off`, or say that you want to be asked in the chat.
 - **Only where you type `/pigeon`:** turn off "All sessions ask here" in the settings (⌘ ,), under "Claude sessions".
-- **Not at all:** "Disconnect", right above it, takes both links away again. Sessions that wait for an answer still get it.
+- **Not at all:** "Disconnect", right above it, takes both links away again and turns that switch off. Sessions that wait for an answer still get it.
 - **Scripts** (`claude -p`) are never told to ask, nobody could answer there.
 - **Outside auto mode** Claude Code may ask you before a session sends a question.
+- **`CLAUDE_CONFIG_DIR`:** Pigeon only uses `~/.claude`. If your Claude Code has its folder somewhere else, install the plugin there.
 
 If you have installed the plugin in Claude Code (`/plugin install pigeon --marketplace sebald/pigeon`), that one is used, and Pigeon only adds the command. Then the settings say whether it is up to date, and hand you the line that updates it.
 

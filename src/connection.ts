@@ -11,8 +11,8 @@ export type Connection = {
 
 export function connectionOf({ command, skillLink }: Mac): Connection {
   const needs: Pick<Connection, "command" | "skill"> = {
-    // An own one works too.
-    command: command === "linked" || command === "other" ? "there" : "missing",
+    // One of the user's with that name is put aside, what it does nobody knows.
+    command: command === "linked" ? "there" : "missing",
     skill: skillLink === "linked" || skillLink === "installed" ? "there" : skillLink === "other" || skillLink === "turnedOff" ? "wrong" : "missing",
   };
   const there = [needs.command, needs.skill].filter((need) => need === "there").length;

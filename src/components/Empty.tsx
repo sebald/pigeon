@@ -23,7 +23,12 @@ export function Empty() {
   return (
     <Page
       title="Nobody is waiting"
-      about={turned === "connected" && settings.allSessionsAsk ? "Connected. Start a new Claude session, and it asks you here. Sessions that are already open go on in the chat." : "New questions land here."}
+      about={
+        state !== "ready" || !mac ? "New questions land here."
+        : !settings.allSessionsAsk ? "Claude sessions ask you here once you type /pigeon there."
+        : turned === "connected" ? "Connected. Start a new Claude session, and it asks you here. Sessions that are already open go on in the chat."
+        : "New questions land here."
+      }
     />
   );
 }
@@ -69,7 +74,7 @@ function Connect() {
   return (
     <>
       <ul className="mt-5 overflow-clip rounded-field bg-muted text-left">
-        <Line need={commandProblem ? "wrong" : command} name="A link in ~/.local/bin" about={commandProblem ? `Didn't work: ${commandProblem}` : "To the command pigeon. Sessions send their questions with it"} />
+        <Line need={commandProblem ? "wrong" : command} name="A link in ~/.local/bin" about={commandProblem ? `Didn't work: ${commandProblem}` : mac.command === "other" ? "To the command pigeon. Your own one of that name is kept as pigeon-before, and “Disconnect” brings it back" : "To the command pigeon. Sessions send their questions with it"} />
         <Line
           need={skillProblem ? "wrong" : skill}
           name="A link in ~/.claude/skills"

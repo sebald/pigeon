@@ -184,7 +184,6 @@ export function SettingsDialog() {
               ) : (
                 <Row name="All sessions ask here" about="Comes on with the connection above">{() => null}</Row>
               )}
-              {mac.command === "other" && <CommandRow />}
               {mac.skills.state !== "missing" && <SkillsRow skills={mac.skills} />}
             </Group>
           )}
@@ -241,29 +240,19 @@ function UpdateButton({ about }: { about: string }) {
 function connectionWords(mac: Mac, problem: string | null): string {
   if (problem) return `That didn't work: ${problem}`;
   const { state, command } = connectionOf(mac);
+  const kept = mac.command === "other" ? ". Your own pigeon there is kept as pigeon-before" : "";
   switch (state) {
     case "off":
       return "This copy of Pigeon can't connect to Claude sessions";
     case "homeless":
       return "Move Pigeon into your Applications folder first";
     case "none":
-      return "Adds a link in ~/.local/bin and one in ~/.claude/skills";
+      return `Adds a link in ~/.local/bin and one in ~/.claude/skills${kept}`;
     case "half":
-      return `The ${command === "there" ? "skill in ~/.claude/skills" : "command in ~/.local/bin"} is missing`;
+      return command === "there" ? "The skill in ~/.claude/skills is missing" : `The command in ~/.local/bin is missing${kept}`;
     case "ready":
-      return `${mac.command === "linked" ? "A link in ~/.local/bin" : "Your own command"}, and ${mac.skillLink === "linked" ? "a link in ~/.claude/skills" : "the plugin in Claude Code"}`;
+      return `A link in ~/.local/bin, and ${mac.skillLink === "linked" ? "a link in ~/.claude/skills" : "the plugin in Claude Code"}`;
   }
-}
-
-/** Somebody has a command of their own. It works, but it gets old. */
-function CommandRow() {
-  const { pigeon, state } = usePigeon();
-  const problem = state.commandProblem;
-  return (
-    <Row name="Command pigeon" about={problem ? `That didn't work: ${problem}` : "Your own, so it isn't updated with the app"} live>
-      {(names) => <Button aria-describedby={names["aria-describedby"]} onClick={() => void pigeon.linkCommand()}>Keep up to date</Button>}
-    </Row>
-  );
 }
 
 /** Sets up everything a session needs, and takes back what Pigeon added. */
@@ -277,28 +266,34 @@ function ConnectionRow({ mac }: { mac: Mac }) {
     await what();
     if (!row.current?.contains(document.activeElement)) row.current?.focus();
   }
-  const problem = (mac.command === "other" ? null : state.commandProblem) ?? state.skillProblem;
-  const added = mac.command === "linked" || mac.skillLink === "linked";
+  const problem = state.askProblem ?? state.commandProblem ?? state.skillProblem;
+  const added = mac.ours.command || mac.ours.skill;
+  const missing = now === "none" || now === "half";
   // "Try again" is what was tried: after a "Disconnect" it must not connect.
-  const takesBack = added && (now === "ready" || (left && problem !== null));
-  const button = takesBack
-    ? { words: problem && left ? "Try again" : "Disconnect", run: pigeon.disconnect }
-    : (now === "none" || now === "half") && { words: problem ? "Try again" : now === "none" ? "Connect" : "Add what is missing", run: pigeon.connect };
+  const again = problem !== null && left && added;
+  const buttons = [
+    missing && !again && { words: problem ? "Try again" : now === "none" ? "Connect" : "Add what is missing", run: pigeon.connect },
+    added && { words: again ? "Try again" : "Disconnect", run: pigeon.disconnect },
+  ].filter((button) => button !== false);
   return (
     <Row
       ref={row}
       name="Connection to Claude"
-      about={left && !problem && now !== "ready" ? "Disconnected. Sessions that wait for an answer still get it" : connectionWords(mac, problem)}
+      about={left && !problem && !added && now !== "ready" ? "Disconnected. Sessions that wait for an answer still get it" : connectionWords(mac, problem)}
       live
       // A click beside the button must not take the connection away.
-      onlyButton={takesBack}
+      onlyButton={added}
     >
       {(names) =>
-        button && (
-          // Its own button, without the focus of the one before, and a double click counts once: neither must connect and disconnect.
-          <Button key={String(takesBack)} aria-describedby={names["aria-describedby"]} onClick={(event) => event.detail < 2 && void then(button.run)}>
-            {button.words}
-          </Button>
+        buttons.length > 0 && (
+          // Each its own button, without the focus of the one before, and a double click counts once: neither must connect and disconnect.
+          <span className="flex flex-wrap gap-2">
+            {buttons.map(({ words, run }) => (
+              <Button key={run.name} aria-describedby={names["aria-describedby"]} onClick={(event) => event.detail < 2 && void then(run)}>
+                {words}
+              </Button>
+            ))}
+          </span>
         )
       }
     </Row>

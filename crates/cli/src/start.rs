@@ -49,10 +49,13 @@ pub fn find_the_command() -> io::Result<()> {
         return Ok(());
     }
     let line = "export PATH=\"$PATH:$HOME/.local/bin\"\n";
-    if std::fs::read_to_string(&file).is_ok_and(|before| before.contains(line)) {
+    let before = std::fs::read(&file).unwrap_or_default();
+    if String::from_utf8_lossy(&before).contains(line) {
         return Ok(());
     }
-    io::Write::write_all(&mut std::fs::OpenOptions::new().append(true).create(true).open(file)?, line.as_bytes())
+    // Another hook may have left its last line open.
+    let gap = if before.last().is_some_and(|last| *last != b'\n') { "\n" } else { "" };
+    io::Write::write_all(&mut std::fs::OpenOptions::new().append(true).create(true).open(file)?, format!("{gap}{line}").as_bytes())
 }
 
 /// What a session is about to do.

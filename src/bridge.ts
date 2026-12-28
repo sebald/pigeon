@@ -12,7 +12,7 @@ export type Update = { version: string } & (
   | { state: "failed"; problem: string }
 );
 
-/** The command `pigeon` for sessions. `linked`: it is the one inside the app. `other`: something else has that name. `homeless`: the app lies where it won't stay. `off`: this copy doesn't have one. The same as in src-tauri/src/claude.rs. */
+/** The command `pigeon` for sessions. `linked`: it is the one inside the app. `other`: something else has that name, it is the user's. `homeless`: the app lies where it won't stay. `off`: this copy doesn't have one. The same as in src-tauri/src/command_link.rs. */
 export type Command = "off" | "homeless" | "missing" | "other" | "linked";
 
 /** The skills, as Claude Code has them installed. The same as in src-tauri/src/claude.rs. */
@@ -21,11 +21,14 @@ export type Skills =
   | { state: "latest"; version: string }
   | { state: "old"; version: string; next: string; id: string };
 
-/** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `installed`: Claude Code has the plugin itself, no link is needed. `turnedOff`: it has it, but turned off. `off`, `homeless`: as for the command, `off` also with a `PIGEON_HOME` only. The same as in src-tauri/src/skill_link.rs. */
+/** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `installed`: Claude Code has the plugin itself, no link is needed. `turnedOff`: it has it, but turned off. `off`, `homeless`: as for the command, `off` also with a `PIGEON_HOME` only, or if Claude Code has its folder somewhere else. The same as in src-tauri/src/skill_link.rs. */
 export type SkillLink = "off" | "homeless" | "missing" | "moved" | "other" | "linked" | "installed" | "turnedOff";
 
+/** Which of the two links Pigeon can take back, however they are now. */
+export type Ours = { command: boolean; skill: boolean };
+
 /** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
-export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills; skillLink: SkillLink };
+export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills; skillLink: SkillLink; ours: Ours };
 
 export type Bridge = {
   inbox(): Promise<Inbox>;
