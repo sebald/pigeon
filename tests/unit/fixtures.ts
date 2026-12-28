@@ -7,7 +7,7 @@ export const NOW = Date.parse("2026-12-26T12:00:00Z");
 export const ago = (minutes: number) => ({ askedAt: new Date(NOW - minutes * 60_000).toISOString() });
 
 export const option = (id: string, more: Partial<Option> = {}): Option => ({
-  id, button: `Use ${id}`, caption: null, explanation: null, media: null, confirm: null, ...more,
+  id, button: `Use ${id}`, caption: null, explanation: null, text: null, media: null, confirm: null, ...more,
 });
 
 export function thread(number: number, more: Partial<Thread> = {}, question: Partial<Question> = {}): Thread {

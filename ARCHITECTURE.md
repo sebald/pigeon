@@ -93,6 +93,7 @@ Only `done` and `withdrawn` questions are deleted, `deleteAfterDays` after the l
 All kinds of questions are in `SPEC.md`. What the less common ones need:
 
 - **Words with an explanation:** `"explanation"` in an option, at most 300 characters. Only for options without a picture, those have `caption`.
+- **Texts to choose between:** `"text"` in at least two of the options, each at most 4000 characters, with an `explanation` if one is needed. Not together with a picture, with `several` or `parts`, or with the question's own `text`. A Pigeon up to 0.3.0 refuses it by name, and if one is in the log already it shows the question without the texts.
 - **Several:** `"several": true`, and `recommend` has `"options": ["A", "B"]` instead of `option`. `[]` means none.
 - **A text to check:** `text`, and an option `change`. That one can only be sent with a note.
 - **Something only the user can do:** an option `done`. Then `recommend` may be missing.

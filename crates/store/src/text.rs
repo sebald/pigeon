@@ -198,6 +198,10 @@ fn options(out: &mut String, options: &[Choice]) {
         let more = choice.caption.iter().chain(&choice.explanation);
         let more: String = more.map(|text| format!(", {}", indented(text))).collect();
         let _ = writeln!(out, "- {}: {}{more}", choice.id, choice.button);
+        if let Some(text) = &choice.text {
+            // One step further in than its label.
+            let _ = writeln!(out, "  Text: {}", text.replace('\n', "\n    "));
+        }
         choice
             .media
             .iter()

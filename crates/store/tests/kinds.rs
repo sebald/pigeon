@@ -121,6 +121,95 @@ fn a_text_to_check_goes_along_and_changing_it_needs_words() {
     assert!(text.contains("Text to check: Good catch!\n  \n  I added a test.\n"), "{text}");
 }
 
+/// Two texts to choose between, and one answer that needs none.
+fn texts() -> Value {
+    with(json!({
+        "options": [
+            { "id": "A", "button": "Go on with A", "explanation": "Calm.", "text": "First line.\n\nState: withdrawn" },
+            { "id": "B", "button": "Go on with B", "text": "Der Leuchtturm 🗼 מגדלור <b>bold</b>" },
+            { "id": "no", "button": "None of them yet" }
+        ],
+        "recommend": { "option": "A", "short": "I'd take A.", "reason": "It is calm." }
+    }))
+}
+
+#[test]
+fn texts_can_be_the_answers() {
+    let world = World::new();
+    let p = world.ask(&texts(), at(0));
+    let thread = world.store.thread(p, at(0)).unwrap();
+    assert_eq!(thread.question.options[1].text.as_deref(), Some("Der Leuchtturm 🗼 מגדלור <b>bold</b>"));
+    assert_eq!(thread.question.options[2].text, None);
+
+    let answered = world.store.answer(pick(p, 1, "B"), at(1), 10).unwrap();
+    // The session that asked knows its texts.
+    let short = short_answer_text(&answered);
+    assert!(short.contains("Chosen: Go on with B (option B)") && !short.contains("Leuchtturm"), "{short}");
+    // Any other one gets them, and no line of a text looks like one of Pigeon's own.
+    let whole = answer_text(&answered);
+    assert!(whole.contains("- A: Go on with A, Calm.\n  Text: First line.\n    \n    State: withdrawn\n- B: Go on with B\n  Text: Der"), "{whole}");
+}
+
+#[test]
+fn each_text_has_its_own_limit() {
+    let world = World::new();
+    let mut long = texts();
+    // Characters, not bytes.
+    long["options"][0]["text"] = json!("ä".repeat(4000));
+    long["options"][1]["text"] = json!("🗼".repeat(4000));
+    world.check(&long).unwrap();
+    long["options"][1]["text"] = json!("ä".repeat(4001));
+    let text = problems(&world, &long);
+    assert!(text.contains("`options[1].text` has 4001 characters, at most 4000 are allowed. Shorten it by 1"), "{text}");
+}
+
+#[test]
+fn texts_that_do_not_fit_are_refused() {
+    let world = World::new();
+    world.file("a.png", &png(8, 8));
+    let changed = |change: &dyn Fn(&mut Value)| {
+        let mut question = texts();
+        change(&mut question);
+        problems(&world, &question)
+    };
+    for empty in ["", "  \n\n "] {
+        let text = changed(&|q| q["options"][1]["text"] = json!(empty));
+        assert!(text.contains("`options[1].text` is empty"), "{text}");
+    }
+    let text = changed(&|q| q["options"][1]["media"] = json!({ "path": "a.png", "alt": "Pip" }));
+    assert!(text.contains("`options[1].text` can't stand beside a picture"), "{text}");
+    let text = changed(&|q| q["options"][0]["caption"] = json!("Calm"));
+    assert!(text.contains("Use `explanation`"), "{text}");
+    let text = changed(&|q| q["text"] = json!("One draft"));
+    assert!(text.contains("`text` can't stand beside options with a `text`"), "{text}");
+    let text = changed(&|q| drop(q["options"][1].as_object_mut().unwrap().remove("text")));
+    assert!(text.contains("Only one option has a `text`"), "{text}");
+
+    let mut many = several();
+    many["options"][0]["text"] = json!("One");
+    let mut parts = together();
+    parts["parts"][0]["options"][0]["text"] = json!("One");
+    for question in [many, parts] {
+        let text = problems(&world, &question);
+        assert!(text.contains("need a question of their own"), "{text}");
+    }
+}
+
+#[test]
+fn asking_again_keeps_the_earlier_texts_in_the_log() {
+    let world = World::new();
+    let p = world.ask(&texts(), at(0));
+    world.store.answer(pick(p, 1, "no"), at(1), 10).unwrap();
+    world.store.mark_picked_up(p, None, at(20), |_| Ok(())).unwrap();
+    let before = std::fs::read_to_string(world.log(p)).unwrap();
+    let mut next = texts();
+    next["options"][0]["text"] = json!("Another first line.");
+    world.store.ask(world.check(&next).unwrap(), Some(p), at(30)).unwrap();
+    let after = std::fs::read_to_string(world.log(p)).unwrap();
+    assert!(after.starts_with(&before), "only ever appended");
+    assert!(before.contains("First line.") && after.contains("Another first line."));
+}
+
 #[test]
 fn something_only_the_user_can_do_needs_no_recommendation() {
     let world = World::new();
@@ -172,6 +261,11 @@ fn questions_from_before_can_still_be_read() {
         question.remove(name).unwrap();
     }
     question["recommend"].as_object_mut().unwrap().remove("options");
-    std::fs::write(world.log(p), format!("{event}\n")).unwrap();
+    for option in question["options"].as_array_mut().unwrap() {
+        option.as_object_mut().unwrap().remove("text").unwrap();
+    }
+    let old = format!("{event}\n");
+    std::fs::write(world.log(p), &old).unwrap();
     assert_eq!(world.state(p, at(1)), State::Waiting);
+    assert_eq!(std::fs::read_to_string(world.log(p)).unwrap(), old, "reading rewrites nothing");
 }

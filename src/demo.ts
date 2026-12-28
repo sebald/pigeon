@@ -17,7 +17,7 @@ export type Scene = (typeof SCENES)[number];
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const picture = (path: string, width: number, height: number, alt: string): Media => ({ path, alt, kind: "image", width, height });
 const option = (id: string, button: string, more: Partial<Option> = {}): Option => ({
-  id, button, caption: null, explanation: null, media: null, confirm: null, ...more,
+  id, button, caption: null, explanation: null, text: null, media: null, confirm: null, ...more,
 });
 const advise = (option: string, short: string, reason: string): Recommend => ({ option, options: [], short, reason });
 const question = (more: Partial<Question> & Pick<Question, "session" | "project" | "title" | "context">): Question => ({

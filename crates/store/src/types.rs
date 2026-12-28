@@ -45,6 +45,8 @@ pub struct Choice {
     pub caption: Option<String>,
     /// What it means to take this one. Only for options without a picture.
     pub explanation: Option<String>,
+    /// The answer itself, if one chooses between texts. Never together with a picture.
+    pub text: Option<String>,
     pub media: Option<Media>,
     pub confirm: Option<Confirm>,
 }

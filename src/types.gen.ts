@@ -12,7 +12,11 @@ caption: string | null,
 /**
  * What it means to take this one. Only for options without a picture.
  */
-explanation: string | null, media: Media | null, confirm: Confirm | null, };
+explanation: string | null, 
+/**
+ * The answer itself, if one chooses between texts. Never together with a picture.
+ */
+text: string | null, media: Media | null, confirm: Confirm | null, };
 export type Recommend = { 
 /**
  * null if several can be chosen, then `options` has them.

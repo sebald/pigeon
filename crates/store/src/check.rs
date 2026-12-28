@@ -130,6 +130,18 @@ impl Check<'_> {
         if let Some(text) = &question.text {
             self.not_too_long("text", text, TEXT_MAX);
         }
+        let texts = question.options.iter().filter(|choice| choice.text.is_some()).count();
+        if texts > 0 && question.text.is_some() {
+            self.problem(
+                "`text` can't stand beside options with a `text`. Leave it out, each option brings its own".to_string(),
+            );
+        }
+        if texts == 1 {
+            self.problem(
+                "Only one option has a `text`. To choose between texts, at least two need one. For a single draft use `text` of the question"
+                    .to_string(),
+            );
+        }
         if several && question.options.len() < 2 {
             self.problem("`several` needs at least two options. Add some or remove it".to_string());
         }
@@ -291,7 +303,7 @@ impl Check<'_> {
             self.known(
                 option,
                 &place,
-                &["id", "button", "caption", "explanation", "media", "confirm"],
+                &["id", "button", "caption", "explanation", "text", "media", "confirm"],
             );
             let id = self.line(option, &place, "id");
             if !id.is_empty() && key(&id).is_none() {
@@ -318,6 +330,7 @@ impl Check<'_> {
                     .filter(|media| !media.is_null())
                     .and_then(|media| self.media(media, &format!("{place}media"))),
                 explanation: self.optional_text(option, &place, "explanation"),
+                text: self.optional_text(option, &place, "text"),
                 confirm: self.confirm(option, &place),
             };
             if let Some(text) = &choice.explanation {
@@ -328,14 +341,36 @@ impl Check<'_> {
                     ));
                 }
             }
-            if !one && (choice.media.is_some() || choice.confirm.is_some()) {
+            self.option_text(option, &choice, &place);
+            if !one && (choice.media.is_some() || choice.text.is_some() || choice.confirm.is_some()) {
                 self.problem(format!(
-                    "`{place}`: options with a picture or a confirmation need a question of their own, not `several` or `parts`"
+                    "`{place}`: options with a picture, a text or a confirmation need a question of their own, not `several` or `parts`"
                 ));
             }
             options.push(choice);
         }
         options
+    }
+
+    /// A text that is the answer itself, like one of three drafts.
+    fn option_text(&mut self, option: &Fields, choice: &Choice, place: &str) {
+        let Some(text) = &choice.text else {
+            if option.get("text").is_some_and(Value::is_string) {
+                self.problem(format!("`{place}text` is empty. Write the whole text, or remove it"));
+            }
+            return;
+        };
+        self.not_too_long(&format!("{place}text"), text, TEXT_MAX);
+        if choice.media.is_some() {
+            self.problem(format!(
+                "`{place}text` can't stand beside a picture. Remove one of them"
+            ));
+        }
+        if choice.caption.is_some() {
+            self.problem(format!(
+                "`{place}caption` is for options with a picture. Use `explanation` here"
+            ));
+        }
     }
 
     fn confirm(&mut self, option: &Fields, place: &str) -> Option<Confirm> {

@@ -53,7 +53,7 @@ export function answerLine(question: Question, { option, options, parts, note }:
 }
 
 const listed = (options: Option[]) =>
-  options.map((o) => `- ${o.id}: ${o.button}${o.caption ? ` (${o.caption})` : ""}${o.explanation ? `, ${o.explanation}` : ""}`).join("\n");
+  options.map((o) => `- ${o.id}: ${o.button}${o.caption ? ` (${o.caption})` : ""}${o.explanation ? `, ${o.explanation}` : ""}${o.text ? `\n  Text: ${o.text.replaceAll("\n", "\n    ")}` : ""}`).join("\n");
 const advice = (recommend: Recommend | null) => recommend && `Recommended: ${recommend.short} ${recommend.reason}`;
 
 /** For pasting into a session: it may have forgotten the question, so everything goes along. */
