@@ -94,6 +94,15 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
       for (let n = 0; n < i; n++) await page.keyboard.press("Meta+ArrowDown");
     },
   })),
+  ...["long", "short", "five", "with all answers"].map((name, i) => ({
+    name: `text in full size: ${name}`, scene: "texts" as const,
+    act: async (page: Page) => {
+      for (let n = 0; n < i % 3; n++) await page.keyboard.press("Meta+ArrowDown");
+      await page.keyboard.press("Space");
+      await page.getByRole("dialog").getByRole("region", { name: /^Text/ }).waitFor();
+      if (i === 3) await page.getByRole("button", { name: "All answers" }).click();
+    },
+  })),
   { name: "video", scene: "video" },
   { name: "pictures and a video", scene: "mixed" },
   ...["playing", "paused"].map((name) => ({

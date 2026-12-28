@@ -75,7 +75,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 - **In the question, the arrows move through the options the way they lie on the screen:** left and right in a row, all four directions in a 2 × 2 grid, left and right through buttons without pictures. From the title, an arrow goes to the recommended option. ↓ from the last row goes on to the note field, ↑ from the first row back to the title. Where there is nothing to move to, the arrows scroll.
 - Tab goes through everything in the question in reading order: every picture, every button, earlier messages, details, note field. Nothing can only be reached with the mouse.
 - **The option with the focus is the one meant:** Space shows it in full size, ⌘ Return takes it. The ⌘ Return key moves onto its button, so one sees before pressing what will be sent. Without a focused option it is the recommended one. Violet stays on the recommended one.
-- **Texts one at a time:** the arrows go through the names and show each text at once. The names are one stop for Tab, then come the text and its button. In a text that goes on, ↑ ↓ scroll it. A click on a name only shows its text.
+- **Texts one at a time:** the arrows go through the names and show each text at once. The names are one stop for Tab, then come the text and its button. In a text that goes on, ↑ ↓ scroll it. A click on a name only shows its text. **What one sees is what ⌘ Return takes**, wherever the focus is. The letter of another text shows it first, the next press counts.
 - In the note field ⌘ + arrows belong to the text as soon as there is some, as everywhere on the Mac. Esc leaves it first.
 - Esc always goes one step back: list of answers → full size, confirmation or full size → question, note field → question.
 - After an answer the focus is on the next question. After closing something it is back where it was.
@@ -86,7 +86,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 | Key | Does |
 |---|---|
-| Arrows | Move inside the list or through the options. In full size ← → : the next picture or video |
+| Arrows | Move inside the list or through the options. In full size ← → : the next picture, video or text. ↑ ↓ : scroll a text |
 | **⌘ ← →** | List, question |
 | **⌘ ↑ ↓** | Previous, next question |
 | **⌘ 1 to ⌘ 9** | That question in the list, from anywhere, also while typing |
@@ -205,6 +205,15 @@ It appears in the list. With the list closed, the button for it carries the same
 - If no picture belongs to an answer, like with a yes or no, up to three answers stand there directly.
 - The list stays while one goes through the pictures. Esc or a click on the picture close it, moving the picture doesn't. So does Space, unless an answer has the focus: then it presses that one, as everywhere. An answer one would have to scroll to is shown first, the next press counts. With several answers, every tick has been in view before ⌘ Return sends them. ↑ ↓ go through it, and as in the question the one with the focus is the one meant.
 - Tried and removed: a violet button for the recommended one beside the button of the picture (two buttons, and it wasn't clear which one ⌘ Return takes), and all answers in a row (made the picture smaller).
+
+## Texts in full size
+
+"Read all of B", or Space, opens a text to choose from like a picture: ← → go through the texts, the same bar with the same button and list. What is different:
+
+- The text is 18 px and up to about 70 characters wide, with its name and what the session says about it above. It starts at its top each time.
+- There is no zoom. ↑ ↓ scroll, a click on the text closes the list.
+- It only fades in: a text that grows out of its tile would break its lines anew on the way.
+- With one text at a time, the one read last in full size is the one that stands in the question afterwards.
 
 ## Videos in full size
 

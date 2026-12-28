@@ -1,14 +1,15 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusNote, focusSend, focusTab, focusTitle, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, showUnseen, NOTE, optionAt } from "./focus";
+import { focusNote, focusSend, focusTab, focusTitle, goToText, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, showUnseen, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { answersFor, canSee } from "./full-size";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
 import { stayWhilePressed } from "./key-room";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
-import { firstShot, shots } from "./pictures";
-import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, together, TOO_SOON_MS, type State } from "./state";
+import { firstShot, largeOnes } from "./pictures";
+import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, shownText, together, TOO_SOON_MS, type State } from "./state";
+import { textsOf } from "./texts";
 import { touchedByKey } from "./use-looking";
 
 /** The button for a key gets pressed with it, like under a finger. */
@@ -30,6 +31,14 @@ function whereIs(target: Element | null, state: State): Where {
   if (state.view.kind !== "question") return state.view.kind;
   if (target?.closest(`#${LIST}`)) return "list";
   return target?.closest("[data-note]") ? "note" : "question";
+}
+
+/** With one text at a time: this answer is another one. */
+function hidden(option: string, state: State): boolean {
+  const thread = openThread(state);
+  if (!thread) return false;
+  const shown = shownText(state, thread);
+  return shown !== null && option !== shown && textsOf(thread.question).some(({ id }) => id === option);
 }
 
 function kindOf(control: Element) {
@@ -118,7 +127,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
             return true;
           }
           // The same one that shows the key.
-          const meant = optionAt(target) ?? choices(state, thread).recommended;
+          const meant = optionAt(target) ?? shownText(state, thread) ?? choices(state, thread).recommended;
           if (meant) {
             sink(meant);
             pigeon.choose(meant);
@@ -128,11 +137,11 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         case "full":
         case "look": {
           if (!thread) return false;
-          // The picture that has the focus, or whose answer has it.
+          // The picture or text that has the focus, or whose answer has it.
           const own = target?.closest<HTMLElement>("[data-shot]")?.dataset.shot;
           const option = optionAt(target);
-          const near = own !== undefined ? Number(own) : shots(thread.question).findIndex((shot) => option !== null && shot.option?.id === option);
-          const shot = near >= 0 ? near : firstShot(thread.question);
+          const near = own !== undefined ? Number(own) : largeOnes(thread.question).findIndex((shot) => option !== null && shot.option?.id === option);
+          const shot = near >= 0 ? near : firstShot(thread.question, undefined, shownText(state, thread) ?? undefined);
           if (shot < 0) return false;
           // What had the focus gets it back, so that one can write on.
           const from = own !== undefined ? "picture" : target?.matches("body, #title, [data-row]") ? place : "opener";
@@ -142,7 +151,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         case "left":
         case "right": {
           if (!thread || view.kind !== "full") return false;
-          const count = shots(thread.question).length;
+          const count = largeOnes(thread.question).length;
           const shot = (view.shot + (command === "right" ? 1 : count - 1)) % count;
           // An answer in the list that has the focus would still be the one meant.
           leaveAnswer(target);
@@ -247,6 +256,10 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         if (!run(asked, where, target)) return false;
       } else if ("option" in asked && state.view.kind === "full") {
         answerInFull(asked.option, target);
+      } else if ("option" in asked && hidden(asked.option, state)) {
+        // Shown first, the next press counts, as in full size.
+        pigeon.dispatch({ type: "read", number: thread!.number, option: asked.option });
+        if (optionAt(target)) goToText(asked.option);
       } else if ("option" in asked) {
         sink(asked.option);
         pigeon.choose(asked.option);

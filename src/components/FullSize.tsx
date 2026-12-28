@@ -1,21 +1,23 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
-import { CloseButton, Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { usePigeon } from "../context";
 import { rowElement, useFocusBack } from "../focus";
 import { ariaKeys, caps, type Command } from "../keys";
 import { shots as shotsOf, type Size } from "../pictures";
-import { isWaiting, QUESTION, openThread, type View } from "../state";
+import { openThread, type View } from "../state";
+import { textsOf } from "../texts";
 import type { Thread } from "../types.gen";
 import { useFlight } from "../use-flight";
 import { useLast } from "../use-last";
 import { fitted, move, place, zoomBy, zoomStep, type Point, type Zoom } from "../zoom";
-import { FullSizeAnswers } from "./FullSizeAnswers";
+import { CloseFullSize, FullSizeBar, Group, Picker } from "./FullSizeBar";
 import { MinusIcon, PlusIcon } from "./Icons";
 import { Key } from "./Key";
+import { LargeText } from "./LargeText";
 import { Player, type PlayerHandle } from "./Video";
 
-export type FullSizeHandle = { move(dx: number, dy: number): void; /** false: it is a picture. */ playOrPause(): boolean };
+export type FullSizeHandle = { move(dx: number, dy: number): void; /** false: it is no video. */ playOrPause(): boolean };
 
 /** A press that goes less far is a click. */
 const CLICK_PX = 4;
@@ -44,15 +46,16 @@ export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
         finalFocus={false}
         className="full grid grid-rows-[minmax(0,1fr)_auto]"
       >
-        <Stage ref={ref} thread={thread} view={view} open={open !== null} />
+        {textsOf(thread.question).length > 0
+          ? <LargeText ref={ref} thread={thread} view={view} />
+          : <Stage ref={ref} thread={thread} view={view} open={open !== null} />}
       </DialogContent>
     </Dialog>
   );
 }
 
 function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: Thread; view: Full; open: boolean }) {
-  const { pigeon, picture, state } = usePigeon();
-  const { settings } = state;
+  const { pigeon, picture } = usePigeon();
   const { question } = thread;
   const shots = shotsOf(question);
   const shown = shots[view.shot];
@@ -97,7 +100,6 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
     style: { left: at.left, top: at.top, width: at.width, height: at.height },
     className: `absolute max-w-none origin-top-left select-none ${at.scale > 1 ? "[image-rendering:pixelated]" : ""}`,
   };
-  const show = (shot: number) => pigeon.dispatch({ type: "show", view: { ...view, shot } });
   const push = (dx: number, dy: number) => setZoom(move(zoom, dx, dy, media, stage));
 
   return (
@@ -130,40 +132,9 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
           <img ref={moving as Ref<HTMLImageElement>} src={src} alt={media.alt} draggable={false} {...look} />
         )}
       </div>
-      <CloseButton
-        // The focus line stays on the button, because the picture can have any colour.
-        className="fades absolute top-3.5 right-3.5 -outline-offset-4"
-        aria-keyshortcuts={ariaKeys("close", settings)}
-        onClick={() => pigeon.dispatch({ type: "show", view: QUESTION })}
-      />
-      <div
-        className="relative isolate flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-2"
-        // The list stays below the x, which grows with the text, unless the window is very low.
-        style={{ "--room": `max(${stage.height}px - 3.625rem, ${Math.min(stage.height - 8, 240)}px)` } as CSSProperties}
-      >
-        <div className="fades absolute inset-0 -z-10 bg-background" />
-        {shots.length > 1 && (
-          <Group label={shots.some((shot) => shot.media.kind === "video") ? "Pictures and videos" : "Pictures"}>
-            <Key caps={caps("left", settings)} className="mx-1.5" />
-            {shots.map(({ label, option }, i) => {
-              const recommended = option !== null && option.id === question.recommend?.option;
-              return (
-                <Button
-                  key={i}
-                  variant="ghost"
-                  aria-pressed={i === view.shot}
-                  title={recommended ? "Recommended" : undefined}
-                  className={recommended ? "text-recommend not-aria-pressed:hover:bg-recommend-soft not-aria-pressed:active:bg-recommend-soft aria-pressed:bg-recommend-shown aria-pressed:text-on-recommend-shown" : ""}
-                  onClick={() => show(i)}
-                >
-                  {label}
-                  {recommended && <span className="sr-only">Recommended</span>}
-                </Button>
-              );
-            })}
-            <Key caps={caps("right", settings)} className="mx-1.5" />
-          </Group>
-        )}
+      <CloseFullSize />
+      <FullSizeBar thread={thread} view={view} height={stage.height}>
+        <Picker label={shots.some((shot) => shot.media.kind === "video") ? "Pictures and videos" : "Pictures"} thread={thread} view={view} />
         {film && <Group label="Video" ref={setControls} />}
         <Group label="Zoom">
           <Button variant="ghost" aria-label="Zoom out" onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}>
@@ -187,27 +158,12 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
             <Mover label="right" of="moveRight" onClick={() => push(-stage.width / 4, 0)} />
           </Group>
         )}
-        {/* Never takes room from the picture: it is only there where some is left, and two small lines are as high as a button. */}
-        <DialogTitle className="sr-only">{question.title}</DialogTitle>
-        <div aria-hidden className="fades @container -ml-3.5 flex min-w-0 flex-[1_1_0] justify-end text-small leading-[1.4] text-muted-foreground">
-          {/* Not aligned right: Chrome puts the … outside then, where it is cut off. */}
-          <span className="ml-3.5 hidden wrap-anywhere @min-[8rem]:line-clamp-2">{question.title}</span>
-        </div>
-        {isWaiting(state, thread.number) && <FullSizeAnswers thread={thread} view={view} />}
-      </div>
+      </FullSizeBar>
       <p aria-live="polite" className="sr-only">
         {film && shown.option ? `${shown.label}, video` : shown.label}
         {best && ", recommended"}
       </p>
     </>
-  );
-}
-
-function Group({ label, children, ref }: { label: string; children?: React.ReactNode; ref?: Ref<HTMLDivElement> }) {
-  return (
-    <div ref={ref} role="group" aria-label={label} className="fades flex max-w-full shrink-0 empty:hidden flex-wrap items-center rounded-button bg-secondary p-[3px]">
-      {children}
-    </div>
   );
 }
 

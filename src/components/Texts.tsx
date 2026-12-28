@@ -33,6 +33,7 @@ export function Texts({ question, plan, meant, taken, ref }: Props) {
           <li key={option.id} data-option={option.id} className={`row-span-2 grid min-w-0 grid-rows-subgrid ${plan && i >= plan.columns ? "pt-4" : ""}`}>
             <Tile
               option={option}
+              shot={i}
               height={plan?.height}
               ring={recommended ? "outline-3 outline-offset-3 outline-recommend" : yours ? "outline-3 outline-offset-3 outline-answered" : ""}
               onOpen={(from) => pigeon.dispatch({ type: "show", view: { kind: "full", shot: i, from } })}
@@ -55,9 +56,9 @@ export function Texts({ question, plan, meant, taken, ref }: Props) {
   );
 }
 
-type TileProps = { option: TextOption; height: number | undefined; ring: string; onOpen: (from: "picture" | "question") => void };
+type TileProps = { option: TextOption; shot: number; height: number | undefined; ring: string; onOpen: (from: "picture" | "question") => void };
 
-function Tile({ option, height, ring, onOpen }: TileProps) {
+function Tile({ option, shot, height, ring, onOpen }: TileProps) {
   const text = useRef<HTMLParagraphElement>(null);
   const [goesOn, setGoesOn] = useState(false);
   useLayoutEffect(() => {
@@ -79,6 +80,7 @@ function Tile({ option, height, ring, onOpen }: TileProps) {
       <button
         type="button"
         data-stop={option.id}
+        data-shot={shot}
         // The glow goes around the ring, so that both are seen.
         className={`pressable absolute inset-0 flex w-full cursor-zoom-in items-end justify-center rounded-picture pb-3 ${ring && "outline-offset-6"}`}
         // A click with the keyboard has no count.

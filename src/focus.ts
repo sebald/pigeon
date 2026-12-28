@@ -53,6 +53,9 @@ export function focusNote(): boolean {
 export const optionAt = (target: Element | null): string | null =>
   target?.closest<HTMLElement>("[data-option]")?.dataset.option ?? null;
 
+/** To the name of a text, where they are shown one at a time. */
+export const goToText = (option: string) => document.querySelector<HTMLElement>(`main [data-stop="${option}"]:not([inert] *)`)?.focus();
+
 /** Goes on to the next option. false: there is nothing, the arrow may scroll. */
 export function moveToOption(direction: Direction, target: Element | null, recommended: string | null | undefined): boolean {
   // A text that goes on is scrolled while one is in it.

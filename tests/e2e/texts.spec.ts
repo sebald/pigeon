@@ -127,3 +127,138 @@ test("one at a time: an answered one opens with the chosen text", async ({ page 
   await expect(text(page, "B")).toContainText("At four in the morning");
   await expect(answer(page, "B")).toHaveCount(0);
 });
+
+test("one at a time: Cmd + Return takes the text one sees, wherever the focus is", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await name(page, "C").click();
+  await page.keyboard.press("n");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#title")).toBeFocused();
+  await expect(text(page, "C")).toBeVisible();
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "C" }]);
+});
+
+for (const from of ["title", "name", "text"]) {
+  test(`one at a time, focus on the ${from}: the letter of another text shows it, the next press takes it`, async ({ page }) => {
+    await open(page, "texts");
+    await oneAtATime(page);
+    if (from !== "title") await name(page, "A").click();
+    if (from === "text") await page.keyboard.press("Tab");
+    await page.keyboard.press("c");
+    await expect(text(page, "C")).toBeVisible();
+    expect(await sent(page)).toEqual([]);
+    await page.keyboard.press("c");
+    await expect.poll(() => sent(page)).toMatchObject([{ option: "C" }]);
+  });
+}
+
+test("one at a time: the letter of an answer that is no text counts at once", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await page.keyboard.press("x");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "no" }]);
+});
+
+for (const one of [true, false]) {
+  const how = one ? "one at a time" : "side by side";
+  test(`${how}: Return in the note field sends only the words`, async ({ page }) => {
+    await open(page, "texts");
+    if (one) {
+      await oneAtATime(page);
+      await name(page, "C").click();
+    }
+    await page.keyboard.press("n");
+    await page.keyboard.type("Shorter, please");
+    await expect(page.getByRole("button", { name: "Send only this" })).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sent(page)).toMatchObject([{ option: null, note: "Shorter, please" }]);
+  });
+
+  test(`${how}: Esc in the note field, then Cmd + Return: the ${one ? "shown" : "recommended"} text with the note`, async ({ page }) => {
+    await open(page, "texts");
+    if (one) {
+      await oneAtATime(page);
+      await name(page, "C").click();
+    }
+    await page.keyboard.press("n");
+    await page.keyboard.type("Without the link");
+    await expect(page.getByText("to add it to an answer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(answer(page, one ? "C" : "A").locator("kbd").first()).toBeVisible();
+    await page.keyboard.press("Meta+Enter");
+    await expect.poll(() => sent(page)).toMatchObject([{ option: one ? "C" : "A", note: "Without the link" }]);
+  });
+}
+
+const full = (page: Page) => page.getByRole("dialog");
+const large = (page: Page, id: string) => full(page).getByRole("region", { name: `Text ${id}` });
+
+test("large: the whole text with its button, and what is open is what Cmd + Return sends", async ({ page }) => {
+  await open(page, "texts");
+  await more(page, "B").click();
+  await expect(large(page, "B")).toContainText("At four in the morning");
+  await expect(full(page)).toHaveAccessibleName(/Which post/);
+  await expect(full(page).getByRole("button", { name: "Go on with B" })).toBeInViewport({ ratio: 1 });
+  await expect(full(page).getByRole("group", { name: "Zoom" })).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(large(page, "C")).toBeVisible();
+  await expect(full(page).getByRole("button", { name: /^Go on with/ })).toHaveCount(1);
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "C" }]);
+});
+
+test("large: up and down scroll, and the next text starts at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 420 });
+  await open(page, "texts");
+  await page.keyboard.press("Space");
+  const scrolled = (id: string) => large(page, id).evaluate((element) => element.scrollTop);
+  await expect(large(page, "A")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => scrolled("A")).toBeGreaterThan(80);
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => scrolled("A")).toBe(80);
+  await page.keyboard.press("ArrowRight");
+  expect(await scrolled("B")).toBe(0);
+});
+
+test("large: the letter of another text opens the list first, a click on the text closes it", async ({ page }) => {
+  await open(page, "texts");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("b");
+  const list = full(page).locator("[data-all-answers]");
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+  expect(await sent(page)).toEqual([]);
+  await large(page, "A").click({ position: { x: 40, y: 40 } });
+  await expect(list).toHaveCount(0);
+  expect(await sent(page)).toEqual([]);
+});
+
+test("large: Esc goes back to the text one saw last, in both ways to show them", async ({ page }) => {
+  await open(page, "texts");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(more(page, "B")).toBeFocused();
+  await oneAtATime(page);
+  await page.keyboard.press("Space");
+  await expect(large(page, "B")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(full(page)).toHaveCount(0);
+  await expect(text(page, "C")).toBeVisible();
+});
+
+test("large: an answered one can be read, and nothing can be sent", async ({ page }) => {
+  await open(page, "texts");
+  await page.keyboard.press("Meta+0");
+  await page.getByRole("navigation", { name: "Questions" }).getByRole("button", { name: /Which post about Harbor/ }).click();
+  await more(page, "B").click();
+  await expect(large(page, "B")).toContainText("You chose this");
+  await expect(full(page).getByRole("button", { name: /^Go on with|All answers/ })).toHaveCount(0);
+});

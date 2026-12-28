@@ -3,7 +3,7 @@ import { answersFor, canSee } from "../../src/full-size";
 import type { Media, Option, Question } from "../../src/types.gen";
 
 const media: Media = { path: "a.png", alt: "A", kind: "image", width: 10, height: 10 };
-const option = (id: string, picture = false): Option => ({ id, button: id, caption: null, explanation: null, media: picture ? media : null, confirm: null });
+const option = (id: string, picture = false): Option => ({ id, button: id, caption: null, explanation: null, text: null, media: picture ? media : null, confirm: null });
 const question = (more: Partial<Question>): Question => ({
   session: "s", project: "p", work: "w", title: "t", context: "c", text: null, options: [], several: false, recommend: null, parts: [],
   blocked: false, visual: true, media: [], facts: [], pullRequest: null, details: null, ...more,
@@ -32,4 +32,10 @@ test("several are only in the list, parts and own words are answered in the ques
   expect(answersFor(question({ media: [media] }), 0).back).toBe(true);
   const part = { title: "t", context: "c", options: [option("A"), option("B")], recommend: best("A") };
   expect(answersFor(question({ media: [media], parts: [part, part] }), 0).back).toBe(true);
+});
+
+test("a text of an answer is like a picture of one, also if there are only two", () => {
+  const texts = ["A", "B"].map((id) => ({ ...option(id), text: `Text ${id}` }));
+  const answers = answersFor(question({ options: [...texts, option("no")], recommend: best("A") }), 1);
+  expect([ids(answers), answers.meant, answers.list]).toEqual([["B"], "B", true]);
 });

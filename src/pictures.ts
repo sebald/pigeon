@@ -1,3 +1,4 @@
+import { textsOf } from "./texts";
 import type { Question, Media, Option } from "./types.gen";
 
 export type Size = { width: number; height: number };
@@ -19,10 +20,16 @@ export function shots(question: Question): Shot[] {
   return [...loose, ...ofOptions];
 }
 
-/** What full size starts with: the recommended one. -1 if there is none at all. */
-export function firstShot(question: Question, list = shots(question)): number {
-  const recommended = list.findIndex((shot) => shot.option && shot.option.id === question.recommend?.option);
-  return recommended >= 0 ? recommended : list.length > 0 ? 0 : -1;
+/** What full size goes through: the texts to choose from, or else the pictures. A question never has both. `View.shot` counts in here. */
+export function largeOnes(question: Question): Pick<Shot, "option" | "label">[] {
+  const texts = textsOf(question);
+  return texts.length > 0 ? texts.map((option) => ({ option, label: names[option.id] ?? option.id })) : shots(question);
+}
+
+/** What full size starts with: the text that is being read, or else the recommended one. -1 if there is none at all. */
+export function firstShot(question: Question, list = largeOnes(question), wanted = question.recommend?.option): number {
+  const first = list.findIndex((shot) => shot.option && shot.option.id === wanted);
+  return first >= 0 ? first : list.length > 0 ? 0 : -1;
 }
 
 /** Small enough to be drawn pixel by pixel. Is only enlarged by whole numbers. */

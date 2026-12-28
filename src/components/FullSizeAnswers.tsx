@@ -5,7 +5,7 @@ import { optionAt, showUnseen, watchSeen } from "../focus";
 import { answersFor } from "../full-size";
 import { ariaKeys, caps } from "../keys";
 import { draftOf, type View } from "../state";
-import { shots } from "../pictures";
+import { largeOnes } from "../pictures";
 import type { Thread } from "../types.gen";
 import { AnswerButton } from "./AnswerButton";
 import { Edge } from "./Edge";
@@ -29,7 +29,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
   const { ticked } = draftOf(state, thread);
 
   // The button changes with the picture. As wide as the widest of them, so nothing moves while one goes through.
-  const all = list ? [...new Set(shots(question).flatMap((_, i) => answersFor(question, i).near))] : [];
+  const all = list ? [...new Set(largeOnes(question).flatMap((_, i) => answersFor(question, i).near))] : [];
 
   // The one with the focus is the one meant, as in the question. use-keys.ts does the same.
   const [focused, setFocused] = useState<string | null>(null);
