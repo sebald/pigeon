@@ -138,6 +138,25 @@ test("one at a time: Space shows the text large, left and right go through the n
   expect(await sent(page)).toEqual([]);
 });
 
+test("one at a time: Space held down opens a text once, and once it is closed opens nothing", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.down("Space");
+  await page.keyboard.down("Space");
+  await expect(large(page, "A")).toBeVisible();
+  await page.keyboard.up("Space");
+  await page.keyboard.down("Space");
+  await expect(full(page)).toHaveCount(0);
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(150);
+  await expect(full(page)).toHaveCount(0);
+  await page.keyboard.up("Space");
+  await expect(name(page, "A")).toBeFocused();
+  await page.keyboard.press("Meta+y");
+  await expect(large(page, "A")).toBeVisible();
+});
+
 test("one at a time: the button stays where it is, however long the text", async ({ page }) => {
   await open(page, "texts");
   await oneAtATime(page);
@@ -254,7 +273,7 @@ for (const [width, height, text] of [[480, 480, 1], [320, 640, 1], [700, 600, 1]
 
     // The next question, with Cmd + Return.
     await expect(page.locator("#title")).toHaveText("Which line goes under the title?");
-    for (let i = 0; i < 2 && (await sent(page)).length < 2; i++) {
+    for (let i = 0; i < 3 && (await sent(page)).length < 2; i++) {
       const before = await seen("B");
       await page.keyboard.press("Meta+Enter");
       await page.waitForTimeout(150);
@@ -263,6 +282,23 @@ for (const [width, height, text] of [[480, 480, 1], [320, 640, 1], [700, 600, 1]
     expect(await sent(page)).toMatchObject([{ option: "B" }, { option: "B" }]);
   });
 }
+
+test("one at a time: the button alone in view isn't enough to send its text", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await open(page, "texts");
+  // The button as high as with a name over several lines.
+  await page.addStyleTag({ content: "html { font-size: 200% } main [data-reading] + div { padding-bottom: 8rem }" });
+  await oneAtATime(page);
+  await expect(text(page, "A")).toBeVisible();
+  // Less than half of the text, and all of the button.
+  await page.locator("[data-page]").evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(answer(page, "A")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Meta+Enter");
+  await page.waitForTimeout(150);
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "A" }]);
+});
 
 test("one at a time: answered, it opens with the chosen text, whatever was read last", async ({ page }) => {
   await open(page, "texts");

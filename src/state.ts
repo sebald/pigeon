@@ -358,6 +358,8 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
     next.drafts = Object.fromEntries(Object.entries(state.drafts).filter(([number]) => !changed.some((t) => t.number === Number(number))));
     next.changedAt = { ...state.changedAt, ...Object.fromEntries(changed.map((t) => [t.number, now])) };
   }
+  // Asked again after its answer: that chose one of the texts before.
+  next.reading = Object.fromEntries(Object.entries(state.reading).filter(([number]) => waited.has(Number(number)) || !inbox.waiting.some((t) => t.number === Number(number))));
   const open = changed.find((t) => t.number === state.selected);
   if (open) {
     // Back to the question, so the change is seen before a click counts.

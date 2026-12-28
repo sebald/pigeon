@@ -56,9 +56,9 @@ export const optionAt = (target: Element | null): string | null =>
 /** To the name of a text, where they are shown one at a time. */
 export const goToText = (option: string) => document.querySelector<HTMLElement>(`main [data-stop="${option}"]:not([inert] *)`)?.focus();
 
-/** Where texts are shown one at a time. false: less than half of the text and its button was in view. Now it is, as far as it fits. */
+/** Where texts are shown one at a time. false: less than half of the text was in view. Now it is, as far as it fits. */
 export function showText(): boolean {
-  const text = document.querySelector("main [data-reading]:not([inert] *)")?.parentElement;
+  const text = document.querySelector("main [data-reading]:not([inert] *)");
   const page = text?.closest("[data-page]")?.getBoundingClientRect();
   if (!text || !page) return true;
   const box = text.getBoundingClientRect();

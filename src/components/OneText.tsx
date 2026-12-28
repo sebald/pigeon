@@ -51,7 +51,7 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
                 // Safari doesn't focus what is clicked.
                 onClick={(event) => event.currentTarget.focus()}
                 onKeyDown={(event) => {
-                  if (event.key !== " ") return;
+                  if (event.key !== " " || event.repeat) return;
                   // As with a picture that has the focus.
                   event.preventDefault();
                   pigeon.dispatch({ type: "show", view: { kind: "full", shot: i, from: "picture" } });
