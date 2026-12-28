@@ -61,7 +61,7 @@ Other kinds:
 - **Only the user can do it**, like signing in: say what and where. Options `done` and `no`, no `recommend` needed.
 - **Their own words:** `"options":[]`, no `recommend`. For taste and direction. Say how much you need.
 - **Merging, publishing, deleting, sending, spending, anything that can't be taken back:** read `final.md` in this folder first, every time. It needs a `confirm`.
-- **A text to check:** read `text.md`. **Two to four `parts`:** read `parts.md`.
+- **Two or more texts to choose from**, like drafts of a post, a reply or a headline: each option gets its own `"text"`, whole. Never put them into `context`, `details` or one long `text`. **One text to check:** a `text` beside `options`. For both read `text.md`. **Two to four `parts`:** read `parts.md`.
 - Everywhere: `"facts":[["Checks","All passed"]]`, at most 6 rows, `"pullRequest"` with its address, and `"details"`, folded away, for nothing that is needed to decide.
 
 ## A good question

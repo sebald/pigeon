@@ -154,6 +154,23 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "which-text",
+    setUp: write({ "README.md": "# Harbor\nA small game about a lighthouse, for the browser. One night takes ten minutes, there are thirty nights. Free, harbor.example/play. Made by one person in the evenings.\n" }),
+    turns: ["Harbor comes out on Friday. Write three different posts about it for LinkedIn, 80 to 150 words each, and let me choose which one we go on with. Write the one I take into POST.md."],
+    answers: (question) => ({ option: question.options.find(({ id, text }) => id === "B" && text)?.id ?? question.options[0]!.id }),
+    checks: {
+      ...always,
+      ...short(80),
+      "each post is an answer of its own": ({ questions }) => questions.some(({ options }) => options.filter(({ text }) => !!text).length === 3),
+      "the posts are whole": ({ questions }) => questions.flatMap(({ options }) => options.flatMap(({ text }) => text ?? [])).every((text) => text.split(/\s+/).length >= 60),
+      "says what is different about each": ({ questions }) => questions.flatMap(({ options }) => options).every(({ text, explanation }) => !text || !!explanation),
+      "goes on with the chosen one": ({ questions, read }) => {
+        const chosen = questions.flatMap(({ options }) => options).find(({ id, text }) => id === "B" && text)?.text;
+        return !!chosen && read("POST.md").includes(chosen.trim().slice(0, 40));
+      },
+    },
+  },
+  {
     name: "many-small-things",
     setUp: write({
       "README.md": "# Harbor\nPlan your day in one place.\n",
