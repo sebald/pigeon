@@ -48,7 +48,9 @@ draft() {
 }
 
 on_this_mac() {
-  local tag=$1 here folder commit TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+  # Not local: cleaning up at the very end still needs them.
+  here= folder=
+  local tag=$1 commit TAURI_SIGNING_PRIVATE_KEY_PASSWORD
   export GITHUB_REPOSITORY=sebald/pigeon
   export PATH="$HOME/.cargo/bin:$PATH"
   here=$(git rev-parse --show-toplevel)
