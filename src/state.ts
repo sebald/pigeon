@@ -88,6 +88,8 @@ export type State = {
   changedAt: Record<number, number>;
   /** The question that Pigeon opened by itself, because the one before went away or an answer came back. */
   brought: { number: number; at: number } | null;
+  /** The question that came back into view under the pointer or the key that had just left its earlier answers. */
+  cameBack: { number: number; at: number } | null;
   /** What the user has looked at, see looked.ts. */
   looked: Looked;
   looking: Looking | null;
@@ -119,7 +121,7 @@ export type Action =
   | { type: "write"; number: number; note: string }
   | { type: "show"; view: View }
   /** To the earlier answers of the open question, and back. */
-  | { type: "lookBack"; on: boolean; byKey?: boolean }
+  | { type: "lookBack"; on: boolean; byKey?: boolean; /** Back with a button, not with Esc. */ pressedAt?: number }
   | { type: "hold"; on: boolean }
   /** The user did something with the open question. `writes`: a sentence may still go on that was meant for the one before. */
   | { type: "touched"; now: number; writes?: boolean }
@@ -167,6 +169,7 @@ export function start(settings: Settings, selected: number | null = null, looked
     toasts: [],
     changedAt: {},
     brought: null,
+    cameBack: null,
     looked,
     looking: null,
     numbers: null,
@@ -253,10 +256,10 @@ export function lastPart(state: State): number | null {
   return last >= 0 ? last : null;
 }
 
-/** Pigeon itself just changed what is open. Not after the user's own answer, see covered() in departure.ts for that. */
-export function tooSoon({ selected, changedAt, brought }: State, now: number): boolean {
+/** Pigeon itself just changed what is open, or a button did that lies where an answer is now: the second click of two would take it. Not after the user's own answer, see covered() in departure.ts for that. */
+export function tooSoon({ selected, changedAt, brought, cameBack }: State, now: number): boolean {
   if (selected === null) return false;
-  const since = Math.max(changedAt[selected] ?? -Infinity, brought?.number === selected ? brought.at : -Infinity);
+  const since = Math.max(changedAt[selected] ?? -Infinity, brought?.number === selected ? brought.at : -Infinity, cameBack?.number === selected ? cameBack.at : -Infinity);
   return now - since < TOO_SOON_MS;
 }
 
@@ -589,7 +592,7 @@ function change(state: State, action: Action): State {
 
     case "undoPart": {
       const part = lastPart(state);
-      if (part === null) return state;
+      if (part === null || !answerable(state)) return state;
       const opened = say(reduce(state, { type: "openPart", part }), "Undone");
       return withDraft(opened, (draft, _, number) => ({
         ...opened,
@@ -612,7 +615,8 @@ function change(state: State, action: Action): State {
         const earlier = { number: thread.number, revision: thread.revision, byKey: action.byKey ?? false };
         return { ...state, view: QUESTION, earlier, focus: focusOn(state, "question") };
       }
-      return { ...state, earlier: null, focus: focusOn(state, state.earlier?.byKey ? "earlier" : "question") };
+      const cameBack = action.pressedAt === undefined ? null : { number: thread.number, at: action.pressedAt };
+      return { ...state, earlier: null, cameBack, focus: focusOn(state, state.earlier?.byKey ? "earlier" : "question") };
     }
 
     case "touched": {

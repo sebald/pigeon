@@ -31,6 +31,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
 
   const thread = openThread(state);
   const waiting = thread !== null && isWaiting(state, thread.number);
+  const looking = looksBack(state);
   const { sidebarOpen } = state.settings;
 
   useKeys(pigeon, fullSize);
@@ -42,7 +43,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
   // Another question came by itself and took what had the focus away. In a dialog or on "Undo" it stays.
   useLayoutEffect(() => {
     if (document.activeElement === document.body) focusQuestion();
-  }, [thread?.number, waiting, thread?.state]);
+  }, [thread?.number, waiting, thread?.state, looking]);
 
   // A question that opens by itself is seen coming.
   const { brought } = state;
@@ -82,7 +83,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
           <StatusLine thread={thread} waiting={waiting} />
           {thread === null ? (
             <Empty />
-          ) : looksBack(state) ? (
+          ) : looking ? (
             <EarlierPage key={thread.number} thread={thread} waiting={waiting} />
           ) : waiting ? (
             <QuestionView key={thread.number} thread={thread} />

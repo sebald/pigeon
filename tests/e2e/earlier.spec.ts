@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { TOO_SOON_MS } from "../../src/state";
 import { field, open, row, sent, still, title, update } from "./helpers";
 
 const button = (page: Page) => page.getByRole("button", { name: /^\d+ earlier answers?$/ });
@@ -60,8 +61,9 @@ test.describe("while one looks back nothing is answered", () => {
       await expect(rounds(page)).toHaveCount(5);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(await sent(page)).toEqual([]);
-      await back(page).click();
+      await page.keyboard.press("Escape");
       await expect(page.locator("#note")).toHaveValue("but blue");
+      await page.locator("#title").focus();
       await page.keyboard.press("b");
       expect(await sent(page)).toMatchObject([{ option: "B", note: "but blue" }]);
     });
@@ -187,4 +189,62 @@ test("in one column the way back stays, and never lies on what has the focus", a
   await still(page);
   const [bar, box] = [(await back(page).boundingBox())!, (await line.boundingBox())!];
   expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+});
+
+test("a double click on the way back answers nothing and opens nothing", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  for (const across of [0.05, 0.3, 0.6]) {
+    await open(page, "inbox");
+    await button(page).click();
+    const now = rounds(page).last().getByRole("button");
+    const box = (await now.boundingBox())!;
+    await now.dblclick({ position: { x: box.width * across, y: box.height * 0.15 } });
+    await still(page);
+    await expect(title(page)).toHaveText("Which hat should Pip get?");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await sent(page)).toEqual([]);
+  }
+  await page.waitForTimeout(TOO_SOON_MS);
+  await page.keyboard.press("b");
+  expect(await sent(page)).toHaveLength(1);
+});
+
+test("Return pressed twice on the way back answers nothing either", async ({ page }) => {
+  await open(page, "thread", "&accept=return");
+  await button(page).click();
+  await back(page).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+  expect(await sent(page)).toEqual([]);
+});
+
+test("after Esc the next key counts at once", async ({ page }) => {
+  await open(page, "thread");
+  await button(page).click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("b");
+  expect(await sent(page)).toHaveLength(1);
+});
+
+test("if the question changes meanwhile, one can write on", async ({ page }) => {
+  await open(page, "earlier");
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("half");
+  await button(page).click();
+  await expect(rounds(page)).toHaveCount(2);
+  await update(page, 43, "Shorter.");
+  await expect(field(page)).toBeFocused();
+  await page.waitForTimeout(TOO_SOON_MS + 100);
+  await page.keyboard.type(" more");
+  await expect(field(page)).toHaveValue("half more");
+});
+
+test("in one column nothing fades over the way back", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page, "thread");
+  await button(page).click();
+  await still(page);
+  await expect(page.locator("main [data-page] > [data-edge=top]")).toHaveCSS("display", "none");
 });

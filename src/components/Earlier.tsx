@@ -5,7 +5,7 @@ import { caps } from "../keys";
 import { isPixelArt, shots, type Shot } from "../pictures";
 import { looksBack } from "../state";
 import { textsOf, type TextOption } from "../texts";
-import { chosenWords, clock, day, partSaid } from "../text";
+import { chosenWords, clock, day, partSaid, said } from "../text";
 import type { Answer, Media, Option, Question, Round, Thread } from "../types.gen";
 import { Edge } from "./Edge";
 import { Details, Draft, Facts } from "./Extras";
@@ -29,7 +29,7 @@ export function EarlierButton({ thread }: { thread: Thread }) {
       // As high as it can be without making the line higher. What can be pressed goes a bit further.
       className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground aria-expanded:bg-secondary aria-expanded:text-foreground"
       // A click with the keyboard has no count.
-      onClick={(event) => pigeon.dispatch({ type: "lookBack", on: !on, byKey: event.detail === 0 })}
+      onClick={(event) => pigeon.dispatch({ type: "lookBack", on: !on, byKey: event.detail === 0, pressedAt: Date.now() })}
     >
       <HistoryIcon />
       {count} earlier {count === 1 ? "answer" : "answers"}
@@ -45,7 +45,7 @@ export function EarlierPage({ thread, waiting }: { thread: Thread; waiting: bool
   const list = useRef<HTMLOListElement>(null);
   /** Where the clicked line was, so that it stays under the pointer when another one above it closes. */
   const kept = useRef<{ line: Element; top: number } | null>(null);
-  const back = () => pigeon.dispatch({ type: "lookBack", on: false });
+  const back = () => pigeon.dispatch({ type: "lookBack", on: false, pressedAt: Date.now() });
 
   // The newest one as far as it fits, but always its first line.
   useLayoutEffect(() => {
@@ -80,7 +80,7 @@ export function EarlierPage({ thread, waiting }: { thread: Thread; waiting: bool
         aria-label={`Earlier answers to “${thread.question.title}”`}
         className="scrolls @container relative min-h-0 flex-1 scroll-py-4 overflow-y-auto px-10 pb-8 outline-none small:px-5 narrow:scroll-mt-14 narrow:overflow-visible narrow:[&_:is(button,video)]:scroll-mt-20"
       >
-        <Edge side="top" className="narrow:hidden" />
+        <Edge side="top" className="narrow:hidden!" />
         <h1 className="sr-only">Earlier answers</h1>
         <ol ref={list} aria-label="All answers, the oldest first" className="max-w-[56rem] pt-1">
           {rounds.map((round, i) => (
@@ -111,11 +111,11 @@ export function EarlierPage({ thread, waiting }: { thread: Thread; waiting: bool
                   <span className="line-clamp-2 text-muted-foreground">{thread.question.context}</span>
                 </span>
               )}
-              <MoreIcon className="size-3.5 text-muted-foreground" />
+              <span className="shrink-0 text-small text-muted-foreground">Go back</span>
             </button>
           </Step>
         </ol>
-        <Edge side="bottom" className="narrow:hidden" />
+        <Edge side="bottom" className="narrow:hidden!" />
       </section>
     </>
   );
@@ -158,7 +158,7 @@ function Said({ title, question, answer, open }: { title: string; question: Ques
         </>
       ) : (
         <span className="line-clamp-2 font-semibold">
-          {[chosen, note && `“${note}”`].filter(Boolean).join(", ")}
+          {said(chosen, note)}
         </span>
       )}
     </span>
@@ -186,6 +186,9 @@ function Whole({ round: { question, answer } }: { round: Round }) {
   return (
     <div className="glides pt-1 pb-3">
       {question.context && <p className="max-w-[76ch] whitespace-pre-line text-muted-foreground">{question.context}</p>}
+      {question.options.length > 0 && answer.option === null && answer.options === null && (
+        <p className="mt-1 text-muted-foreground">You chose none of these and wrote instead.</p>
+      )}
       {all.length > 0 && <Pictures all={all} taken={answer.option} />}
       {texts.length > 0 && <Texts texts={texts} taken={answer.option} />}
       {question.text && <Draft text={question.text} />}

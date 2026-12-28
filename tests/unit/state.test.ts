@@ -475,6 +475,8 @@ describe("looking back", () => {
     expect(reduce(several, { type: "toggle", option: "A" })).toBe(several);
     const parts = back({ options: [], parts: [{ title: "One?", context: null, options: [option("A")], recommend: { option: "A", options: [], short: "", reason: "" } }] });
     expect(reduce(parts, { type: "answerPart", option: "A" })).toBe(parts);
+    const half = reduce(reduce(reduce(parts, { type: "lookBack", on: false }), { type: "answerPart", option: "A" }), { type: "lookBack", on: true });
+    expect(reduce(half, { type: "undoPart" })).toBe(half);
   });
 
   test("it ends when another question opens, and a question asked once has nothing to look back at", () => {

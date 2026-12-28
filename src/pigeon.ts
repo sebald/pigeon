@@ -38,6 +38,8 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
   let connecting = false;
 
   function dispatch(action: Action) {
+    // The second of two clicks on the way back from the earlier answers lands on a picture.
+    if (action.type === "show" && action.view.kind === "full" && state.view.kind === "question" && tooSoon(state, Date.now())) return;
     const before = state.looked;
     state = reduce(state, action);
     if (isDeed(action)) state = reduce(state, { type: "touched", now: Date.now(), writes: action.type === "write" });

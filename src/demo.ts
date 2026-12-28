@@ -334,8 +334,10 @@ const texts: [number, Question][] = [
 ];
 
 const DAY = 60 * 24;
+/** Like in the store, every round has a revision of its own, and a later one a higher. */
+const LATEST = DAY * 100;
 const round = (minutes: number, content: Question, more: Partial<Answer>): Round => ({
-  question: content, askedAt: ago(minutes + 40), answer: answeredWith(minutes, more).answer!,
+  question: content, askedAt: ago(minutes + 40), answer: { ...answeredWith(minutes, more).answer!, revision: LATEST - minutes },
 });
 const narrow = pip({ context: "You wanted Pip to look a bit fancier. I drew two new hats. Everything else about him stays the same." });
 narrow.options = narrow.options.map((o) => (o.id === "B" ? { ...o, caption: "Straw hat", media: picture(hatBefore, 78, 118, "Pip with a narrow straw hat") } : o));

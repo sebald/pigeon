@@ -52,9 +52,11 @@ export function answerLine(question: Question, { option, options, parts, note }:
   return withNote(option && buttonOf(question.options, option), note);
 }
 
-/** The same where it is read again: `The problem, “but shorter”` */
-export const partSaid = (part: Part, { option, note }: PartAnswer): string =>
-  [option && buttonOf(part.options, option), note && `“${note}”`].filter(Boolean).join(", ");
+/** What was chosen and written, where it is read again: `The problem, “but shorter”` */
+export const said = (chosen: string | null, note: string | null): string =>
+  chosen && note ? `${chosen}${/[.!?]$/.test(chosen) ? "" : ","} “${note}”` : (chosen ?? (note === null ? "" : `“${note}”`));
+
+export const partSaid = (part: Part, { option, note }: PartAnswer): string => said(option && buttonOf(part.options, option), note);
 
 /**
  * What the user chose, in words that still say something later: "A: Tall top hat" instead of "Use A".
