@@ -186,6 +186,22 @@ for (const [width, height, text] of [[480, 480, 1], [980, 720, 2]] as const) {
   });
 }
 
+test("several: the button that sends shows ticks nobody has seen first, too", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 480 });
+  await look(page, "loose");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await page.keyboard.press("Meta+Enter");
+  await answers(page).getByRole("button", { name: /^Send 2/ }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(150);
+  expect(await sent(page)).toEqual([]);
+  for (let i = 0; i < 4 && (await sent(page)).length === 0; i++) {
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(150);
+  }
+  expect(await sent(page)).toMatchObject([{ options: ["A", "B"] }]);
+});
+
 test("a letter works even where its answer never fits into the list", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 480 });
   await look(page, "many");

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
-import { optionAt, watchSeen } from "../focus";
+import { optionAt, showUnseen, watchSeen } from "../focus";
 import { answersFor } from "../full-size";
 import { ariaKeys, caps } from "../keys";
 import { draftOf, type View } from "../state";
@@ -123,7 +123,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
             onCard
           />
           {several && (
-            <Button data-send variant="default" className="mb-4 pr-2.5" aria-keyshortcuts={ariaKeys("take", settings)} onClick={() => pigeon.send(null)}>
+            <Button data-send variant="default" className="mb-4 pr-2.5" aria-keyshortcuts={ariaKeys("take", settings)} onClick={() => showUnseen() && pigeon.send(null)}>
               {ticked.length > 0 ? `Send ${ticked.length} of ${options.length}` : "None of them"}
               <Key caps={caps("take", settings)} />
             </Button>
