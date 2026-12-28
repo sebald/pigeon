@@ -391,6 +391,7 @@ export function demo(query: URLSearchParams): Bridge {
     openAtLogin: false, loginBlocked: query.has("blocked"), notificationsBlocked: query.has("blocked"),
     command: query.has("claude") ? "missing" : "linked",
     skills: query.has("claude") ? { state: "missing" } : { state: "latest", version: "0.2.0" },
+    skillLink: "missing",
   };
   let updated: (update: Update) => void = () => {};
   let version: Update | null = null;
@@ -520,6 +521,14 @@ export function demo(query: URLSearchParams): Bridge {
     async linkCommand() {
       if (refused) throw refused;
       mac.command = "linked";
+    },
+    async linkSkill() {
+      if (refused) throw refused;
+      mac.skillLink = "linked";
+    },
+    async unlinkSkill() {
+      if (refused) throw refused;
+      mac.skillLink = "missing";
     },
     onInFront(run) {
       inFront = run;

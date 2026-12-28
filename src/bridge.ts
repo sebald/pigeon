@@ -21,8 +21,11 @@ export type Skills =
   | { state: "latest"; version: string }
   | { state: "old"; version: string; next: string; id: string };
 
+/** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to where the app was before. `other`: something Pigeon didn't make has that name. `off`, `homeless`: as for the command. The same as in src-tauri/src/skill_link.rs. */
+export type SkillLink = "off" | "homeless" | "missing" | "moved" | "other" | "linked";
+
 /** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
-export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills };
+export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills; skillLink: SkillLink };
 
 export type Bridge = {
   inbox(): Promise<Inbox>;
@@ -54,6 +57,9 @@ export type Bridge = {
   giveFeedback(what: "bug" | "idea"): Promise<unknown>;
   /** Makes the command in the app the one that sessions use. Rejects with the reason. */
   linkCommand(): Promise<unknown>;
+  /** The skill in the app becomes the one of all sessions, by one link in ~/.claude/skills. Reject with the reason. */
+  linkSkill(): Promise<unknown>;
+  unlinkSkill(): Promise<unknown>;
   /** The window has the keyboard again. */
   onInFront(run: () => void): void;
   lookForUpdate(): Promise<unknown>;
@@ -90,6 +96,8 @@ const app: Bridge = {
   openMacSettings: (page) => invoke("open_mac_settings", { page }),
   giveFeedback: (what) => invoke("give_feedback", { what }),
   linkCommand: () => invoke("link_command"),
+  linkSkill: () => invoke("link_skill"),
+  unlinkSkill: () => invoke("unlink_skill"),
   onInFront: (run) => void listen("in-front", run),
   lookForUpdate: () => invoke("look_for_update"),
   restartToUpdate: () => invoke("restart_to_update"),

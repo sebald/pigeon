@@ -10,7 +10,7 @@ use objc2_service_management::{SMAppService, SMAppServiceStatus};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::{claude, notify};
+use crate::{claude, notify, skill_link};
 
 /// The same as `Mac` in src/bridge.ts.
 #[derive(Serialize)]
@@ -22,10 +22,11 @@ pub struct Mac {
     notifications_blocked: bool,
     command: claude::Command,
     skills: claude::Skills,
+    skill_link: skill_link::SkillLink,
 }
 
 #[tauri::command(async)]
-pub fn mac() -> Mac {
+pub fn mac(app: AppHandle) -> Mac {
     let login = unsafe { SMAppService::mainAppService().status() };
     Mac {
         open_at_login: login == SMAppServiceStatus::Enabled,
@@ -33,6 +34,7 @@ pub fn mac() -> Mac {
         notifications_blocked: notify::blocked(),
         command: claude::command(),
         skills: claude::skills(),
+        skill_link: skill_link::state(&app),
     }
 }
 

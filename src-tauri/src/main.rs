@@ -6,6 +6,7 @@ mod frames;
 mod looked;
 mod mac;
 mod notify;
+mod skill_link;
 mod swipe;
 mod update;
 mod watch;
@@ -163,6 +164,8 @@ fn main() {
             looked::save_looked,
             mac::mac,
             claude::link_command,
+            skill_link::link_skill,
+            skill_link::unlink_skill,
             feedback::give_feedback,
             mac::open_at_login,
             mac::open_mac_settings,

@@ -35,10 +35,12 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     onOpenSettings() {},
     onOpenQuestion() {},
     onUpdate() {},
-    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" } }),
+    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing" }),
     openAtLogin: async () => {},
     openMacSettings: async () => {},
     linkCommand: async () => {},
+    linkSkill: async () => {},
+    unlinkSkill: async () => {},
     giveFeedback: async () => {},
     onInFront() {},
     lookForUpdate: async () => {},
@@ -151,7 +153,7 @@ describe("a click on the notification", () => {
 
 describe("open at login", () => {
   test("shows what the Mac says, also after it was changed there", async () => {
-    const mac: Mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" } };
+    const mac: Mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing" };
     let front = () => {};
     const { bridge } = store([1], { mac: async () => ({ ...mac }), onInFront: (run) => void (front = run) });
     const pigeon = createPigeon(bridge, settings, stage);

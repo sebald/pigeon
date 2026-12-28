@@ -1,8 +1,8 @@
 //! What Claude sessions need besides the app: the command `pigeon` and the skills.
 //!
 //! The command lies inside the app, and `~/.local/bin/pigeon` only points to it. So an update
-//! of the app brings the new command along. The skills are installed by Claude Code. Here is
-//! only read which version it has, nothing in its folder is ever changed.
+//! of the app brings the new command along. If Claude Code has installed the skills, here is
+//! only read which version it has. How they get there without it: `skill_link.rs`.
 use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::os::unix::fs::symlink;
@@ -39,7 +39,7 @@ pub enum Skills {
     Old { version: String, next: String, id: String },
 }
 
-fn home() -> Option<PathBuf> {
+pub fn home() -> Option<PathBuf> {
     std::env::var_os("HOME").filter(|home| !home.is_empty()).map(PathBuf::from)
 }
 
@@ -58,12 +58,16 @@ pub fn command() -> Command {
     }
 }
 
+/// A disk image, or the place where the Mac runs a fresh download. Both go away.
+pub fn passing(inside: &Path) -> bool {
+    inside.starts_with("/Volumes") || inside.components().any(|part| part.as_os_str() == "AppTranslocation")
+}
+
 fn command_at(inside: &Path, place: &Path) -> Command {
     let Ok(real) = inside.canonicalize() else { return Command::Off };
-    let passing = inside.starts_with("/Volumes") || inside.components().any(|part| part.as_os_str() == "AppTranslocation");
     if place.canonicalize().is_ok_and(|there| there == real) {
         Command::Linked
-    } else if passing {
+    } else if passing(inside) {
         Command::Homeless
     } else if place.symlink_metadata().is_ok() {
         Command::Other
@@ -138,6 +142,28 @@ fn skills_in(plugins: &Path, ours: &str) -> Skills {
     } else {
         Skills::Latest { version: words(installed) }
     }
+}
+
+/// Whether Claude Code has the plugin for all projects. Then it is the one that counts.
+#[derive(Debug, PartialEq)]
+pub enum Installed {
+    No,
+    On,
+    TurnedOff,
+}
+
+pub fn installed() -> Installed {
+    home().map_or(Installed::No, |home| installed_in(&home.join(".claude")))
+}
+
+fn installed_in(claude: &Path) -> Installed {
+    let read = |file: &str| -> Value { fs::read(claude.join(file)).ok().and_then(|json| serde_json::from_slice(&json).ok()).unwrap_or_default() };
+    let list = read("plugins/installed_plugins.json");
+    let everywhere = |copies: &Value| copies.as_array().is_some_and(|all| all.iter().any(|copy| copy["scope"] == "user"));
+    let Some((id, _)) = list["plugins"].as_object().and_then(|all| all.iter().find(|(id, copies)| id.starts_with("pigeon@") && everywhere(copies))) else {
+        return Installed::No;
+    };
+    if read("settings.json")["enabledPlugins"][id] == false { Installed::TurnedOff } else { Installed::On }
 }
 
 type Version = [u32; 3];
@@ -290,6 +316,23 @@ mod tests {
         for broken in ["", "[]", "{", r#"{ "plugins": 3 }"#, &installed(&["unknown"])] {
             assert_eq!(look(broken), Skills::Unknown, "{broken}");
         }
+    }
+
+    #[test]
+    fn only_a_plugin_for_all_projects_counts_as_installed() {
+        let look = |scope: &str, settings: &str| {
+            let folder = tempfile::tempdir().unwrap();
+            fs::create_dir(folder.path().join("plugins")).unwrap();
+            fs::write(folder.path().join("plugins/installed_plugins.json"), format!(r#"{{ "plugins": {{ "pigeon@pigeon": [{{ "scope": "{scope}" }}] }} }}"#)).unwrap();
+            fs::write(folder.path().join("settings.json"), settings).unwrap();
+            installed_in(folder.path())
+        };
+        let turned = |on: bool| format!(r#"{{ "enabledPlugins": {{ "pigeon@pigeon": {on} }} }}"#);
+        assert_eq!(look("user", &turned(true)), Installed::On);
+        assert_eq!(look("user", &turned(false)), Installed::TurnedOff);
+        assert_eq!(look("user", "{ // broken"), Installed::On);
+        assert_eq!(look("project", &turned(true)), Installed::No);
+        assert_eq!(installed_in(Path::new("/nowhere")), Installed::No);
     }
 
     #[test]
