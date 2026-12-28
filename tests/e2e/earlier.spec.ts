@@ -248,3 +248,41 @@ test("in one column nothing fades over the way back", async ({ page }) => {
   await still(page);
   await expect(page.locator("main [data-page] > [data-edge=top]")).toHaveCSS("display", "none");
 });
+
+test("a double click on the way back opens no picture and no other question", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "inbox");
+  await button(page).click();
+  const now = rounds(page).last().getByRole("button");
+  const box = (await now.boundingBox())!;
+  await now.dblclick({ position: { x: box.width * 0.05, y: box.height / 2 } });
+  await still(page);
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // In one column the window goes back up, and the list lies there.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "many");
+  const which = await title(page).textContent();
+  await button(page).click();
+  await still(page);
+  await back(page).dblclick();
+  await still(page);
+  await expect(title(page)).toHaveText(which!);
+});
+
+test("Space pressed twice on the way back opens nothing, but a question that just changed opens its pictures at once", async ({ page }) => {
+  await open(page, "thread");
+  await button(page).click();
+  await back(page).focus();
+  await page.keyboard.press("Space");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await open(page, "wide");
+  await update(page, 40, "The light is warmer.");
+  await expect(page.getByText("Changed just now:")).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog")).toBeVisible();
+});

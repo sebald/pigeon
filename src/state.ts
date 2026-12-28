@@ -256,10 +256,16 @@ export function lastPart(state: State): number | null {
   return last >= 0 ? last : null;
 }
 
+/** A button has just led back from the earlier answers, and what lies there now would get the next press. */
+export const justBack = ({ selected, cameBack }: State, now: number): boolean =>
+  cameBack !== null && cameBack.number === selected && now - cameBack.at < TOO_SOON_MS;
+
 /** Pigeon itself just changed what is open, or a button did that lies where an answer is now: the second click of two would take it. Not after the user's own answer, see covered() in departure.ts for that. */
-export function tooSoon({ selected, changedAt, brought, cameBack }: State, now: number): boolean {
+export function tooSoon(state: State, now: number): boolean {
+  const { selected, changedAt, brought } = state;
   if (selected === null) return false;
-  const since = Math.max(changedAt[selected] ?? -Infinity, brought?.number === selected ? brought.at : -Infinity, cameBack?.number === selected ? cameBack.at : -Infinity);
+  if (justBack(state, now)) return true;
+  const since = Math.max(changedAt[selected] ?? -Infinity, brought?.number === selected ? brought.at : -Infinity);
   return now - since < TOO_SOON_MS;
 }
 

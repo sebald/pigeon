@@ -1,7 +1,7 @@
 import type { Bridge } from "./bridge";
 import { connectionOf, isReady } from "./connection";
 import type { Stage } from "./departure";
-import { answerable, answerInput, CHANGE, inPart, isDeed, isWaiting, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
+import { answerable, answerInput, CHANGE, inPart, isDeed, isWaiting, justBack, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
 import { answerToCopy } from "./text";
 import type { Looked } from "./looked";
 import type { AnswerError, Settings } from "./types.gen";
@@ -38,8 +38,8 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
   let connecting = false;
 
   function dispatch(action: Action) {
-    // The second of two clicks on the way back from the earlier answers lands on a picture.
-    if (action.type === "show" && action.view.kind === "full" && state.view.kind === "question" && tooSoon(state, Date.now())) return;
+    // Space pressed twice on the way back from the earlier answers.
+    if (action.type === "show" && action.view.kind === "full" && justBack(state, Date.now())) return;
     const before = state.looked;
     state = reduce(state, action);
     if (isDeed(action)) state = reduce(state, { type: "touched", now: Date.now(), writes: action.type === "write" });

@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { usePigeon } from "../context";
 import { EARLIER, TITLE } from "../focus";
 import { caps } from "../keys";
 import { isPixelArt, shots, type Shot } from "../pictures";
-import { looksBack } from "../state";
+import { looksBack, TOO_SOON_MS } from "../state";
 import { textsOf, type TextOption } from "../texts";
 import { chosenWords, clock, day, partSaid, said } from "../text";
 import type { Answer, Media, Option, Question, Round, Thread } from "../types.gen";
@@ -15,9 +15,31 @@ import { Key } from "./Key";
 import { Button } from "./ui/button";
 import { EarlierVideo } from "./Video";
 
+/** px. As far apart two clicks may be and still be one double click. */
+const SAME_PLACE = 12;
+
+/** Back to the question. The second of two clicks would land on whatever lies there now: an answer, a picture, the list. It goes nowhere. */
+function useBack() {
+  const { pigeon } = usePigeon();
+  return ({ detail, clientX, clientY }: MouseEvent) => {
+    pigeon.dispatch({ type: "lookBack", on: false, pressedAt: Date.now() });
+    // A click with the keyboard has no count and no place.
+    if (detail === 0) return;
+    const stop = new AbortController();
+    addEventListener("click", (event) => {
+      if (event.detail > 0 && Math.hypot(event.clientX - clientX, event.clientY - clientY) < SAME_PLACE) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, { capture: true, signal: stop.signal });
+    setTimeout(() => stop.abort(), TOO_SOON_MS);
+  };
+}
+
 /** Says that the question came back, and leads to what was answered before. Without earlier answers there is none. */
 export function EarlierButton({ thread }: { thread: Thread }) {
   const { pigeon, state } = usePigeon();
+  const back = useBack();
   const count = thread.rounds.length;
   if (count === 0) return null;
   const on = looksBack(state);
@@ -29,7 +51,7 @@ export function EarlierButton({ thread }: { thread: Thread }) {
       // As high as it can be without making the line higher. What can be pressed goes a bit further.
       className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground aria-expanded:bg-secondary aria-expanded:text-foreground"
       // A click with the keyboard has no count.
-      onClick={(event) => pigeon.dispatch({ type: "lookBack", on: !on, byKey: event.detail === 0, pressedAt: Date.now() })}
+      onClick={(event) => (on ? back(event) : pigeon.dispatch({ type: "lookBack", on: true, byKey: event.detail === 0 }))}
     >
       <HistoryIcon />
       {count} earlier {count === 1 ? "answer" : "answers"}
@@ -39,13 +61,13 @@ export function EarlierButton({ thread }: { thread: Thread }) {
 
 /** How it came to the open question: every round, the oldest first, and "Now" at the end. One of them is open. */
 export function EarlierPage({ thread, waiting }: { thread: Thread; waiting: boolean }) {
-  const { pigeon, state, now } = usePigeon();
+  const { state, now } = usePigeon();
+  const back = useBack();
   const rounds = thread.rounds.toReversed();
   const [open, setOpen] = useState<number | null>(rounds.length - 1);
   const list = useRef<HTMLOListElement>(null);
   /** Where the clicked line was, so that it stays under the pointer when another one above it closes. */
   const kept = useRef<{ line: Element; top: number } | null>(null);
-  const back = () => pigeon.dispatch({ type: "lookBack", on: false, pressedAt: Date.now() });
 
   // The newest one as far as it fits, but always its first line.
   useLayoutEffect(() => {
