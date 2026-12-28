@@ -157,6 +157,46 @@ for (const [scene, pictures] of [["inbox", 3], ["wide", 4], ["many", 5]] as cons
   });
 }
 
+test("it has its name for screen readers also where the title has no room", async ({ page }) => {
+  await look(page, "wide");
+  for (const width of [1280, 800, 560, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect(full(page)).toHaveAccessibleName("Which title screen?");
+  }
+});
+
+for (const [width, height, text] of [[480, 480, 1], [980, 720, 2]] as const) {
+  test(`several, ${width} by ${height}, text ${text * 100} %: every tick was in view before they are sent`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await look(page, "loose");
+    await page.addStyleTag({ content: `html { font-size: ${text * 100}% }` });
+    const seen = new Set<string>();
+    for (let presses = 0; presses < 6 && (await sent(page)).length === 0; presses++) {
+      await page.keyboard.press("Meta+Enter");
+      await page.waitForTimeout(150);
+      for (const id of ["A", "B"]) {
+        const row = answers(page).locator(`[data-option=${id}]`);
+        if (await row.count() === 0) continue;
+        const [box, list] = [(await row.boundingBox())!, (await answers(page).boundingBox())!];
+        if (Math.min(box.y + box.height, list.y + list.height) - Math.max(box.y, list.y) >= box.height / 2) seen.add(id);
+      }
+    }
+    expect([...seen].sort()).toEqual(["A", "B"]);
+    expect(await sent(page)).toMatchObject([{ options: ["A", "B"] }]);
+  });
+}
+
+test("a letter works even where its answer never fits into the list", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 480 });
+  await look(page, "many");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  for (let i = 0; i < 3 && (await sent(page)).length === 0; i++) {
+    await page.keyboard.press("x");
+    await page.waitForTimeout(150);
+  }
+  expect(await sent(page)).toMatchObject([{ option: "no" }]);
+});
+
 test("a click on the picture closes the list, moving the picture doesn't", async ({ page }) => {
   await look(page, "wide");
   await all(page).click();

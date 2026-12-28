@@ -187,10 +187,11 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
           </Group>
         )}
         {/* Never takes room from the picture: it is only there where some is left, and two small lines are as high as a button. */}
-        <DialogTitle className="fades @container -ml-3.5 flex min-w-0 flex-[1_1_0] justify-end text-small leading-[1.4] text-muted-foreground">
+        <DialogTitle className="sr-only">{question.title}</DialogTitle>
+        <div aria-hidden className="fades @container -ml-3.5 flex min-w-0 flex-[1_1_0] justify-end text-small leading-[1.4] text-muted-foreground">
           {/* Not aligned right: Chrome puts the … outside then, where it is cut off. */}
           <span className="ml-3.5 hidden wrap-anywhere @min-[8rem]:line-clamp-2">{question.title}</span>
-        </DialogTitle>
+        </div>
         {isWaiting(state, thread.number) && <FullSizeAnswers thread={thread} view={view} />}
       </div>
       <p aria-live="polite" className="sr-only">

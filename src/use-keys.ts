@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import type { FullSizeHandle } from "./components/FullSize";
-import { focusNote, focusTab, focusTitle, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, NOTE, optionAt } from "./focus";
+import { focusNote, focusTab, focusTitle, LIST, moveInAnswers, leaveAnswer, moveToOption, showAnswer, showUnseen, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { answersFor, canSee } from "./full-size";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
@@ -58,8 +58,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       const option = asked ?? (several ? null : (optionAt(target) ?? answers.meant));
       if (!open && (option === null || !canSee(answers, option))) {
         pigeon.dispatch({ type: "show", view: { ...view, answers: true } });
-        requestAnimationFrame(() => showAnswer(option));
-      } else if (option === null ? !several || !showAnswer(null) : !canSee(answers, option) && !showAnswer(option)) return;
+        if (option !== null) requestAnimationFrame(() => showAnswer(option));
+      } else if (option === null ? !several || !showUnseen() : !canSee(answers, option) && !showAnswer(option)) return;
       else if (option === null) pigeon.send(null);
       else pigeon.choose(option);
     }

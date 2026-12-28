@@ -76,16 +76,34 @@ export function leaveAnswer(target: Element | null) {
   const list = answersElement();
   if (list?.contains(target)) list.focus();
 }
-/** false: at least half of it was outside of what one sees of the list. Now it is there. null: the button that sends the ticks. */
-export function showAnswer(option: string | null): boolean {
+/** false: at least half of it was outside of what one sees of the list. Now it is there, as far as it fits. */
+export function showAnswer(option: string): boolean {
   const list = answersElement();
-  const row = list?.querySelector(option === null ? "[data-send]" : `[data-option="${option}"]`);
+  const row = list?.querySelector(`[data-option="${option}"]`);
   if (!list || !row) return false;
   const [box, view] = [row.getBoundingClientRect(), list.getBoundingClientRect()];
   const seen = Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top);
   if (seen >= Math.min(box.height, view.height) / 2) return true;
-  row.scrollIntoView({ block: "nearest" });
-  return false;
+  const before = list.scrollTop;
+  row.scrollIntoView({ block: "center" });
+  return list.scrollTop === before;
+}
+/** Remembers what was in view, for `showUnseen`. */
+export function watchSeen(list: HTMLElement) {
+  const watch = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) if (isIntersecting) target.setAttribute("data-seen", "");
+  }, { root: list, threshold: 0.5 });
+  for (const row of list.querySelectorAll("[data-option], [data-send]")) watch.observe(row);
+  return () => watch.disconnect();
+}
+/** false: one of the ticks, or the button that sends them, wasn't in view since the list is open. Now it is. */
+export function showUnseen(): boolean {
+  const list = answersElement();
+  if (!list) return false;
+  const next = [...list.querySelectorAll("[data-option]:has([aria-checked=true]), [data-send]")].find((row) => !row.hasAttribute("data-seen"));
+  next?.scrollIntoView({ block: "center" });
+  next?.setAttribute("data-seen", "");
+  return !next;
 }
 /** Up and down in that list, also from outside of it. false: it isn't open. */
 export function moveInAnswers(direction: "up" | "down", target: Element | null): boolean {

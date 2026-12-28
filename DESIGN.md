@@ -186,11 +186,11 @@ It appears in the list. With the list closed, the button for it carries the same
 
 ## Answering in full size
 
-**One picture at a time, as large as the window allows** (the user, 2026-12-28). Nothing below it may make it smaller: the title is only there where room is left, and is cut off after two small lines. Going through the pictures moves nothing: the button is as wide as the widest of them.
+**One picture at a time, as large as the window allows** (the user, 2026-12-28). Nothing below it may make it smaller: the title is only there where room is left, and is cut off after two small lines. Going through the pictures moves nothing: the button is as wide as the widest of them. In a narrow window the buttons still need a second line sometimes. In a very low one the list may cover the x, Esc closes it.
 
 - One button for the picture one sees. "All answers" opens the others as a list, with the recommendation and its reason. It lies over the picture only while it is open (the user chose this out of three, 2026-12-28).
 - If no picture belongs to an answer, like with a yes or no, up to three answers stand there directly.
-- The list stays while one goes through the pictures. Esc or a click on the picture close it, moving the picture doesn't. So does Space, unless an answer has the focus: then it presses that one, as everywhere. An answer one would have to scroll to is shown first, the next press counts. ↑ ↓ go through it, and as in the question the one with the focus is the one meant.
+- The list stays while one goes through the pictures. Esc or a click on the picture close it, moving the picture doesn't. So does Space, unless an answer has the focus: then it presses that one, as everywhere. An answer one would have to scroll to is shown first, the next press counts. With several answers, every tick has been in view before ⌘ Return sends them. ↑ ↓ go through it, and as in the question the one with the focus is the one meant.
 - Tried and removed: a violet button for the recommended one beside the button of the picture (two buttons, and it wasn't clear which one ⌘ Return takes), and all answers in a row (made the picture smaller).
 
 ## Videos in full size

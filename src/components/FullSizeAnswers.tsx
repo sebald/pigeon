@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
-import { optionAt } from "../focus";
+import { optionAt, watchSeen } from "../focus";
 import { answersFor } from "../full-size";
 import { ariaKeys, caps } from "../keys";
 import { draftOf, type View } from "../state";
@@ -47,7 +47,9 @@ export function FullSizeAnswers({ thread, view }: Props) {
     if (!open) return;
     const before = document.activeElement;
     if (before !== toggle.current) panel.current?.focus({ preventScroll: true });
+    const stop = watchSeen(panel.current!);
     return () => {
+      stop();
       setFocused(null);
       if (before instanceof HTMLElement && before.isConnected && (document.activeElement === document.body || panel.current?.contains(document.activeElement))) before.focus();
     };
