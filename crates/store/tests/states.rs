@@ -35,6 +35,25 @@ fn a_question_goes_from_waiting_to_done() {
 }
 
 #[test]
+fn only_the_session_that_asked_counts_as_reached() {
+    let world = World::new();
+    let taken_by = |asked: Option<&str>, taker: Option<&str>| {
+        let mut question = world.check(&question()).unwrap();
+        question.session_id = asked.map(Into::into);
+        let p = world.store.ask(question, None, at(0)).unwrap();
+        world.store.answer(pick(p, 1, "A"), at(0), 10).unwrap();
+        assert!(!world.store.thread(p, at(10)).unwrap().reached_asker);
+        world.store.mark_picked_up(p, taker.map(Into::into), at(10), |_| Ok(())).unwrap();
+        world.store.thread(p, at(11)).unwrap().reached_asker
+    };
+    assert!(taken_by(Some("one"), Some("one")));
+    assert!(!taken_by(Some("one"), Some("two")));
+    // Nobody knows who it was.
+    assert!(!taken_by(Some("one"), None));
+    assert!(!taken_by(None, None));
+}
+
+#[test]
 fn undo_works_only_until_the_answer_is_delivered() {
     let world = World::new();
     let p = world.ask(&question(), at(0));

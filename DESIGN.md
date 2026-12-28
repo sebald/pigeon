@@ -204,7 +204,9 @@ It only asks before the restart if something would be lost, and then says what: 
 | Good to know | Grey (`--ink-soft`) | i |
 | It didn't work | Light orange (`--blocked`) | !, in dark orange |
 
-What was just sent appears at the bottom right: a teal check or the small version of the chosen picture, *Sent "Use B"*, below it *to Pip's hat*, and an **Undo** button with its key. 56 px high, fully round, as wide as its words. It goes away when the 10 seconds are over, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest. Other short messages ("Copied") use the same place.
+What was just sent appears at the bottom right: a teal check or the small version of the chosen picture, *Sent "Use B"*, below it *to Pip's hat*, and an **Undo** button with its key. 56 px high, fully round, as wide as its words. When the 10 seconds are over, Undo goes, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest. Other short messages ("Copied") use the same place.
+
+**It says when the answer arrived** (the user, 2026-12-28): as soon as a session has taken it, usually within half a second after Undo is over, the same toast changes to a teal check and *Delivered*, *to Pip's hat*, for 2.5 seconds. Only what Pigeon knows for sure: the answer was handed over completely. Not that Claude has read it. If it wasn't the session that asked, the second line repeats the answer instead of a name. If nobody takes it within 5 seconds, the toast leaves without a word and the hourglass has it.
 
 **It is always at exactly the same place.** Nothing keeps room for it: it may lie on the right end of the answers (the user, 2026-12-27). Clicks beside it go through. Only if what has the focus would be under it, the toasts go up a bit (WCAG 2.4.11).
 
@@ -228,6 +230,7 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | A question is answered | Like a big key: the whole question goes down (1.4 %), what was chosen is marked, and it comes up as the next one | 100 from when one sees it, however long the first frame takes, then a spring, about 150 ms |
 | The toast | Thrown up from below the edge as the question comes up, 50 px too high, falls into its place. Real gravity (14500 px/s²). The impact squashes it and pushes it open. One small hop. It lands where its symbol stays, so nothing in it moves while it opens | lands after about 320 ms |
 | A toast that leaves, by itself or with Undo | As it is, out to the right, also from behind another one | 140 ms |
+| "Delivered" | The words change at once, the toast gets as narrow as they are. Its right edge stays | a spring, about 200 ms |
 | Undo | The question settles from slightly above | about 150 ms |
 | The answered row in the list | Turns teal while the question is pressed in, then fades, the others close the gap. One that a session took back leaves without teal | 100, 90, 180 ms |
 | A new question | Glides into its gap from the right, 64 px, the others make room, its grey fades only when it has arrived. If it opens by itself, the question glides in too | 250, 380, 900 ms |

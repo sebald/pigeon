@@ -603,7 +603,7 @@ test.describe("answering fast", () => {
   });
 });
 
-test("a toast goes away after its 10 seconds, also while its button has the focus", async ({ page }) => {
+test("Undo goes away after its 10 seconds, also while it has the focus. Then the toast says that the answer was delivered, and leaves", async ({ page }) => {
   await page.clock.install();
   await open(page, "inbox");
   await page.keyboard.press("b");
@@ -612,9 +612,33 @@ test("a toast goes away after its 10 seconds, also while its button has the focu
   await toasts(page).getByRole("button", { name: "Undo" }).focus();
   await page.clock.runFor(8000);
   await expect(toasts(page)).toHaveCount(1);
-  await page.clock.runFor(2000);
+  await page.clock.runFor(2050);
+  await expect(toasts(page)).toHaveText("Delivered to Pip's hat");
+  await expect(status(page)).toHaveText("Delivered to Pip's hat.");
+  await page.clock.runFor(3500);
   await expect(toasts(page)).toHaveCount(0);
   await expect(title(page)).toBeFocused();
+});
+
+test("Delivered names nobody if another session took the answer, and is never said if nobody did", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "inbox", "&taker=other");
+  await page.keyboard.press("b");
+  await page.clock.runFor(11_000);
+  await expect(toasts(page)).toHaveText('Delivered Sent "Use B"');
+
+  await open(page, "inbox", "&taker=nobody");
+  await page.keyboard.press("b");
+  await page.clock.runFor(300);
+  await still(page);
+  await toasts(page).getByRole("button", { name: "Undo" }).focus();
+  await page.clock.runFor(10_000);
+  await expect(toasts(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await expect(toasts(page)).toContainText('Sent "Use B"');
+  await expect(title(page)).toBeFocused();
+  await page.clock.runFor(6000);
+  await expect(toasts(page)).toHaveCount(0);
+  await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
 });
 
 test("a toast never covers what has the focus", async ({ page }) => {

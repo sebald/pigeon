@@ -57,7 +57,7 @@ The app sends a question back to the session if a required part is missing or to
 - One can also answer from the full-size view.
 - Quick answers are buttons: Yes / No, Use the recommendation, Use A / B / ..., Show me. Only the ones that fit the question are shown.
 - A note field at the bottom goes along with the click. Or the user writes their own answer.
-- One click sends. "Undo" stays for about 10 seconds, and the next question opens right away.
+- One click sends. "Undo" stays for about 10 seconds, and the next question opens right away. Then a short "Delivered" once a session has taken the answer (the user, 2026-12-28).
 - **Merging, publishing and deleting:** the button names the action ("Yes, merge it") and asks once more before it sends. Spending money too. [proposed]
 - An answer covers exactly the question it was given to.
 

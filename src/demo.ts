@@ -26,7 +26,7 @@ const question = (more: Partial<Question> & Pick<Question, "session" | "project"
   ...more,
 });
 const thread = (number: number, minutes: number, content: Question, more: Partial<Thread> = {}): Thread => ({
-  number, revision: 1, state: "waiting", question: content, askedAt: ago(minutes), change: null, answer: null, history: [], listening: true,
+  number, revision: 1, state: "waiting", question: content, askedAt: ago(minutes), change: null, answer: null, history: [], listening: true, reachedAsker: false,
   ...more,
 });
 
@@ -320,6 +320,9 @@ export type Demo = {
   feedback: string[];
 };
 
+/** A session takes an answer about this long after it can't be taken back any more (measured 2026-12-28: 13 to 461 ms). */
+const PICK_UP_MS = 300;
+
 export function demo(query: URLSearchParams): Bridge {
   const wanted = query.get("scene") as Scene | null;
   const scene = wanted && SCENES.includes(wanted) ? wanted : "inbox";
@@ -339,6 +342,8 @@ export function demo(query: URLSearchParams): Bridge {
     sidebarOpen: localStorage.getItem("sidebar") !== "closed",
   };
   const answered = new Map<number, Thread>();
+  /** Who picks up an answer when it can't be taken back any more. */
+  const taker = query.get("taker") as "other" | "nobody" | null;
   let newest = 98;
   let changed = () => {};
   let openSettings = () => {};
@@ -411,9 +416,17 @@ export function demo(query: URLSearchParams): Bridge {
       hooks.sent.push(input);
       answered.set(input.number, found);
       inbox.waiting = inbox.waiting.toSpliced(position, 1);
-      const { option, options, parts, note, revision } = input;
+      const { number, option, options, parts, note, revision } = input;
       inbox.answered = [{ ...found, ...answeredWith(0, { option, options, parts, note, revision }), state: "answered" }, ...inbox.answered];
       changed();
+      if (taker === "nobody") return;
+      setTimeout(() => {
+        // Taken back, and maybe answered again.
+        if (answered.get(number) !== found) return;
+        answered.delete(number);
+        inbox.answered = inbox.answered.map((t) => (t.number === number ? { ...t, state: "done", reachedAsker: taker !== "other" } : t));
+        changed();
+      }, settings.undoSeconds * 1000 + PICK_UP_MS);
     },
     async undo(number) {
       const back = answered.get(number);

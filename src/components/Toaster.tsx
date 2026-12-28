@@ -28,6 +28,8 @@ export function Toaster() {
   const [stack] = useState(() => new ToastStack());
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  // The key stays on it, unseen, after the time for Undo: see Row.
+  const newest = lastSent(state) ?? state.toasts.findLast((toast) => toast.kind !== "info");
   const there = shown.filter((toast) => !toast.leaving);
   const fanned = (hovered || focused) && there.length > 1;
   // From the front to the back.
@@ -64,7 +66,7 @@ export function Toaster() {
           key={toast.key}
           shown={toast}
           stack={stack}
-          newest={toast.key === lastSent(state)?.id && lastPart(state) === null}
+          newest={toast.key === newest?.id && lastPart(state) === null}
           onGone={onGone}
         />
       ))}
@@ -80,35 +82,45 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
   const { item: toast, key, leaving } = shown;
   const ref = useToast(stack, key, leaving, onGone);
   const text = `toast-${toast.id}`;
-  const sent = toast.kind === "sent";
-  const { Icon, look } = SIGNS[sent ? "good" : toast.tone];
+  const answer = toast.kind === "info" ? null : toast;
+  const undoable = toast.kind === "sent";
+  const to = toast.kind === "delivery" ? toast.to : null;
+  const tone = toast.kind === "info" ? toast.tone : "good";
+  const { Icon, look } = SIGNS[tone];
+
+  // Its time is over while Undo has the focus, but the toast stays.
+  useLayoutEffect(() => {
+    if (!undoable && ref.current?.querySelector("[data-toast-undo]")?.contains(document.activeElement)) focusQuestion();
+  }, [ref, undoable]);
 
   return (
     <li ref={ref} inert={leaving} data-leaving={leaving || undefined} className="toast">
       <span data-toast-icon className="toast-icon">
-        {sent && toast.picture ? (
+        {answer?.picture && !to ? (
           <img
-            src={picture(toast.picture.path)}
+            src={picture(answer.picture.path)}
             alt=""
-            className={`toast-sign size-10.5 rounded-full bg-muted object-cover object-top ${isPixelArt(toast.picture) ? "[image-rendering:pixelated]" : ""}`}
+            className={`toast-sign size-10.5 rounded-full bg-muted object-cover object-top ${isPixelArt(answer.picture) ? "[image-rendering:pixelated]" : ""}`}
           />
         ) : (
-          <span data-tone={sent ? "good" : toast.tone} className={`toast-sign grid size-10.5 place-items-center rounded-full ${look}`}>
+          <span data-tone={tone} className={`toast-sign grid size-10.5 place-items-center rounded-full ${look}`}>
             <Icon className="size-6" />
           </span>
         )}
       </span>
       <div data-toast-content className="toast-content">
         <p id={text} data-toast-words className="min-w-0 pr-4.5 leading-[1.35]">
-          <span className={`font-semibold ${sent ? "block truncate" : ""}`}>{toast.text}</span>
-          {sent && <span className="block truncate text-small text-muted-foreground"> to {toast.thread.question.session}</span>}
+          <span className={`font-semibold ${answer ? "block truncate" : ""}`}>{to ? "Delivered" : toast.text}</span>
+          {answer && <span className="block truncate text-small text-muted-foreground"> {to === "other" ? answer.text : `to ${answer.thread.question.session}`}</span>}
         </p>
-        {sent && (
+        {/* Keeps its room until the words change, so that the toast gets narrower only once. */}
+        {answer && !to && (
           <Button
-            className="mr-2.5 bg-toast-button"
+            data-toast-undo
+            className={`mr-2.5 bg-toast-button ${undoable ? "" : "invisible"}`}
             aria-describedby={text}
             aria-keyshortcuts={newest ? ariaKeys("undo", settings) : undefined}
-            onClick={() => pigeon.undo(toast.thread.number)}
+            onClick={() => pigeon.undo(answer.thread.number)}
           >
             Undo
             {newest && <Key caps={caps("undo", settings)} where={whereOf("undo")} />}

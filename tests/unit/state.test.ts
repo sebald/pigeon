@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { answerInput, draftOf, numbersOf, tooSoon, lastPart, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
+import { answerInput, draftOf, numbersOf, tooSoon, lastPart, DELIVERED_MS, ON_ITS_WAY_MS, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
 import { ago, inbox, NOW, opened, option, settings, thread, UNDO_MS } from "./fixtures";
 import type { Thread } from "../../src/types.gen";
 
@@ -26,7 +26,8 @@ describe("answering", () => {
     const state = reduce(three(), { type: "answer", option: "A", now: NOW });
     expect(reduce(state, { type: "tick", now: NOW + UNDO_MS - 1 }).toasts).toHaveLength(1);
     const late = reduce(state, { type: "tick", now: NOW + UNDO_MS });
-    expect(late.toasts).toEqual([]);
+    expect(late.toasts).toMatchObject([{ kind: "delivery", to: null }]);
+    expect(lastSent(late)).toBeUndefined();
     expect(reduce(late, { type: "undo", number: 1 })).toBe(late);
   });
 
@@ -83,7 +84,7 @@ describe("several answers in a row", () => {
   test("each one's time runs on its own", () => {
     const answered = answer(answer(three(), NOW), NOW + 4000);
     const later = reduce(answered, { type: "tick", now: NOW + UNDO_MS });
-    expect(later.toasts).toMatchObject([{ kind: "sent", thread: { number: 2 } }]);
+    expect(later.toasts).toMatchObject([{ kind: "delivery", thread: { number: 1 } }, { kind: "sent", thread: { number: 2 } }]);
   });
 
   test("a short message doesn't push away an undo, and there is only one at a time", () => {
@@ -103,7 +104,7 @@ describe("several answers in a row", () => {
     // Cmd + Z means the last answer, not the last one that is still shown.
     expect(lastSent(state)?.thread.number).toBe(2);
     expect(numbers(undo(state, 2))).toEqual([2, 3]);
-    expect(reduce(state, { type: "tick", now: NOW + UNDO_MS }).toasts).toEqual([]);
+    expect(reduce(state, { type: "tick", now: NOW + UNDO_MS }).toasts).toMatchObject([{ kind: "delivery", thread: { number: 1 } }]);
   });
 
   test("an undo that comes too late says so and takes the question away again", () => {
@@ -236,6 +237,59 @@ describe("the three lists", () => {
     const state = reduce(stuck, { type: "loaded", inbox: inbox([thread(1), thread(2)], [], [thread(9), thread(7)]), now: NOW });
     expect(state.selected).toBe(9);
     expect(state.toasts).toMatchObject([{ kind: "info", tone: "good", text: "Session 9 picked up your answer" }]);
+  });
+});
+
+describe("an answer is delivered", () => {
+  const answered = () => reduce(three(), { type: "answer", option: "A", now: NOW });
+  const late = () => reduce(answered(), { type: "tick", now: NOW + UNDO_MS });
+  const read = (state: State, taken: Thread[], now = NOW + UNDO_MS + 300) =>
+    reduce(state, { type: "loaded", inbox: inbox([thread(2), thread(3)], [], taken), now });
+  const done = (more: Partial<Thread> = {}) => thread(1, { state: "done", reachedAsker: true, ...more });
+
+  test("it says so once the session has it, then goes", () => {
+    const state = read(late(), [done()]);
+    expect(state.toasts).toMatchObject([{ id: answered().toasts[0]!.id, kind: "delivery", to: "asker" }]);
+    expect(state.said.text).toBe("Delivered to Session 1.");
+    const at = NOW + UNDO_MS + 300 + DELIVERED_MS;
+    expect(reduce(state, { type: "tick", now: at - 1 }).toasts).toHaveLength(1);
+    expect(reduce(state, { type: "tick", now: at }).toasts).toEqual([]);
+    // Reading the inbox again neither says it twice nor keeps it longer.
+    const again = read(state, [done()], at - 1);
+    expect([again.toasts, again.said]).toEqual([state.toasts, state.said]);
+  });
+
+  test("also if Pigeon hears of it before the time for undo is over here", () => {
+    expect(read(answered(), [done()]).toasts).toMatchObject([{ kind: "delivery", to: "asker" }]);
+  });
+
+  test("a session is only named if it took the answer itself", () => {
+    const state = read(late(), [done({ reachedAsker: false })]);
+    expect(state.toasts).toMatchObject([{ to: "other" }]);
+    expect(state.said.text).toBe("Delivered.");
+  });
+
+  test("never without a session that took it, then it leaves and the hourglass has it", () => {
+    const state = read(late(), [done({ state: "delivered" })]);
+    expect(state.toasts).toMatchObject([{ to: null }]);
+    expect(reduce(state, { type: "tick", now: NOW + UNDO_MS + ON_ITS_WAY_MS }).toasts).toEqual([]);
+  });
+
+  test("an earlier answer in the same thread doesn't count", () => {
+    expect(read(late(), [done({ revision: 0 })]).toasts).toMatchObject([{ to: null }]);
+  });
+
+  test("one that was closed stays closed", () => {
+    const closed = reduce(answered(), { type: "closeToast", id: answered().toasts[0]!.id });
+    expect(read(closed, [done()]).toasts).toEqual([]);
+  });
+
+  test("several at once are said in one sentence, a new question is said instead", () => {
+    const two = reduce(reduce(answered(), { type: "answer", option: "A", now: NOW }), { type: "tick", now: NOW + UNDO_MS });
+    const taken = [done(), thread(2, { state: "done", reachedAsker: true })];
+    const load = (waiting: Thread[]) => reduce(two, { type: "loaded", inbox: inbox(waiting, [], taken), now: NOW + UNDO_MS });
+    expect(load([thread(3)]).said.text).toBe("2 answers delivered.");
+    expect(load([thread(3), thread(4)]).said.text).toContain("New question");
   });
 });
 

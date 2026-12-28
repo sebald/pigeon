@@ -204,6 +204,8 @@ pub struct Thread {
     pub history: Vec<Message>,
     /// A `pigeon wait` is running for it.
     pub listening: bool,
+    /// The last answer that was picked up went to the session that asked, not to another one.
+    pub reached_asker: bool,
     /// The last time an answer in it was picked up. The page has no use for it.
     #[serde(skip)]
     #[cfg_attr(test, ts(skip))]

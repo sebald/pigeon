@@ -85,7 +85,8 @@ test("the toast flies too high, falls into its place and opens there", async ({ 
 
 test("every toast leaves to the right, also from behind another one, and never in front of it", async ({ page }) => {
   await page.clock.install();
-  await open(page, "inbox");
+  // Then both stay as they are until they leave, 5 seconds after Undo is over.
+  await open(page, "inbox", "&taker=nobody");
   // From here on only runFor moves it, however busy the computer is.
   await page.clock.pauseAt(Date.now() + 2000);
   await page.keyboard.press("b");
@@ -101,7 +102,7 @@ test("every toast leaves to the right, also from behind another one, and never i
   while (await page.locator("html[data-moving]").count()) await page.clock.runFor(50);
   const front = (await toasts(page).last().boundingBox())!;
   const lefts = [(await both())[0]!.left];
-  await page.clock.runFor(6400);
+  await page.clock.runFor(11_400);
   for (let i = 0; i < 40; i++) {
     await page.clock.runFor(17);
     const [older, newer] = await both();

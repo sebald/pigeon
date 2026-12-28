@@ -65,7 +65,11 @@ change: string | null, answer: Answer | null, history: Array<Message>,
 /**
  * A `pigeon wait` is running for it.
  */
-listening: boolean, };
+listening: boolean, 
+/**
+ * The last answer that was picked up went to the session that asked, not to another one.
+ */
+reachedAsker: boolean, };
 /**
  * A question whose files can't be read. `problem` says why.
  */

@@ -115,6 +115,7 @@ pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result
                 )));
             }
             thread.state = State::Done;
+            thread.reached_asker = session_id.is_some() && session_id == thread.question.session_id;
             thread.picked_up = Some(PickedUp { at, session_id });
         }
     }
@@ -132,6 +133,7 @@ fn first(number: u32, question: Question, at: Timestamp) -> Thread {
         answer: None,
         history: Vec::new(),
         listening: false,
+        reached_asker: false,
         picked_up: None,
     }
 }

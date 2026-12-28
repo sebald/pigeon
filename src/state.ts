@@ -6,6 +6,10 @@ import type { AnswerError, AnswerInput, Inbox, Media, Option, PartAnswer, Questi
 
 /** How long something stays that can't be undone. */
 export const TELL_MS = 10_000;
+/** How long a sent answer stays to see whether a session takes it. After that the hourglass has it, like PICK_UP_GRACE in the store. */
+export const ON_ITS_WAY_MS = 5000;
+/** How long it says that it was delivered. */
+export const DELIVERED_MS = 2500;
 /** An answer this soon after Pigeon itself changed what is open was meant for what was there before. */
 export const TOO_SOON_MS = 700;
 
@@ -42,6 +46,8 @@ export type Tone = "good" | "info" | "problem";
 /** At the bottom right: what was just sent, or something the user should know. `closed`: out of the way, but Cmd + Z still takes that answer back. */
 export type Toast =
   | { id: number; kind: "sent"; thread: Thread; note: string; draft: Draft; picture: Media | null; text: string; until: number; closed?: true }
+  /** Can't be taken back any more. `to`: who took it, null until then. */
+  | { id: number; kind: "delivery"; thread: Thread; picture: Media | null; text: string; until: number; to: "asker" | "other" | null }
   | { id: number; kind: "info"; tone: Tone; text: string; until: number };
 export type Sent = Extract<Toast, { kind: "sent" }>;
 
@@ -269,8 +275,26 @@ function inform(state: State, tone: Tone, text: string, now: number): State {
   return { ...next, toasts: [...toasts, { id: next.said.count, kind: "info", tone, text, until: now + TELL_MS }] };
 }
 
-const withoutSent = (toasts: Toast[], number: number) =>
-  toasts.filter((toast) => toast.kind !== "sent" || toast.thread.number !== number);
+const withoutAnswer = (toasts: Toast[], number: number) =>
+  toasts.filter((toast) => toast.kind === "info" || toast.thread.number !== number);
+
+/** The toasts of answers that a session has taken say so. One that was closed stays closed. */
+function delivered(state: State, { answered }: Inbox, now: number): State {
+  const taken = new Map(answered.filter((t) => t.state === "done").map((t) => [t.number, t]));
+  const news: string[] = [];
+  const toasts = state.toasts.flatMap((toast): Toast[] => {
+    if (toast.kind === "info" || (toast.kind === "delivery" && toast.to)) return [toast];
+    const by = taken.get(toast.thread.number);
+    if (by?.revision !== toast.thread.revision) return [toast];
+    if (toast.kind === "sent" && toast.closed) return [];
+    const { id, thread, picture, text } = toast;
+    news.push(by.reachedAsker ? `Delivered to ${thread.question.session}.` : "Delivered.");
+    return [{ id, kind: "delivery", thread, picture, text, until: now + DELIVERED_MS, to: by.reachedAsker ? "asker" : "other" }];
+  });
+  if (toasts.length === state.toasts.length && news.length === 0) return state;
+  const next = { ...state, toasts };
+  return news.length === 0 ? next : say(next, news.length === 1 ? news[0]! : `${news.length} answers delivered.`);
+}
 
 const focusOn = (state: State, place: State["focus"]["place"]): State["focus"] => ({ place, count: state.focus.count + 1 });
 
@@ -293,7 +317,7 @@ function putBack(state: State, thread: Thread, note: string, draft?: Draft): Sta
     view: QUESTION,
     notes: { ...state.notes, [thread.number]: note },
     drafts: draft ? { ...state.drafts, [thread.number]: draft } : state.drafts,
-    toasts: withoutSent(state.toasts, thread.number),
+    toasts: withoutAnswer(state.toasts, thread.number),
     focus: focusOn(state, "question"),
   };
 }
@@ -305,7 +329,7 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
   // One that was answered and is asked again counts as new.
   const waited = new Map(state.inbox?.waiting.map((t) => [t.number, t]));
   const damaged = inbox.damaged.filter((d) => !state.inbox?.damaged.some((known) => known.number === d.number));
-  let next: State = { ...state, inbox };
+  let next: State = { ...delivered(state, inbox, now), inbox };
 
   const changed = inbox.waiting.filter((t) => t.revision > (waited.get(t.number)?.revision ?? Infinity));
   if (changed.length > 0) {
@@ -560,7 +584,7 @@ function change(state: State, action: Action): State {
         view: QUESTION,
         notes: without(state.notes, thread.number),
         drafts: without(state.drafts, thread.number),
-        toasts: [...withoutSent(state.toasts, thread.number), sent],
+        toasts: [...withoutAnswer(state.toasts, thread.number), sent],
         focus: focusOn(state, "question"),
       };
     }
@@ -598,8 +622,14 @@ function change(state: State, action: Action): State {
       return inform(state, action.tone, action.text, action.now);
 
     case "tick": {
-      const toasts = state.toasts.filter((toast) => toast.until > action.now);
-      return toasts.length < state.toasts.length ? { ...state, toasts } : state;
+      if (state.toasts.every((toast) => toast.until > action.now)) return state;
+      const toasts = state.toasts.flatMap((toast): Toast[] => {
+        if (toast.until > action.now) return [toast];
+        if (toast.kind !== "sent" || toast.closed) return [];
+        const { id, thread, picture, text } = toast;
+        return [{ id, kind: "delivery", thread, picture, text, until: action.now + ON_ITS_WAY_MS, to: null }];
+      });
+      return { ...state, toasts };
     }
   }
 }
