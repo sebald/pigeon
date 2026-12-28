@@ -1,4 +1,4 @@
-# Everything that costs nothing. The skill tests aren't here: they need real Claude sessions, see README.md.
+# Everything that costs nothing and needs no Mac, those tests are in mac.yml. The skill tests aren't here: they need real Claude sessions, see README.md.
 name: Test
 
 on:
@@ -15,7 +15,6 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Linux, because GitHub is often short of Macs. Only the last part needs one.
   page:
     name: Types, lint, rules of the page
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
@@ -69,42 +68,3 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test -p pigeon-store --locked
-
-  mac-needed:
-    name: Is a Mac needed?
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      mac: ${{ steps.look.outputs.mac }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: look
-        run: .github/mac-needed.sh | tee -a "$GITHUB_OUTPUT"
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  # Everything in Rust, the storage too: Pigeon only runs on Macs.
-  rust:
-    name: Storage, command and the Mac part
-    needs: mac-needed
-    # Not == 'true': without an answer it runs.
-    if: needs.mac-needed.outputs.mac != 'false'
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # `pnpm test:rust` runs without the network.
-      - run: cargo fetch --locked
-      # Tauri wants the built page to be there. The tests never look at it.
-      - run: mkdir -p dist && touch dist/index.html
-      - run: cargo test --workspace --offline

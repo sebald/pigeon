@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Before a push to main: the tests that need a Mac, if something they read has changed. GitHub is often short of Macs.
+# Switched on once per copy with: git config core.hooksPath .githooks
+# Without them, if it has to be: git push --no-verify
+set -uo pipefail
+export PATH="$HOME/.cargo/bin:$PATH"
+none=0000000000000000000000000000000000000000
+
+while read -r _ commit to before; do
+  [ "$to" = refs/heads/main ] && [ "$commit" != "$none" ] || continue
+  [ "$("$(dirname "$0")/../.github/mac-needed.sh" "$before" "$commit" 2>/dev/null)" = mac=false ] && continue
+
+  # The tests read the files that lie here, so these have to be the ones that are pushed.
+  if [ "$(git rev-parse HEAD)" != "$commit" ] || [ -n "$(git status --porcelain)" ]; then
+    echo "Push to main from a folder that has exactly this commit checked out and no changes: the Mac tests run here first." >&2
+    exit 1
+  fi
+  echo "Running the Mac tests before the push to main." >&2
+  mkdir -p dist && [ -e dist/index.html ] || touch dist/index.html
+  # Git tells its hooks which repository they are in. The tests make their own ones.
+  # shellcheck disable=SC2046
+  (unset $(git rev-parse --local-env-vars); cargo test --workspace --locked --quiet) >&2 </dev/null || exit 1
+done

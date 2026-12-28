@@ -3,7 +3,7 @@ name: Try again
 
 on:
   workflow_run:
-    workflows: [Test]
+    workflows: [Test, Test on a Mac]
     types: [completed]
 
 permissions:

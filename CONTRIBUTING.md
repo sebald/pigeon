@@ -21,6 +21,7 @@ Thank you for wanting to help! Pigeon is small, and it should stay that way.
    ```
 
    GitHub runs the same on your pull request.
+   If you push to `main` yourself: `git config core.hooksPath .githooks` once, then the Rust tests run before the push.
 
 What a change needs:
 

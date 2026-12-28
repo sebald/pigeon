@@ -1,9 +1,10 @@
-# Only a pushed tag like v0.2.0 starts it. What comes out is a draft: nobody gets it before it is published by hand.
+# The second way to build a release, if no Mac of one's own is at hand. The first is .github/release.sh.
+# Started by hand for a pushed tag: gh workflow run release.yml --ref v0.4.0
+# What comes out is a draft: nobody gets it before it is published by hand.
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -32,28 +33,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
-      # One app for Apple silicon and Intel, so nobody has to know which Mac they have.
+      # The same steps as on one's own Mac.
       - name: Build and sign
-        run: >
-          npx --yes @tauri-apps/cli@2.13.1 build --ci
-          --target universal-apple-darwin --bundles app,dmg --config src-tauri/bundle.conf.json
-          --config '{"bundle":{"createUpdaterArtifacts":true}}'
+        run: .github/release.sh build
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       - name: The command is in it, for both kinds of Mac
-        run: |
-          app=target/universal-apple-darwin/release/bundle/macos/Pigeon.app
-          lipo "$app/Contents/MacOS/pigeon" -verify_arch arm64 x86_64
-          test "$("$app/Contents/MacOS/pigeon" --version)" = "pigeon ${TAG#v}"
-          codesign --verify --deep --strict "$app"
+        run: .github/release.sh verify "$TAG"
 
       - name: Draft of the release
-        run: |
-          bundle=target/universal-apple-darwin/release/bundle
-          node .github/release.mjs latest "$TAG" "$bundle/macos/Pigeon.app.tar.gz"
-          gh release create "$TAG" --draft --verify-tag --title "Pigeon ${TAG#v}" --generate-notes \
-            "$bundle"/dmg/*.dmg "$bundle/macos/Pigeon.app.tar.gz" "$bundle/macos/Pigeon.app.tar.gz.sig" latest.json
+        run: .github/release.sh draft "$TAG"
         env:
           GH_TOKEN: ${{ github.token }}

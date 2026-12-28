@@ -167,7 +167,7 @@ Tauri's updater plugin, only used from Rust (`src-tauri/src/update.rs`). It look
 - The restart waits until the last answer is written. After that the page takes no more answers.
 - **No key, no updates:** as long as `pubkey` in `tauri.conf.json` starts with `PLACEHOLDER`, and in `tauri dev`, nothing is looked for.
 - `requireSignedVersion`: the signature also names the version, so nobody can offer an old one as new.
-- `createUpdaterArtifacts` is only set in `release.yml`. Otherwise every local build would need the private key.
+- `createUpdaterArtifacts` is only set in `.github/release.sh`. Otherwise every local build would need the private key.
 - `.github/release.mjs` stops a release if the versions differ, or if the key isn't the one that installed Pigeons know.
 
 - The page asks for a look each time the settings open (`look_for_update`), unless automatic updates are off.
@@ -186,7 +186,7 @@ It can't pass an argument, but the Mac names the reason in the event that opens 
 `src-tauri/src/claude.rs`, asked for together with the rest of `mac()`.
 
 - **The command lies inside the app**, next to its own program, and `~/.local/bin/pigeon` is only a link to it. So an update of the app brings the new command along. The link is made when the user clicks, never by itself. A file that was there is kept as `pigeon-before`, and one already kept is never overwritten. No link is made to a disk image or to the place where macOS runs a fresh download, both go away.
-- **Only built in with `--config src-tauri/bundle.conf.json`**, as `release.yml` does. `src-tauri/command.mjs` builds it first. In `tauri.conf.json` it would have to be there for every `cargo check`. Without it the settings say that this copy has none.
+- **Only built in with `--config src-tauri/bundle.conf.json`**, as `.github/release.sh` does. `src-tauri/command.mjs` builds it first. In `tauri.conf.json` it would have to be there for every `cargo check`. Without it the settings say that this copy has none.
 - **The skills are only looked at.** Claude Code installs and updates them. Their version is in its `installed_plugins.json`, and it counts as old if the app came with a newer one or Claude Code has already heard of one. Nobody is asked over the internet, so a newer one that neither of them knows isn't noticed. That file isn't a promise of Claude Code: if it looks different one day, the settings say that they can't tell.
 
 ## The notification
@@ -220,4 +220,4 @@ Next: Codiff, videos, "Reopen session".
 | `pnpm test:rust` | Store, command and the Mac part. `crates/cli/tests/many.rs` runs many real processes at once and kills some of them |
 | `pnpm test:skill` | The skill `/pigeon` with real Claude sessions, the real command and made-up answers (`tests/skill/`). Costs usage, so only by hand, after a change to the skill. `--runs 3` because sessions differ, `--without` to see what the skill is good for. That its examples are valid questions is checked for free in `test:rust` |
 
-GitHub runs all of them on every push, except the skill tests (`.github/workflows/test.yml`). The Rust tests run on a Mac only if something they read has changed (`.github/mac-needed.sh`); the storage tests also run on Linux every time. If GitHub has no machine free, the run starts again by itself, at most twice (`.github/try-again.sh`).
+GitHub runs all of them on every push, except the skill tests (`.github/workflows/test.yml`). The Rust tests need a Mac, and GitHub is often short of them. So they run before a push to `main` on the Mac that pushes, if something they read has changed (`.githooks/pre-push`, `.github/mac-needed.sh`). GitHub runs them again on `main` and for pull requests from others (`mac.yml`), but nothing waits for that. The storage tests also run on Linux every time. If GitHub has no machine free, a run starts again by itself, at most twice (`.github/try-again.sh`).

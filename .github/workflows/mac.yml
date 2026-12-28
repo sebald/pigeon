@@ -1,0 +1,58 @@
+# All Rust tests on a Mac. They run before every push to main on the Mac that pushes (.githooks/pre-push), so this is
+# the second look: GitHub is often short of Macs, and then nobody has to wait for it.
+name: Test on a Mac
+
+on:
+  push:
+    branches: [main]
+  # From somebody else's copy, where nobody ran them before.
+  pull_request:
+  # For any other branch, by hand.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  mac-needed:
+    name: Is a Mac needed?
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      mac: ${{ steps.look.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: look
+        run: .github/mac-needed.sh | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Everything in Rust, the storage too: Pigeon only runs on Macs.
+  rust:
+    name: All Rust tests
+    needs: mac-needed
+    # Not == 'true': without an answer it runs.
+    if: needs.mac-needed.outputs.mac != 'false'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # `pnpm test:rust` runs without the network.
+      - run: cargo fetch --locked
+      # Tauri wants the built page to be there. The tests never look at it.
+      - run: mkdir -p dist && touch dist/index.html
+      - run: cargo test --workspace --offline
