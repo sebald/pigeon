@@ -29,6 +29,7 @@ verify() {
     esac
   done
   test "$("$app/Contents/MacOS/pigeon" --version)" = "pigeon ${1#v}"
+  test -f "$app/Contents/Resources/plugin/.claude-plugin/plugin.json" || { echo "The skill isn't in the app." >&2; exit 1; }
   codesign --verify --deep --strict "$app"
   if grep -rqaF "$HOME/" "$app"; then
     echo "The app contains the path of your home folder. Not published." >&2
