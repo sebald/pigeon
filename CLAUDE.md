@@ -5,6 +5,11 @@
 - The pigeon is never redrawn (its closed eyes for the blink were the one exception). All brand pictures come from `brand/build.mjs`.
 - Colours, fonts, pigeon and icon are settled (2026-12-26). The user said go for the build.
 
+## Questions for the user
+
+- They go to Pigeon, from the first one on: load the skill `pigeon:pigeon` before you ask. This line is the user saying to use Pigeon, nobody has to type `/pigeon`. `/pigeon off`, or the user wanting to be asked in the chat, wins for that session.
+- No such skill, no command `pigeon`, or it fails because Pigeon is broken or being changed? Then ask the same question in the chat, so that it doesn't get lost.
+
 ## Building
 
 - Read `ARCHITECTURE.md` before changing code.
