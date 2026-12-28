@@ -111,7 +111,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
               <Key caps={caps("take", settings)} where={[...whereOf("take"), "note"]} />
             </Button>
           ) : buttons ? (
-            <div role="group" aria-label="Answers" className="flex flex-wrap gap-2">
+            <div role="group" aria-label="Answers" data-answers className="flex flex-wrap gap-2">
               {withoutPicture.map((option) => (
                 <div key={option.id} data-option={option.id}>
                   <AnswerButton option={option} recommended={option.id === recommended} meant={option.id === meant} />

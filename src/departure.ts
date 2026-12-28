@@ -39,6 +39,10 @@ function copyQuestion(main: HTMLElement): Copy {
   Object.assign(card.style, { left: `${left}px`, top: `${from}px`, width: `${width}px`, height: `${Math.min(innerHeight, bottom) - from}px` });
   Object.assign(content.style, { width: `${width}px`, height: `${height}px`, top: `${top - from}px` });
 
+  // Its answers don't grow any more when the note field is left.
+  const places = content.querySelectorAll<HTMLElement>(".keyed");
+  main.querySelectorAll(".keyed").forEach((place, i) => places[i]!.style.setProperty("--typing", getComputedStyle(place).getPropertyValue("--typing")));
+
   const written = main.querySelector("textarea")?.value;
   const field = content.querySelector("textarea");
   if (field && written) field.value = written;

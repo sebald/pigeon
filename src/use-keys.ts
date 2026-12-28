@@ -3,6 +3,7 @@ import type { FullSizeHandle } from "./components/FullSize";
 import { focusNote, focusTab, focusTitle, LIST, moveToOption, NOTE, optionAt } from "./focus";
 import type { Direction } from "./grid";
 import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
+import { stayWhilePressed } from "./key-room";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, shots } from "./pictures";
@@ -297,6 +298,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
     window.addEventListener("pointerdown", onPointer, options);
     window.addEventListener("pointermove", onPointer, options);
     window.addEventListener("contextmenu", onLost, options);
+    stayWhilePressed(stop.signal);
     // Not capture: a blur inside the page isn't the window's.
     window.addEventListener("blur", onLost, { signal: stop.signal });
     document.addEventListener("visibilitychange", onLost, options);

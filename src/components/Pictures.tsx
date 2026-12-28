@@ -79,7 +79,7 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
                     {option.caption && <p className="text-pretty text-muted-foreground">{option.caption}</p>}
                   </div>
                   {taken === undefined && (
-                    <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className={`max-w-full justify-self-start ${plan?.beside ? "" : "mt-2"}`} />
+                    <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className={`max-w-full justify-self-start ${plan?.beside ? "keyed-right" : "mt-2"}`} />
                   )}
                 </figcaption>
               )}

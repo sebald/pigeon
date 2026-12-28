@@ -180,10 +180,44 @@
   color: inherit;
 }
 
-/* A key is only shown where it works right now. */
-:root:has([data-note]:focus-within) [data-where]:not([data-where~="note"]),
+/* A key is only shown where it works right now. Until a click is over, it counts as typing: key-room.ts. */
+:root:is(:has([data-note]:focus-within), [data-still-typing]) [data-where]:not([data-where~="note"]),
 :root:has(#list:focus-within) [data-where]:not([data-where~="list"]) {
   visibility: hidden;
+}
+
+/*
+ * An answer is as wide as what one sees on it. While somebody types, it gives the
+ * room of its key away, and gets it back a bit slower, with the key. Its place stays
+ * as wide as with the key, see key-room.ts. One number moves everything, so all of
+ * it belongs together in every frame. Without @property it jumps, and that is all.
+ */
+@property --typing {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.keyed {
+  --typing: 0;
+  display: flex;
+  translate: calc(var(--typing) * var(--way, 0px)) 0;
+  transition: --typing var(--time-glide) var(--ease);
+}
+:root:is(:has([data-note]:focus-within), [data-still-typing]) .keyed {
+  --typing: 1;
+  transition-duration: var(--time-glide-out);
+}
+.keyed > button {
+  margin-right: calc(var(--typing) * var(--room, 0px));
+}
+/* Exactly as much, so the words never break at another place. */
+.keyed kbd {
+  margin-right: calc(var(--typing) * var(--room, 0px) * -1);
+  opacity: calc(1 - var(--typing));
+}
+/* At the right edge of its picture, and it stays there. */
+.keyed-right {
+  --way: var(--room, 0px);
 }
 
 /*
@@ -847,6 +881,7 @@
     translate: none !important;
   }
   .switch-thumb,
+  .keyed,
   .hint {
     transition: none;
   }
