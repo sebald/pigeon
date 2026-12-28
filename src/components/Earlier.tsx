@@ -76,7 +76,7 @@ export function EarlierPage({ thread, waiting }: { thread: Thread; waiting: bool
         tabIndex={-1}
         data-page
         aria-label={`Earlier answers to “${thread.question.title}”`}
-        className="scrolls @container relative min-h-0 flex-1 scroll-py-4 overflow-y-auto px-10 pb-8 outline-none small:px-5 narrow:scroll-mt-14 narrow:overflow-visible"
+        className="scrolls @container relative min-h-0 flex-1 scroll-py-4 overflow-y-auto px-10 pb-8 outline-none small:px-5 narrow:scroll-mt-14 narrow:overflow-visible narrow:[&_:is(button,video)]:scroll-mt-20"
       >
         <Edge side="top" className="narrow:hidden" />
         <h1 className="sr-only">Earlier answers</h1>

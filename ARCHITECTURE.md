@@ -152,7 +152,7 @@ What is pressed in after an answer (`src/departure.ts`) is only a copy of the qu
 
 **The order of the inbox is made in one place on the page,** `src/order.ts`: for what was read, and for an answer that is taken back. The next question, the arrows and the numbers go by that list. The setting `inboxOrder` counts only there and sorts again at once. The store always gives the longest waiting first.
 
-**An answer never counts for something the user hasn't seen:** the store refuses an old revision, and the page ignores answers for 0.7 seconds after it changed the open question by itself (`tooSoon` in `src/state.ts`), and the rest of a sentence whose note field went away.
+**An answer never counts for something the user hasn't seen:** the store refuses an old revision, and the page ignores answers for 0.7 seconds after it changed the open question by itself (`tooSoon` in `src/state.ts`), and the rest of a sentence whose note field went away. While the user looks at earlier answers there is no question to answer at all: everything that answers asks `answerable` in `src/state.ts`.
 
 **The page sleeps while the window can't be seen.** macOS stops it a few seconds after that, also in the middle of loading something, and a video gives up after ten seconds without an answer. So a video loads only when the window can be seen, and again if the page slept in between (`src/components/Video.tsx`). We don't turn the sleeping off, it saves battery.
 

@@ -73,7 +73,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 - **⌘ ↑ ↓** goes to the previous or next question, from both places. The focus stays in its place.
 - In the list, ↑ ↓, Home and End move and open the question at once. The list is one stop for Tab.
 - **In the question, the arrows move through the options the way they lie on the screen:** left and right in a row, all four directions in a 2 × 2 grid, left and right through buttons without pictures. From the title, an arrow goes to the recommended option. ↓ from the last row goes on to the note field, ↑ from the first row back to the title. Where there is nothing to move to, the arrows scroll.
-- Tab goes through everything in the question in reading order: every picture, every button, earlier messages, details, note field. Nothing can only be reached with the mouse.
+- Tab goes through everything in the question in reading order: every picture, every button, details, note field. Nothing can only be reached with the mouse.
 - **The option with the focus is the one meant:** Space shows it in full size, ⌘ Return takes it. The ⌘ Return key moves onto its button, so one sees before pressing what will be sent. Without a focused option it is the recommended one. Violet stays on the recommended one.
 - **Texts one at a time:** all four arrows go through the names and show each text at once, Space opens it large, as with pictures. The box is as high as the longest text needs, so the button stays where it is. The names are one stop for Tab, then come the text and its button. In a text that goes on, ↑ ↓ scroll it. A click on a name only shows its text. **What one sees is what ⌘ Return takes**, wherever the focus is. The letter of another text shows it first, the next press counts. In a small window the text is further down: then either key brings it into view first.
 - In the note field ⌘ + arrows belong to the text as soon as there is some, as everywhere on the Mac. Esc leaves it first.
@@ -215,6 +215,20 @@ It appears in the list. With the list closed, the button for it carries the same
 - It only fades in: a text that grows out of its tile would break its lines anew on the way.
 - With one text at a time, the one read last in full size is the one that stands in the question afterwards.
 
+## Earlier answers
+
+**Looking back is rare, so it only takes a small button, and it never gets in the way of the question** (the user, 2026-12-28, chosen from three ideas after five rounds). "4 earlier answers" stands beside the number, with a clock that runs backwards and always with its words: nobody recognises that sign alone. Grey like the line it stands in, dark only with the pointer on it or while the page is open. It stands above the title, where one starts, so Shift + Tab leads to it. A screen reader says it right after the title.
+
+**The page shows the way from the first question to now.** It takes the place of the question, the line with the sender stays.
+
+- The oldest round is on top, "Now" at the end, like one would tell it. Each has its day, small what was asked, and in semibold what the user said. The chosen picture stands small on the right.
+- One round is open, at first the newest, and it is in view. It shows the question as it was, with that time's own pictures. The chosen one is large with a teal ring and "You chose this", the others are small. If nothing was chosen, all have the same size. "Today" of back then is called "As it was".
+- A choice is said so that it still means something: "A: A plain hat", not "Use A". A long answer is cut after two lines, open it is there as a whole.
+- A clicked line stays under the pointer, also when another round above it closes.
+- **While one looks back nothing can be answered,** by no key, and there is no button for it. Nothing there is violet. A note that was begun is still there afterwards, and if the session changes the question, it comes back by itself.
+- "Back to the open question", Esc, "Now" and the button itself lead back. Who came with the keyboard has the focus on the button again.
+- Pictures can't be opened in full size from there yet. Videos play in their place, with the controls of the system.
+
 ## Videos in full size
 
 It opens, closes, zooms and moves like a picture, and ← → go through pictures and videos together, in their order in the question.
@@ -275,7 +289,7 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %), and darker, as if pushed in. Up again on a spring of its own that goes a bit too far, that is its weight. The ring of the recommended one goes along. Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
 | The note field gets the focus, or loses it | The keys of the answers go at once and the answers shrink to their words. Afterwards they grow and the key fades in with it. Straight there, no bounce, and they can turn around at any moment | 110, 200 ms |
 | Parts of a question | The open one is a grey card: the question in Outfit 18 and right below it its answers, as one piece (the user, 2026-12-27). When its question has the focus, the glow is around the whole card. The others are one line each, above and below, with their answers, all of it in `--ink-soft` (the user, 2026-12-27). All parts share one room, as high as the longest needs, so the whole never changes its size. Each part is a card of its own: the answered one is put away upwards onto the pile and becomes its line, with the tick and the answer, and the next one comes up after it, with a gap between them (the user picked this out of five, 2026-12-27). It is heavy: slow to get going, fast at the end, it stops at once, what lies on it slides on by 2 px and the pile gives way by as much. Nothing lies on top of each other, no bounce | about 270 ms (200 was a bit too fast for the user), then the 2 px settle |
-| Details, earlier messages | Unfold and push along what is below, the arrow turns. Pictures keep their size | 200, 130 ms |
+| Details | Unfold and push along what is below, the arrow turns. Pictures keep their size | 200, 130 ms |
 | How many are waiting | The new number glides in | 200 ms |
 | A tick | Drawn in one stroke, wiped away quicker | 200, 90 ms |
 | A toast that goes to the back | Only when the new one has landed. Its right edge never moves to the right, its words go while the new one closes over it | about 250 ms |

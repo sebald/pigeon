@@ -437,12 +437,18 @@ test("Tab reaches everything in the question, in reading order", async ({ page }
     names.push(await page.evaluate(() => document.activeElement!.id || document.activeElement!.querySelector("img")?.alt || document.createTreeWalker(document.activeElement!, NodeFilter.SHOW_TEXT).nextNode()!.textContent!.trim()));
   }
   expect(names).toEqual([
-    "1 earlier answer", "Open 3 pictures",
+    "Open 3 pictures",
     expect.stringContaining("small red cap"), "Keep today's",
     expect.stringContaining("tall top hat"), "Use A",
     expect.stringContaining("wide straw hat"), "Use B",
     "note", expect.anything(),
   ]);
+  // It stands above the title, where one starts.
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("Meta+ArrowUp");
+  await expect(title(page)).toHaveAccessibleDescription("1 earlier answer");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "1 earlier answer" })).toBeFocused();
 });
 
 test("the key sheet opens with ?, closes with Esc, and gives the focus back", async ({ page }) => {

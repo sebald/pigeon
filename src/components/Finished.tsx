@@ -36,7 +36,7 @@ export function Finished({ thread }: { thread: Thread }) {
     <div ref={page} data-page className="scrolls min-h-0 flex-1 overflow-y-auto px-10 pb-8 small:px-5 narrow:overflow-visible">
       <Edge side="top" className="narrow:hidden" />
       <div ref={above} className="flow-root">
-        <Title>{question.title}</Title>
+        <Title cameBack={thread.rounds.length > 0}>{question.title}</Title>
         <p id={CONTEXT} className="max-w-[76ch] whitespace-pre-line">{question.context}</p>
         {answer && (
           <p className="mt-4 flex max-w-[47.5rem] gap-2 rounded-field bg-muted px-4 py-3 font-bold">

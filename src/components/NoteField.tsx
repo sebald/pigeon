@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
-import { CONTEXT, NOTE, TITLE } from "../focus";
+import { EARLIER, CONTEXT, NOTE, TITLE } from "../focus";
 import { useKeyRoom } from "../key-room";
 import { ariaKeys, caps } from "../keys";
 import { CHANGE, inPart, together as goesTogether } from "../state";
@@ -54,7 +54,7 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
         data-only={big || undefined}
         // It has the focus as soon as the question opens, so its name has to say what the question is.
         aria-labelledby={big ? `${TITLE} ${NOTE}-name` : undefined}
-        aria-describedby={`${big ? `${CONTEXT} ` : ""}${NOTE}-keys`}
+        aria-describedby={`${big ? `${CONTEXT} ${thread.rounds.length > 0 ? `${EARLIER} ` : ""}` : ""}${NOTE}-keys`}
         aria-label={big ? undefined : together ? "Your note" : "Your note or own answer"}
         aria-keyshortcuts={ariaKeys("note", settings)}
         placeholder={placeholder}

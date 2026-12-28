@@ -227,7 +227,8 @@ function cutOff(page: Page) {
       }
     }
     // The fade has no content and lies on top on purpose.
-    const parts = [...document.querySelectorAll("main > :not(.edge)")].map((part) => part.getBoundingClientRect());
+    // What stays at the top while the rest scrolls below it does so too.
+    const parts = [...document.querySelectorAll("main > :not(.edge)")].filter((part) => getComputedStyle(part).position !== "sticky").map((part) => part.getBoundingClientRect());
     parts.forEach((part, i) => {
       if (i > 0 && part.top < parts[i - 1]!.bottom - 1) wrong.push(`part ${i + 1} of the question lies on the one before`);
     });

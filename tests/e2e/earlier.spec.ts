@@ -165,3 +165,19 @@ test("a question that takes only words has its field again afterwards", async ({
   await expect(field(page)).toBeFocused();
   await expect(field(page)).toHaveValue("half a sen");
 });
+
+test("in one column the way back stays, and never lies on what has the focus", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "earlier");
+  await button(page).click();
+  await still(page);
+  await expect(back(page)).toBeInViewport({ ratio: 1 });
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Shift+Tab");
+    const covered = await page.evaluate(() => {
+      const box = document.activeElement!.getBoundingClientRect();
+      return document.activeElement!.closest("ol") !== null && box.top < document.querySelector("main .sticky, main [class*='narrow:sticky']")!.getBoundingClientRect().bottom;
+    });
+    expect(covered).toBe(false);
+  }
+});

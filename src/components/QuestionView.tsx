@@ -67,7 +67,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
       >
         <Edge side="top" className="narrow:hidden" />
         <div ref={above} className="flow-root">
-          <Title>{question.title}</Title>
+          <Title cameBack={thread.rounds.length > 0}>{question.title}</Title>
           <p id={CONTEXT} className="max-w-[76ch] whitespace-pre-line">{question.context}</p>
           {thread.change !== null && (
             <p className="mt-3 rounded-field bg-muted px-4 py-[11px]">
