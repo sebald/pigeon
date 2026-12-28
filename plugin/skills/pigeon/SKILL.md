@@ -28,7 +28,7 @@ What Claude Code itself asks, like the permission for a tool, can't be answered 
 Write the question as JSON in one line:
 
 ```json
-{"session":"Pip\u0027s hat","project":"Snowfall","work":"pip-hat","title":"Which hat should Pip get?","context":"Pip is hard to spot in dark levels. I tried two brighter hats, everything else stays the same.","options":[{"id":"today","button":"Keep today\u0027s","media":{"path":"today.png","alt":"Pip with his small red cap"}},{"id":"A","button":"Use A","caption":"Tall top hat","media":{"path":"a.png","alt":"Pip with a tall black top hat"}},{"id":"B","button":"Use B","caption":"Yellow woolly hat","media":{"path":"b.png","alt":"Pip with a yellow woolly hat"}}],"recommend":{"option":"B","short":"I\u0027d take B.","reason":"It\u0027s the only one you still see in the darkest level."},"blocked":false,"visual":true}
+{"session":"Pip\u0027s hat","project":"Snowfall","work":"pip-hat","title":"Which hat should Pip get?","context":"Pip is hard to spot in dark levels. I tried two brighter hats, everything else stays the same.","options":[{"id":"today","button":"Keep today\u0027s","media":{"path":"/tmp/pip/today.png","alt":"Pip with his small red cap"}},{"id":"A","button":"Use A","caption":"Tall top hat","media":{"path":"/tmp/pip/a.png","alt":"Pip with a tall black top hat"}},{"id":"B","button":"Use B","caption":"Yellow woolly hat","media":{"path":"/tmp/pip/b.png","alt":"Pip with a yellow woolly hat"}}],"recommend":{"option":"B","short":"I\u0027d take B.","reason":"It\u0027s the only one you still see in the darkest level."},"blocked":false,"visual":true}
 ```
 
 Send it right in the command, without a file. Then Claude Code has nothing to ask the user about:
@@ -37,7 +37,7 @@ Send it right in the command, without a file. Then Claude Code has nothing to as
 pigeon ask - <<< '{"session":"Snowfall hats", … }'     # prints its number, for example P42
 ```
 
-**Write every apostrophe in it as `\u0027`**, as above, or the command ends there. Line breaks inside a text are `\n`. Nothing else goes into that command, no `cd` and no second one.
+**Write every apostrophe in it as `\u0027`**, as above, also in texts by others. Two forgotten ones, like in rock'n'roll, can vanish without an error, and the user reads something else than you wrote. "Unexpected argument" means that one was forgotten too. Line breaks inside a text are `\n`. Nothing else goes into that command, no `cd` and no second one.
 
 If something is wrong, it names everything at once and how to fix it.
 

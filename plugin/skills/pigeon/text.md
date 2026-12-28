@@ -4,6 +4,8 @@ The fields that are not shown (`session`, `project`, `work`, `context`, `blocked
 
 `text` is the whole draft, at most 4000 characters. It is shown as plain text. `change` can only be sent with a note that says what should change. Then change it and ask again in the same thread.
 
+Long texts too go into the one line of the command: `\n` for a line break, `\u0027` for every apostrophe. **Then compare the text with `pigeon show P42`, word by word**: a forgotten apostrophe can vanish without an error, and the user would say yes to a text that isn't yours. If something is missing, `pigeon update` it.
+
 ```json
 "title": "May I send this reply to the reviewer?",
 "text": "Good catch! The first check only looks at the form ...",

@@ -47,7 +47,11 @@ fn every_example_in_the_skill_is_a_question_pigeon_takes() {
         {
             parts.push(parts[0].clone());
         }
-        if let Err(problems) = check_question(&question.to_string(), folder.path()) {
+        // They show whole paths, as sessions should give them. Here the pictures lie somewhere else.
+        let folders = ["/tmp/pip", "/tmp/checkout"];
+        let question_text = folders.iter().fold(question.to_string(), |text, made_up| text.replace(made_up, folder.path().to_str().unwrap()));
+        assert_eq!(question_text.matches(r#""path":""#).count(), question_text.matches(r#""path":"/"#).count(), "a path that isn't whole");
+        if let Err(problems) = check_question(&question_text, folder.path()) {
             panic!("{}: {problems:#?}", question["title"]);
         }
     }

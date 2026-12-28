@@ -9,7 +9,7 @@ The user can't read every change, so give them the evidence: before and after, w
 ```json
 "title": "Merge the faster checkout?",
 "context": "The checkout now opens in 1.6 seconds on a cheap phone, the goal was 2. The payment code is unchanged. Not checked: a real iPhone.",
-"media": [{ "path": "before-after.mp4", "alt": "Old and new checkout loading side by side, the new one is done first" }],
+"media": [{ "path": "/tmp/checkout/before-after.mp4", "alt": "Old and new checkout loading side by side, the new one is done first" }],
 "facts": [
   ["Opens in", "4.2 s before, 1.6 s now"],
   ["Ran", "All 212 tests, 20 test orders"],
