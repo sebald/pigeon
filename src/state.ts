@@ -191,6 +191,9 @@ export function choices(state: State, thread: Thread): { options: Option[]; reco
 
 export const inPart = (state: State, thread: Thread) => draftOf(state, thread).open < thread.question.parts.length;
 
+/** Full size shows neither ticks nor parts. What would answer them goes back to the question first, so that nothing is answered unseen. */
+export const hidesChoices = ({ view }: State, { question }: Thread) => view.kind === "full" && (question.several || question.parts.length > 0);
+
 /** The part whose answer Cmd + Z takes back, as long as nothing of that question is sent. */
 export function lastPart(state: State): number | null {
   const thread = openThread(state);
@@ -474,7 +477,8 @@ function change(state: State, action: Action): State {
     }
 
     case "focus":
-      return { ...state, focus: focusOn(state, action.place) };
+      // Full size may lie over what gets the focus.
+      return { ...state, view: QUESTION, focus: focusOn(state, action.place) };
 
     case "write":
       return { ...state, notes: { ...state.notes, [action.number]: action.note } };

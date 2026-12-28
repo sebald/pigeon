@@ -4,7 +4,7 @@ import { Do, Whole } from "./Playground";
 const meta = preview.meta({
   title: "The whole app",
   component: Whole,
-  argTypes: { scene: { control: "select", options: ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed"] }, actions: { table: { disable: true } } },
+  argTypes: { scene: { control: "select", options: ["inbox", "wide", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed", "loose"] }, actions: { table: { disable: true } } },
 });
 
 /** ⌘ , opens the settings, ? all keys. */

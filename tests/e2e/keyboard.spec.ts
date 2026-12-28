@@ -109,6 +109,69 @@ test("full size, opened from a picture, gives the focus back to it", async ({ pa
   await expect(picture).toBeFocused();
 });
 
+test.describe("full size never answers what one can't see there", () => {
+  const full = (page: Page) => page.getByRole("dialog");
+  async function look(page: Page, scene: "loose" | "video", down = 0) {
+    await open(page, scene);
+    for (let i = 0; i < down; i++) await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press("Space");
+    await expect(full(page)).toBeVisible();
+  }
+
+  for (const key of ["Meta+Enter", "c"]) {
+    test(`several answers: ${key} goes back to the question, the ticks stay`, async ({ page }) => {
+      await look(page, "loose");
+      await page.keyboard.press(key);
+      await expect(full(page)).toBeHidden();
+      await expect(title(page)).toBeFocused();
+      expect(await sent(page)).toEqual([]);
+      const ticked = page.getByRole("checkbox", { checked: true });
+      await expect(ticked).toHaveCount(2);
+      await page.keyboard.press("c");
+      await expect(ticked).toHaveCount(3);
+      await page.keyboard.press("Meta+Enter");
+      await expect.poll(() => sent(page)).toMatchObject([{ options: ["A", "B", "C"] }]);
+    });
+  }
+
+  for (const key of ["Meta+Enter", "a"]) {
+    test(`parts: ${key} goes back to the question and answers none`, async ({ page }) => {
+      await look(page, "loose", 1);
+      await page.keyboard.press(key);
+      await expect(full(page)).toBeHidden();
+      await expect(title(page)).toBeFocused();
+      await expect(page.getByRole("button", { name: /^The problem/ })).toBeVisible();
+      await page.keyboard.press("Meta+z");
+      await expect(status(page)).toHaveText("");
+    });
+  }
+
+  test("parts, all answered: Cmd + Return goes back first, then sends", async ({ page }) => {
+    await open(page, "loose");
+    await page.keyboard.press("Meta+ArrowDown");
+    for (let n = 0; n < 3; n++) await page.keyboard.press("Meta+Enter");
+    const send = page.getByRole("button", { name: "Send all 3 answers" });
+    await expect(send).toBeFocused();
+    await page.getByRole("button", { name: /show in full size/ }).click();
+    await expect(full(page)).toBeVisible();
+    await page.keyboard.press("Meta+Enter");
+    await expect(full(page)).toBeHidden();
+    expect(await sent(page)).toEqual([]);
+    await page.keyboard.press("Meta+Enter");
+    await expect.poll(() => sent(page)).toMatchObject([{ parts: [{ option: "A" }, { option: "A" }, { option: "B" }] }]);
+  });
+
+  test("a change needs words: C goes to the note field, and one sees it", async ({ page }) => {
+    await look(page, "video");
+    await page.keyboard.press("c");
+    await expect(full(page)).toBeHidden();
+    await expect(page.locator("#note")).toBeFocused();
+    await page.keyboard.type("Slower");
+    await page.keyboard.press("Meta+Enter");
+    await expect.poll(() => sent(page)).toMatchObject([{ option: "change", note: "Slower" }]);
+  });
+});
+
 /** What the picture in full size is doing: the properties that move, and where it is. */
 const flight = (page: Page) =>
   page.getByRole("dialog").getByRole("img").evaluate((image) => ({

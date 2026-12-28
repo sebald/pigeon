@@ -6,7 +6,7 @@ import { hold, HOLD_MS, type Hold, type HoldEvent } from "./hold";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, shots } from "./pictures";
-import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
+import { choices, hidesChoices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, TOO_SOON_MS, type State } from "./state";
 import { touchedByKey } from "./use-looking";
 
 /** The button for a key gets pressed with it, like under a finger. */
@@ -86,6 +86,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           return move("down");
         case "take": {
           if (!thread || !isWaiting(state, thread.number)) return false;
+          if (hidesChoices(state, thread)) return run("close", where, target);
           const { several, parts } = thread.question;
           if (several || (parts.length > 0 && !inPart(state, thread))) {
             pigeon.send(null);
@@ -192,6 +193,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
       if (asked === null) return false;
       if (typeof asked === "string") {
         if (!run(asked, where, target)) return false;
+      } else if ("option" in asked && thread && hidesChoices(state, thread)) {
+        run("close", where, target);
       } else if ("option" in asked) {
         sink(asked.option);
         pigeon.choose(asked.option);

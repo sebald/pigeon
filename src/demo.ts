@@ -11,7 +11,7 @@ import type { Bridge, Mac, Update } from "./bridge";
 import type { Swipe } from "./swipe";
 import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed"] as const;
+export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed", "loose"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -235,6 +235,12 @@ const everything = question({
   details: `Line one.\nLine two, with an address: https://example.com/${"a-very-long-path/".repeat(8)}`,
 });
 
+/** Questions with more than one choice whose picture belongs to no answer: in full size one doesn't see what is ticked or which part is open. */
+const loose: [number, Question][] = [
+  [82, question({ ...kinds[1]![1], visual: true, media: [wide(title0, "The lighthouse at night")] })],
+  [83, question({ ...kinds[4]![1], visual: true, media: [wide(title1, "The first frame of the tutorial")] })],
+];
+
 /** What was finished, newest first. */
 const old: Thread[] = [
   thread(36, 100, pip({ title: "Which scarf should Pip get?", context: "He looks a bit cold. I drew two." }), answeredWith(70, { option: "A", note: "but a bit shorter" })),
@@ -279,6 +285,8 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
       return { inbox: { waiting: [...kinds.map(([number, content], i) => thread(number, 200 - i * 20, content)), thread(43, 25, menu)], notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "video":
       return { inbox: inbox([thread(45, 5, moving), ...rest]), first: 45 };
+    case "loose":
+      return { inbox: { waiting: loose.map(([number, content], i) => thread(number, 200 - i * 20, content)), notPickedUp: [], answered: [], damaged: [] }, first: null };
     case "mixed":
       return { inbox: inbox([thread(46, 5, mixed), ...rest]), first: 46 };
     case "many":
