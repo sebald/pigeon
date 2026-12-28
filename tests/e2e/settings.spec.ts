@@ -26,6 +26,10 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("switch", { name: "Pictures and icons in the list" })).toBeChecked();
   await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("radio", { name: "Oldest first" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog(page).getByRole("radio", { name: "Blocked first" })).toBeChecked();
+  await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("switch", { name: "The pigeon pops up" })).toBeChecked();
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("switch", { name: "Highlight the recommendation" })).not.toBeChecked();
@@ -62,7 +66,7 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("button", { name: "Share an idea" })).toBeFocused();
   expect(await saved(page)).toMatchObject({
-    theme: "dark", acceptWith: "return", letterKeys: false, undoSeconds: 5, deleteAfterDays: null, notifications: false, automaticUpdates: false,
+    theme: "dark", inboxOrder: "blockedFirst", acceptWith: "return", letterKeys: false, undoSeconds: 5, deleteAfterDays: null, notifications: false, automaticUpdates: false,
   });
 
   await page.keyboard.press("Escape");
@@ -176,6 +180,40 @@ test("without pictures and icons the words get their room, and what is new still
     await page.keyboard.press("Escape");
     await expect(list.locator("[data-picture]")).toHaveCount(before.length);
   }
+});
+
+test("the order of the inbox changes at once, and nothing else does", async ({ page }) => {
+  // Not by its role: the open settings hide the list from that.
+  const numbers = () => page.locator("#list li:not([data-leaving]) [data-row]").evaluateAll((all) => all.map((row) => Number((row as HTMLElement).dataset.row)));
+  await open(page, "inbox");
+  await arrive(page, true);
+  await expect.poll(numbers).toEqual([42, 41, 40, 39, 43, 99]);
+  await page.keyboard.press("Meta+3");
+  await page.keyboard.press("n");
+  await page.keyboard.type("half a sen");
+  await page.keyboard.press("Meta+,");
+  await dialog(page).getByRole("radio", { name: "Blocked first" }).click();
+  await expect.poll(numbers).toEqual([42, 41, 99, 40, 39, 43]);
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toHaveText("Which title screen?");
+  await expect(page.getByRole("textbox")).toHaveValue("half a sen");
+  expect(await sent(page)).toEqual([]);
+
+  // The arrows, the next question and an undo go by what one sees.
+  await page.keyboard.press("Meta+3");
+  await expect(title(page)).toHaveText("Did this one just arrive?");
+  await still(page);
+  await page.keyboard.type("Yes");
+  await page.keyboard.press("Meta+Enter");
+  await expect(title(page)).toHaveText("Which title screen?");
+  await page.keyboard.press("Meta+z");
+  await expect.poll(numbers).toEqual([42, 41, 99, 40, 39, 43]);
+  await expect(title(page)).toHaveText("Did this one just arrive?");
+
+  await page.keyboard.press("Meta+,");
+  await dialog(page).getByRole("radio", { name: "Oldest first" }).click();
+  await expect.poll(numbers).toEqual([42, 41, 40, 39, 43, 99]);
+  await expect(title(page)).toHaveText("Did this one just arrive?");
 });
 
 test("a click anywhere on a row with a switch turns it exactly once", async ({ page }) => {
@@ -375,6 +413,7 @@ test("the line between two rows goes from edge to edge", async ({ page }) => {
     { left: "0px", missing: 0 },
     { left: "0px", missing: 0 },
     { left: "0px", missing: 0 },
+    { left: "0px", missing: 0 },
   ]);
 });
 
@@ -432,8 +471,8 @@ for (const [where, key] of [["Settings", "Meta+,"], ["Keys", "?"], ["the full-si
 }
 
 for (const [what, more, chosen] of [
-  ["the defaults", "", ["System", "Command Return", "10 seconds", "14 days"]],
-  ["numbers from the settings file that aren't offered", "&undo=60&days=21", ["System", "Command Return", "60 seconds", "21 days"]],
+  ["the defaults", "", ["System", "Oldest first", "Command Return", "10 seconds", "14 days"]],
+  ["numbers from the settings file that aren't offered", "&undo=60&days=21", ["System", "Oldest first", "Command Return", "60 seconds", "21 days"]],
 ] as const) {
   test(`in every group of choices one is chosen: ${what}`, async ({ page }) => {
     await open(page, "inbox", more);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { answerInput, draftOf, numbersOf, tooSoon, lastPart, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
-import { ago, inbox, NOW, opened, option, thread, UNDO_MS } from "./fixtures";
+import { ago, inbox, NOW, opened, option, settings, thread, UNDO_MS } from "./fixtures";
 import type { Thread } from "../../src/types.gen";
 
 const three = () => opened(inbox([thread(1), thread(2), thread(3)]));
@@ -150,6 +150,29 @@ describe("the order of the inbox", () => {
     const loaded = reduce(answered, { type: "loaded", inbox: inbox([...mixed().filter((t) => t.number !== 2), thread(6, {}, { blocked: true })]), now: NOW });
     expect(shown(loaded)).toEqual([5, 3, 4, 1, 6]);
     expect(shown(reduce(loaded, { type: "undo", number: 2 }))).toEqual([5, 2, 3, 4, 1, 6]);
+  });
+
+  test("with blocked first: then asked again, then the longest waiting, also after an undo", () => {
+    const blockedFirst: Action = { type: "settings", settings: { ...settings, inboxOrder: "blockedFirst" } };
+    const before = reduce(reduce(opened(inbox(mixed())), { type: "select", number: 3, place: "question" }), { type: "write", number: 3, note: "half" });
+    const state = reduce(before, blockedFirst);
+    expect(shown(state)).toEqual([2, 4, 1, 5, 3]);
+    expect(state).toEqual({ ...before, settings: state.settings, inbox: { ...before.inbox, waiting: state.inbox!.waiting } });
+    expect(shown(reduce(state, { type: "settings", settings }))).toEqual([5, 2, 3, 4, 1]);
+
+    // Changed while an answer can still be taken back.
+    const answered = reduce(reduce(opened(inbox(mixed())), { type: "select", number: 4, place: "question" }), { type: "answer", option: "A", now: NOW });
+    expect(answered.selected).toBe(1);
+    const changed = reduce(answered, blockedFirst);
+    expect(shown(changed)).toEqual([2, 1, 5, 3]);
+    expect(changed.selected).toBe(1);
+    expect(shown(reduce(changed, { type: "undo", number: 4 }))).toEqual([2, 4, 1, 5, 3]);
+    expect(shown(reduce(changed, { type: "loaded", inbox: inbox(mixed()), now: NOW }))).toEqual([2, 4, 1, 5, 3]);
+  });
+
+  test("another setting leaves the list alone", () => {
+    const before = opened(inbox(mixed()));
+    expect(reduce(before, { type: "settings", settings: { ...settings, sidebarOpen: false } }).inbox).toBe(before.inbox);
   });
 });
 

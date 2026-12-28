@@ -331,6 +331,7 @@ export function demo(query: URLSearchParams): Bridge {
     undoSeconds: Number(query.get("undo") ?? 10),
     deleteAfterDays: Number(query.get("days") ?? 14),
     listPictures: true,
+    inboxOrder: "oldestFirst",
     pigeonPopsUp: true,
     recommendedStandsOut: false,
     notifications: true,

@@ -116,7 +116,7 @@ export const FILTER_NAMES: Record<Filter, string> = { waiting: "Inbox", answered
 
 /** For when the file can't be read. The same as in crates/store. */
 export const SETTINGS: Settings = {
-  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, listPictures: true, pigeonPopsUp: true, recommendedStandsOut: false,
+  theme: "system", acceptWith: "commandReturn", letterKeys: true, undoSeconds: 10, deleteAfterDays: 14, sidebarOpen: true, listPictures: true, inboxOrder: "oldestFirst", pigeonPopsUp: true, recommendedStandsOut: false,
   notifications: true, automaticUpdates: true,
 };
 export const QUESTION: View = { kind: "question" };
@@ -285,7 +285,7 @@ function without<T>(record: Record<number, T>, number: number): Record<number, T
 function putBack(state: State, thread: Thread, note: string, draft?: Draft): State {
   const { inbox } = state;
   const missing = inbox && !inbox.waiting.some((t) => t.number === thread.number);
-  const waiting = missing ? inOrder([...inbox.waiting, thread]) : inbox?.waiting;
+  const waiting = missing ? inOrder([...inbox.waiting, thread], state.settings.inboxOrder) : inbox?.waiting;
   return {
     ...state,
     inbox: inbox && waiting ? { ...inbox, waiting, answered: inbox.answered.filter((t) => t.number !== thread.number) } : inbox,
@@ -300,7 +300,7 @@ function putBack(state: State, thread: Thread, note: string, draft?: Draft): Sta
 
 function loaded(state: State, action: Extract<Action, { type: "loaded" }>): State {
   const { now } = action;
-  const inbox = { ...action.inbox, waiting: inOrder(action.inbox.waiting) };
+  const inbox = { ...action.inbox, waiting: inOrder(action.inbox.waiting, state.settings.inboxOrder) };
   const before = new Map(all(state.inbox).map((t) => [t.number, t]));
   // One that was answered and is asked again counts as new.
   const waited = new Map(state.inbox?.waiting.map((t) => [t.number, t]));
@@ -413,8 +413,12 @@ function change(state: State, action: Action): State {
     case "loaded":
       return loaded(state, action);
 
-    case "settings":
-      return { ...state, settings: action.settings };
+    case "settings": {
+      const { inbox } = state;
+      const { settings } = action;
+      const moves = inbox && settings.inboxOrder !== state.settings.inboxOrder;
+      return { ...state, settings, inbox: moves ? { ...inbox, waiting: inOrder(inbox.waiting, settings.inboxOrder) } : inbox };
+    }
 
     case "update": {
       const next = { ...state, update: action.update };

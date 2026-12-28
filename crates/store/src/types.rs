@@ -225,7 +225,7 @@ pub struct Damaged {
     pub problem: String,
 }
 
-/// `waiting` has the longest waiting first, by `asked_at`.
+/// `waiting` has the longest waiting first, by `asked_at`. The page puts it in the order the user wants.
 /// `answered` has the newest answer first, also those that can still be taken back.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -251,6 +251,8 @@ pub struct Settings {
     pub sidebar_open: bool,
     /// The picture or icon left of each title in the list.
     pub list_pictures: bool,
+    /// Of the questions that wait.
+    pub inbox_order: InboxOrder,
     /// In the empty inbox. false: it is simply there.
     pub pigeon_pops_up: bool,
     /// The recommended row in a list of options is tinted, not only labelled.
@@ -278,6 +280,16 @@ pub enum AcceptWith {
     Return,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum InboxOrder {
+    /// The longest waiting on top.
+    OldestFirst,
+    /// Then those that were asked again, then the longest waiting.
+    BlockedFirst,
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -288,6 +300,7 @@ impl Default for Settings {
             delete_after_days: Some(14),
             sidebar_open: true,
             list_pictures: true,
+            inbox_order: InboxOrder::OldestFirst,
             pigeon_pops_up: true,
             recommended_stands_out: false,
             notifications: true,
@@ -354,6 +367,7 @@ mod tests {
         declare::<Inbox>(&config, &mut wanted);
         declare::<Theme>(&config, &mut wanted);
         declare::<AcceptWith>(&config, &mut wanted);
+        declare::<InboxOrder>(&config, &mut wanted);
         declare::<Settings>(&config, &mut wanted);
         declare::<AnswerInput>(&config, &mut wanted);
         declare::<AnswerError>(&config, &mut wanted);

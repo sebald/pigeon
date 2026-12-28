@@ -8,13 +8,17 @@ import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
 import { ariaKeys } from "../keys";
 import { QUESTION } from "../state";
-import type { AcceptWith, Settings, Theme } from "../types.gen";
+import type { AcceptWith, InboxOrder, Settings, Theme } from "../types.gen";
 import { Key } from "./Key";
 
 const THEMES: Choice<Theme>[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
+];
+const INBOX_ORDER: Choice<InboxOrder>[] = [
+  { value: "oldestFirst", label: "Oldest first" },
+  { value: "blockedFirst", label: "Blocked first" },
 ];
 const ACCEPT_WITH: Choice<AcceptWith>[] = [
   { value: "commandReturn", label: <Key caps={["⌘", "↵"]} />, spoken: "Command Return" },
@@ -67,6 +71,16 @@ export function SettingsDialog() {
               checked={settings.listPictures}
               onChange={(listPictures) => change({ listPictures })}
             />
+            <Row name="Order of the inbox" about="Blocked: sessions that can't go on without you">
+              {(names) => (
+                <Segmented
+                  value={settings.inboxOrder}
+                  choices={INBOX_ORDER}
+                  onChange={(inboxOrder) => change({ inboxOrder })}
+                  {...names}
+                />
+              )}
+            </Row>
             <SwitchRow
               name="The pigeon pops up"
               about="When the inbox is empty, and blinks. Off: it is simply there"

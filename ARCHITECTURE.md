@@ -9,7 +9,7 @@
   counter            last number given out
   lock               held while anything is written, never while waiting for somebody
   last-cleanup       when finished questions were last looked through
-  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "listPictures": true, "pigeonPopsUp": true, "recommendedStandsOut": false, "notifications": true, "automaticUpdates": true }
+  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "listPictures": true, "inboxOrder": "oldestFirst", "pigeonPopsUp": true, "recommendedStandsOut": false, "notifications": true, "automaticUpdates": true }
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
@@ -142,7 +142,7 @@ The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()
 
 What is pressed in after an answer (`src/departure.ts`) is only a copy of the question. The next one is already there below it and has the keyboard, so an animation can never hold up or break anything. The toasts are React elements, but where they are is worked out in `src/toast-stack.ts`.
 
-**The order of the inbox is made in one place on the page,** `src/order.ts`: for what was read, and for an answer that is taken back. The next question, the arrows and the numbers go by that list. The store gives the longest waiting first too.
+**The order of the inbox is made in one place on the page,** `src/order.ts`: for what was read, and for an answer that is taken back. The next question, the arrows and the numbers go by that list. The setting `inboxOrder` counts only there and sorts again at once. The store always gives the longest waiting first.
 
 **An answer never counts for something the user hasn't seen:** the store refuses an old revision, and the page ignores answers for 0.7 seconds after it changed the open question by itself (`tooSoon` in `src/state.ts`), and the rest of a sentence whose note field went away.
 

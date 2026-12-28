@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { arrive, deliver, field, list, open, rows, sent, still, title, toasts, update, withdraw } from "./helpers";
+import { arrive, deliver, field, open, rows, sent, still, title, toasts, update, withdraw } from "./helpers";
 
 test("a key right after a question was withdrawn doesn't answer the next one", async ({ page }) => {
   await open(page, "wide");
@@ -46,11 +46,15 @@ test("a question that lands in the empty inbox gets the focus, but doesn't take 
 
 test("while Cmd is held a blocked question doesn't move the numbers", async ({ page }) => {
   await open(page, "inbox");
+  // Only then it lands above others.
+  await page.keyboard.press("Meta+,");
+  await page.getByRole("radio", { name: "Blocked first" }).click();
+  await page.keyboard.press("Escape");
   await page.keyboard.down("Meta");
   await arrive(page, true);
-  await expect(list(page).getByRole("button", { name: "Did this one just arrive?" })).toBeVisible();
-  await page.keyboard.press("2");
-  await expect(title(page)).toHaveText("Merge the date picker fix?");
+  await expect(rows(page).nth(2)).toContainText("Did this one just arrive?");
+  await page.keyboard.press("3");
+  await expect(title(page)).toHaveText("Which title screen?");
 });
 
 test("a blocked question stands where its time puts it, and an answer that is taken back too", async ({ page }) => {

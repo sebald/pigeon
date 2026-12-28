@@ -71,12 +71,13 @@ listening: boolean, };
  */
 export type Damaged = { number: number, problem: string, };
 /**
- * `waiting` has the longest waiting first, by `asked_at`.
+ * `waiting` has the longest waiting first, by `asked_at`. The page puts it in the order the user wants.
  * `answered` has the newest answer first, also those that can still be taken back.
  */
 export type Inbox = { waiting: Array<Thread>, notPickedUp: Array<Thread>, answered: Array<Thread>, damaged: Array<Damaged>, };
 export type Theme = "system" | "light" | "dark";
 export type AcceptWith = "commandReturn" | "return";
+export type InboxOrder = "oldestFirst" | "blockedFirst";
 export type Settings = { theme: Theme, 
 /**
  * What takes the recommendation. Merging and the like always ask again, with other keys.
@@ -90,6 +91,10 @@ deleteAfterDays: number | null, sidebarOpen: boolean,
  * The picture or icon left of each title in the list.
  */
 listPictures: boolean, 
+/**
+ * Of the questions that wait.
+ */
+inboxOrder: InboxOrder, 
 /**
  * In the empty inbox. false: it is simply there.
  */

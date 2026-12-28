@@ -238,8 +238,12 @@ fn settings_have_defaults_and_keep_what_the_user_wrote() {
     assert!(settings.list_pictures);
     assert!(settings.pigeon_pops_up, "a file from before this setting existed");
     assert!(!settings.recommended_stands_out);
+    assert_eq!(settings.inbox_order, InboxOrder::OldestFirst, "this one too");
     assert!(settings.notifications && settings.automatic_updates);
     assert_eq!(world.store.settings().unwrap(), settings);
+
+    fs::write(&file, r#"{ "inboxOrder": "blockedFirst" }"#).unwrap();
+    assert_eq!(world.store.settings().unwrap().inbox_order, InboxOrder::BlockedFirst);
 
     fs::write(&file, "{ oops").unwrap();
     assert!(world.store.settings().is_err());
