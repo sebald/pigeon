@@ -316,6 +316,15 @@ describe("connecting Claude", () => {
     expect(pigeon.get().settings.allSessionsAsk).toBe(false);
   });
 
+  test("a command that is there gets its note too, and it doesn't matter if that fails", async () => {
+    const linkCommand = vi.fn(async () => { throw "the disk is full"; });
+    const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked", skillLink: "linked" }), linkCommand }).bridge, SETTINGS, stage);
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.connect();
+    expect(linkCommand).toHaveBeenCalledOnce();
+    expect(pigeon.get()).toMatchObject({ commandProblem: null, turned: "connected" });
+  });
+
   test("connected is only said once the switch is saved", async () => {
     let save: (why: unknown) => void = () => {};
     const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked", skillLink: "linked" }), saveSettings: () => new Promise((_, no) => { save = no; }) }).bridge, SETTINGS, stage);

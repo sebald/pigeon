@@ -255,6 +255,12 @@ function connectionWords(mac: Mac, problem: string | null): string {
   }
 }
 
+/** After "Disconnect". What Pigeon can't tell to be its own stays, and then not everything is gone. */
+const leftWords = ({ skillLink }: Mac) =>
+  skillLink === "linked" || skillLink === "other"
+    ? "~/.claude/skills/pigeon is still there. Pigeon can't tell that it made it. If you don't need it, delete it by hand"
+    : "Disconnected. Sessions that wait for an answer still get it";
+
 /** Sets up everything a session needs, and takes back what Pigeon added. */
 function ConnectionRow({ mac }: { mac: Mac }) {
   const { pigeon, state } = usePigeon();
@@ -279,7 +285,7 @@ function ConnectionRow({ mac }: { mac: Mac }) {
     <Row
       ref={row}
       name="Connection to Claude"
-      about={left && !problem && !added && now !== "ready" ? "Disconnected. Sessions that wait for an answer still get it" : connectionWords(mac, problem)}
+      about={left && !problem && !added && now !== "ready" ? leftWords(mac) : connectionWords(mac, problem)}
       live
       // A click beside the button must not take the connection away.
       onlyButton={added}

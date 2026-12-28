@@ -197,7 +197,9 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
       connecting = true;
       try {
         const { command, skill } = connectionOf(state.mac);
-        const commandProblem = command === "there" ? null : await bridge.linkCommand().then(() => null, words);
+        // Also if it is there: a link from an older version gets its note.
+        const linked = await bridge.linkCommand().then(() => null, words);
+        const commandProblem = command === "there" ? null : linked;
         const skillProblem = skill === "there" ? null : await bridge.linkSkill().then(() => null, words);
         dispatch({ type: "turned", to: null });
         await askMac({ commandProblem, skillProblem, askProblem: null });

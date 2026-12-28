@@ -418,7 +418,7 @@ test.describe("Claude sessions", () => {
       await changeMac(page, change);
       await expect(group(page).getByRole("button", { name: change.command === "linked" ? "Add what is missing" : "Connect", exact: true })).toBeVisible();
       await group(page).getByRole("button", { name: "Disconnect" }).click();
-      await expect(connection(page)).toContainText("Disconnected.");
+      await expect(connection(page)).toContainText(change.skillLink === "other" ? "is still there" : "Disconnected.");
       await expect(group(page).getByRole("button", { name: "Disconnect" })).toHaveCount(0);
     }
   });
@@ -433,6 +433,15 @@ test.describe("Claude sessions", () => {
     await page.keyboard.press("Meta+,");
     await expect(connection(page)).toContainText("The skill in ~/.claude/skills is missing");
     await expect(group(page).getByRole("button", { name: "Disconnect" })).toBeVisible();
+  });
+
+  test("a skill link that Pigeon doesn't know as its own is named, not passed over", async ({ page }) => {
+    await open(page, "inbox", "&all&link=linked");
+    await page.keyboard.press("Meta+,");
+    await changeMac(page, { ours: { command: true, skill: false } });
+    await group(page).getByRole("button", { name: "Disconnect" }).click();
+    await expect(connection(page)).toContainText("~/.claude/skills/pigeon is still there. Pigeon can't tell that it made it. If you don't need it, delete it by hand");
+    await expect(connection(page)).not.toContainText("Disconnected");
   });
 
   test("says in its row if it couldn't be saved, and changes nothing", async ({ page }) => {

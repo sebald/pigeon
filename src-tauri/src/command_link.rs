@@ -116,7 +116,7 @@ impl Place {
         let _lock = lock(&self.note)?;
         reachable(&self.link)?;
         match self.state() {
-            Command::Linked => return Ok(()),
+            Command::Linked => return self.know_an_old_one(),
             Command::Off => return Err(Error::new(ErrorKind::NotFound, "This copy of Pigeon doesn't have the command in it")),
             Command::Homeless => return Err(Error::other("Move Pigeon into your Applications folder first")),
             Command::Missing | Command::Other => {}
@@ -155,6 +155,18 @@ impl Place {
         symlink(&self.inside, &new)?;
         fs::rename(&new, &self.link).inspect_err(|_| drop(fs::remove_file(&new)))?;
         self.remember(&Note { links: vec![self.inside.clone()], kept })
+    }
+
+    /// A link from before there was a note. Without one it would count as the user's once the app
+    /// is moved. Whose a `pigeon-before` beside it is, nobody knows, so it stays the user's.
+    fn know_an_old_one(&self) -> Result<()> {
+        let mut note = self.noted();
+        let target = fs::read_link(&self.link)?;
+        if !self.is_own() || note.links.contains(&target) {
+            return Ok(());
+        }
+        note.links.push(target);
+        self.remember(&note)
     }
 
     /// Only Pigeon's link, and what it had put aside comes back.
@@ -282,6 +294,52 @@ mod tests {
         assert!(mac.place.is_own());
         mac.place.remove().unwrap();
         assert_eq!(mac.bin(), [("pigeon-before".into(), None, Some("mine".into()))]);
+    }
+
+    #[test]
+    fn a_link_from_before_there_was_a_note_gets_one_when_connecting() {
+        let mut mac = mac();
+        symlink(&mac.place.inside, &mac.place.link).unwrap();
+        fs::write(mac.place.before(), "whose?").unwrap();
+        mac.place.add().unwrap();
+        assert_eq!(mac.place.noted(), Note { links: vec![mac.place.inside.clone()], kept: None });
+        fs::rename(mac.root.join("Pigeon.app"), mac.root.join("New.app")).unwrap();
+        mac.place.inside = mac.root.join("New.app/Contents/MacOS/pigeon");
+        assert_eq!((mac.place.state(), mac.place.is_own()), (Command::Missing, true));
+        mac.place.add().unwrap();
+        mac.place.remove().unwrap();
+        assert_eq!(mac.bin(), [("pigeon-before".into(), None, Some("whose?".into()))]);
+    }
+
+    #[test]
+    fn both_wait_for_the_lock() {
+        for adds in [true, false] {
+            let mac = mac();
+            if !adds {
+                mac.place.add().unwrap();
+            }
+            let was = mac.bin();
+            let held = lock(&mac.place.note).unwrap();
+            std::thread::scope(|threads| {
+                let click = threads.spawn(|| if adds { mac.place.add() } else { mac.place.remove() });
+                std::thread::sleep(std::time::Duration::from_millis(150));
+                assert!(!click.is_finished() && mac.bin() == was);
+                drop(held);
+                click.join().unwrap().unwrap();
+            });
+            assert_ne!(mac.bin(), was);
+        }
+    }
+
+    #[test]
+    fn a_folder_on_a_disk_that_is_away_is_not_an_empty_one() {
+        let mac = mac();
+        fs::remove_dir(mac.root.join(".local/bin")).unwrap();
+        symlink("/Volumes/Work/bin", mac.root.join(".local/bin")).unwrap();
+        for done in [mac.place.add(), mac.place.remove()] {
+            assert!(done.unwrap_err().to_string().contains("can't be reached right now"));
+        }
+        assert!(!mac.place.note.exists());
     }
 
     #[test]
