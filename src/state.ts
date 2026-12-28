@@ -72,6 +72,11 @@ export type State = {
   /** The question that was open before the user looked at an old one. The inbox comes back with it. */
   resume: number | null;
   view: View;
+  /**
+   * The user looks at the earlier answers of that question. Counts only for the question and revision it was
+   * opened in, so nobody has to take it back when something changes. See `looksBack`.
+   */
+  earlier: { number: number; revision: number; /** Opened with the keyboard, so its button gets the focus back. */ byKey: boolean } | null;
   /** What the user has typed, per question. */
   notes: Record<number, string>;
   drafts: Record<number, Draft>;
@@ -91,7 +96,7 @@ export type State = {
   /** For screen readers. The count makes the same words count as new. */
   said: { text: string; count: number };
   /** Counts up when the open question, or its row in the list, should get the focus. */
-  focus: { place: Place | "part" | "note"; count: number };
+  focus: { place: Place | "part" | "note" | "earlier"; count: number };
 };
 
 export type Action =
@@ -113,6 +118,8 @@ export type Action =
   | { type: "undoPart" }
   | { type: "write"; number: number; note: string }
   | { type: "show"; view: View }
+  /** To the earlier answers of the open question, and back. */
+  | { type: "lookBack"; on: boolean; byKey?: boolean }
   | { type: "hold"; on: boolean }
   /** The user did something with the open question. `writes`: a sentence may still go on that was meant for the one before. */
   | { type: "touched"; now: number; writes?: boolean }
@@ -153,6 +160,7 @@ export function start(settings: Settings, selected: number | null = null, looked
     filter: "waiting",
     resume: null,
     view: QUESTION,
+    earlier: null,
     notes: {},
     drafts: {},
     reading: {},
@@ -183,6 +191,22 @@ export const openThread = (state: State): Thread | null =>
 
 export const isWaiting = (state: State, number: number) =>
   state.inbox?.waiting.some((t) => t.number === number) ?? false;
+
+/** The earlier answers lie where the question was. */
+export function looksBack(state: State): boolean {
+  const { earlier } = state;
+  const thread = openThread(state);
+  return thread !== null && earlier?.number === thread.number && earlier.revision === thread.revision;
+}
+
+/**
+ * The open question, if it can be answered right now. Everything that answers asks here: keys, buttons, the
+ * note field and full size. While one looks back there is none, so an old "A" never answers today's question.
+ */
+export function answerable(state: State): Thread | null {
+  const thread = openThread(state);
+  return thread && isWaiting(state, thread.number) && !looksBack(state) ? thread : null;
+}
 
 /** Marked in the list: it waits, and the user hasn't looked at it as it is now. */
 export const isUnseen = (state: State, thread: Thread) => state.filter === "waiting" && isNew(state.looked, thread);
@@ -238,9 +262,8 @@ export function tooSoon({ selected, changedAt, brought }: State, now: number): b
 
 /** The answer as it would be sent now, or null if there is nothing to send. */
 export function answerInput(state: State, option: string | null, now: number): AnswerInput | null {
-  const thread = openThread(state);
-  if (!thread || !isWaiting(state, thread.number)) return null;
-  if (tooSoon(state, now)) return null;
+  const thread = answerable(state);
+  if (!thread || tooSoon(state, now)) return null;
   const note = (state.notes[thread.number] ?? "").trim() || null;
   const { question } = thread;
   const input: AnswerInput = { number: thread.number, revision: thread.revision, option, options: null, parts: [], note };
@@ -336,6 +359,7 @@ function putBack(state: State, thread: Thread, note: string, draft?: Draft): Sta
     inbox: inbox && waiting ? { ...inbox, waiting, answered: inbox.answered.filter((t) => t.number !== thread.number) } : inbox,
     selected: thread.number,
     view: QUESTION,
+    earlier: null,
     notes: { ...state.notes, [thread.number]: note },
     drafts: draft ? { ...state.drafts, [thread.number]: draft } : state.drafts,
     toasts: withoutAnswer(state.toasts, thread.number),
@@ -408,8 +432,8 @@ function loaded(state: State, action: Extract<Action, { type: "loaded" }>): Stat
 
 /** For what only makes sense while a question is open that still waits. */
 function withDraft(state: State, change: (draft: Draft, question: Question, number: number) => State): State {
-  const thread = openThread(state);
-  if (!thread || !isWaiting(state, thread.number)) return state;
+  const thread = answerable(state);
+  if (!thread) return state;
   return change(draftOf(state, thread), thread.question, thread.number);
 }
 
@@ -495,6 +519,7 @@ function change(state: State, action: Action): State {
         selected: action.number,
         resume: state.selected !== null && isWaiting(state, state.selected) ? state.selected : state.resume,
         view: QUESTION,
+        earlier: null,
         brought: null,
         focus: focusOn(state, action.place),
       };
@@ -576,7 +601,19 @@ function change(state: State, action: Action): State {
       return { ...state, numbers: action.on ? numbersOf(state) : null };
 
     case "show":
+      // They belong to the question that is hidden right now.
+      if (looksBack(state) && ["full", "confirm"].includes(action.view.kind)) return state;
       return { ...state, view: action.view };
+
+    case "lookBack": {
+      const thread = openThread(state);
+      if (!thread || action.on === looksBack(state) || (action.on && thread.rounds.length === 0)) return state;
+      if (action.on) {
+        const earlier = { number: thread.number, revision: thread.revision, byKey: action.byKey ?? false };
+        return { ...state, view: QUESTION, earlier, focus: focusOn(state, "question") };
+      }
+      return { ...state, earlier: null, focus: focusOn(state, state.earlier?.byKey ? "earlier" : "question") };
+    }
 
     case "touched": {
       const { looking } = state;

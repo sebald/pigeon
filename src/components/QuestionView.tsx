@@ -10,7 +10,7 @@ import { usePlan } from "../use-plan";
 import { useTextPlan } from "../use-text-plan";
 import { AnswerButton } from "./AnswerButton";
 import { Edge } from "./Edge";
-import { Behind, Draft, Facts } from "./Extras";
+import { Details, Draft, Facts } from "./Extras";
 import { FieldHints, Hints } from "./Hints";
 import { NoteField } from "./NoteField";
 import { choices, draftOf, inPart, shownText } from "../state";
@@ -99,7 +99,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
               <b className="font-bold text-recommend">{question.recommend.short}</b> {question.recommend.reason}
             </p>
           )}
-          <Behind thread={thread} />
+          <Details question={question} />
         </div>
         <Edge side="bottom" className="narrow:hidden" />
       </div>

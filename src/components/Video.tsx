@@ -101,6 +101,14 @@ export function Video({ src, alt, style, opener }: Props) {
   );
 }
 
+/** One of an earlier question: it plays right there, with the browser's own controls. */
+export function EarlierVideo({ src, alt, className }: { src: string; alt: string; className: string }) {
+  const element = useRef<HTMLVideoElement>(null);
+  const { video, again, broken, load, attributes } = useVideo(src, element);
+  if (broken) return <Broken ref={again} alt={alt} onAgain={load} />;
+  return <video {...attributes} ref={(there) => void ((video.current = there), (element.current = there))} controls muted aria-label={alt} className={className} />;
+}
+
 export type PlayerHandle = { playOrPause(): void };
 
 type PlayerProps = {

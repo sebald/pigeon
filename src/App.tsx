@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Bridge } from "./bridge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { EarlierPage } from "./components/Earlier";
 import { Edge } from "./components/Edge";
 import { Empty } from "./components/Empty";
 import { Finished } from "./components/Finished";
@@ -15,7 +16,7 @@ import { Toaster } from "./components/Toaster";
 import { PigeonContext } from "./context";
 import { focusQuestion, useFocusWhereItBelongs } from "./focus";
 import type { Pigeon } from "./pigeon";
-import { isWaiting, openThread } from "./state";
+import { isWaiting, looksBack, openThread } from "./state";
 import { glide } from "./glide";
 import { useKeys } from "./use-keys";
 import { useLooking } from "./use-looking";
@@ -81,6 +82,8 @@ export function App({ pigeon, picture, onSwipe }: Props) {
           <StatusLine thread={thread} waiting={waiting} />
           {thread === null ? (
             <Empty />
+          ) : looksBack(state) ? (
+            <EarlierPage key={thread.number} thread={thread} waiting={waiting} />
           ) : waiting ? (
             <QuestionView key={thread.number} thread={thread} />
           ) : (

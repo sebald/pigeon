@@ -1,5 +1,6 @@
 import { usePigeon } from "../context";
 import { draftOf } from "../state";
+import { EarlierButton } from "./Earlier";
 import { answeredAgo, sender } from "../text";
 import type { Thread } from "../types.gen";
 
@@ -17,10 +18,10 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
       {thread && (
         // Without the list it is next to the window's buttons and in line with them, see app.css.
         <div data-tauri-drag-region data-beside-buttons={!sidebarOpen || undefined} className="sender">
-          <p
+          <div
             key={thread.number}
             data-tauri-drag-region
-            className="flex flex-wrap items-center gap-x-2.5"
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5"
           >
             <span data-tauri-drag-region>
               {sender(thread.question)}
@@ -34,7 +35,8 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
                 {draftOf(state, thread).parts.filter(Boolean).length} of {thread.question.parts.length} answered
               </span>
             )}
-          </p>
+            <EarlierButton thread={thread} />
+          </div>
         </div>
       )}
     </div>

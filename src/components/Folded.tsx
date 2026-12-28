@@ -3,7 +3,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { run } from "../spring";
 import { MoreIcon } from "./Icons";
 
-/** Something most people don't need, like details and earlier messages. */
+/** Something most people don't need, like details. */
 export function Folded({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Collapsible className="mt-0.5" onOpenChange={(open, { event }) => open && event.target instanceof Element && follow(event.target.closest("[data-slot=collapsible-trigger]")!)}>

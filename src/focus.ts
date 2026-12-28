@@ -16,6 +16,8 @@ export const rowElement = () =>
   document.querySelector<HTMLElement>(`#${LIST} [role=tab][aria-selected=true]`);
 
 export const tabOf = (filter: Filter) => `show-${filter}`;
+/** The button that leads to the earlier answers. */
+export const EARLIER = "earlier";
 /** What chooses that list. */
 export const focusTab = (filter: Filter) => document.getElementById(tabOf(filter))?.focus();
 
@@ -149,6 +151,7 @@ export function useFocusWhereItBelongs(focus: State["focus"]) {
     if (focus.place === "list") rowElement()?.focus();
     else if (focus.place === "part") focusPart();
     else if (focus.place === "note") focusNote();
+    else if (focus.place === "earlier") document.getElementById(EARLIER)?.focus();
     else focusQuestion();
   }, [focus]);
 }

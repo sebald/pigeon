@@ -437,11 +437,11 @@ test("Tab reaches everything in the question, in reading order", async ({ page }
     names.push(await page.evaluate(() => document.activeElement!.id || document.activeElement!.querySelector("img")?.alt || document.createTreeWalker(document.activeElement!, NodeFilter.SHOW_TEXT).nextNode()!.textContent!.trim()));
   }
   expect(names).toEqual([
-    "Open 3 pictures",
+    "1 earlier answer", "Open 3 pictures",
     expect.stringContaining("small red cap"), "Keep today's",
     expect.stringContaining("tall top hat"), "Use A",
     expect.stringContaining("wide straw hat"), "Use B",
-    "2 earlier messages", "note", expect.anything(),
+    "note", expect.anything(),
   ]);
 });
 
@@ -626,17 +626,17 @@ test("with less motion nothing travels, but everything still works", async ({ pa
 
 test("details open and close without making the pictures smaller, and come into view", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 700 });
-  await open(page, "inbox");
+  await open(page, "many");
   const picture = page.getByRole("main").locator("figure img").first();
   const before = await picture.boundingBox();
-  const button = page.getByRole("button", { name: "2 earlier messages" });
+  const button = page.getByRole("button", { name: "More details" });
   await button.click();
   await still(page);
   await expect(button).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText("Can I see B a bit wider?")).toBeInViewport();
+  await expect(page.getByText("Line one.")).toBeInViewport();
   expect(await picture.boundingBox()).toMatchObject({ width: before!.width, height: before!.height });
   await button.click();
-  await expect(page.getByText("Can I see B a bit wider?")).toHaveCount(0);
+  await expect(page.getByText("Line one.")).toHaveCount(0);
 });
 
 test("the words in the note field are in its middle, empty and written", async ({ page }) => {

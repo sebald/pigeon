@@ -10,7 +10,18 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
   { name: "own words about a picture", scene: "media" },
   { name: "focus on the button for the pictures", scene: "wide", act: (page) => page.locator("main [data-opener]").focus() },
   { name: "pull-request", scene: "pull-request" },
-  { name: "thread", scene: "thread", act: (page) => page.getByRole("button", { name: "2 earlier messages" }).click() },
+  { name: "thread", scene: "thread" },
+  { name: "earlier answers", scene: "thread", act: (page) => page.getByRole("button", { name: "4 earlier answers" }).click() },
+  { name: "many earlier answers", scene: "earlier", act: (page) => page.getByRole("button", { name: "12 earlier answers" }).click() },
+  ...["a video", "several", "a text", "parts", "pictures"].map((name, i) => ({
+    name: `an earlier answer: ${name}`, scene: "earlier" as const,
+    act: async (page: Page) => {
+      await page.keyboard.press("Meta+ArrowDown");
+      await page.getByRole("button", { name: "5 earlier answers" }).click();
+      const line = page.getByRole("list", { name: "All answers, the oldest first" }).locator(":scope > li").nth(i).getByRole("button").first();
+      if ((await line.getAttribute("aria-expanded")) === "false") await line.click();
+    },
+  })),
   { name: "updated", scene: "updated", act: (page) => page.getByText("Changed just now:").waitFor() },
   { name: "not-picked-up", scene: "not-picked-up" },
   { name: "answered", scene: "answered" },

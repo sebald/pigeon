@@ -29,7 +29,7 @@
   --time-glide: 200ms; /* the way everything small appears, see .glides */
   --time-glide-out: 110ms;
   --time-press: 160ms;
-  --time-unfold: 200ms; /* details and earlier messages */
+  --time-unfold: 200ms; /* details */
   --time-unfold-out: 130ms;
   --time-draw: 200ms; /* a tick */
   --time-fade: 120ms; /* instead of all that with "Reduce motion" */

@@ -70,3 +70,6 @@ harbor("harbor-today.png", {});
 harbor("harbor-a.png", { size: 1.55, at: 120 });
 harbor("harbor-b.png", { beam: 0.28, at: 176, fog: true });
 harbor("harbor-c.png", { dark: true });
+/** What Pip wore in earlier rounds. */
+snowman("hat-b-before.png", (c) => { c.where("#e6b84f", (x, y) => y < 11 && ((x - 19) / 7.5) ** 2 + ((y - 10) / 6.5) ** 2 <= 1); c.box(12, 8, 15, 2, "#b5573c"); c.box(10, 10, 19, 1, "#d9a63c"); c.box(9, 11, 21, 1, "#d9a63c"); });
+snowman("hat-plain.png", (c) => { c.box(13, 4, 13, 8, "#7a5a44"); c.box(13, 9, 13, 2, "#5b4132"); c.box(9, 11, 21, 2, "#5b4132"); });

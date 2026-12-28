@@ -1,7 +1,7 @@
 import type { Option, Settings } from "./types.gen";
 
-/** What has the keyboard: the list, the open question, its note field, or something that lies on top. */
-export type Where = "list" | "question" | "note" | "full" | "confirm" | "keys" | "settings" | "restart";
+/** What has the keyboard: the list, the open question, its earlier answers, its note field, or something that lies on top. */
+export type Where = "list" | "question" | "earlier" | "note" | "full" | "confirm" | "keys" | "settings" | "restart";
 
 /** What the user decided about the keys. */
 export type KeySettings = Pick<Settings, "letterKeys" | "acceptWith">;
@@ -37,17 +37,20 @@ type Key = {
   chosen?: true;
 };
 
+/** Where a question can be answered. */
 const PLACES: Where[] = ["list", "question"];
-const EVERYWHERE: Where[] = ["list", "question", "note", "full", "confirm", "keys", "settings", "restart"];
+/** Where one goes through the questions. */
+const AROUND: Where[] = [...PLACES, "earlier"];
+const EVERYWHERE: Where[] = [...AROUND, "note", "full", "confirm", "keys", "settings", "restart"];
 export const NUMBERED = 9;
 
 /** Every key of the app except the options' own letters. The first match wins. */
 export const KEYS: Key[] = [
   // Plain arrows move inside a place, with Cmd between the places and questions.
-  { command: "toList", key: "ArrowLeft", with: "Mod", where: PLACES, caps: ["⌘", "←"], does: "To the list, to the question" },
+  { command: "toList", key: "ArrowLeft", with: "Mod", where: AROUND, caps: ["⌘", "←"], does: "To the list, to the question" },
   { command: "toQuestion", key: "ArrowRight", with: "Mod", where: PLACES, caps: ["⌘", "→"], does: "To the list, to the question" },
-  { command: "previous", key: "ArrowUp", with: "Mod", where: PLACES, caps: ["⌘", "↑"], does: "Previous, next question", repeats: true },
-  { command: "next", key: "ArrowDown", with: "Mod", where: PLACES, caps: ["⌘", "↓"], does: "Previous, next question", repeats: true },
+  { command: "previous", key: "ArrowUp", with: "Mod", where: AROUND, caps: ["⌘", "↑"], does: "Previous, next question", repeats: true },
+  { command: "next", key: "ArrowDown", with: "Mod", where: AROUND, caps: ["⌘", "↓"], does: "Previous, next question", repeats: true },
   { command: "go", key: [..."123456789"], with: "Mod", where: EVERYWHERE, caps: ["⌘", "1"], does: "That question in the list, up to 9" },
   { command: "previous", key: "ArrowUp", where: ["list"], caps: ["↑"], does: "In the list: previous, next question", repeats: true },
   { command: "next", key: "ArrowDown", where: ["list"], caps: ["↓"], does: "In the list: previous, next question", repeats: true },
@@ -66,12 +69,12 @@ export const KEYS: Key[] = [
   { command: "look", key: "y", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "Y"], aria: "Meta+Y", does: "Full size, and back" },
   { command: "note", key: "n", where: PLACES, caps: ["N"], aria: "N", does: "Into the note field", letter: true },
   // In the note field it belongs to what was typed there, see use-keys.ts.
-  { command: "undo", key: "z", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "Z"], aria: "Meta+Z", does: "Takes back the last answer" },
-  { command: "sidebar", key: "b", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "B"], aria: "Meta+B", does: "Closes and opens the list" },
-  { command: "filter", key: "0", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", "0"], aria: "Meta+0", does: "Inbox, answered, unclaimed" },
+  { command: "undo", key: "z", with: "Mod", where: [...AROUND, "note"], caps: ["⌘", "Z"], aria: "Meta+Z", does: "Takes back the last answer" },
+  { command: "sidebar", key: "b", with: "Mod", where: [...AROUND, "note"], caps: ["⌘", "B"], aria: "Meta+B", does: "Closes and opens the list" },
+  { command: "filter", key: "0", with: "Mod", where: [...AROUND, "note"], caps: ["⌘", "0"], aria: "Meta+0", does: "Inbox, answered, unclaimed" },
   { command: "inbox", key: "Escape", where: ["list"], caps: ["Esc"], does: "In the list: back to the inbox" },
-  { command: "keys", key: "?", where: PLACES, caps: ["?"], does: "All keys, until you close them", letter: true },
-  { command: "settings", key: ",", with: "Mod", where: [...PLACES, "note"], caps: ["⌘", ","], aria: "Meta+,", does: "Settings" },
+  { command: "keys", key: "?", where: AROUND, caps: ["?"], does: "All keys, until you close them", letter: true },
+  { command: "settings", key: ",", with: "Mod", where: [...AROUND, "note"], caps: ["⌘", ","], aria: "Meta+,", does: "Settings" },
 
   // Like in a chat. What can only go along with ticks or parts isn't sent by it, see use-keys.ts.
   { command: "write", key: "Enter", where: ["note"], caps: ["↵"], does: "Sends what is written" },
@@ -90,7 +93,7 @@ export const KEYS: Key[] = [
   { command: "moveRight", key: "ArrowRight", with: "Shift", where: ["full"], caps: ["⇧", "→"], aria: "Shift+ArrowRight", does: "Move an enlarged picture, scroll a text", repeats: true },
   { command: "moveUp", key: "ArrowUp", with: "Shift", where: ["full"], repeats: true },
   { command: "moveDown", key: "ArrowDown", with: "Shift", where: ["full"], repeats: true },
-  { command: "close", key: "Escape", where: ["full", "confirm", "keys", "settings", "restart"], caps: ["Esc"], aria: "Escape", does: "Back to the question" },
+  { command: "close", key: "Escape", where: ["full", "earlier", "confirm", "keys", "settings", "restart"], caps: ["Esc"], aria: "Escape", does: "Back to the question" },
   { command: "close", key: " ", where: ["full"], yields: true },
   { command: "close", key: "y", with: "Mod", where: ["full"] },
   { command: "close", key: "?", where: ["keys"], letter: true },

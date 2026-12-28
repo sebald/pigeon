@@ -1,0 +1,167 @@
+import { expect, test, type Page } from "@playwright/test";
+import { field, open, row, sent, still, title, update } from "./helpers";
+
+const button = (page: Page) => page.getByRole("button", { name: /^\d+ earlier answers?$/ });
+const back = (page: Page) => page.getByRole("button", { name: /^Back to the/ });
+const rounds = (page: Page) => page.getByRole("list", { name: "All answers, the oldest first" }).locator(":scope > li");
+const answers = (page: Page) => page.getByRole("button", { name: /^(Use|Keep) / });
+
+test("the button says how many there are, and a question asked once has none", async ({ page }) => {
+  await open(page, "thread");
+  await expect(button(page)).toHaveText("4 earlier answers");
+  await page.keyboard.press("Meta+ArrowDown");
+  await expect(title(page)).toHaveText("Merge the date picker fix?");
+  await expect(button(page)).toHaveCount(0);
+});
+
+test("all rounds stand on one page, the newest is open, and Esc goes back to where one was", async ({ page }) => {
+  await open(page, "thread");
+  await button(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toBeFocused();
+  await expect(rounds(page)).toHaveCount(5);
+  await expect(rounds(page).nth(3)).toContainText("“Can I see B a bit wider?”");
+  await expect(rounds(page).nth(3).getByRole("img")).toHaveCount(3);
+  await expect(rounds(page).nth(2).getByRole("img")).toHaveCount(0);
+  await expect(answers(page)).toHaveCount(0);
+
+  await rounds(page).nth(2).getByRole("button").click();
+  await expect(rounds(page).nth(2)).toContainText("You chose this");
+  await expect(rounds(page).nth(2).getByRole("img", { name: "Pip with a plain brown hat" })).toBeVisible();
+  await expect(rounds(page).nth(3).getByRole("img")).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+  await expect(button(page)).toBeFocused();
+  await expect(answers(page)).toHaveCount(3);
+});
+
+test.describe("while one looks back nothing is answered", () => {
+  const ways: Record<string, (page: Page) => Promise<unknown>> = {
+    "a letter": (page) => page.keyboard.press("a"),
+    "Cmd + Return": (page) => page.keyboard.press("Meta+Enter"),
+    "Return": (page) => page.keyboard.press("Enter"),
+    "Space": (page) => page.keyboard.press("Space"),
+    "Cmd + Y": (page) => page.keyboard.press("Meta+y"),
+    "a letter in the list": async (page) => { await row(page, "Which hat").focus(); await page.keyboard.press("a"); },
+    "Cmd + Return in the list": async (page) => { await row(page, "Which hat").focus(); await page.keyboard.press("Meta+Enter"); },
+    "Space in the list": async (page) => { await row(page, "Which hat").focus(); await page.keyboard.press("Space"); },
+    "Cmd + Y in the list": async (page) => { await row(page, "Which hat").focus(); await page.keyboard.press("Meta+y"); },
+  };
+  for (const [name, act] of Object.entries(ways)) {
+    test(name, async ({ page }) => {
+      await open(page, "thread");
+      await page.keyboard.press("n");
+      await page.keyboard.type("but blue");
+      await button(page).click();
+      await expect(rounds(page)).toHaveCount(5);
+      await act(page);
+      await still(page);
+      await expect(rounds(page)).toHaveCount(5);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await sent(page)).toEqual([]);
+      await back(page).click();
+      await expect(page.locator("#note")).toHaveValue("but blue");
+      await page.keyboard.press("b");
+      expect(await sent(page)).toMatchObject([{ option: "B", note: "but blue" }]);
+    });
+  }
+});
+
+test("the keys that go somewhere else still work", async ({ page }) => {
+  await open(page, "thread");
+  await button(page).click();
+  await page.keyboard.press("Meta+,");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(rounds(page)).toHaveCount(5);
+  await page.keyboard.press("Meta+ArrowDown");
+  await expect(title(page)).toHaveText("Merge the date picker fix?");
+  // Coming back opens the question, not its past.
+  await page.keyboard.press("Meta+ArrowUp");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+});
+
+test("“Now” and the button go back too", async ({ page }) => {
+  await open(page, "thread");
+  await button(page).click();
+  await rounds(page).last().getByRole("button").click();
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+  await button(page).click();
+  await expect(button(page)).toHaveAttribute("aria-expanded", "true");
+  await button(page).click();
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+});
+
+test("if the question changes meanwhile, it comes back", async ({ page }) => {
+  await open(page, "thread");
+  await button(page).click();
+  await expect(rounds(page)).toHaveCount(5);
+  await update(page, 42, "B is wider.");
+  await expect(title(page)).toHaveText("Which hat should Pip get?");
+  await expect(page.getByText("Changed just now:")).toBeVisible();
+});
+
+test("with many rounds the newest comes into view, and a clicked one stays under the pointer", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 640 });
+  await open(page, "earlier");
+  await expect(button(page)).toHaveText("12 earlier answers");
+  await button(page).click();
+  await still(page);
+  await expect(rounds(page).nth(11).getByRole("button").first()).toBeInViewport({ ratio: 1 });
+  await expect(back(page)).toBeInViewport({ ratio: 1 });
+  const there = rounds(page).nth(10).getByRole("button").first();
+  await there.scrollIntoViewIfNeeded();
+  const before = (await there.boundingBox())!;
+  await there.click();
+  await still(page);
+  await expect(there).toHaveAttribute("aria-expanded", "true");
+  expect(Math.abs((await there.boundingBox())!.y - before.y)).toBeLessThan(2);
+});
+
+test("every kind of question can be read again", async ({ page }) => {
+  await open(page, "earlier");
+  await page.keyboard.press("Meta+ArrowDown");
+  await button(page).click();
+  const names = ["A: Comes on slowly", "Contrast of the hints", "Change it", "The problem", "Yes, publish it"];
+  await expect(rounds(page)).toHaveCount(names.length + 1);
+  const see = async (n: number) => {
+    const line = rounds(page).nth(n).getByRole("button").first();
+    if ((await line.getAttribute("aria-expanded")) === "false") await line.click();
+    await expect(line).toContainText(names[n]!);
+    return rounds(page).nth(n);
+  };
+  await expect((await see(0)).locator("video[controls]")).toHaveCount(1);
+  await expect((await see(1)).getByText("your answer")).toHaveCount(2);
+  await expect((await see(2)).getByText("Good catch!")).toBeVisible();
+  const parts = await see(3);
+  await expect(parts).toContainText("How long should it be?");
+  await expect(parts).toContainText("“Only the Mac's”");
+  await expect((await see(4)).getByRole("img")).toHaveCount(2);
+});
+
+test("a finished question shows its earlier answers too", async ({ page }) => {
+  await open(page, "earlier");
+  await page.keyboard.press("Meta+0");
+  await row(page, "Which scarf").click();
+  await button(page).click();
+  await expect(back(page)).toHaveText(/^Back to the last answer/);
+  await expect(rounds(page).last()).toContainText("“but a bit shorter”");
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toHaveText("Which scarf should Pip get?");
+});
+
+test("a question that takes only words has its field again afterwards", async ({ page }) => {
+  await open(page, "earlier");
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("Meta+ArrowDown");
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type("half a sen");
+  await button(page).click();
+  await page.keyboard.press("Enter");
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue("half a sen");
+});

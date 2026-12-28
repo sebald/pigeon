@@ -10,7 +10,7 @@ import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
 import { useTextPlan } from "../use-text-plan";
 import { Edge } from "./Edge";
-import { Behind, Draft, Facts } from "./Extras";
+import { Details, Draft, Facts } from "./Extras";
 import { CheckIcon } from "./Icons";
 import { Opener } from "./Opener";
 import { OneText } from "./OneText";
@@ -81,7 +81,7 @@ export function Finished({ thread }: { thread: Thread }) {
           </ul>
         )}
         {question.facts.length > 0 && <Facts facts={question.facts} />}
-        <Behind thread={thread} />
+        <Details question={question} />
       </div>
       <Edge side="bottom" className="narrow:hidden" />
     </div>

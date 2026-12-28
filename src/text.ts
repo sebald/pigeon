@@ -52,6 +52,22 @@ export function answerLine(question: Question, { option, options, parts, note }:
   return withNote(option && buttonOf(question.options, option), note);
 }
 
+/** The same where it is read again: `The problem, “but shorter”` */
+export const partSaid = (part: Part, { option, note }: PartAnswer): string =>
+  [option && buttonOf(part.options, option), note && `“${note}”`].filter(Boolean).join(", ");
+
+/**
+ * What the user chose, in words that still say something later: "A: Tall top hat" instead of "Use A".
+ * null: nothing, they only wrote something.
+ */
+export function chosenWords({ options, parts }: Question, answer: Answer): string | null {
+  if (parts.length > 0) return parts.flatMap((part, i) => (answer.parts[i] ? [partSaid(part, answer.parts[i])] : [])).join(" · ");
+  if (answer.options) return answer.options.map((id) => buttonOf(options, id)).join(", ") || "None of them";
+  if (answer.option === null) return null;
+  const option = options.find((o) => o.id === answer.option);
+  return option?.caption && option.id !== "today" ? `${option.id}: ${option.caption}` : buttonOf(options, answer.option);
+}
+
 /** Everything that may be taken for the end of a line, as in text.rs. */
 const LINE_END = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g;
 const listed = (options: Option[]) =>

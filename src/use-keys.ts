@@ -8,7 +8,7 @@ import { stayWhilePressed } from "./key-room";
 import { commandFor, type Command, type Where } from "./keys";
 import type { Pigeon } from "./pigeon";
 import { firstShot, largeOnes } from "./pictures";
-import { choices, inPart, isWaiting, nextFilter, numbersOf, QUESTION, openThread, rowsOf, shownText, together, TOO_SOON_MS, type State } from "./state";
+import { answerable, choices, inPart, looksBack, nextFilter, numbersOf, QUESTION, openThread, rowsOf, shownText, together, TOO_SOON_MS, type State } from "./state";
 import { textsOf } from "./texts";
 import { touchedByKey } from "./use-looking";
 
@@ -30,6 +30,7 @@ const MOVE = 80;
 function whereIs(target: Element | null, state: State): Where {
   if (state.view.kind !== "question") return state.view.kind;
   if (target?.closest(`#${LIST}`)) return "list";
+  if (looksBack(state)) return "earlier";
   return target?.closest("[data-note]") ? "note" : "question";
 }
 
@@ -116,7 +117,9 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         case "optionDown":
           return move("down");
         case "take": {
-          if (!thread || !isWaiting(state, thread.number)) return false;
+          // From the list, while one looks back: not a click on the row either.
+          if (looksBack(state)) return true;
+          if (!thread || !answerable(state)) return false;
           if (view.kind === "full") {
             answerInFull(null, target);
             return true;
@@ -139,6 +142,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         }
         case "full":
         case "look": {
+          if (looksBack(state)) return true;
           if (!thread) return false;
           // The picture or text that has the focus, or whose answer has it.
           const own = target?.closest<HTMLElement>("[data-shot]")?.dataset.shot;
@@ -198,7 +202,11 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           return true;
         case "filter":
         case "inbox": {
-          if (command === "inbox" && state.filter === "waiting") return false;
+          if (command === "inbox" && state.filter === "waiting") {
+            if (!looksBack(state)) return false;
+            pigeon.dispatch({ type: "lookBack", on: false });
+            return true;
+          }
           const to = command === "inbox" ? "waiting" : nextFilter(state);
           const onTab = target?.closest("[role=tab]");
           pigeon.setSidebar(true);
@@ -217,6 +225,10 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           pigeon.dispatch({ type: "show", view: { kind: "settings" } });
           return true;
         case "close":
+          if (where === "earlier") {
+            pigeon.dispatch({ type: "lookBack", on: false });
+            return true;
+          }
           // One step at a time.
           if (view.kind === "full" && view.answers) {
             pigeon.dispatch({ type: "show", view: { ...view, answers: false } });
@@ -252,7 +264,7 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
         where,
         settings: state.settings,
         focused: control ? kindOf(control) : null,
-        options: thread && isWaiting(state, thread.number) ? choices(state, thread).options : [],
+        options: thread && answerable(state) ? choices(state, thread).options : [],
       });
       if (asked === null) return false;
       if (typeof asked === "string") {

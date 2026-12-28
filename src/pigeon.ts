@@ -1,7 +1,7 @@
 import type { Bridge } from "./bridge";
 import { connectionOf, isReady } from "./connection";
 import type { Stage } from "./departure";
-import { answerInput, CHANGE, inPart, isDeed, isWaiting, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
+import { answerable, answerInput, CHANGE, inPart, isDeed, isWaiting, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
 import { answerToCopy } from "./text";
 import type { Looked } from "./looked";
 import type { AnswerError, Settings } from "./types.gen";
@@ -141,8 +141,8 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
 
     /** Takes an option. One with a confirmation opens that first. */
     choose(id: string) {
-      const thread = openThread(state);
-      if (!thread || !isWaiting(state, thread.number) || stage.covered() || tooSoon(state, Date.now())) return;
+      const thread = answerable(state);
+      if (!thread || stage.covered() || tooSoon(state, Date.now())) return;
       if (inPart(state, thread)) return dispatch({ type: "answerPart", option: id });
       if (thread.question.several) return dispatch({ type: "toggle", option: id });
       const option = thread.question.options.find((o) => o.id === id);

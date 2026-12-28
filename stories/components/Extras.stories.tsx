@@ -1,14 +1,14 @@
 import preview from "../../.storybook/preview";
-import { Behind, Draft, Facts } from "../../src/components/Extras";
+import { Details, Draft, Facts } from "../../src/components/Extras";
 import { Alone, useThread } from "../Playground";
 
 const meta = preview.meta({ title: "The question/Extras" });
 
 function Play() {
   const thread = useThread(42);
-  return thread && <Behind thread={{ ...thread, question: { ...thread.question, details: "Everything that doesn't have to be read." } }} />;
+  return thread && <Details question={{ ...thread.question, details: "Everything that doesn't have to be read." }} />;
 }
-/** What a question can bring along: a text to check, facts, details and earlier messages. */
+/** What a question can bring along: a text to check, facts and details. */
 export const All = meta.story({
   name: "Extras",
   render: () => (

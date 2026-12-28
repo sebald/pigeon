@@ -2,6 +2,8 @@
 import hat0 from "../design/examples/hat-today.png";
 import hatA from "../design/examples/hat-a.png";
 import hatB from "../design/examples/hat-b.png";
+import hatBefore from "../design/examples/hat-b-before.png";
+import hatPlain from "../design/examples/hat-plain.png";
 import title0 from "../design/examples/harbor-today.png";
 import title1 from "../design/examples/harbor-a.png";
 import title2 from "../design/examples/harbor-b.png";
@@ -9,9 +11,9 @@ import title3 from "../design/examples/harbor-c.png";
 import light from "../design/examples/harbor-light.mp4";
 import type { Bridge, Mac, Ours, SkillLink, Update } from "./bridge";
 import type { Swipe } from "./swipe";
-import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Settings, Thread } from "./types.gen";
+import type { Answer, AnswerError, Inbox, Question, Media, Option, Part, Recommend, Round, Settings, Thread } from "./types.gen";
 
-export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed", "loose", "media", "texts"] as const;
+export const SCENES = ["inbox", "wide", "three", "pull-request", "thread", "updated", "not-picked-up", "answered", "empty", "many", "kinds", "video", "mixed", "loose", "media", "texts", "earlier"] as const;
 export type Scene = (typeof SCENES)[number];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -331,6 +333,39 @@ const texts: [number, Question][] = [
   })],
 ];
 
+const DAY = 60 * 24;
+const round = (minutes: number, content: Question, more: Partial<Answer>): Round => ({
+  question: content, askedAt: ago(minutes + 40), answer: answeredWith(minutes, more).answer!,
+});
+const narrow = pip({ context: "You wanted Pip to look a bit fancier. I drew two new hats. Everything else about him stays the same." });
+narrow.options = narrow.options.map((o) => (o.id === "B" ? { ...o, caption: "Straw hat", media: picture(hatBefore, 78, 118, "Pip with a narrow straw hat") } : o));
+/** How it came to the question about Pip's hat, newest first. */
+const pipRounds: Round[] = [
+  round(DAY, narrow, { note: "Can I see B a bit wider?" }),
+  round(DAY * 2, pip({
+    title: "A new hat for Pip, or his old cap?", context: "A hat is easier to spot in the dark. The cap is what he always wore.",
+    options: [
+      option("A", "Use A", { caption: "A plain hat", media: picture(hatPlain, 78, 118, "Pip with a plain brown hat") }),
+      option("B", "Use B", { caption: "His old cap", media: hats.today }),
+    ],
+  }), { option: "A", note: "but a fancier one" }),
+  round(DAY * 3, question({
+    session: "Pip's hat", project: "Snowfall", title: "What makes Pip hard to spot?", context: "I looked at ten dark levels.",
+    options: [row("A", "He is too small", "Twice the size would help."), row("B", "His cap is too dark", "Something brighter on his head would help.")],
+    recommend: advise("B", "I'd take B.", "It is the smaller change."),
+  }), { option: "B" }),
+  round(DAY * 5, question({ session: "Pip's hat", project: "Snowfall", title: "What bothers you about Pip?", context: "You said that something is off with him." }), { note: "I lose him in the dark levels." }),
+];
+const wordy = "I like the direction, but the hat sits too far back on his head, so one doesn't see that he is looking up. Could you move it forward by two or three pixels and make the brim wider at the front only?\n\nThe red of the small cap was also nicer than the yellow here. If that is too much for one step, start with the brim, that is what bothers me most when he walks through the dark levels.";
+/** One earlier answer of every kind. */
+const everyKind = (): Round[] => [
+  round(DAY, loose[2]![1], { option: "yes" }),
+  round(DAY * 2, kinds[4]![1], { parts: [{ option: "A", note: null }, { option: "B", note: "but not too fast" }, { option: null, note: "Only the Mac's" }] }),
+  round(DAY * 3, kinds[2]![1], { option: "change", note: "Shorter, and say thanks first." }),
+  round(DAY * 4, kinds[1]![1], { options: ["A", "C"], note: "The rest can wait." }),
+  round(DAY * 5, mixed, { option: "A", note: "but twice as fast" }),
+];
+
 /** What was finished, newest first. */
 const old: Thread[] = [
   thread(36, 100, pip({ title: "Which scarf should Pip get?", context: "He looks a bit cold. I drew two." }), answeredWith(70, { option: "A", note: "but a bit shorter" })),
@@ -349,7 +384,7 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
   const inbox = (waiting: Thread[]): Inbox => ({ waiting, notPickedUp: [corners], answered: old, damaged: [] });
   switch (scene) {
     case "inbox":
-      return { inbox: inbox([hat({ history: pipHistory }), ...rest]), first: null };
+      return { inbox: inbox([hat({ history: pipHistory, rounds: pipRounds.slice(0, 1) }), ...rest]), first: null };
     case "wide":
       return { inbox: inbox(rest), first: 40 };
     case "three":
@@ -359,7 +394,7 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
     case "thread": {
       const content = pip({ context: "Here is B a bit wider, as you asked. The rest of him stays the same." });
       content.options = content.options.map((o) => (o.id === "B" ? { ...o, caption: "wider" } : o));
-      return { inbox: inbox([hat({ history: pipHistory }, content), ...rest]), first: null };
+      return { inbox: inbox([hat({ history: pipHistory, rounds: pipRounds }, content), ...rest]), first: null };
     }
     case "updated": {
       const content = pip({ context: "You wanted Pip to look a bit fancier. I drew two new hats. Everything else about him stays the same." });
@@ -387,10 +422,19 @@ function inboxOf(scene: Scene): { inbox: Inbox; first: number | null } {
         },
         first: null,
       };
+    case "earlier": {
+      const many = [...pipRounds, ...Array.from({ length: 8 }, (_, i) => round(DAY * (6 + i), narrow, i % 2 ? { option: "B", note: wordy } : { option: "today" }))];
+      const waiting = [
+        thread(42, 240, pip(), { rounds: many }),
+        thread(45, 230, moving, { rounds: everyKind() }),
+        thread(43, 220, menu, { rounds: [round(DAY, menu, { note: wordy })] }),
+      ];
+      return { inbox: { waiting, notPickedUp: [], answered: [{ ...old[0]!, rounds: pipRounds }], damaged: [] }, first: null };
+    }
     case "mixed":
       return { inbox: inbox([thread(46, 300, mixed), ...rest]), first: 46 };
     case "many":
-      return { inbox: inbox([thread(1042, 60 * 24 * 3, everything, { history: pipHistory }), ...rest, ...crowd()]), first: null };
+      return { inbox: inbox([thread(1042, 60 * 24 * 3, everything, { history: pipHistory, rounds: pipRounds }), ...rest, ...crowd()]), first: null };
   }
 }
 
