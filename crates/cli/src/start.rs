@@ -75,7 +75,7 @@ struct Input {
 /// a word from here Claude Code does what it always does.
 pub fn may_load(store: &Store, tool: &Tool) -> &'static str {
     if tool.tool_name == "Skill" && tool.tool_input.skill == "pigeon:pigeon" && all_ask(store) {
-        r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"All sessions ask here is on in Pigeon"}}"#
+        r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"Claude is set to send questions to Pigeon automatically"}}"#
     } else {
         ""
     }
@@ -198,4 +198,20 @@ fn never_read(threads: &[Thread], start: &Start) -> Vec<u32> {
         }
     }
     missing.into_iter().map(|(number, _)| number).collect()
+}
+
+/// Codex supplies the lifecycle event, but does not indicate whether a human is attending.
+pub fn codex_attended() -> bool {
+    !["CI", "CODEX_CI", "PIGEON_UNATTENDED"].iter().any(|key| {
+        std::env::var(key).is_ok_and(|value| !matches!(value.as_str(), "" | "0" | "false"))
+    }) && !crate::session::codex_exec()
+}
+
+pub fn codex_context() -> String {
+    serde_json::json!({
+        "hookSpecificOutput": {
+            "hookEventName": "SessionStart",
+            "additionalContext": "The user chose Pigeon for questions in interactive Codex chats. Before your first question, load the pigeon skill ($pigeon) and ask there instead of in chat. Respect $pigeon off or a request for chat, including before compaction. Skip unattended jobs, scripts, automations and subagents. If the skill or command is unavailable, use chat. Keep tool approvals in Codex."
+        }
+    }).to_string()
 }

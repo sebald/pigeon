@@ -1,47 +1,151 @@
-import type { ReactNode } from "react";
-import type { SkillLink } from "../bridge";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { Mac, SkillLink } from "../bridge";
 import { Button } from "@/components/ui/button";
-import { connectionOf, type Need } from "../connection";
+import { codexReady, connectionOf } from "../connection";
 import { usePigeon } from "../context";
 import { TITLE } from "../focus";
-import { CheckIcon, ProblemIcon } from "./Icons";
+import { CheckIcon, ClaudeIcon, CodexIcon } from "./Icons";
+import { Grow } from "./Grow";
+import { Folded } from "./Folded";
 import { Neck } from "./Neck";
+import { Rows } from "./Rows";
 import { Title } from "./Title";
 
-/** Nobody is waiting. Before Claude is connected nobody can, then this is where one starts. */
+type Agent = "Claude" | "Codex";
+const agents: Agent[] = ["Claude", "Codex"];
+const status = (mac: Mac, agent: Agent) => connectionOf(mac, agent === "Codex").state;
+
 export function Empty() {
-  const { mac, turned, settings } = usePigeon().state;
-  const { state } = mac ? connectionOf(mac) : { state: "ready" };
-  if (state === "homeless")
-    return <Page title="Let Claude ask you here" about="First move Pigeon into your Applications folder, and open it from there." />;
-  if (state === "none" || state === "half")
+  const { pigeon, state } = usePigeon();
+  const { mac, turned, settings } = state;
+  const [selected, select] = useState<Agent[]>([]);
+  const [connected, setConnected] = useState<Agent[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const available = mac ? agents.filter(agent => status(mac, agent) !== "off") : [];
+  const ready = mac ? agents.filter(agent => status(mac, agent) === "ready") : [];
+  const pending = selected.filter(agent => available.includes(agent) && !ready.includes(agent));
+
+  // A partial success stays visible until the user retries or continues with one assistant.
+  const setup = available.length > 0 && (!ready.length || busy || (attempted && pending.length > 0));
+  const wasSettingUp = useRef(false);
+  useLayoutEffect(() => {
+    if (wasSettingUp.current && !setup && document.activeElement === document.body) {
+      document.getElementById(TITLE)?.focus();
+    }
+    wasSettingUp.current = setup;
+  }, [setup]);
+
+  async function connect() {
+    if (busy || !pending.length) return;
+    setConnected([]);
+    setBusy(true);
+    try {
+      if (pending.includes("Claude")) await pigeon.connect();
+      if (pending.includes("Codex")) await pigeon.setCodex(true);
+    } finally {
+      const current = pigeon.get().mac;
+      const incomplete = pending.some(agent => !current || status(current, agent) !== "ready");
+      setAttempted(incomplete);
+      if (!incomplete && current) {
+        setConnected(agents.filter(agent => status(current, agent) === "ready"));
+        select([]);
+      }
+      setBusy(false);
+    }
+  }
+
+  if (mac && setup) {
+    const action = busy ? "Connecting…" : attempted && pending.length ? "Try again" : pending.length === 2 ? "Connect both" : pending.length ? "Connect " + pending[0] : "Connect";
+    if (available.some(agent => status(mac, agent) === "homeless"))
+      return <Page title="Connect your assistants" about="First move Pigeon into your Applications folder, and open it from there." />;
     return (
-      <Page title="Let Claude ask you here" about="Then every new Claude session on this Mac asks its questions here instead of in the chat." long>
-        <Connect />
+      <Page title="Connect your assistants" about={ready.length ? ready[0] + " is connected. You can finish the other one later in Settings." : available.length === 2 ? "Choose one or both to send questions to this inbox." : "Choose the assistant that should send questions here."} long>
+        <Rows
+          label="Assistants"
+          className="mx-auto max-w-[28rem] @min-[41rem]/setup:max-w-none @min-[41rem]/setup:auto-cols-[40cqw] @min-[41rem]/setup:grid-flow-col @min-[41rem]/setup:justify-center @min-[41rem]/setup:*:grid"
+          recommended={null}
+          meant={null}
+          ticked={[...selected, ...ready]}
+          options={available.map(agent => {
+            const codex = agent === "Codex";
+            const Icon = codex ? CodexIcon : ClaudeIcon;
+            const link = codex ? mac.codexLink : mac.skillLink;
+            const problem = codex ? state.codexProblem : turned === "disconnected" ? null : state.skillProblem;
+            const issue = IN_THE_WAY[link] ?? (problem && "Didn't work: " + problem);
+            const done = ready.includes(agent);
+            const checked = selected.includes(agent);
+            return {
+              id: agent,
+              button: <span className="flex items-center gap-1.5"><Icon className="size-[1.15em]" />{agent}</span>,
+              explanation: done ? "Connected" : (
+                <>
+                  {codex ? "Type $pigeon in a new local chat." : "Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon."}
+                  <span className="mt-1 block text-small wrap-anywhere">
+                    {link === "installed" ? "Uses the plugin in Claude Code." : (link === "linked" ? "Already linked in " : "Links the skill in ") + (codex ? "~/.agents/skills" : "~/.claude/skills")}
+                  </span>
+                </>
+              ),
+              disabled: busy || done,
+              onSelect: () => select(old => checked ? old.filter(item => item !== agent) : [...old, agent]),
+              below: checked && !done && issue && (
+                <div role="status" className="glides mt-1 text-small wrap-anywhere">
+                  {issue} {link === "other" && <Button onClick={() => pigeon.showSkillLink(codex)}>Show in Finder</Button>}
+                </div>
+              ),
+            };
+          })}
+        />
+        <SharedCommand mac={mac} />
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <Button variant="default" disabled={!pending.length} aria-disabled={busy} onClick={() => void connect()}>
+            <Grow as="span" side="width" className="block">
+              <span className="glides inline-block" key={action}>{action}</span>
+            </Grow>
+          </Button>
+          {!!ready.length && !busy && <Button onClick={() => { select([]); setAttempted(false); document.getElementById(TITLE)?.focus(); }}>Finish later</Button>}
+        </div>
+        <p className="mt-3 text-small text-balance text-muted-foreground">You can change connections in Settings (⌘ ,).</p>
       </Page>
     );
+  }
+  const success = connected.length > 0 && connected.join() === ready.join();
   return (
     <Page
-      title="Nobody is waiting"
+      title={success ? connected.length === 2 ? "Claude and Codex are connected" : connected[0] + " is connected" : "Nobody is waiting"}
+      success={success}
       about={
-        state !== "ready" || !mac ? "New questions land here."
-        : !settings.allSessionsAsk ? "Claude sessions ask you here once you type /pigeon there."
-        : turned === "connected" ? "Connected. Start a new Claude session, and it asks you here. Sessions that are already open go on in the chat."
+        !mac || !ready.length ? "New questions land here."
+        : mac.codexAsk && ready.length === 2 && settings.allSessionsAsk ? "Claude sends questions to Pigeon in new chats. Codex does too once you trust the Pigeon hook."
+        : mac.codexAsk && codexReady(mac) ? "Once you trust the Pigeon hook, Codex sends questions to Pigeon in new chats."
+        : ready.length === 2 ? (settings.allSessionsAsk ? "Claude sends questions to Pigeon in new chats. In a new Codex chat, type $pigeon." : "To get questions in Pigeon, type /pigeon in Claude or $pigeon in Codex.")
+        : codexReady(mac) ? "Type $pigeon in a new local Codex chat to get questions in Pigeon."
+        : !settings.allSessionsAsk ? "Type /pigeon in a Claude chat to get questions in Pigeon."
+        : success ? "Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon."
         : "New questions land here."
       }
-    />
+    >
+      {success && (
+        <Button className="mt-4" variant="default" onClick={() => { setConnected([]); document.getElementById(TITLE)?.focus(); }}>Done</Button>
+      )}
+    </Page>
   );
 }
 
 /** `long`: there is more to read, so the pigeon gets less of the room. */
-function Page({ title, about, long, children }: { title: string; about: string; long?: boolean; children?: ReactNode }) {
+function Page({ title, about, long, success, children }: { success?: boolean; title: string; about: string; long?: boolean; children?: ReactNode }) {
   return (
     // The pigeon goes on below the ground. Cut off, not only hidden, otherwise one could scroll there.
-    <div className="flex flex-1 flex-col overflow-clip text-center">
+    <div className="@container/setup flex flex-1 flex-col overflow-clip text-center">
       <div className={long ? "min-h-6 flex-1" : "flex-2"} />
-      <div className="relative z-10 mx-auto w-full max-w-[31rem] px-6 pb-6">
+      <div className={`relative z-10 mx-auto w-full px-6 pb-6 ${long ? "" : "max-w-[31rem]"}`}>
+        {success && (
+          <span aria-hidden className="setup-success mx-auto mb-3 grid size-11 place-items-center rounded-full bg-answered text-background">
+            <CheckIcon className="draws size-6" />
+          </span>
+        )}
         <Title>{title}</Title>
-        <p role="status" className="text-balance text-muted-foreground">{about}</p>
+        <p id="setup-about" role="status" className="text-balance text-muted-foreground">{about}</p>
         {children}
       </div>
       {/* As large as the room below the text allows. */}
@@ -57,61 +161,19 @@ const IN_THE_WAY: Partial<Record<SkillLink, string>> = {
   turnedOff: "Claude Code has the plugin pigeon, but it is turned off. Turn it on there with /plugin",
 };
 
-/** Says what is written where before anything is. */
-function Connect() {
-  const { pigeon, state } = usePigeon();
-  const mac = state.mac!;
-  const { command, skill, state: now } = connectionOf(mac);
-  // Why taking it back didn't work stands in the settings, where it was tried.
-  const [commandProblem, skillProblem] = state.turned === "disconnected" ? [null, null] : [state.commandProblem, state.skillProblem];
-  const inTheWay = IN_THE_WAY[mac.skillLink];
-  const wrong = commandProblem !== null || skillProblem !== null || inTheWay !== undefined;
-  /** The button goes away when it worked. */
-  async function connect() {
-    await pigeon.connect();
-    if (document.activeElement === document.body) document.getElementById(TITLE)?.focus();
-  }
+function SharedCommand({ mac }: { mac: Mac }) {
+  const { state } = usePigeon();
+  const problem = state.turned !== "disconnected" && state.commandProblem;
   return (
-    <>
-      <ul className="mt-5 overflow-clip rounded-field bg-muted text-left">
-        <Line need={commandProblem ? "wrong" : command} name="A link in ~/.local/bin" about={commandProblem ? `Didn't work: ${commandProblem}` : mac.command === "other" ? "To the command pigeon. Your own one of that name is kept as pigeon-before, and “Disconnect” brings it back" : "To the command pigeon. Sessions send their questions with it"} />
-        <Line
-          need={skillProblem ? "wrong" : skill}
-          name="A link in ~/.claude/skills"
-          about={inTheWay ?? (skillProblem ? `Didn't work: ${skillProblem}` : "To the skill /pigeon. It tells sessions how to ask")}
-        />
-      </ul>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Button className="bg-foreground text-background hover:bg-foreground active:bg-foreground" onClick={() => void connect()}>
-          {wrong ? "Try again" : now === "half" ? "Add what is missing" : "Connect Claude"}
-        </Button>
-        {mac.skillLink === "other" && <Button onClick={() => pigeon.showSkillLink()}>Show in Finder</Button>}
-      </div>
-      <p className="mt-3 text-small text-balance text-muted-foreground">
-        It also turns on “All sessions ask here”. Your CLAUDE.md and settings.json stay as they are. “Disconnect” in the settings (⌘ ,) takes it all back.
+    <div className="mx-auto mt-3 max-w-[28rem] text-small text-balance text-muted-foreground">
+      <p role="status">
+        {problem ? "Didn't work: " + problem : mac.command === "linked" ? "Shared command in ~/.local/bin · Already there" : "Pigeon links one shared command in ~/.local/bin."}
+        {mac.command === "other" && " Your own one of that name is kept as pigeon-before, and “Disconnect” brings it back."}
       </p>
-      <p className="mt-2 text-small text-balance text-muted-foreground">
-        Sessions load this skill without asking you first. Before one sends a question, Claude Code may ask you, except in auto mode.
-      </p>
-    </>
-  );
-}
-
-function Line({ need, name, about }: { need: Need; name: string; about: string }) {
-  const there = need === "there";
-  return (
-    <li className="relative flex items-start gap-3 px-4 py-[11px] not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:h-px not-first:before:bg-secondary">
-      {need !== "missing" && (
-        <span className={`mt-px grid size-5 shrink-0 place-items-center rounded-full ${there ? "bg-answered text-background" : "bg-blocked text-on-blocked"}`}>
-          {there ? <CheckIcon className="size-3" /> : <ProblemIcon className="size-3" />}
-        </span>
-      )}
-      <span className="min-w-0 wrap-anywhere">
-        <span className="block font-semibold">
-          {name}
-        </span>
-        <span role="status" className="block text-small text-muted-foreground">{there ? "Already there" : about}</span>
-      </span>
-    </li>
+      <Folded title="What changes on my Mac?">
+        <p className="mt-1">Connecting Claude turns on “Send questions to Pigeon automatically”. Sessions load the skill without asking you first. Claude Code may ask before sending a question, except in auto mode.</p>
+        <p className="mt-1">Type $pigeon in a Codex chat to get questions in Pigeon. For all new chats, turn on “Send questions to Pigeon automatically” in Codex sessions and review the hook in Codex. Disconnecting both takes it all back.</p>
+      </Folded>
+    </div>
   );
 }

@@ -1,4 +1,9 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import Appearance from "@hugeicons/core-free-icons/PaintBoardIcon";
+import Answering from "@hugeicons/core-free-icons/MessageSquareReplyIcon";
+import Cleanup from "@hugeicons/core-free-icons/Delete02Icon";
+import Preferences from "@hugeicons/core-free-icons/ComputerSettingsIcon";
+import Feedback from "@hugeicons/core-free-icons/Comment01Icon";
 import Expand from "@hugeicons/core-free-icons/ArrowExpand01Icon";
 import Alert from "@hugeicons/core-free-icons/Alert02Icon";
 import ArrowDown from "@hugeicons/core-free-icons/ArrowDown02Icon";
@@ -8,6 +13,8 @@ import ArrowUp from "@hugeicons/core-free-icons/ArrowUp02Icon";
 import Shift from "@hugeicons/core-free-icons/ArrowUpBigIcon";
 import Option from "@hugeicons/core-free-icons/OptionIcon";
 import Cancel from "@hugeicons/core-free-icons/Cancel01Icon";
+import ChatGpt from "@hugeicons/core-free-icons/ChatGptIcon";
+import Claude from "@hugeicons/core-free-icons/ClaudeIcon";
 import Chevron from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import CheckCircle from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import CheckList from "@hugeicons/core-free-icons/CheckListIcon";
@@ -40,6 +47,13 @@ const make = (icon: IconSvgElement, strokeWidth: number, turned = "") =>
     return <HugeiconsIcon icon={icon} strokeWidth={strokeWidth} aria-hidden className={`shrink-0 ${turned} ${className}`} />;
   };
 
+export const AppearanceIcon = make(Appearance, 2);
+export const AnsweringIcon = make(Answering, 2);
+export const CleanupIcon = make(Cleanup, 2);
+export const PreferencesIcon = make(Preferences, 2);
+export const FeedbackIcon = make(Feedback, 2);
+export const ClaudeIcon = make(Claude, 2.25);
+export const CodexIcon = make(ChatGpt, 1.85);
 export const CheckIcon = make(Tick, 2.75);
 export const CloseIcon = make(Cancel, 2.25);
 /** An exclamation mark upside down: the set has no "i" without a circle. */

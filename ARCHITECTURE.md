@@ -138,7 +138,7 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 
 **The hook** (`plugin/hooks/hooks.json`) runs `pigeon session-start` whenever a session starts, comes back, was cleared or compacted. It prints nothing if nothing is open, because every session pays for each word. An older command doesn't know it and stays silent too.
 
-**All sessions ask here** (`allSessionsAsk`, off until the user turns it on): then the hook also tells each session to load the skill before its first question (`ASK_HERE` in `crates/cli/src/start.rs`). So Pigeon writes no rule into anybody's CLAUDE.md, and without the switch, the command or the plugin nothing is left of it. Tried with real sessions on 2026-12-28: it held after compacting as well as a line in a CLAUDE.md, 3 of 3 each.
+**Send questions to Pigeon automatically** (`allSessionsAsk`, off until the user turns it on): then the hook also tells each session to load the skill before its first question (`ASK_HERE` in `crates/cli/src/start.rs`). So Pigeon writes no rule into anybody's CLAUDE.md, and without the switch, the command or the plugin nothing is left of it. Tried with real sessions on 2026-12-28: it held after compacting as well as a line in a CLAUDE.md, 3 of 3 each.
 - It comes again after compacting, so its words give way to an earlier `/pigeon off` or "ask me in the chat".
 - **Not in a script.** `claude -p` in auto mode asked, and then waited for the answer without end. So nothing is said if Claude Code says that nobody is there (`CLAUDE_CODE_SESSION_ATTENDED=0`), or, if it says nothing about that, if it was started as `sdk-cli`. Neither was found in its docs.
 - Outside auto mode Claude Code asks the user before a session loads the skill.

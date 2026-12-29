@@ -7,18 +7,23 @@ const changeMac = (page: Page, change: Parameters<Demo["changeMac"]>[0]) => page
 const asks = (page: Page) => page.evaluate(() => (window as unknown as Hooks).pigeon.settings().allSessionsAsk);
 const main = (page: Page) => page.getByRole("main");
 
-test("a new user connects Claude with one press, right where they are", async ({ page }) => {
+test("a new user can select Claude and connect from the keyboard", async ({ page }) => {
   await open(page, "empty", "&claude");
-  await expect(title(page)).toHaveText("Let Claude ask you here");
-  await expect(list(page)).toContainText("Claude isn't connected yet.");
+  await expect(title(page)).toHaveText("Connect your assistants");
+  await expect(list(page)).toContainText("No assistant connected yet.");
+  await expect(main(page).getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(main(page).getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  await main(page).getByRole("checkbox", { name: "Claude" }).focus();
+  await page.keyboard.press("Space");
+  await main(page).getByText("What changes on my Mac?").click();
   // What is written where, before anything is.
-  for (const text of ["~/.local/bin", "~/.claude/skills", "turns on “All sessions ask here”", "takes it all back", "without asking you", "except in auto mode"]) await expect(main(page)).toContainText(text);
+  for (const text of ["~/.local/bin", "~/.claude/skills", "turns on “Send questions to Pigeon automatically”", "takes it all back", "without asking you", "except in auto mode"]) await expect(main(page)).toContainText(text);
   expect(await asks(page)).toBe(false);
   await main(page).getByRole("button", { name: "Connect Claude" }).focus();
   await page.keyboard.press("Enter");
-  await expect(title(page)).toHaveText("Nobody is waiting");
+  await expect(title(page)).toHaveText("Claude is connected");
   await expect(title(page)).toBeFocused();
-  await expect(main(page)).toContainText("Start a new Claude session, and it asks you here");
+  await expect(main(page)).toContainText("Claude sends questions to Pigeon in new chats");
   await expect(list(page)).toContainText("You're all caught up.");
   expect(await asks(page)).toBe(true);
 });
@@ -26,28 +31,31 @@ test("a new user connects Claude with one press, right where they are", async ({
 test("whoever has one of the two gets only the other", async ({ page }) => {
   await open(page, "empty", "&claude");
   await changeMac(page, { command: "linked" });
-  await expect(main(page).getByRole("listitem").filter({ hasText: "~/.local/bin" }).getByText("Already there")).toBeVisible();
-  await main(page).getByRole("button", { name: "Add what is missing" }).click();
-  await expect(title(page)).toHaveText("Nobody is waiting");
+  await main(page).getByRole("checkbox", { name: "Claude" }).check();
+  await expect(main(page).getByText(/~\/.local\/bin .*Already there/)).toBeVisible();
+  await main(page).getByRole("button", { name: "Connect Claude" }).click();
+  await expect(title(page)).toHaveText("Claude is connected");
 });
 
 test("what is in the way is left alone, and nothing is turned on", async ({ page }) => {
   await open(page, "empty", "&claude&link=other");
+  await main(page).getByRole("checkbox", { name: "Claude" }).check();
   await expect(main(page)).toContainText("Pigeon leaves it alone");
   await expect(main(page).getByRole("button", { name: "Show in Finder" })).toBeVisible();
-  await main(page).getByRole("button", { name: "Try again" }).click();
-  await expect(main(page).getByRole("listitem").filter({ hasText: "~/.local/bin" }).getByText("Already there")).toBeVisible();
+  await main(page).getByRole("button", { name: "Connect Claude" }).click();
+  await expect(main(page).getByText(/~\/.local\/bin .*Already there/)).toBeVisible();
   await expect(main(page).getByRole("button", { name: "Try again" })).toBeFocused();
   expect(await asks(page)).toBe(false);
   // The user moved it away and comes back.
   await changeMac(page, { skillLink: "missing" });
-  await main(page).getByRole("button", { name: "Add what is missing" }).click();
-  await expect(title(page)).toHaveText("Nobody is waiting");
+  await main(page).getByRole("button", { name: "Try again" }).click();
+  await expect(title(page)).toHaveText("Claude is connected");
 });
 
 test("a reason is shown where it belongs", async ({ page }) => {
   await open(page, "empty", "&claude");
   await changeMac(page, { refuses: "the folder is locked" });
+  await main(page).getByRole("checkbox", { name: "Claude" }).check();
   await main(page).getByRole("button", { name: "Connect Claude" }).click();
   await expect(main(page).getByText("Didn't work: the folder is locked")).toHaveCount(2);
   expect(await asks(page)).toBe(false);
@@ -75,7 +83,9 @@ test("says that the connection is lost, also with questions in the inbox", async
 test("on a narrow window everything can be reached", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await open(page, "empty", "&claude&link=other");
-  const button = main(page).getByRole("button", { name: "Try again" });
+  await main(page).getByRole("checkbox", { name: "Claude" }).check();
+  await main(page).getByText("What changes on my Mac?").click();
+  const button = main(page).getByRole("button", { name: "Connect Claude" });
   await button.scrollIntoViewIfNeeded();
   await expect(button).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
@@ -85,17 +95,138 @@ test("on a narrow window everything can be reached", async ({ page }) => {
 
 test("the inbox only says connected as long as it is true", async ({ page }) => {
   await open(page, "empty", "&claude");
+  await main(page).getByRole("checkbox", { name: "Claude" }).check();
   await main(page).getByRole("button", { name: "Connect Claude" }).click();
   await page.keyboard.press("Meta+,");
-  await page.getByRole("switch", { name: "All sessions ask here" }).click();
+  await page.getByRole("region", { name: "Claude sessions" }).getByRole("switch", { name: "Send questions to Pigeon automatically" }).click();
   await page.keyboard.press("Escape");
-  await expect(main(page)).toContainText("Claude sessions ask you here once you type /pigeon there.");
+  await expect(main(page)).toContainText("Type /pigeon in a Claude chat to get questions in Pigeon.");
 });
 
 test("a program of the user's called pigeon: says before the click where it goes", async ({ page }) => {
   await open(page, "empty", "&claude");
   await changeMac(page, { command: "other" });
+  await main(page).getByRole("checkbox", { name: "Claude" }).check();
   await expect(main(page)).toContainText("Your own one of that name is kept as pigeon-before, and “Disconnect” brings it back");
   await main(page).getByRole("button", { name: "Connect Claude" }).click();
-  await expect(main(page)).toContainText("Connected.");
+  await expect(main(page)).toContainText("Claude is connected");
+});
+
+test("Codex and Claude share the command and disconnect independently", async ({ page }) => {
+  await open(page, "empty", "&claude");
+  await main(page).getByRole("checkbox", { name: "Codex" }).click();
+  await expect(main(page)).toContainText("~/.agents/skills");
+  await main(page).getByRole("button", { name: "Connect Codex" }).click();
+  await expect(title(page)).toHaveText("Codex is connected");
+  await expect(main(page)).toContainText("$pigeon");
+  expect(await asks(page)).toBe(false);
+  await page.keyboard.press("Meta+,");
+  const button = (name: string) => page.getByRole("dialog").getByRole("button", { name, exact: true });
+  await button("Add what is missing").click();
+  await button("Disconnect").click();
+  await expect(button("Disconnect Codex")).toBeVisible();
+  await expect(button("Add what is missing")).toBeVisible();
+  await button("Add what is missing").click();
+  await button("Disconnect Codex").click();
+  await expect(button("Disconnect")).toBeVisible();
+  await expect(button("Add what is missing")).toHaveCount(0);
+  expect(await asks(page)).toBe(true);
+});
+
+test("connect both in one step and explain how to start each session", async ({ page }) => {
+  await open(page, "empty", "&claude");
+  await main(page).getByText("Claude", { exact: true }).click();
+  await main(page).getByText("Codex", { exact: true }).click();
+  await expect(main(page).getByRole("checkbox", { checked: true })).toHaveCount(2);
+  await main(page).getByRole("button", { name: "Connect both" }).click();
+  await expect(main(page)).toContainText("Claude sends questions to Pigeon in new chats.");
+  await expect(main(page)).toContainText("$pigeon");
+  await expect(title(page)).toHaveText("Claude and Codex are connected");
+  await main(page).getByRole("button", { name: "Done" }).click();
+  await expect(title(page)).toHaveText("Nobody is waiting");
+  await expect(title(page)).toBeFocused();
+  await page.keyboard.press("Meta+,");
+  await expect(page.getByRole("dialog").getByRole("button", { name: /Disconnect/ })).toHaveCount(2);
+});
+
+test("one conflict leaves the other assistant connected and offers a retry", async ({ page }) => {
+  await open(page, "empty", "&claude");
+  await changeMac(page, { codexLink: "other" });
+  for (const name of ["Claude", "Codex"]) await main(page).getByRole("checkbox", { name }).check();
+  await main(page).getByRole("button", { name: "Connect both" }).click();
+  await expect(main(page)).toContainText("Claude is connected.");
+  await expect(main(page).getByRole("button", { name: "Finish later" })).toBeVisible();
+  await changeMac(page, { codexLink: "missing" });
+  await main(page).getByRole("button", { name: "Try again" }).click();
+  await expect(main(page)).toContainText("Claude sends questions to Pigeon in new chats.");
+});
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`setup confirmation respects motion preference: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await open(page, "empty", "&claude");
+    await main(page).getByRole("checkbox", { name: "Codex" }).check();
+    await page.evaluate(() => {
+      document.addEventListener("transitionrun", event => {
+        if (event.target instanceof Element && event.target.closest(".setup-success")) {
+          document.body.dataset.successMotion = "true";
+        }
+      });
+    });
+    await main(page).getByRole("button", { name: "Connect Codex" }).click();
+    await expect(title(page)).toHaveText("Codex is connected");
+    await expect(main(page).locator(".setup-success")).toBeVisible();
+    if (reducedMotion === "no-preference") await expect(page.locator("body")).toHaveAttribute("data-success-motion", "true");
+    else await expect(main(page).locator(".setup-success")).toHaveCSS("transition-duration", "0s");
+  });
+}
+
+test("the assistant choices share a centered row and stack in a narrow pane", async ({ page }) => {
+  await open(page, "empty", "&claude");
+  const bounds = () => main(page).evaluate(pane => {
+    const { left, width } = pane.getBoundingClientRect();
+    return [...pane.querySelectorAll('[role="checkbox"]')].map(element => {
+      const box = element.getBoundingClientRect();
+      return { x: (box.left - left) / width, width: box.width / width, y: box.top, height: box.height };
+    });
+  });
+  const [a, b] = await bounds();
+  if (!a || !b) throw new Error("Missing assistant choices");
+  expect(a.width).toBeCloseTo(0.4, 2);
+  expect(b.width).toBeCloseTo(a.width, 2);
+  expect(a.x).toBeCloseTo(1 - b.x - b.width, 2);
+  expect(a.y).toBe(b.y);
+  expect(a.height).toBe(b.height);
+  await page.setViewportSize({ width: 480, height: 800 });
+  const [top, bottom] = await bounds();
+  if (!top || !bottom) throw new Error("Missing assistant choices");
+  expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height);
+  expect(bottom.x).toBeCloseTo(top.x, 2);
+});
+
+test("Codex automatic questions are opt-in, independent and removed on disconnect", async ({ page }) => {
+  await open(page, "empty", "&claude");
+  for (const name of ["Claude", "Codex"]) await main(page).getByRole("checkbox", { name }).check();
+  await main(page).getByRole("button", { name: "Connect both" }).click();
+  await main(page).getByRole("button", { name: "Done" }).click();
+  await page.keyboard.press("Meta+,");
+  const region = page.getByRole("region", { name: "Codex sessions" });
+  const control = region.getByRole("switch", { name: "Send questions to Pigeon automatically" });
+  await expect(control).not.toBeChecked();
+  await expect(control).toHaveAccessibleDescription(/Codex asks in chat unless you type \$pigeon/);
+  await control.click();
+  await expect(control).toBeChecked();
+  await expect(control).toHaveAccessibleDescription(/trust.*hooks/i);
+  const claude = page.getByRole("region", { name: "Claude sessions" }).getByRole("switch");
+  await expect(claude).toHaveAccessibleDescription(/In new chats, Claude asks you in Pigeon/);
+  await claude.click();
+  await expect(claude).toHaveAccessibleDescription(/Claude asks in chat unless you type \/pigeon/);
+  await expect(control).toBeChecked();
+  await control.click();
+  await expect(control).not.toBeChecked();
+  await control.click();
+  await region.getByRole("button", { name: "Disconnect Codex" }).click();
+  await region.getByRole("button", { name: "Connect Codex" }).click();
+  await expect(control).not.toBeChecked();
+  expect(await asks(page)).toBe(false);
 });

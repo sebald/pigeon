@@ -9,6 +9,7 @@ publish.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+tempfile.workspace = true
 pigeon-store.workspace = true
 serde = { version = "1", features = ["derive"] }
 # For the settings of the updater, tauri::generate_context! needs it.
@@ -23,6 +24,3 @@ objc2-app-kit = "0.3"
 objc2-foundation = "0.3"
 objc2-service-management = "0.3"
 objc2-user-notifications = "0.3"
-
-[dev-dependencies]
-tempfile.workspace = true

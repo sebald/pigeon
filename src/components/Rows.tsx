@@ -1,17 +1,27 @@
+import { cn } from "@/lib/utils";
 import { usePigeon } from "../context";
 import { caps, optionAriaKeys, optionLetter, whereOf } from "../keys";
-import type { Option } from "../types.gen";
+import type { ReactNode } from "react";
 import { CheckIcon } from "./Icons";
 import { Key } from "./Key";
 
 type Props = {
-  options: Option[];
+  options: {
+    id: string;
+    button: ReactNode;
+    explanation?: ReactNode;
+    /** Local choices use their own action instead of answering an inbox question. */
+    onSelect?: () => void;
+    disabled?: boolean;
+    below?: ReactNode;
+  }[];
   recommended: string | null;
   /** Cmd + Return would take it. */
   meant: string | null;
   /** Any number of them: every row is a checkbox. */
   ticked?: string[];
   label: string;
+  className?: string;
   /** They lie on a grey card, so they are light. */
   onCard?: boolean;
   /** Was taken. While its card is put away the others step back. */
@@ -19,26 +29,29 @@ type Props = {
 };
 
 /** Options made of words, one below the other, with room to say what each one means. */
-export function Rows({ options, recommended, meant, ticked, label, onCard, given }: Props) {
+export function Rows({ options, recommended, meant, ticked, label, className, onCard, given }: Props) {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
   return (
-    <ul aria-label={label} className="my-[18px] grid max-w-[47.5rem] gap-2.5">
-      {options.map(({ id, button, explanation }) => {
+    <ul aria-label={label} className={cn("my-[18px] grid max-w-[47.5rem] gap-2.5", className)}>
+      {options.map(({ id, button, explanation, onSelect, disabled, below }) => {
         const best = !ticked && id === recommended;
         const on = ticked?.includes(id);
         const tinted = best && settings.recommendedStandsOut;
-        const letter = settings.letterKeys && <Key caps={[optionLetter(id)]} className="mt-px" />;
+        const letter = !onSelect && settings.letterKeys && <Key caps={[optionLetter(id)]} className="mt-px" />;
         return (
-          <li key={id} data-option={id} data-left={(given && given !== id) || undefined}>
+          <li key={id} data-option={onSelect ? undefined : id} data-left={(given && given !== id) || undefined}>
             <button
               type="button"
               {...(ticked && { role: "checkbox", "aria-checked": on })}
-              data-stop={id}
-              aria-keyshortcuts={optionAriaKeys(id, !ticked && id === meant, settings)}
+              disabled={disabled}
+              data-stop={onSelect ? undefined : id}
+              aria-label={onSelect ? id : undefined}
+              aria-describedby={onSelect && explanation ? id + "-about" : undefined}
+              aria-keyshortcuts={onSelect ? undefined : optionAriaKeys(id, !ticked && id === meant, settings)}
               data-heavy
               className={`group/option pressable flex w-full items-start gap-3 rounded-field px-4 py-3 text-left ${tinted ? "bg-recommend-tint hover:bg-recommend-tint-hover" : `${onCard ? "bg-background" : "bg-muted"} hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover`}`}
-              onClick={() => pigeon.choose(id)}
+              onClick={onSelect ?? (() => pigeon.choose(id))}
             >
               {ticked ? <Box on={on ?? false} /> : letter}
               <span className="min-w-0 flex-1">
@@ -50,10 +63,11 @@ export function Rows({ options, recommended, meant, ticked, label, onCard, given
                   {!ticked && id === meant && <Key caps={caps("take", settings)} where={whereOf("take")} />}
                 </span>
                 {/* Pressed, the row is too dark for grey words. */}
-                {explanation && <span className="block text-pretty text-muted-foreground group-active/option:text-foreground group-data-down/option:text-foreground">{explanation}</span>}
+                {explanation && <span id={onSelect ? id + "-about" : undefined} className="block text-pretty text-muted-foreground group-active/option:text-foreground group-data-down/option:text-foreground">{explanation}</span>}
               </span>
               {ticked && letter}
             </button>
+            {below}
           </li>
         );
       })}

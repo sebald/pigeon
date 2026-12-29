@@ -90,6 +90,9 @@ enum Command {
     /// For the hook of the plugin: what a session has to know when it starts
     #[command(hide = true)]
     SessionStart,
+    /// Codex SessionStart. Does not read questions or write Claude's environment.
+    #[command(hide = true)]
+    CodexStart,
     /// For the hook of the plugin: whether a session may load the skill without asking the user
     #[command(hide = true)]
     MayLoad,
@@ -114,6 +117,15 @@ fn main() -> ExitCode {
 fn run(command: Command) -> Result<(), Error> {
     let home =
         default_home().ok_or_else(|| io::Error::other("no home folder found. Set PIGEON_HOME"))?;
+    if matches!(command, Command::CodexStart) {
+        if home.join("codex-hook.json").is_file() && start::codex_attended() {
+            let input: serde_json::Value = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
+            if input["hook_event_name"] == "SessionStart" {
+                print(&start::codex_context())?;
+            }
+        }
+        return Ok(());
+    }
     let store = Store::open(home)?;
     match command {
         Command::Ask { question, reply_to } => {
@@ -152,6 +164,7 @@ fn run(command: Command) -> Result<(), Error> {
             print(&thread_text(&store.thread(number, Timestamp::now())?))?;
         }
         Command::Answers { work, project } => answers(&store, &work, project.as_deref())?,
+        Command::CodexStart => unreachable!(),
         Command::SessionStart => {
             // Without it the session still hears about its questions.
             let _ = start::find_the_command();
@@ -418,6 +431,12 @@ fn session_id() -> Option<String> {
     std::env::var("CLAUDE_CODE_SESSION_ID")
         .ok()
         .filter(|id| !id.is_empty())
+        .or_else(|| {
+            std::env::var("CODEX_THREAD_ID")
+                .ok()
+                .filter(|id| !id.is_empty())
+                .map(|id| format!("codex:{id}"))
+        })
 }
 
 fn which(text: &str) -> Result<Which, String> {

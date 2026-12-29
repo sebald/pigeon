@@ -23,6 +23,8 @@ pub struct Mac {
     command: command_link::Command,
     skills: claude::Skills,
     skill_link: skill_link::SkillLink,
+    codex_link: skill_link::SkillLink,
+    codex_ask: bool,
     /// Which of the two links Pigeon can take back.
     ours: Ours,
 }
@@ -31,6 +33,7 @@ pub struct Mac {
 pub struct Ours {
     command: bool,
     skill: bool,
+    codex: bool,
 }
 
 #[tauri::command(async)]
@@ -38,6 +41,7 @@ pub fn mac(app: AppHandle) -> Mac {
     let login = unsafe { SMAppService::mainAppService().status() };
     let (command, command_ours) = command_link::state(&app);
     let (skill_link, skill_ours) = skill_link::state(&app);
+    let (codex_link, codex) = skill_link::codex_state(&app);
     Mac {
         open_at_login: login == SMAppServiceStatus::Enabled,
         login_blocked: login == SMAppServiceStatus::RequiresApproval,
@@ -45,7 +49,9 @@ pub fn mac(app: AppHandle) -> Mac {
         command,
         skills: claude::skills(),
         skill_link,
-        ours: Ours { command: command_ours, skill: skill_ours },
+        codex_link,
+        codex_ask: crate::codex_hook::enabled(),
+        ours: Ours { command: command_ours, skill: skill_ours, codex },
     }
 }
 

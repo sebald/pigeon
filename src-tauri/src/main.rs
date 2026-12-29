@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod claude;
+mod codex_hook;
 mod command_link;
 mod feedback;
 mod frames;
@@ -164,6 +165,7 @@ fn main() {
             looked::looked,
             looked::save_looked,
             mac::mac,
+            codex_hook::set_codex_ask,
             command_link::link_command,
             command_link::unlink_command,
             skill_link::link_skill,

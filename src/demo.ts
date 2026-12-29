@@ -506,6 +506,8 @@ export function demo(query: URLSearchParams): Bridge {
     openAtLogin: false, loginBlocked: query.has("blocked"), notificationsBlocked: query.has("blocked"),
     command: query.has("claude") ? "missing" : "linked",
     skills: query.has("claude") ? { state: "missing" } : { state: "latest", version: "0.2.0" },
+    codexLink: "missing",
+    codexAsk: false,
     skillLink: (query.get("link") as SkillLink | null) ?? (query.has("claude") ? "missing" : "installed"),
   };
   let updated: (update: Update) => void = () => {};
@@ -627,7 +629,7 @@ export function demo(query: URLSearchParams): Bridge {
       updated = (update) => run((version = update));
       updated(query.has("update") ? next : { version: "0.1.0", state: "quiet" });
     },
-    mac: async () => ({ ...mac, ours: { command: mac.command === "linked", skill: mac.skillLink === "linked" || mac.skillLink === "moved", ...ours } }),
+    mac: async () => ({ ...mac, ours: { codex: mac.codexLink === "linked" || mac.codexLink === "moved", command: mac.command === "linked", skill: mac.skillLink === "linked" || mac.skillLink === "moved", ...ours } }),
     async openAtLogin(on) {
       if (refused) throw refused;
       mac.openAtLogin = on && !mac.loginBlocked;
@@ -645,16 +647,30 @@ export function demo(query: URLSearchParams): Bridge {
       delete ours.command;
       mac.command = "missing";
     },
-    async linkSkill() {
+    async linkSkill(codex) {
       if (refused) throw refused;
+      if (codex) {
+        if (mac.codexLink === "other") throw "it is still there";
+        mac.codexLink = "linked";
+        return;
+      }
       if (mac.skillLink === "other") throw "it is still there";
       if (mac.skillLink === "turnedOff") throw "it is still turned off";
       mac.skillLink = "linked";
     },
-    async unlinkSkill() {
+    async unlinkSkill(codex) {
       if (refused) throw refused;
+      if (codex) {
+        delete ours.codex;
+        mac.codexLink = "missing";
+        return;
+      }
       delete ours.skill;
       if (mac.skillLink !== "installed") mac.skillLink = "missing";
+    },
+    async setCodexAsk(on) {
+      if (refused) throw refused;
+      mac.codexAsk = on;
     },
     showSkillLink: async () => {},
     onInFront(run) {

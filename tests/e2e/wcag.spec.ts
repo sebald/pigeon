@@ -27,6 +27,7 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
   { name: "answered", scene: "answered" },
   { name: "empty", scene: "empty" },
   { name: "empty, Claude isn't connected", scene: "empty", more: "&claude" },
+  { name: "empty, Codex setup", scene: "empty", more: "&claude", act: (page) => page.getByRole("checkbox", { name: "Codex" }).click() },
   { name: "empty, something is in the way", scene: "empty", more: "&claude&link=other" },
   { name: "many", scene: "many" },
   {

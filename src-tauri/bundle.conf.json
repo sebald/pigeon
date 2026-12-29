@@ -1,5 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "build": { "beforeBuildCommand": "node src-tauri/command.mjs && pnpm build" },
-  "bundle": { "externalBin": ["binaries/pigeon"], "resources": { "../plugin": "plugin" } }
+  "bundle": {
+    "externalBin": ["binaries/pigeon"],
+    "resources": {
+      "../plugin": "plugin",
+      "../codex": "codex",
+      "../plugin/skills/pigeon/text.md": "codex/text.md",
+      "../plugin/skills/pigeon/parts.md": "codex/parts.md",
+      "../plugin/skills/pigeon/final.md": "codex/final.md"
+    }
+  }
 }

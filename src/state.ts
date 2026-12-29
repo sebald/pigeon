@@ -63,7 +63,8 @@ export type State = {
   /** Why the command couldn't be set up. */
   commandProblem: string | null;
   skillProblem: string | null;
-  /** Why "All sessions ask here" couldn't be saved. */
+  codexProblem: string | null;
+  /** Why "Send questions to Pigeon automatically" couldn't be saved. */
   askProblem: string | null;
   /** What the user did last, since Pigeon was opened. Then it says what happens now, and "Try again" means the same. */
   turned: "connected" | "disconnected" | null;
@@ -106,7 +107,7 @@ export type Action =
   | { type: "settings"; settings: Settings }
   | { type: "update"; update: Update }
   /** Without a problem in it that one stays as it is. */
-  | { type: "mac"; mac: Mac; loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null; askProblem?: string | null }
+  | { type: "mac"; mac: Mac; loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null; codexProblem?: string | null; askProblem?: string | null }
   | { type: "turned"; to: State["turned"] }
   | { type: "select"; number: number; place: Place }
   | { type: "step"; by: 1 | -1; place: Place }
@@ -156,6 +157,7 @@ export function start(settings: Settings, selected: number | null = null, looked
     loginProblem: null,
     commandProblem: null,
     skillProblem: null,
+    codexProblem: null,
     askProblem: null,
     turned: null,
     selected,
@@ -508,13 +510,14 @@ function change(state: State, action: Action): State {
 
     case "mac": {
       // A reason is out of date once the user has changed something there.
-      const old = <Problem>(what: "command" | "skillLink", problem: Problem) => (state.mac?.[what] === action.mac[what] ? problem : null);
+      const old = <Problem>(what: "command" | "skillLink" | "codexLink", problem: Problem) => (state.mac?.[what] === action.mac[what] ? problem : null);
       return {
         ...state,
         mac: action.mac,
         loginProblem: action.loginProblem === undefined ? state.loginProblem : action.loginProblem,
         commandProblem: action.commandProblem === undefined ? old("command", state.commandProblem) : action.commandProblem,
         skillProblem: action.skillProblem === undefined ? old("skillLink", state.skillProblem) : action.skillProblem,
+        codexProblem: action.codexProblem === undefined ? old("codexLink", state.codexProblem) : action.codexProblem,
         askProblem: action.askProblem === undefined ? state.askProblem : action.askProblem,
       };
     }

@@ -81,7 +81,7 @@ test("with the list closed its button says how many are waiting", async ({ page 
 for (const [width, height] of [[700, 560], [480, 480], [1440, 480]] as const) {
   test(`${width} x ${height}: the pigeon stays below the words`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const [more, text] of [["", "Claude sessions ask you here once you type /pigeon there."], ["&all", "New questions land here."]] as const) {
+    for (const [more, text] of [["", "Type /pigeon in a Claude chat to get questions in Pigeon."], ["&all", "New questions land here."]] as const) {
       await open(page, "empty", more);
       await still(page);
       const words = (await page.getByText(text).boundingBox())!;

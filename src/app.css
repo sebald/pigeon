@@ -310,6 +310,18 @@
 .draws path {
   stroke-dasharray: 24 32;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .setup-success {
+    transition: scale var(--time-draw) var(--ease), opacity var(--time-fade) var(--ease);
+  }
+  .setup-success path {
+    transition: stroke-dashoffset var(--time-draw) 80ms var(--ease);
+  }
+  @starting-style {
+    .setup-success { scale: .8; opacity: 0; }
+    .setup-success path { stroke-dashoffset: 28; }
+  }
+}
 .tick-box {
   transition: background-color 90ms var(--ease), border-color 90ms var(--ease);
 }

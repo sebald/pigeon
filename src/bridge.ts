@@ -25,10 +25,10 @@ export type Skills =
 export type SkillLink = "off" | "homeless" | "missing" | "moved" | "other" | "linked" | "installed" | "turnedOff";
 
 /** Which of the two links Pigeon can take back, however they are now. */
-export type Ours = { command: boolean; skill: boolean };
+export type Ours = { command: boolean; skill: boolean; codex?: boolean };
 
 /** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
-export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills; skillLink: SkillLink; ours: Ours };
+export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills; skillLink: SkillLink; codexLink: SkillLink; codexAsk: boolean; ours: Ours };
 
 export type Bridge = {
   inbox(): Promise<Inbox>;
@@ -63,10 +63,11 @@ export type Bridge = {
   /** Takes it back, and what was there before comes back. */
   unlinkCommand(): Promise<unknown>;
   /** The skill in the app becomes the one of all sessions, by one link in ~/.claude/skills. Reject with the reason. */
-  linkSkill(): Promise<unknown>;
-  unlinkSkill(): Promise<unknown>;
+  linkSkill(codex?: boolean): Promise<unknown>;
+  unlinkSkill(codex?: boolean): Promise<unknown>;
   /** What has that name, in the Finder. */
-  showSkillLink(): Promise<unknown>;
+  setCodexAsk(on: boolean): Promise<unknown>;
+  showSkillLink(codex?: boolean): Promise<unknown>;
   /** The window has the keyboard again. */
   onInFront(run: () => void): void;
   lookForUpdate(): Promise<unknown>;
@@ -104,9 +105,10 @@ const app: Bridge = {
   giveFeedback: (what) => invoke("give_feedback", { what }),
   linkCommand: () => invoke("link_command"),
   unlinkCommand: () => invoke("unlink_command"),
-  linkSkill: () => invoke("link_skill"),
-  unlinkSkill: () => invoke("unlink_skill"),
-  showSkillLink: () => invoke("show_skill_link"),
+  linkSkill: (codex = false) => invoke("link_skill", { codex }),
+  unlinkSkill: (codex = false) => invoke("unlink_skill", { codex }),
+  setCodexAsk: (on) => invoke("set_codex_ask", { on }),
+  showSkillLink: (codex = false) => invoke("show_skill_link", { codex }),
   onInFront: (run) => void listen("in-front", run),
   lookForUpdate: () => invoke("look_for_update"),
   restartToUpdate: () => invoke("restart_to_update"),

@@ -4,13 +4,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogSheet } from "@/components/ui/dialog";
 import { Segmented, type Choice } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
-import { connectionOf } from "../connection";
+import { connectionOf, usesCommand } from "../connection";
 import { usePigeon } from "../context";
 import { useFocusBack } from "../focus";
 import { ariaKeys } from "../keys";
 import { QUESTION } from "../state";
 import type { AcceptWith, InboxOrder, Settings, TextsToChoose, Theme } from "../types.gen";
+import { AnsweringIcon, AppearanceIcon, ClaudeIcon, CleanupIcon, CodexIcon, FeedbackIcon, PreferencesIcon } from "./Icons";
 import { Key } from "./Key";
+import { Grow } from "./Grow";
 
 const THEMES: Choice<Theme>[] = [
   { value: "system", label: "System" },
@@ -64,7 +66,7 @@ export function SettingsDialog() {
       >
         <DialogHeader title="Settings" onClose={back} shortcut={ariaKeys("close", settings)} />
         <div ref={groups}>
-          <Group title="Look">
+          <Group title="Look" icon={AppearanceIcon}>
             <Row name="Appearance" about="System follows your Mac">
               {(names) => (
                 <Segmented value={settings.theme} choices={THEMES} onChange={(theme) => change({ theme })} {...names} />
@@ -109,7 +111,7 @@ export function SettingsDialog() {
               )}
             </Row>
           </Group>
-          <Group title="Answering">
+          <Group title="Answering" icon={AnsweringIcon}>
             <Row name="Take the recommendation with" about="Merging and deleting always ask again">
               {(names) => (
                 <Segmented
@@ -144,7 +146,7 @@ export function SettingsDialog() {
               )}
             </Row>
           </Group>
-          <Group title="Cleaning up">
+          <Group title="Cleaning up" icon={CleanupIcon}>
             <Row name="Delete finished questions after" about="Open questions are never deleted">
               {(names) => (
                 <Segmented
@@ -156,7 +158,7 @@ export function SettingsDialog() {
               )}
             </Row>
           </Group>
-          <Group title="Pigeon">
+          <Group title="Pigeon" icon={PreferencesIcon}>
             <SwitchRow
               name="Open at login"
               about={state.loginProblem ?? (mac?.loginBlocked ? "Turned off in your Mac's own settings" : "In the background, without its window")}
@@ -186,22 +188,43 @@ export function SettingsDialog() {
             )}
           </Group>
           {mac && (
-            <Group title="Claude sessions">
+            <Group title="Claude sessions" icon={ClaudeIcon} resize>
               <ConnectionRow mac={mac} />
               {connectionOf(mac).state === "ready" ? (
                 <SwitchRow
-                  name="All sessions ask here"
-                  about="Every new one, without /pigeon. Off: only where you type it"
+                  name="Send questions to Pigeon automatically"
+                  live
+                  about={settings.allSessionsAsk
+                    ? "In new chats, Claude asks you in Pigeon instead of in chat."
+                    : "Claude asks in chat unless you type /pigeon. Turn on for new chats."}
                   checked={settings.allSessionsAsk}
                   onChange={(allSessionsAsk) => change({ allSessionsAsk })}
                 />
               ) : (
-                <Row name="All sessions ask here" about="Comes on with the connection above">{() => null}</Row>
+                <Row name="Send questions to Pigeon automatically" about="Turns on when you connect Claude">{() => null}</Row>
               )}
               {mac.skills.state !== "missing" && <SkillsRow skills={mac.skills} />}
             </Group>
           )}
-          <Group title="Feedback">
+          {mac && mac.codexLink !== "off" && (
+            <Group title="Codex sessions" icon={CodexIcon} resize>
+              <CodexRow mac={mac} />
+              {connectionOf(mac, true).state === "ready" || mac.codexAsk ? (
+                <SwitchRow
+                  name="Send questions to Pigeon automatically"
+                  live
+                  about={mac.codexAsk
+                    ? "Trust Pigeon in Codex Settings → Hooks, then start a new chat."
+                    : "Codex asks in chat unless you type $pigeon. Turn on for new chats."}
+                  checked={mac.codexAsk}
+                  onChange={on => void pigeon.setCodexAsk(on)}
+                />
+              ) : (
+                <Row name="Send questions to Pigeon automatically" about="Connect Codex first">{() => null}</Row>
+              )}
+            </Group>
+          )}
+          <Group title="Feedback" icon={FeedbackIcon}>
             <Row name="Found a bug?" about="Opens a public issue on GitHub">
               {(names) => (
                 <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.giveFeedback("bug")}>
@@ -251,6 +274,34 @@ function UpdateButton({ about }: { about: string }) {
   );
 }
 
+function CodexRow({ mac }: { mac: Mac }) {
+  const { pigeon, state } = usePigeon();
+  const row = useRef<HTMLDivElement>(null);
+  async function change(on: boolean) {
+    await pigeon.setCodex(on);
+    if (!row.current?.contains(document.activeElement)) row.current?.focus();
+  }
+  const status = connectionOf(mac, true).state;
+  const blocked = mac.codexLink === "other";
+  const about = state.codexProblem ?? (
+    status === "homeless" ? "Move Pigeon into your Applications folder first"
+    : blocked ? "~/.agents/skills/pigeon already exists. Pigeon leaves it alone"
+    : status === "ready" ? "The command and skill are linked"
+    : "Links ~/.local/bin/pigeon and ~/.agents/skills/pigeon" + (mac.command === "other" ? ". Your own pigeon is kept as pigeon-before" : "")
+  );
+  return (
+    <Row ref={row} name="Connection to Codex" about={about} live onlyButton>
+      {(names) => (
+        <span className="flex flex-wrap gap-2">
+          {blocked ? <Button aria-describedby={names["aria-describedby"]} onClick={() => pigeon.showSkillLink(true)}>Show in Finder</Button>
+            : (status === "none" || status === "half") && <Button aria-describedby={names["aria-describedby"]} onClick={event => event.detail < 2 && void change(true)}>Connect Codex</Button>}
+          {mac.ours.codex && <Button aria-describedby={names["aria-describedby"]} onClick={event => event.detail < 2 && void change(false)}>Disconnect Codex</Button>}
+        </span>
+      )}
+    </Row>
+  );
+}
+
 function connectionWords(mac: Mac, problem: string | null): string {
   if (problem) return `That didn't work: ${problem}`;
   const { state, command } = connectionOf(mac);
@@ -287,7 +338,7 @@ function ConnectionRow({ mac }: { mac: Mac }) {
     if (!row.current?.contains(document.activeElement)) row.current?.focus();
   }
   const problem = state.askProblem ?? state.commandProblem ?? state.skillProblem;
-  const added = mac.ours.command || mac.ours.skill;
+  const added = mac.ours.skill || (mac.ours.command && !usesCommand(mac, true));
   const missing = now === "none" || now === "half";
   // "Try again" is what was tried: after a "Disconnect" it must not connect.
   const again = problem !== null && left && added;
@@ -353,11 +404,11 @@ function SkillsRow({ skills }: { skills: Skills }) {
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title, icon: Icon, children, resize }: { title: string; icon: typeof ClaudeIcon; children: ReactNode; resize?: boolean }) {
   return (
-    <section aria-label={title} className="mt-4">
-      <h3 className="pl-0.5 text-small font-bold text-muted-foreground">{title}</h3>
-      <div className="mt-1.5 overflow-clip rounded-field bg-group">{children}</div>
+    <section aria-label={title} className="mt-6 first:mt-4">
+      <h3 className="flex items-center gap-1.5 pl-0.5 text-small font-bold text-muted-foreground"><Icon className="size-[1.15em]" />{title}</h3>
+      <div className="mt-2 overflow-clip rounded-field bg-group">{resize ? <Grow>{children}</Grow> : children}</div>
     </section>
   );
 }
@@ -380,7 +431,7 @@ function Words({ name, about, names, live }: { name: string; about: string; name
         {name}
       </span>
       <span id={names["aria-describedby"]} role={live ? "status" : undefined} className="block text-small text-muted-foreground">
-        {about}
+        {live ? <span className="glides block" key={about}>{about}</span> : about}
       </span>
     </span>
   );

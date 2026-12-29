@@ -1,5 +1,5 @@
 import type { Bridge } from "./bridge";
-import { connectionOf, isReady } from "./connection";
+import { connectionOf, isReady, usesCommand } from "./connection";
 import type { Stage } from "./departure";
 import { answerable, answerInput, CHANGE, inPart, isDeed, isWaiting, justBack, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
 import { answerToCopy } from "./text";
@@ -45,14 +45,14 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     if (isDeed(action)) state = reduce(state, { type: "touched", now: Date.now(), writes: action.type === "write" });
     if (state.looked !== before) saveLooked(state.looked);
     for (const run of listeners) run();
-    if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, commandProblem: null, skillProblem: null, askProblem: null });
+    if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, codexProblem: null, commandProblem: null, skillProblem: null, askProblem: null });
   }
   /** In the queue, so a restart waits for it. If it fails, a question is new once more: nothing to bother the user with. */
   function saveLooked(looked: Looked) {
     queue = queue.then(() => bridge.saveLooked(looked)).catch(() => {});
   }
   /** Every time anew: the user may have changed it in the Mac's own settings. */
-  async function askMac(problems: { loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null; askProblem?: string | null } = {}) {
+  async function askMac(problems: { codexProblem?: string | null; loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null; askProblem?: string | null } = {}) {
     const mac = await bridge.mac().catch(() => null);
     if (mac) dispatch({ type: "mac", mac, ...problems });
   }
@@ -194,6 +194,40 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
       await askMac({ loginProblem: await bridge.openAtLogin(on).then(() => null, words) });
     },
     giveFeedback: (what: "bug" | "idea") => void bridge.giveFeedback(what),
+    async setCodexAsk(on: boolean) {
+      if (connecting || !state.mac) return;
+      connecting = true;
+      const before = state.mac;
+      dispatch({ type: "mac", mac: { ...before, codexAsk: on }, codexProblem: null });
+      try {
+        const codexProblem = await bridge.setCodexAsk(on).then(() => null, words);
+        if (codexProblem && state.mac) dispatch({ type: "mac", mac: { ...state.mac, codexAsk: before.codexAsk }, codexProblem });
+        await askMac({ codexProblem });
+      } finally {
+        connecting = false;
+      }
+    },
+    async setCodex(on: boolean) {
+      if (connecting || !state.mac) return;
+      connecting = true;
+      try {
+        const { ours } = state.mac;
+        const shared = usesCommand(state.mac, false);
+        let codexProblem: string | null = null;
+        if (on) {
+          if (state.mac.codexLink !== "linked") codexProblem = await bridge.linkSkill(true).then(() => null, words);
+          if (!codexProblem && state.mac.command !== "linked") codexProblem = await bridge.linkCommand().then(() => null, words);
+        } else {
+          // Remove the startup hook before removing the command it runs.
+          codexProblem = await bridge.setCodexAsk(false).then(() => null, words);
+          if (!codexProblem && ours.codex) codexProblem = await bridge.unlinkSkill(true).then(() => null, words);
+          if (!codexProblem && ours.command && !shared) codexProblem = await bridge.unlinkCommand().then(() => null, words);
+        }
+        await askMac({ codexProblem });
+      } finally {
+        connecting = false;
+      }
+    },
     async connect() {
       if (connecting || !state.mac) return;
       connecting = true;
@@ -219,18 +253,19 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
       connecting = true;
       try {
         const { ours } = state.mac;
+        const shared = usesCommand(state.mac, true);
         // First of all no session is told to ask here any more. If that fails, everything stays: told to ask but without the command is worse.
         const askProblem = await changeSettings({ allSessionsAsk: false });
         dispatch({ type: "turned", to: "disconnected" });
         if (askProblem !== null) return await askMac({ commandProblem: null, skillProblem: null, askProblem });
         const skillProblem = ours.skill ? await bridge.unlinkSkill().then(() => null, words) : null;
-        const commandProblem = ours.command ? await bridge.unlinkCommand().then(() => null, words) : null;
+        const commandProblem = ours.command && !shared ? await bridge.unlinkCommand().then(() => null, words) : null;
         await askMac({ commandProblem, skillProblem, askProblem: null });
       } finally {
         connecting = false;
       }
     },
-    showSkillLink: () => void bridge.showSkillLink().catch(() => {}),
+    showSkillLink: (codex = false) => void bridge.showSkillLink(codex).catch(() => {}),
     /** For the terminal. Says whether it worked, the settings lie over the toasts. */
     copyLine: (line: string) => bridge.copy(line).then(() => true, () => false),
     openMacSettings: (page: "login" | "notifications") => void bridge.openMacSettings(page),

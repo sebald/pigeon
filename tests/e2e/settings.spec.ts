@@ -68,8 +68,10 @@ test("only with the keyboard: every setting applies at once, Esc goes back to wh
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("button", { name: "Disconnect" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(dialog(page).getByRole("switch", { name: "All sessions ask here" })).toBeFocused();
+  await expect(dialog(page).getByRole("switch", { name: "Send questions to Pigeon automatically" })).toBeFocused();
   await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("button", { name: "Connect Codex" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(dialog(page).getByRole("button", { name: "Report a bug" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -354,7 +356,7 @@ test.describe("Claude sessions", () => {
     await open(page, "inbox", "&all");
     await page.keyboard.press("Meta+,");
     await expect(group(page)).toContainText("Version 0.2.0, up to date");
-    await expect(group(page).getByRole("switch", { name: "All sessions ask here" })).toBeChecked();
+    await expect(group(page).getByRole("switch", { name: "Send questions to Pigeon automatically" })).toBeChecked();
     // Beside the button nothing happens.
     await group(page).getByText("Connection to Claude").click();
     await expect(group(page).getByRole("switch")).toBeChecked();
@@ -369,13 +371,13 @@ test.describe("Claude sessions", () => {
     await open(page, "inbox", "&claude");
     await page.keyboard.press("Meta+,");
     await expect(connection(page)).toContainText("Adds a link in ~/.local/bin and one in ~/.claude/skills");
-    await expect(group(page)).toContainText("Comes on with the connection above");
+    await expect(group(page)).toContainText("Turns on when you connect Claude");
     // Beside the words, like every other button here.
     const [words, button] = await Promise.all([connection(page).getByText("Connection to Claude").boundingBox(), connection(page).getByRole("button").boundingBox()]);
     expect(button!.x).toBeGreaterThan(words!.x + words!.width);
     await group(page).getByRole("button", { name: "Connect" }).focus();
     await page.keyboard.press("Enter");
-    await expect(group(page).getByRole("switch", { name: "All sessions ask here" })).toBeChecked();
+    await expect(group(page).getByRole("switch", { name: "Send questions to Pigeon automatically" })).toBeChecked();
     await expect(connection(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(group(page).getByRole("button", { name: "Disconnect" })).toBeVisible();
@@ -397,7 +399,7 @@ test.describe("Claude sessions", () => {
     await open(page, "inbox", "&claude");
     await page.keyboard.press("Meta+,");
     await group(page).getByRole("button", { name: "Connect" }).dblclick();
-    await expect(group(page).getByRole("switch", { name: "All sessions ask here" })).toBeChecked();
+    await expect(group(page).getByRole("switch", { name: "Send questions to Pigeon automatically" })).toBeChecked();
     await group(page).getByRole("button", { name: "Disconnect" }).dblclick();
     await expect(connection(page)).toContainText("Disconnected.");
     await expect(group(page).getByRole("switch")).toHaveCount(0);
@@ -484,10 +486,10 @@ test("feedback is a group of its own, the last one, also for the keyboard", asyn
   await open(page, "inbox", "&claude"); // "Claude sessions" has buttons too
   await page.keyboard.press("Meta+,");
   const group = (name: string) => dialog(page).getByRole("region", { name, exact: true });
-  await expect(dialog(page).getByRole("heading", { level: 3 })).toHaveText(["Look", "Answering", "Cleaning up", "Pigeon", "Claude sessions", "Feedback"]);
+  await expect(dialog(page).getByRole("heading", { level: 3 })).toHaveText(["Look", "Answering", "Cleaning up", "Pigeon", "Claude sessions", "Codex sessions", "Feedback"]);
   await expect(group("Feedback").getByRole("button")).toHaveText(["Report a bug", "Share an idea"]);
   await expect(group("Pigeon").getByRole("button")).toHaveText(["Look for updates"]);
-  await group("Claude sessions").getByRole("button").last().focus();
+  await group("Codex sessions").getByRole("button").last().focus();
   for (const name of ["Report a bug", "Share an idea"]) {
     await page.keyboard.press("Tab");
     await expect(group("Feedback").getByRole("button", { name })).toBeFocused();

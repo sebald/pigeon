@@ -2,7 +2,7 @@
 
 <img src="brand/icon.png" width="120" alt="Pigeon's icon: a violet pigeon with a long neck and two huge eyes">
 
-An inbox on your Mac for the questions of your Claude sessions. When several sessions work at the same time, each one leaves its question here, mostly with pictures, and you answer them one after the other, mostly by keyboard.
+An inbox on your Mac for the questions of your Claude and Codex sessions. When several sessions work at the same time, each one leaves its question here, mostly with pictures, and you answer them one after the other, mostly by keyboard.
 
 **Early.** It works and is used every day, but until 1.0 things can still change from one version to the next.
 
@@ -33,11 +33,23 @@ pnpm dev         # the page with made-up questions, http://localhost:1420
 npx @tauri-apps/cli@2 build --debug --bundles app --config src-tauri/bundle.conf.json   # the Mac app, with the command in it
 ```
 
+## For your Codex sessions
+
+Check **Codex** in the empty inbox and press **Connect Codex**. To set up both assistants at once, check **Claude** too and press **Connect both**. If you already use Pigeon, open Settings (⌘ ,) and find **Codex sessions**. Both assistants can use the same inbox.
+
+Start a new local Codex chat and type `$pigeon` with your request. Use `$pigeon off` to return to chat for that conversation. Codex may ask for permission to run the command. Approvals stay in Codex.
+
+Pigeon links the skill at `~/.agents/skills/pigeon` and shares `~/.local/bin/pigeon` with Claude. **Disconnect Codex** removes Pigeon's skill link and keeps the command if Claude uses it. Connecting leaves Codex configuration and AGENTS.md untouched. The Claude “Send questions to Pigeon automatically” switch only controls Claude. This integration needs local shell access on the Mac running Pigeon.
+
+For automatic questions, turn on **Send questions to Pigeon automatically** under **Codex sessions**. Review and trust Pigeon's SessionStart hook in Codex under **Settings → Hooks** or type `/hooks` in the CLI. Then start a new chat. The switch shows whether Pigeon configured the hook. Codex controls whether it is trusted and allowed to run.
+
+The switch adds an entry to `~/.codex/hooks.json` (or `$CODEX_HOME/hooks.json` if set for Pigeon). Existing hooks are kept, though JSON formatting can change. Turning it off or disconnecting removes Pigeon's entry. Use `PIGEON_UNATTENDED=1` for unattended tools. The hook skips detected `codex exec` and review runs and CI environments, but the hook event alone cannot identify every automation.
+
 ## For your Claude sessions
 
-Open Pigeon and press **Connect Claude**. From then on every new Claude session asks you in Pigeon instead of in the chat. Nobody has to type anything. Sessions that are already open go on in the chat, there you type `/pigeon`.
+Open Pigeon, check **Claude** and press **Connect Claude**. From then on every new Claude session asks you in Pigeon instead of in the chat. Nobody has to type anything. Sessions that are already open go on in the chat, there you type `/pigeon`.
 
-It adds two links and turns on "All sessions ask here":
+It adds two links and turns on "Send questions to Pigeon automatically":
 
 - `~/.local/bin/pigeon`, the command that sends the questions. If the folder isn't on your `PATH`, sessions find the command all the same. If something of that name is there already, it is kept as `pigeon-before`, and "Disconnect" brings it back.
 - `~/.claude/skills/pigeon`, the skill `/pigeon` and two hooks. One tells a session that starts to ask you in Pigeon, and which of its questions are still open. The other lets it load this skill without asking you.
@@ -45,8 +57,8 @@ It adds two links and turns on "All sessions ask here":
 Both lead into the app, so every update brings the new ones along. Your `CLAUDE.md` and `settings.json` stay as they are.
 
 - **Not in this one session:** type `/pigeon off`, or say that you want to be asked in the chat.
-- **Only where you type `/pigeon`:** turn off "All sessions ask here" in the settings (⌘ ,), under "Claude sessions".
-- **Not at all:** "Disconnect", right above it, takes both links away again and turns that switch off. Sessions that wait for an answer still get it.
+- **Only where you type `/pigeon`:** turn off "Send questions to Pigeon automatically" in the settings (⌘ ,), under "Claude sessions".
+- **Not at all:** "Disconnect", right above it, removes the Claude link and the command if Codex does not need it and turns that switch off. Sessions that wait for an answer still get it.
 - **Scripts** (`claude -p`) are never told to ask, nobody could answer there.
 - **Outside auto mode** Claude Code may ask you before a session sends a question.
 - **`CLAUDE_CONFIG_DIR`:** Pigeon only uses `~/.claude`. If your Claude Code has its folder somewhere else, install the plugin there.

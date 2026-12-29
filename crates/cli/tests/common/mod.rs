@@ -12,6 +12,7 @@ pub fn command(program: impl AsRef<Path>, home: &Path) -> Command {
     command
         .env("PIGEON_HOME", home)
         .env_remove("CLAUDE_CODE_SESSION_ID")
+        .env_remove("CODEX_THREAD_ID")
         .env_remove("CLAUDE_PID")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

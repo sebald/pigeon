@@ -35,11 +35,12 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     onOpenSettings() {},
     onOpenQuestion() {},
     onUpdate() {},
-    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing", ours: { command: true, skill: false } }),
+    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing", codexLink: "missing", codexAsk: false, ours: { command: true, skill: false } }),
     openAtLogin: async () => {},
     openMacSettings: async () => {},
     linkCommand: async () => {},
     unlinkCommand: async () => {},
+    setCodexAsk: async () => {},
     showSkillLink: async () => {},
     linkSkill: async () => {},
     unlinkSkill: async () => {},
@@ -155,7 +156,7 @@ describe("a click on the notification", () => {
 
 describe("open at login", () => {
   test("shows what the Mac says, also after it was changed there", async () => {
-    const mac: Mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing", ours: { command: true, skill: false } };
+    const mac: Mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing", codexLink: "missing", codexAsk: false, ours: { command: true, skill: false } };
     let front = () => {};
     const { bridge } = store([1], { mac: async () => ({ ...mac }), onInFront: (run) => void (front = run) });
     const pigeon = createPigeon(bridge, settings, stage);
@@ -285,7 +286,38 @@ test("a question that got damaged is named, not said to be taken back", () => {
 });
 
 describe("connecting Claude", () => {
-  const needs = (change: Partial<Mac>): Mac => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "missing", skills: { state: "missing" }, skillLink: "missing", ours: { command: false, skill: false }, ...change });
+  const needs = (change: Partial<Mac>): Mac => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "missing", skills: { state: "missing" }, skillLink: "missing", codexLink: "missing", codexAsk: false, ours: { command: false, skill: false }, ...change });
+
+  test("a failed hook removal keeps Codex connected and shows the reason", async () => {
+    const unlinkSkill = vi.fn(async () => {});
+    const unlinkCommand = vi.fn(async () => {});
+    const mac = needs({ codexAsk: true, codexLink: "linked", command: "linked", ours: { codex: true, command: true, skill: false } });
+    const pigeon = createPigeon(store([], {
+      mac: async () => mac, unlinkSkill, unlinkCommand,
+      setCodexAsk: async () => { throw "locked"; },
+    }).bridge, SETTINGS, stage);
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.setCodexAsk(false);
+    expect(pigeon.get().mac?.codexAsk).toBe(true);
+    await pigeon.setCodex(false);
+    expect(pigeon.get().codexProblem).toBe("locked");
+    expect(unlinkSkill).not.toHaveBeenCalled();
+    expect(unlinkCommand).not.toHaveBeenCalled();
+  });
+
+  test("a Codex skill conflict leaves the command and Claude settings untouched", async () => {
+    const linkCommand = vi.fn(async () => {});
+    const pigeon = createPigeon(store([], {
+      mac: async () => needs({ codexLink: "other" }),
+      linkCommand,
+      linkSkill: async () => { throw "already there"; },
+    }).bridge, SETTINGS, stage);
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.setCodex(true);
+    expect(pigeon.get().codexProblem).toBe("already there");
+    expect(pigeon.get().settings.allSessionsAsk).toBe(SETTINGS.allSessionsAsk);
+    expect(linkCommand).not.toHaveBeenCalled();
+  });
 
   test("two clicks at once are one, and only what is missing is added", async () => {
     let mac = needs({});

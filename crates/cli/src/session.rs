@@ -85,3 +85,17 @@ fn look_up(id: u32) -> Option<Process> {
 fn look_up(_: u32) -> Option<Process> {
     None
 }
+
+/// Detect the non-interactive CLI even when the hook runs through a shell.
+pub fn codex_exec() -> bool {
+    let mut id = std::os::unix::process::parent_id();
+    for _ in 0..32 {
+        let Some(process) = look_up(id).filter(|_| id > 1) else { break };
+        if process.name == "codex" {
+            let Ok(out) = std::process::Command::new("/bin/ps").args(["-p", &id.to_string(), "-o", "command="]).output() else { return true };
+            return !out.status.success() || String::from_utf8_lossy(&out.stdout).split_whitespace().any(|word| matches!(word, "exec" | "e" | "review"));
+        }
+        id = process.parent;
+    }
+    false
+}

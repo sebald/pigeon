@@ -43,7 +43,7 @@ pub enum SkillLink {
 pub struct Places {
     /// In the app.
     plugin: PathBuf,
-    /// Where Claude Code looks.
+    marker: &'static str,
     link: PathBuf,
     /// The mark of the link that Pigeon made.
     note: PathBuf,
@@ -52,15 +52,25 @@ pub struct Places {
 impl Places {
     fn of(app: &AppHandle) -> Option<Places> {
         Some(Places {
+            marker: ".claude-plugin/plugin.json",
             plugin: std::env::current_exe().ok()?.parent()?.parent()?.join("Resources/plugin"),
             link: claude::home()?.join(".claude/skills/pigeon"),
             note: claude::own_folder(app)?.join("skill-link"),
         })
     }
 
+    fn codex(app: &AppHandle) -> Option<Places> {
+        Some(Places {
+            marker: "SKILL.md",
+            plugin: std::env::current_exe().ok()?.parent()?.parent()?.join("Resources/codex"),
+            link: claude::home()?.join(".agents/skills/pigeon"),
+            note: claude::own_folder(app)?.join("codex-link"),
+        })
+    }
+
     fn state(&self) -> SkillLink {
-        let Ok(plugin) = self.plugin.join(".claude-plugin/plugin.json").canonicalize() else { return SkillLink::Off };
-        if self.link.join(".claude-plugin/plugin.json").canonicalize().is_ok_and(|there| there == plugin) {
+        let Ok(plugin) = self.plugin.join(self.marker).canonicalize() else { return SkillLink::Off };
+        if self.link.join(self.marker).canonicalize().is_ok_and(|there| there == plugin) {
             SkillLink::Linked
         } else if claude::passing(&self.plugin) {
             SkillLink::Homeless
@@ -171,26 +181,30 @@ pub fn state(app: &AppHandle) -> (SkillLink, bool) {
     Places::of(app).map_or((SkillLink::Off, false), |places| (if elsewhere { SkillLink::Off } else { places.state_beside(&claude::installed()) }, places.is_own()))
 }
 
-fn places(app: &AppHandle) -> std::result::Result<Places, String> {
-    Places::of(app).ok_or_else(|| claude::NO_HOME.into())
+pub fn codex_state(app: &AppHandle) -> (SkillLink, bool) {
+    Places::codex(app).map_or((SkillLink::Off, false), |places| (places.state(), places.is_own()))
+}
+
+fn places(app: &AppHandle, codex: bool) -> std::result::Result<Places, String> {
+    (if codex { Places::codex(app) } else { Places::of(app) }).ok_or_else(|| claude::NO_HOME.into())
 }
 
 /// Only when the user clicks.
 #[tauri::command(async)]
-pub fn link_skill(app: AppHandle) -> std::result::Result<(), String> {
-    places(&app)?.add(&claude::installed()).map_err(|error| error.to_string())
+pub fn link_skill(app: AppHandle, codex: bool) -> std::result::Result<(), String> {
+    places(&app, codex)?.add(&if codex { Installed::No } else { claude::installed() }).map_err(|error| error.to_string())
 }
 
 /// Only when the user clicks.
 #[tauri::command(async)]
-pub fn unlink_skill(app: AppHandle) -> std::result::Result<(), String> {
-    places(&app)?.remove().map_err(|error| error.to_string())
+pub fn unlink_skill(app: AppHandle, codex: bool) -> std::result::Result<(), String> {
+    places(&app, codex)?.remove().map_err(|error| error.to_string())
 }
 
 /// So that the user can look at what is in the way.
 #[tauri::command(async)]
-pub fn show_skill_link(app: AppHandle) -> std::result::Result<(), String> {
-    let place = places(&app)?.link;
+pub fn show_skill_link(app: AppHandle, codex: bool) -> std::result::Result<(), String> {
+    let place = places(&app, codex)?.link;
     std::process::Command::new("/usr/bin/open").arg("-R").arg(place).status().map(drop).map_err(|error| error.to_string())
 }
 
@@ -219,8 +233,32 @@ mod tests {
         fs::create_dir(root.join(".claude")).unwrap();
         fs::write(root.join(".claude/settings.json"), "{\n    \"model\":   \"opus\" }").unwrap();
         fs::write(root.join(".claude/CLAUDE.md"), "Mine.").unwrap();
-        let places = Places { plugin: app(&root, "Pigeon.app"), link: root.join(".claude/skills/pigeon"), note: root.join("own/skill-link") };
+        let places = Places { marker: ".claude-plugin/plugin.json", plugin: app(&root, "Pigeon.app"), link: root.join(".claude/skills/pigeon"), note: root.join("own/skill-link") };
         Mac { root, places, _folder: folder }
+    }
+
+    #[test]
+    fn codex_and_claude_links_are_independent() {
+        let mac = mac();
+        let codex = Places {
+            marker: "SKILL.md",
+            plugin: mac.root.join("Pigeon.app/Contents/Resources/codex"),
+            link: mac.root.join(".agents/skills/pigeon"),
+            note: mac.root.join("own/codex-link"),
+        };
+        fs::create_dir_all(&codex.plugin).unwrap();
+        fs::write(codex.plugin.join("SKILL.md"), "Codex").unwrap();
+        mac.add().unwrap();
+        codex.add(&Installed::No).unwrap();
+        assert_eq!(codex.state(), SkillLink::Linked);
+        assert!(codex.is_own() && mac.places.is_own());
+        codex.remove().unwrap();
+        assert_eq!(mac.places.state(), SkillLink::Linked);
+        fs::create_dir(&codex.link).unwrap();
+        assert_eq!(codex.state(), SkillLink::Other);
+        assert!(codex.add(&Installed::No).is_err());
+        assert!(codex.remove().is_err());
+        assert!(codex.link.is_dir());
     }
 
     impl Mac {

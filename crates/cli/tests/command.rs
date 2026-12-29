@@ -445,3 +445,35 @@ fn a_clock_that_was_set_back_does_not_keep_the_answer_away() {
     assert!(out(&waiting.wait_with_output().unwrap()).contains("Chosen: Use A"));
     assert_eq!(world.thread(&p).state, State::Done);
 }
+
+#[test]
+fn codex_threads_have_their_own_session_ids() {
+    let world = World::new();
+    world.write("question.json", &question());
+    let output = world.pigeon(&["ask", "question.json"])
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .env("CODEX_THREAD_ID", "session-1")
+        .output().unwrap();
+    let thread = world.thread(out(&output).trim());
+    assert_eq!(thread.question.session_id.as_deref(), Some("codex:session-1"));
+}
+
+#[test]
+fn codex_start_requires_the_switch_and_skips_unattended_runs() {
+    let world = World::new();
+    let run = |event: &str, unattended: bool| {
+        let mut child = world.pigeon(&["codex-start"])
+            .env_remove("CI").env_remove("CODEX_CI")
+            .env("PIGEON_UNATTENDED", if unattended { "1" } else { "0" })
+            .stdin(Stdio::piped()).spawn().unwrap();
+        let _ = child.stdin.take().unwrap().write_all(json!({"hook_event_name":event, "source":"startup"}).to_string().as_bytes());
+        out(&child.wait_with_output().unwrap())
+    };
+    assert!(run("SessionStart", false).is_empty());
+    fs::write(world.temp.path().join("home/codex-hook.json"), "{}").unwrap();
+    assert!(run("SessionStart", true).is_empty());
+    assert!(run("Other", false).is_empty());
+    let json: Value = serde_json::from_str(&run("SessionStart", false)).unwrap();
+    assert_eq!(json["hookSpecificOutput"]["hookEventName"], "SessionStart");
+    assert!(json["hookSpecificOutput"]["additionalContext"].as_str().unwrap().contains("$pigeon off"));
+}
