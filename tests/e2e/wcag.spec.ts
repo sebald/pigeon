@@ -13,12 +13,12 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
   { name: "thread", scene: "thread" },
   { name: "earlier answers", scene: "thread", act: (page) => page.getByRole("button", { name: "4 earlier answers" }).click() },
   { name: "many earlier answers", scene: "earlier", act: (page) => page.getByRole("button", { name: "12 earlier answers" }).click() },
-  ...["texts to choose from", "a video", "several", "a text", "parts", "pictures"].map((name, i) => ({
+  ...["pictures", "parts", "a text", "several", "a video", "texts to choose from"].map((name, i) => ({
     name: `an earlier answer: ${name}`, scene: "earlier" as const,
     act: async (page: Page) => {
       await page.keyboard.press("Meta+ArrowDown");
       await page.getByRole("button", { name: "6 earlier answers" }).click();
-      const line = page.getByRole("list", { name: "All answers, the oldest first" }).locator(":scope > li").nth(i).getByRole("button").first();
+      const line = page.getByRole("list", { name: "All answers, the latest first" }).locator(":scope > li").nth(i + 1).getByRole("button").first();
       if ((await line.getAttribute("aria-expanded")) === "false") await line.click();
     },
   })),
