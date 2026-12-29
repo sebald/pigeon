@@ -528,3 +528,26 @@ for (const [scene, at, width] of [
     expect((await look()).rest).toEqual(before.rest);
   });
 }
+
+/** In every frame, not only before and after: a line that breaks at another word for a moment throws the buttons about. */
+for (const [width, scene] of [[840, "pull-request"], [640, "pull-request"], [560, "inbox"], [1200, "many"]] as const) {
+  test(`no answer changes its line while "+ note" comes or goes: ${scene}, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, scene);
+    await page.locator("#note").focus();
+    await still(page);
+    for (const key of ["h", "Backspace"]) {
+      const tops = page.evaluate(async () => {
+        const seen = new Set<string>();
+        for (const end = performance.now() + 500; performance.now() < end;) {
+          const places = [...document.querySelectorAll("main .keyed:not(.keyed-in-field)")].map((place) => Math.round(place.getBoundingClientRect().top));
+          seen.add(places.join(" "));
+          await new Promise(requestAnimationFrame);
+        }
+        return [...seen];
+      });
+      await page.keyboard.press(key);
+      expect(await tops, key).toHaveLength(1);
+    }
+  });
+}

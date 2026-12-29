@@ -212,7 +212,8 @@ export function useFocused() {
 /**
  * A click takes the focus out of the note field when the button goes down. If the
  * answers grew right then, another one could be under the pointer when it comes up.
- * So nothing moves while it is down, also not for "+ note".
+ * So nothing moves while it is down, also not for "+ note", which leaves its line
+ * after the glide, with "position".
  *
  * Not every press ends with a pointerup: WebKit says nothing after a drag, and it can
  * get lost outside the window. So whatever shows that it is over ends it, and a key
@@ -238,7 +239,7 @@ export function stayWhilePressed(signal: AbortSignal) {
   window.addEventListener("pointerdown", () => {
     up();
     down = true;
-    held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && ["--typing", "--noted"].includes(animation.transitionProperty));
+    held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && ["--typing", "--noted", "position"].includes(animation.transitionProperty));
     for (const animation of held) {
       const now = animation.currentTime;
       animation.pause();

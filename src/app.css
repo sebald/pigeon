@@ -274,12 +274,12 @@
 .plus-note::after {
   content: "+ note";
 }
-/* Out of the way, but it can still be measured. */
+/* Out of the way, but it can still be measured. It stays in the line until the button has closed up, or the line breaks at another word on the way. */
 .keyed:is(:not([data-noted]), [data-fits="never"]) .plus-note {
   position: absolute;
   left: 0;
-  margin: 0 0 0 -0.125rem;
   visibility: hidden;
+  transition: position 0s var(--time-glide) allow-discrete;
 }
 /* On the corner of what one sees, not of its place. */
 .keyed > .note-sign {
