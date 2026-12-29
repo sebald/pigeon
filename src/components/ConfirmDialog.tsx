@@ -1,32 +1,44 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from 'react';
+
 import {
   AlertDialog,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { usePigeon } from "../context";
-import { useFocusBack } from "../focus";
-import { ariaKeys, caps } from "../keys";
-import { QUESTION, openThread } from "../state";
-import { lessMotion } from "../motion";
-import { clock } from "../spring";
-import { useLast } from "../use-last";
-import { Key } from "./Key";
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+
+import { usePigeon } from '../context';
+import { useFocusBack } from '../focus';
+import { ariaKeys, caps } from '../keys';
+import { lessMotion } from '../motion';
+import { clock } from '../spring';
+import { QUESTION, openThread } from '../state';
+import { useLast } from '../use-last';
+import { Key } from './Key';
 
 /** The "Error state shake" of transitions.dev, with its own numbers: 6 px to the right, to the left, 4 px, back. */
-const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-const SHAKE = [[0, 0], [6, 80], [-6, 160], [4, 220], [0, 280]].map(([x, at]) => ({ transform: `translateX(${x}px)`, offset: at! / 280, easing: EASE }));
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const SHAKE = [
+  [0, 0],
+  [6, 80],
+  [-6, 160],
+  [4, 220],
+  [0, 280],
+].map(([x, at]) => ({
+  transform: `translateX(${x}px)`,
+  offset: at! / 280,
+  easing: EASE,
+}));
 
-const HELD: Record<string, string> = { "⌘": "Command ⌘", "⇧": "Shift ⇧" };
+const HELD: Record<string, string> = { '⌘': 'Command ⌘', '⇧': 'Shift ⇧' };
 
 /** Asks once more before something that can't be taken back. Needs Cmd + Shift + Return, see keys.ts. */
 export function ConfirmDialog() {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
-  const view = state.view.kind === "confirm" ? state.view : null;
+  const view = state.view.kind === 'confirm' ? state.view : null;
   const cancel = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const refused = view?.refused;
@@ -40,8 +52,10 @@ export function ConfirmDialog() {
   }, [count]);
   const thread = useLast(view && openThread(state));
   const id = useLast(view)?.option;
-  useFocusBack(view !== null, (opener) => (state.selected === thread?.number ? opener : null));
-  const option = thread?.question.options.find((o) => o.id === id);
+  useFocusBack(view !== null, opener =>
+    state.selected === thread?.number ? opener : null,
+  );
+  const option = thread?.question.options.find(o => o.id === id);
   if (!thread || !option?.confirm) return null;
   const recommended = option.id === thread.question.recommend?.option;
   const missing = refused?.missing ?? [];
@@ -55,28 +69,32 @@ export function ConfirmDialog() {
         <AlertDialogFooter>
           <Button
             ref={cancel}
-            aria-keyshortcuts={ariaKeys("close", settings)}
-            onClick={() => pigeon.dispatch({ type: "show", view: QUESTION })}
+            aria-keyshortcuts={ariaKeys('close', settings)}
+            onClick={() => pigeon.dispatch({ type: 'show', view: QUESTION })}
           >
             Cancel
-            <Key caps={caps("close", settings)} />
+            <Key caps={caps('close', settings)} />
           </Button>
           <Button
             data-confirm
-            variant={recommended ? "default" : "secondary"}
-            aria-keyshortcuts={ariaKeys("confirm", settings)}
+            variant={recommended ? 'default' : 'secondary'}
+            aria-keyshortcuts={ariaKeys('confirm', settings)}
             onClick={() => pigeon.send(option.id)}
           >
             {option.button}
-            <Key caps={caps("confirm", settings)} />
+            <Key caps={caps('confirm', settings)} />
           </Button>
         </AlertDialogFooter>
-        <div className="hint text-right text-small" data-on={missing.length > 0 || undefined}>
+        <div
+          className="hint text-right text-small"
+          data-on={missing.length > 0 || undefined}
+        >
           <div role="alert">
             {missing.length > 0 && (
               // Again with every try, so that it is read again.
               <p key={count} className="pt-2.5">
-                Almost! Hold {missing.map((cap) => HELD[cap]).join(" and ")} as well.
+                Almost! Hold {missing.map(cap => HELD[cap]).join(' and ')} as
+                well.
               </p>
             )}
           </div>

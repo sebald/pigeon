@@ -1,13 +1,14 @@
-import { describe, expect, test, vi } from "vitest";
-import type { Bridge, Mac } from "../../src/bridge";
-import type { Stage } from "../../src/departure";
-import { createPigeon, openPigeon } from "../../src/pigeon";
-import { reduce, SETTINGS, type Action } from "../../src/state";
-import type { AnswerInput, Inbox, Question } from "../../src/types.gen";
-import { inbox, NOW, opened, option, settings, thread } from "./fixtures";
+import { describe, expect, test, vi } from 'vitest';
+
+import type { Bridge, Mac } from '../../src/bridge';
+import type { Stage } from '../../src/departure';
+import { createPigeon, openPigeon } from '../../src/pigeon';
+import { reduce, SETTINGS, type Action } from '../../src/state';
+import type { AnswerInput, Inbox, Question } from '../../src/types.gen';
+import { inbox, NOW, opened, option, settings, thread } from './fixtures';
 
 const stage: Stage = { away: () => () => {}, back() {}, covered: () => false };
-const settle = () => new Promise((done) => setTimeout(done, 5));
+const settle = () => new Promise(done => setTimeout(done, 5));
 
 /** A store that remembers what reached it. Tests make single calls slow or fail. */
 function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
@@ -15,12 +16,13 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
   const answered = new Set<number>();
   let changed = () => {};
   const bridge: Bridge = {
-    inbox: async () => inbox(numbers.filter((n) => !answered.has(n)).map((n) => thread(n))),
+    inbox: async () =>
+      inbox(numbers.filter(n => !answered.has(n)).map(n => thread(n))),
     answer: async ({ number, option }: AnswerInput) => {
       calls.push(`answer ${number} ${option}`);
       answered.add(number);
     },
-    undo: async (number) => {
+    undo: async number => {
       calls.push(`undo ${number}`);
       answered.delete(number);
     },
@@ -28,14 +30,24 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     saveSettings: async () => {},
     looked: async () => ({}),
     saveLooked: async () => {},
-    picture: (path) => path,
+    picture: path => path,
     copy: async () => {},
-    onChanged: (run) => void (changed = run),
+    onChanged: run => void (changed = run),
     onSwipe() {},
     onOpenSettings() {},
     onOpenQuestion() {},
     onUpdate() {},
-    mac: async () => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing", codexLink: "missing", codexAsk: false, ours: { command: true, skill: false } }),
+    mac: async () => ({
+      openAtLogin: false,
+      loginBlocked: false,
+      notificationsBlocked: false,
+      command: 'linked',
+      skills: { state: 'latest', version: '0.2.0' },
+      skillLink: 'missing',
+      codexLink: 'missing',
+      codexAsk: false,
+      ours: { command: true, skill: false },
+    }),
     openAtLogin: async () => {},
     openMacSettings: async () => {},
     linkCommand: async () => {},
@@ -54,49 +66,74 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
   return { bridge, calls, answered, change: () => changed() };
 }
 
-const waiting = (pigeon: ReturnType<typeof createPigeon>) => pigeon.get().inbox?.waiting.map((t) => t.number);
+const waiting = (pigeon: ReturnType<typeof createPigeon>) =>
+  pigeon.get().inbox?.waiting.map(t => t.number);
 
 describe("the settings can't be read", () => {
-  test("the questions are there all the same, and it says so", async () => {
-    const { bridge } = store([1], { settings: () => Promise.reject("settings.json can't be understood") });
+  test('the questions are there all the same, and it says so', async () => {
+    const { bridge } = store([1], {
+      settings: () => Promise.reject("settings.json can't be understood"),
+    });
     const pigeon = await openPigeon(bridge, stage);
     await settle();
     expect(waiting(pigeon)).toEqual([1]);
     expect(pigeon.get().settings).toEqual(SETTINGS);
-    expect(pigeon.get().toasts).toMatchObject([{ kind: "info", tone: "problem", text: "Can't read the settings: settings.json can't be understood" }]);
+    expect(pigeon.get().toasts).toMatchObject([
+      {
+        kind: 'info',
+        tone: 'problem',
+        text: "Can't read the settings: settings.json can't be understood",
+      },
+    ]);
   });
 });
 
-describe("what was looked at", () => {
-  test("is kept, and only written when it changes", async () => {
+describe('what was looked at', () => {
+  test('is kept, and only written when it changes', async () => {
     const saved: unknown[] = [];
-    const { bridge } = store([1, 2], { looked: async () => ({ 2: 1 }), saveLooked: async (looked) => void saved.push(looked) });
+    const { bridge } = store([1, 2], {
+      looked: async () => ({ 2: 1 }),
+      saveLooked: async looked => void saved.push(looked),
+    });
     const pigeon = await openPigeon(bridge, stage);
     await settle();
     expect(saved).toEqual([]);
-    pigeon.dispatch({ type: "seen" });
-    pigeon.dispatch({ type: "touched", now: Infinity });
-    pigeon.dispatch({ type: "touched", now: Infinity });
+    pigeon.dispatch({ type: 'seen' });
+    pigeon.dispatch({ type: 'touched', now: Infinity });
+    pigeon.dispatch({ type: 'touched', now: Infinity });
     await settle();
     expect(saved).toEqual([{ 1: 1, 2: 1 }]);
   });
 
-  test("everything that is done with a question counts, whichever way it was done", async () => {
-    const recommend = { option: "A", options: [], short: "", reason: "" };
-    const parts = ["Color?", "Size?"].map((title) => ({ title, context: null, options: [option("A"), option("B")], recommend }));
+  test('everything that is done with a question counts, whichever way it was done', async () => {
+    const recommend = { option: 'A', options: [], short: '', reason: '' };
+    const parts = ['Color?', 'Size?'].map(title => ({
+      title,
+      context: null,
+      options: [option('A'), option('B')],
+      recommend,
+    }));
     const deeds: [Action, Partial<Question>][] = [
-      [{ type: "write", number: 1, note: "hm" }, {}],
-      [{ type: "toggle", option: "A" }, { several: true }],
-      [{ type: "answerPart", option: "A" }, { parts, options: [] }],
-      [{ type: "openPart", part: 1 }, { parts, options: [] }],
-      [{ type: "show", view: { kind: "full", shot: 0, from: "picture" } }, {}],
-      [{ type: "show", view: { kind: "confirm", option: "A" } }, {}],
+      [{ type: 'write', number: 1, note: 'hm' }, {}],
+      [{ type: 'toggle', option: 'A' }, { several: true }],
+      [
+        { type: 'answerPart', option: 'A' },
+        { parts, options: [] },
+      ],
+      [
+        { type: 'openPart', part: 1 },
+        { parts, options: [] },
+      ],
+      [{ type: 'show', view: { kind: 'full', shot: 0, from: 'picture' } }, {}],
+      [{ type: 'show', view: { kind: 'confirm', option: 'A' } }, {}],
     ];
     for (const [deed, content] of deeds) {
-      const { bridge } = store([1], { inbox: async () => inbox([thread(1, {}, content)]) });
+      const { bridge } = store([1], {
+        inbox: async () => inbox([thread(1, {}, content)]),
+      });
       const pigeon = createPigeon(bridge, settings, stage);
       await settle();
-      pigeon.dispatch({ type: "seen" });
+      pigeon.dispatch({ type: 'seen' });
       expect(pigeon.get().looked).toEqual({});
       pigeon.dispatch(deed);
       expect(pigeon.get().looked, deed.type).toEqual({ 1: 1 });
@@ -104,61 +141,90 @@ describe("what was looked at", () => {
   });
 
   test("can't be read or written: everything is new, and the questions work all the same", async () => {
-    const { bridge, calls } = store([1, 2], { looked: () => Promise.reject("damaged"), saveLooked: () => Promise.reject("disk full") });
+    const { bridge, calls } = store([1, 2], {
+      looked: () => Promise.reject('damaged'),
+      saveLooked: () => Promise.reject('disk full'),
+    });
     const pigeon = await openPigeon(bridge, stage);
     await settle();
     expect(pigeon.get().looked).toEqual({});
-    pigeon.send("A");
+    pigeon.send('A');
     await settle();
-    pigeon.send("A");
+    pigeon.send('A');
     await settle();
-    expect(calls).toEqual(["answer 1 A", "answer 2 A"]);
-    expect(pigeon.get().toasts.filter((toast) => toast.kind !== "sent")).toEqual([]);
+    expect(calls).toEqual(['answer 1 A', 'answer 2 A']);
+    expect(pigeon.get().toasts.filter(toast => toast.kind !== 'sent')).toEqual(
+      [],
+    );
   });
 
-  test("a session never learns about it: the answer says nothing", async () => {
+  test('a session never learns about it: the answer says nothing', async () => {
     const answers: AnswerInput[] = [];
-    const { bridge } = store([1], { answer: async (input) => void answers.push(input) });
+    const { bridge } = store([1], {
+      answer: async input => void answers.push(input),
+    });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
-    pigeon.send("A");
+    pigeon.send('A');
     await settle();
-    expect(Object.keys(answers[0]!).sort()).toEqual(["note", "number", "option", "options", "parts", "revision"]);
+    expect(Object.keys(answers[0]!).sort()).toEqual([
+      'note',
+      'number',
+      'option',
+      'options',
+      'parts',
+      'revision',
+    ]);
   });
 });
 
-describe("a click on the notification", () => {
-  test("opens that question, also when Pigeon has only just started", async () => {
-    const { bridge } = store([1, 2, 3], { onOpenQuestion: (run) => run(3) });
+describe('a click on the notification', () => {
+  test('opens that question, also when Pigeon has only just started', async () => {
+    const { bridge } = store([1, 2, 3], { onOpenQuestion: run => run(3) });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
-    expect(pigeon.get()).toMatchObject({ selected: 3, filter: "waiting" });
+    expect(pigeon.get()).toMatchObject({ selected: 3, filter: 'waiting' });
   });
 
-  test("goes back to the inbox from the other lists", async () => {
+  test('goes back to the inbox from the other lists', async () => {
     let click: (number: number) => void = () => {};
-    const { bridge } = store([1, 2], { onOpenQuestion: (run) => void (click = run) });
+    const { bridge } = store([1, 2], {
+      onOpenQuestion: run => void (click = run),
+    });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
-    pigeon.dispatch({ type: "filter", to: "answered" });
+    pigeon.dispatch({ type: 'filter', to: 'answered' });
     click(2);
     await settle();
-    expect(pigeon.get()).toMatchObject({ selected: 2, filter: "waiting" });
+    expect(pigeon.get()).toMatchObject({ selected: 2, filter: 'waiting' });
   });
 
-  test("changes nothing if the question is gone", async () => {
-    const { bridge } = store([1, 2], { onOpenQuestion: (run) => run(9) });
+  test('changes nothing if the question is gone', async () => {
+    const { bridge } = store([1, 2], { onOpenQuestion: run => run(9) });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
     expect(pigeon.get().selected).toBe(1);
   });
 });
 
-describe("open at login", () => {
-  test("shows what the Mac says, also after it was changed there", async () => {
-    const mac: Mac = { openAtLogin: true, loginBlocked: false, notificationsBlocked: false, command: "linked", skills: { state: "latest", version: "0.2.0" }, skillLink: "missing", codexLink: "missing", codexAsk: false, ours: { command: true, skill: false } };
+describe('open at login', () => {
+  test('shows what the Mac says, also after it was changed there', async () => {
+    const mac: Mac = {
+      openAtLogin: true,
+      loginBlocked: false,
+      notificationsBlocked: false,
+      command: 'linked',
+      skills: { state: 'latest', version: '0.2.0' },
+      skillLink: 'missing',
+      codexLink: 'missing',
+      codexAsk: false,
+      ours: { command: true, skill: false },
+    };
     let front = () => {};
-    const { bridge } = store([1], { mac: async () => ({ ...mac }), onInFront: (run) => void (front = run) });
+    const { bridge } = store([1], {
+      mac: async () => ({ ...mac }),
+      onInFront: run => void (front = run),
+    });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
     expect(pigeon.get().mac?.openAtLogin).toBe(true);
@@ -169,71 +235,85 @@ describe("open at login", () => {
   });
 
   test("goes back and says why if the Mac doesn't want to. The next time the settings open, that is gone", async () => {
-    const { bridge } = store([1], { openAtLogin: () => Promise.reject("Not allowed.") });
+    const { bridge } = store([1], {
+      openAtLogin: () => Promise.reject('Not allowed.'),
+    });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
     const done = pigeon.openAtLogin(true);
     expect(pigeon.get().mac?.openAtLogin).toBe(true);
     await done;
-    expect(pigeon.get()).toMatchObject({ mac: { openAtLogin: false }, loginProblem: "Not allowed." });
-    pigeon.dispatch({ type: "show", view: { kind: "settings" } });
+    expect(pigeon.get()).toMatchObject({
+      mac: { openAtLogin: false },
+      loginProblem: 'Not allowed.',
+    });
+    pigeon.dispatch({ type: 'show', view: { kind: 'settings' } });
     await settle();
     expect(pigeon.get().loginProblem).toBe(null);
   });
 });
 
-describe("restart to update", () => {
-  const ready = { version: "0.1.0", state: "ready", next: "0.2.0" } as const;
+describe('restart to update', () => {
+  const ready = { version: '0.1.0', state: 'ready', next: '0.2.0' } as const;
 
-  test("only after the last answer is written down, and nothing is sent after that", async () => {
-    const { bridge, calls } = store([1, 2], { onUpdate: (run) => run(ready), restartToUpdate: async () => void calls.push("restart") });
+  test('only after the last answer is written down, and nothing is sent after that', async () => {
+    const { bridge, calls } = store([1, 2], {
+      onUpdate: run => run(ready),
+      restartToUpdate: async () => void calls.push('restart'),
+    });
     const answer = bridge.answer;
-    bridge.answer = async (input) => {
+    bridge.answer = async input => {
       await settle();
       return answer(input);
     };
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
-    pigeon.send("A");
+    pigeon.send('A');
     pigeon.restart();
-    expect(pigeon.get().view.kind).toBe("restart"); // it can't be taken back afterwards
+    expect(pigeon.get().view.kind).toBe('restart'); // it can't be taken back afterwards
     expect(calls).toEqual([]);
     pigeon.restart(true);
-    pigeon.send("B");
+    pigeon.send('B');
     pigeon.undo();
     await settle();
     await settle();
-    expect(calls).toEqual(["answer 1 A", "restart"]);
+    expect(calls).toEqual(['answer 1 A', 'restart']);
   });
 
-  test("at once if there is nothing to lose. If it fails, it says why and goes on", async () => {
-    const { bridge, calls } = store([1], { restartToUpdate: () => Promise.reject("The disk is full.") });
+  test('at once if there is nothing to lose. If it fails, it says why and goes on', async () => {
+    const { bridge, calls } = store([1], {
+      restartToUpdate: () => Promise.reject('The disk is full.'),
+    });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
     pigeon.restart();
     await settle();
-    expect(pigeon.get().toasts).toMatchObject([{ text: "Not updated. The disk is full." }]);
-    pigeon.send("A");
+    expect(pigeon.get().toasts).toMatchObject([
+      { text: 'Not updated. The disk is full.' },
+    ]);
+    pigeon.send('A');
     await settle();
-    expect(calls).toEqual(["answer 1 A"]);
+    expect(calls).toEqual(['answer 1 A']);
   });
 });
 
-describe("a slow store", () => {
-  test("gets answers and undos in the order they were done", async () => {
+describe('a slow store', () => {
+  test('gets answers and undos in the order they were done', async () => {
     const { bridge, calls } = store();
     const answer = bridge.answer;
-    bridge.answer = async (input) => {
+    bridge.answer = async input => {
       await settle();
       return answer(input);
     };
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
-    pigeon.send("A");
+    pigeon.send('A');
     pigeon.undo();
-    pigeon.send("B");
-    pigeon.send("A");
-    await expect.poll(() => calls).toEqual(["answer 1 A", "undo 1", "answer 1 B", "answer 2 A"]);
+    pigeon.send('B');
+    pigeon.send('A');
+    await expect
+      .poll(() => calls)
+      .toEqual(['answer 1 A', 'undo 1', 'answer 1 B', 'answer 2 A']);
     await expect.poll(() => waiting(pigeon)).toEqual([3]);
   });
 
@@ -245,169 +325,298 @@ describe("a slow store", () => {
     let release = () => {};
     bridge.inbox = async () => {
       const old = await read();
-      await new Promise<void>((done) => (release = done));
+      await new Promise<void>(done => (release = done));
       return old;
     };
     change();
     await settle();
     bridge.inbox = read;
-    pigeon.send("A");
+    pigeon.send('A');
     release();
     const seen: (number[] | undefined)[] = [];
     pigeon.subscribe(() => seen.push(waiting(pigeon)));
     await settle();
-    expect(seen.every((numbers) => !numbers?.includes(1))).toBe(true);
+    expect(seen.every(numbers => !numbers?.includes(1))).toBe(true);
     expect(waiting(pigeon)).toEqual([2, 3]);
   });
 });
 
-test("an answer the store refuses comes back, and the next ones still go out", async () => {
+test('an answer the store refuses comes back, and the next ones still go out', async () => {
   const { bridge, calls } = store();
   const answer = bridge.answer;
-  bridge.answer = async (input) => (input.number === 1 ? Promise.reject({ kind: "io", message: "disk full" }) : answer(input));
+  bridge.answer = async input =>
+    input.number === 1
+      ? Promise.reject({ kind: 'io', message: 'disk full' })
+      : answer(input);
   const pigeon = createPigeon(bridge, settings, stage);
   await settle();
-  pigeon.send("A");
-  pigeon.send("A");
+  pigeon.send('A');
+  pigeon.send('A');
   await settle();
-  expect(calls).toEqual(["answer 2 A"]);
+  expect(calls).toEqual(['answer 2 A']);
   expect(waiting(pigeon)).toEqual([1, 3]);
-  expect(pigeon.get().toasts.map((toast) => toast.text)).toContain("Not sent: disk full");
+  expect(pigeon.get().toasts.map(toast => toast.text)).toContain(
+    'Not sent: disk full',
+  );
 });
 
-test("a question that got damaged is named, not said to be taken back", () => {
+test('a question that got damaged is named, not said to be taken back', () => {
   const before = opened(inbox([thread(1), thread(2)]));
-  const broken: Inbox = { ...inbox([thread(2)]), damaged: [{ number: 1, problem: "Line 2 is nonsense." }] };
-  const state = reduce(before, { type: "loaded", inbox: broken, now: NOW });
+  const broken: Inbox = {
+    ...inbox([thread(2)]),
+    damaged: [{ number: 1, problem: 'Line 2 is nonsense.' }],
+  };
+  const state = reduce(before, { type: 'loaded', inbox: broken, now: NOW });
   expect(state.selected).toBe(2);
-  expect(state.toasts).toMatchObject([{ text: "P1 can't be shown. Line 2 is nonsense." }]);
-  const again = reduce({ ...state, toasts: [] }, { type: "loaded", inbox: broken, now: NOW });
+  expect(state.toasts).toMatchObject([
+    { text: "P1 can't be shown. Line 2 is nonsense." },
+  ]);
+  const again = reduce(
+    { ...state, toasts: [] },
+    { type: 'loaded', inbox: broken, now: NOW },
+  );
   expect(again.toasts).toEqual([]);
 });
 
-describe("connecting Claude", () => {
-  const needs = (change: Partial<Mac>): Mac => ({ openAtLogin: false, loginBlocked: false, notificationsBlocked: false, command: "missing", skills: { state: "missing" }, skillLink: "missing", codexLink: "missing", codexAsk: false, ours: { command: false, skill: false }, ...change });
+describe('connecting Claude', () => {
+  const needs = (change: Partial<Mac>): Mac => ({
+    openAtLogin: false,
+    loginBlocked: false,
+    notificationsBlocked: false,
+    command: 'missing',
+    skills: { state: 'missing' },
+    skillLink: 'missing',
+    codexLink: 'missing',
+    codexAsk: false,
+    ours: { command: false, skill: false },
+    ...change,
+  });
 
-  test("a failed hook removal keeps Codex connected and shows the reason", async () => {
+  test('a failed hook removal keeps Codex connected and shows the reason', async () => {
     const unlinkSkill = vi.fn(async () => {});
     const unlinkCommand = vi.fn(async () => {});
-    const mac = needs({ codexAsk: true, codexLink: "linked", command: "linked", ours: { codex: true, command: true, skill: false } });
-    const pigeon = createPigeon(store([], {
-      mac: async () => mac, unlinkSkill, unlinkCommand,
-      setCodexAsk: async () => { throw "locked"; },
-    }).bridge, SETTINGS, stage);
+    const mac = needs({
+      codexAsk: true,
+      codexLink: 'linked',
+      command: 'linked',
+      ours: { codex: true, command: true, skill: false },
+    });
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => mac,
+        unlinkSkill,
+        unlinkCommand,
+        setCodexAsk: async () => {
+          throw 'locked';
+        },
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await pigeon.setCodexAsk(false);
     expect(pigeon.get().mac?.codexAsk).toBe(true);
     await pigeon.setCodex(false);
-    expect(pigeon.get().codexProblem).toBe("locked");
+    expect(pigeon.get().codexProblem).toBe('locked');
     expect(unlinkSkill).not.toHaveBeenCalled();
     expect(unlinkCommand).not.toHaveBeenCalled();
   });
 
-  test("a Codex skill conflict leaves the command and Claude settings untouched", async () => {
+  test('a Codex skill conflict leaves the command and Claude settings untouched', async () => {
     const linkCommand = vi.fn(async () => {});
-    const pigeon = createPigeon(store([], {
-      mac: async () => needs({ codexLink: "other" }),
-      linkCommand,
-      linkSkill: async () => { throw "already there"; },
-    }).bridge, SETTINGS, stage);
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => needs({ codexLink: 'other' }),
+        linkCommand,
+        linkSkill: async () => {
+          throw 'already there';
+        },
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await pigeon.setCodex(true);
-    expect(pigeon.get().codexProblem).toBe("already there");
+    expect(pigeon.get().codexProblem).toBe('already there');
     expect(pigeon.get().settings.allSessionsAsk).toBe(SETTINGS.allSessionsAsk);
     expect(linkCommand).not.toHaveBeenCalled();
   });
 
-  test("two clicks at once are one, and only what is missing is added", async () => {
+  test('two clicks at once are one, and only what is missing is added', async () => {
     let mac = needs({});
     const did: string[] = [];
-    const pigeon = createPigeon(store([], {
-      mac: async () => mac,
-      linkCommand: async () => { did.push("command"); mac = { ...mac, command: "linked" }; },
-      linkSkill: async () => { did.push("skill"); mac = { ...mac, skillLink: "linked" }; },
-    }).bridge, SETTINGS, stage);
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => mac,
+        linkCommand: async () => {
+          did.push('command');
+          mac = { ...mac, command: 'linked' };
+        },
+        linkSkill: async () => {
+          did.push('skill');
+          mac = { ...mac, skillLink: 'linked' };
+        },
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await Promise.all([pigeon.connect(), pigeon.connect()]);
-    expect(did).toEqual(["command", "skill"]);
+    expect(did).toEqual(['command', 'skill']);
     expect(pigeon.get().settings.allSessionsAsk).toBe(true);
   });
 
   test("the switch stays off if one of the two didn't work", async () => {
-    const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked" }), linkSkill: async () => { throw "no room"; } }).bridge, SETTINGS, stage);
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => needs({ command: 'linked' }),
+        linkSkill: async () => {
+          throw 'no room';
+        },
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await pigeon.connect();
-    expect(pigeon.get()).toMatchObject({ skillProblem: "no room", commandProblem: null, turned: null });
+    expect(pigeon.get()).toMatchObject({
+      skillProblem: 'no room',
+      commandProblem: null,
+      turned: null,
+    });
     expect(pigeon.get().settings.allSessionsAsk).toBe(false);
   });
 
   test("the switch isn't on if that couldn't be saved", async () => {
-    const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked", skillLink: "linked" }), saveSettings: () => Promise.reject("the disk is full") }).bridge, SETTINGS, stage);
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => needs({ command: 'linked', skillLink: 'linked' }),
+        saveSettings: () => Promise.reject('the disk is full'),
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await pigeon.connect();
     expect(pigeon.get().settings.allSessionsAsk).toBe(false);
   });
 
   test("a command that is there gets its note too, and it doesn't matter if that fails", async () => {
-    const linkCommand = vi.fn(async () => { throw "the disk is full"; });
-    const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked", skillLink: "linked" }), linkCommand }).bridge, SETTINGS, stage);
+    const linkCommand = vi.fn(async () => {
+      throw 'the disk is full';
+    });
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => needs({ command: 'linked', skillLink: 'linked' }),
+        linkCommand,
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await pigeon.connect();
     expect(linkCommand).toHaveBeenCalledOnce();
-    expect(pigeon.get()).toMatchObject({ commandProblem: null, turned: "connected" });
+    expect(pigeon.get()).toMatchObject({
+      commandProblem: null,
+      turned: 'connected',
+    });
   });
 
-  test("connected is only said once the switch is saved", async () => {
+  test('connected is only said once the switch is saved', async () => {
     let save: (why: unknown) => void = () => {};
-    const pigeon = createPigeon(store([], { mac: async () => needs({ command: "linked", skillLink: "linked" }), saveSettings: () => new Promise((_, no) => { save = no; }) }).bridge, SETTINGS, stage);
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => needs({ command: 'linked', skillLink: 'linked' }),
+        saveSettings: () =>
+          new Promise((_, no) => {
+            save = no;
+          }),
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     const done = pigeon.connect();
-    await vi.waitFor(() => expect(pigeon.get().settings.allSessionsAsk).toBe(true));
-    await new Promise((run) => setTimeout(run));
+    await vi.waitFor(() =>
+      expect(pigeon.get().settings.allSessionsAsk).toBe(true),
+    );
+    await new Promise(run => setTimeout(run));
     expect(pigeon.get().turned).toBeNull();
-    save("the disk is full");
+    save('the disk is full');
     await done;
-    expect(pigeon.get()).toMatchObject({ turned: null, askProblem: "the disk is full" });
+    expect(pigeon.get()).toMatchObject({
+      turned: null,
+      askProblem: 'the disk is full',
+    });
   });
 
   test("if turning it off can't be saved, the links stay and it says why", async () => {
     const did: string[] = [];
-    const pigeon = createPigeon(store([], {
-      mac: async () => needs({ command: "linked", skillLink: "linked", ours: { command: true, skill: true } }),
-      saveSettings: () => Promise.reject("the disk is full"),
-      unlinkCommand: async () => void did.push("command"),
-      unlinkSkill: async () => void did.push("skill"),
-    }).bridge, { ...SETTINGS, allSessionsAsk: true }, stage);
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () =>
+          needs({
+            command: 'linked',
+            skillLink: 'linked',
+            ours: { command: true, skill: true },
+          }),
+        saveSettings: () => Promise.reject('the disk is full'),
+        unlinkCommand: async () => void did.push('command'),
+        unlinkSkill: async () => void did.push('skill'),
+      }).bridge,
+      { ...SETTINGS, allSessionsAsk: true },
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await pigeon.disconnect();
     expect(did).toEqual([]);
-    expect(pigeon.get()).toMatchObject({ askProblem: "the disk is full", settings: { allSessionsAsk: true } });
+    expect(pigeon.get()).toMatchObject({
+      askProblem: 'the disk is full',
+      settings: { allSessionsAsk: true },
+    });
   });
 
   test("Pigeon's own skill goes too if the plugin came later, and a link that leads nowhere", async () => {
-    for (const change of [{ command: "linked", skillLink: "installed" }, { command: "missing", skillLink: "moved" }] as const) {
+    for (const change of [
+      { command: 'linked', skillLink: 'installed' },
+      { command: 'missing', skillLink: 'moved' },
+    ] as const) {
       const did: string[] = [];
-      const pigeon = createPigeon(store([], {
-        mac: async () => needs({ ...change, ours: { command: true, skill: true } }),
-        unlinkCommand: async () => void did.push("command"),
-        unlinkSkill: async () => void did.push("skill"),
-      }).bridge, { ...SETTINGS, allSessionsAsk: true }, stage);
+      const pigeon = createPigeon(
+        store([], {
+          mac: async () =>
+            needs({ ...change, ours: { command: true, skill: true } }),
+          unlinkCommand: async () => void did.push('command'),
+          unlinkSkill: async () => void did.push('skill'),
+        }).bridge,
+        { ...SETTINGS, allSessionsAsk: true },
+        stage,
+      );
       await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
       await pigeon.disconnect();
-      expect(did).toEqual(["skill", "command"]);
+      expect(did).toEqual(['skill', 'command']);
     }
   });
 
-  test("disconnecting takes back only what Pigeon added", async () => {
+  test('disconnecting takes back only what Pigeon added', async () => {
     const did: string[] = [];
-    const pigeon = createPigeon(store([], {
-      mac: async () => needs({ command: "linked", skillLink: "installed", ours: { command: true, skill: false } }),
-      unlinkCommand: async () => void did.push("command"),
-      unlinkSkill: async () => void did.push("skill"),
-    }).bridge, { ...SETTINGS, allSessionsAsk: true }, stage);
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () =>
+          needs({
+            command: 'linked',
+            skillLink: 'installed',
+            ours: { command: true, skill: false },
+          }),
+        unlinkCommand: async () => void did.push('command'),
+        unlinkSkill: async () => void did.push('skill'),
+      }).bridge,
+      { ...SETTINGS, allSessionsAsk: true },
+      stage,
+    );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
     await pigeon.disconnect();
-    expect(did).toEqual(["command"]);
+    expect(did).toEqual(['command']);
     expect(pigeon.get().settings.allSessionsAsk).toBe(false);
   });
 });

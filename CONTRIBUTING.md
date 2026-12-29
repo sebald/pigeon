@@ -15,6 +15,7 @@ Thank you for wanting to help! Pigeon is small, and it should stay that way.
    ```sh
    pnpm typecheck
    pnpm lint
+   pnpm format
    pnpm test
    pnpm test:e2e
    pnpm test:rust

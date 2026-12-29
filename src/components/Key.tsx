@@ -1,6 +1,7 @@
-import { cn } from "@/lib/utils";
-import type { Where } from "../keys";
-import { SIGNS } from "./Icons";
+import { cn } from '@/lib/utils';
+
+import type { Where } from '../keys';
+import { SIGNS } from './Icons';
 
 type Props = {
   /** What is pressed together, all on one cap. Nothing is shown if it is empty. */
@@ -16,13 +17,13 @@ export function Key({ caps, where, className }: Props) {
   return (
     <kbd
       aria-hidden
-      data-where={where?.join(" ")}
+      data-where={where?.join(' ')}
       className={cn(
-        "inline-grid h-[1.171875rem] min-w-[1.171875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-0.5 rounded-key border border-transparent bg-current/12 px-[3px] font-mono text-key font-medium whitespace-nowrap text-key-ink",
+        'inline-grid h-[1.171875rem] min-w-[1.171875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-0.5 rounded-key border border-transparent bg-current/12 px-[3px] font-mono text-key font-medium whitespace-nowrap text-key-ink',
         className,
       )}
     >
-      {caps.map((cap) => {
+      {caps.map(cap => {
         const Sign = SIGNS[cap];
         return (
           <span key={cap} data-cap={cap}>

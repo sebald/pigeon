@@ -1,40 +1,62 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { usePigeon } from "../context";
-import { rowElement, useFocusBack } from "../focus";
-import { ariaKeys, caps, type Command } from "../keys";
-import { shots as shotsOf, type Size } from "../pictures";
-import { openThread, type View } from "../state";
-import { textsOf } from "../texts";
-import type { Thread } from "../types.gen";
-import { useFlight } from "../use-flight";
-import { useLast } from "../use-last";
-import { fitted, move, place, zoomBy, zoomStep, type Point, type Zoom } from "../zoom";
-import { CloseFullSize, FullSizeBar, Group, Picker } from "./FullSizeBar";
-import { MinusIcon, PlusIcon } from "./Icons";
-import { Key } from "./Key";
-import { LargeText } from "./LargeText";
-import { Player, type PlayerHandle } from "./Video";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 
-export type FullSizeHandle = { move(dx: number, dy: number): void; /** false: it is no video. */ playOrPause(): boolean };
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+
+import { usePigeon } from '../context';
+import { rowElement, useFocusBack } from '../focus';
+import { ariaKeys, caps, type Command } from '../keys';
+import { shots as shotsOf, type Size } from '../pictures';
+import { openThread, type View } from '../state';
+import { textsOf } from '../texts';
+import type { Thread } from '../types.gen';
+import { useFlight } from '../use-flight';
+import { useLast } from '../use-last';
+import {
+  fitted,
+  move,
+  place,
+  zoomBy,
+  zoomStep,
+  type Point,
+  type Zoom,
+} from '../zoom';
+import { CloseFullSize, FullSizeBar, Group, Picker } from './FullSizeBar';
+import { MinusIcon, PlusIcon } from './Icons';
+import { Key } from './Key';
+import { LargeText } from './LargeText';
+import { Player, type PlayerHandle } from './Video';
+
+export type FullSizeHandle = {
+  move(dx: number, dy: number): void;
+  /** false: it is no video. */ playOrPause(): boolean;
+};
 
 /** A press that goes less far is a click. */
 const CLICK_PX = 4;
 
-type Full = Extract<View, { kind: "full" }>;
+type Full = Extract<View, { kind: 'full' }>;
 
 export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
   const { state } = usePigeon();
-  const open = state.view.kind === "full" ? state.view : null;
+  const open = state.view.kind === 'full' ? state.view : null;
   const thread = useLast(open && openThread(state));
   const view = useLast<Full>(open);
   const popup = useRef<HTMLDivElement>(null);
-  useFocusBack(open !== null, (opener) => {
+  useFocusBack(open !== null, opener => {
     if (state.selected !== thread?.number) return null;
-    if (view?.from === "list") return rowElement();
-    if (view?.from === "opener") return opener;
-    return view?.from === "picture" ? document.querySelector<HTMLElement>(`[data-shot="${view.shot}"]`) : null;
+    if (view?.from === 'list') return rowElement();
+    if (view?.from === 'opener') return opener;
+    return view?.from === 'picture'
+      ? document.querySelector<HTMLElement>(`[data-shot="${view.shot}"]`)
+      : null;
   });
   if (!thread || !view) return null;
 
@@ -46,15 +68,27 @@ export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
         finalFocus={false}
         className="full grid grid-rows-[minmax(0,1fr)_auto]"
       >
-        {textsOf(thread.question).length > 0
-          ? <LargeText ref={ref} thread={thread} view={view} />
-          : <Stage ref={ref} thread={thread} view={view} open={open !== null} />}
+        {textsOf(thread.question).length > 0 ? (
+          <LargeText ref={ref} thread={thread} view={view} />
+        ) : (
+          <Stage ref={ref} thread={thread} view={view} open={open !== null} />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: Thread; view: Full; open: boolean }) {
+function Stage({
+  ref,
+  thread,
+  view,
+  open,
+}: {
+  ref: Ref<FullSizeHandle>;
+  thread: Thread;
+  view: Full;
+  open: boolean;
+}) {
   const { pigeon, picture } = usePigeon();
   const { question } = thread;
   const shots = shotsOf(question);
@@ -71,10 +105,11 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
   const pressed = useRef<Point>(null);
   const media = shown?.media;
   const src = media && picture(media.path);
-  const best = shown?.option != null && shown.option.id === question.recommend?.option;
+  const best =
+    shown?.option != null && shown.option.id === question.recommend?.option;
 
   useImperativeHandle(ref, () => ({
-    move: (dx, dy) => media && setZoom((z) => move(z, dx, dy, media, stage)),
+    move: (dx, dy) => media && setZoom(z => move(z, dx, dy, media, stage)),
     playOrPause() {
       player.current?.playOrPause();
       return player.current !== null;
@@ -83,34 +118,40 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
 
   useLayoutEffect(() => {
     if (!area) return;
-    const measure = () => setStage({ width: area.clientWidth, height: area.clientHeight });
+    const measure = () =>
+      setStage({ width: area.clientWidth, height: area.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(area);
     return () => observer.disconnect();
   }, [area]);
 
-  usePinchAndScroll(area, (change) => media && setZoom((z) => change(z, media, stage)));
+  usePinchAndScroll(
+    area,
+    change => media && setZoom(z => change(z, media, stage)),
+  );
   useFlight(moving, { open, shot: view.shot, src, ready: measured !== null });
 
   if (!shown || !media || !src) return null;
   const at = place(zoom, media, stage);
-  const film = media.kind === "video";
+  const film = media.kind === 'video';
   const look = {
     style: { left: at.left, top: at.top, width: at.width, height: at.height },
-    className: `absolute max-w-none origin-top-left select-none ${at.scale > 1 ? "[image-rendering:pixelated]" : ""}`,
+    className: `absolute max-w-none origin-top-left select-none ${at.scale > 1 ? '[image-rendering:pixelated]' : ''}`,
   };
-  const push = (dx: number, dy: number) => setZoom(move(zoom, dx, dy, media, stage));
+  const push = (dx: number, dy: number) =>
+    setZoom(move(zoom, dx, dy, media, stage));
 
   return (
     <>
       <div className="fades absolute inset-0 bg-background" />
       <div
         ref={setArea}
-        className={`relative touch-none overflow-hidden data-flying:overflow-visible ${at.movable ? "cursor-grab active:cursor-grabbing" : ""}`}
-        onPointerDown={(event) => {
+        className={`relative touch-none overflow-hidden data-flying:overflow-visible ${at.movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        onPointerDown={event => {
           // "Try again" lies in here.
-          if (event.button !== 0 || (event.target as Element).closest("button")) return;
+          if (event.button !== 0 || (event.target as Element).closest('button'))
+            return;
           pressed.current = { x: event.clientX, y: event.clientY };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
@@ -118,32 +159,76 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
           const from = pressed.current;
           pressed.current = null;
           // Otherwise it was moved.
-          if (!from || Math.hypot(clientX - from.x, clientY - from.y) >= CLICK_PX) return;
-          if (view.answers) pigeon.dispatch({ type: "show", view: { ...view, answers: false } });
+          if (
+            !from ||
+            Math.hypot(clientX - from.x, clientY - from.y) >= CLICK_PX
+          )
+            return;
+          if (view.answers)
+            pigeon.dispatch({
+              type: 'show',
+              view: { ...view, answers: false },
+            });
           else player.current?.playOrPause();
         }}
-        onPointerMove={(event) =>
-          event.currentTarget.hasPointerCapture(event.pointerId) && push(event.movementX, event.movementY)
+        onPointerMove={event =>
+          event.currentTarget.hasPointerCapture(event.pointerId) &&
+          push(event.movementX, event.movementY)
         }
       >
         {film ? (
-          <Player key={`${view.shot} ${src}`} ref={player} src={src} alt={media.alt} shot={view.shot} open={open} frame={moving as Ref<HTMLDivElement>} controls={controls} {...look} />
+          <Player
+            key={`${view.shot} ${src}`}
+            ref={player}
+            src={src}
+            alt={media.alt}
+            shot={view.shot}
+            open={open}
+            frame={moving as Ref<HTMLDivElement>}
+            controls={controls}
+            {...look}
+          />
         ) : (
-          <img ref={moving as Ref<HTMLImageElement>} src={src} alt={media.alt} draggable={false} {...look} />
+          <img
+            ref={moving as Ref<HTMLImageElement>}
+            src={src}
+            alt={media.alt}
+            draggable={false}
+            {...look}
+          />
         )}
       </div>
       <CloseFullSize />
       <FullSizeBar thread={thread} view={view} height={stage.height}>
-        <Picker label={shots.some((shot) => shot.media.kind === "video") ? "Pictures and videos" : "Pictures"} thread={thread} view={view} />
+        <Picker
+          label={
+            shots.some(shot => shot.media.kind === 'video')
+              ? 'Pictures and videos'
+              : 'Pictures'
+          }
+          thread={thread}
+          view={view}
+        />
         {film && <Group label="Video" ref={setControls} />}
         <Group label="Zoom">
-          <Button variant="ghost" aria-label="Zoom out" onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}>
+          <Button
+            variant="ghost"
+            aria-label="Zoom out"
+            onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}
+          >
             <MinusIcon />
           </Button>
-          <output aria-label="Zoom" className="min-w-[4.5rem] text-center font-semibold">
+          <output
+            aria-label="Zoom"
+            className="min-w-[4.5rem] text-center font-semibold"
+          >
             {Math.round(at.scale * 100)}%
           </output>
-          <Button variant="ghost" aria-label="Zoom in" onClick={() => setZoom(zoomStep(zoom, 1, media, stage))}>
+          <Button
+            variant="ghost"
+            aria-label="Zoom in"
+            onClick={() => setZoom(zoomStep(zoom, 1, media, stage))}
+          >
             <PlusIcon />
           </Button>
           <Button variant="ghost" onClick={() => setZoom(fitted)}>
@@ -151,26 +236,56 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
           </Button>
         </Group>
         {at.movable && (
-          <Group label={film ? "Move the video" : "Move the picture"}>
-            <Mover label="left" of="moveLeft" onClick={() => push(stage.width / 4, 0)} />
-            <Mover label="up" of="moveUp" onClick={() => push(0, stage.height / 4)} />
-            <Mover label="down" of="moveDown" onClick={() => push(0, -stage.height / 4)} />
-            <Mover label="right" of="moveRight" onClick={() => push(-stage.width / 4, 0)} />
+          <Group label={film ? 'Move the video' : 'Move the picture'}>
+            <Mover
+              label="left"
+              of="moveLeft"
+              onClick={() => push(stage.width / 4, 0)}
+            />
+            <Mover
+              label="up"
+              of="moveUp"
+              onClick={() => push(0, stage.height / 4)}
+            />
+            <Mover
+              label="down"
+              of="moveDown"
+              onClick={() => push(0, -stage.height / 4)}
+            />
+            <Mover
+              label="right"
+              of="moveRight"
+              onClick={() => push(-stage.width / 4, 0)}
+            />
           </Group>
         )}
       </FullSizeBar>
       <p aria-live="polite" className="sr-only">
         {film && shown.option ? `${shown.label}, video` : shown.label}
-        {best && ", recommended"}
+        {best && ', recommended'}
       </p>
     </>
   );
 }
 
-function Mover({ label, of, onClick }: { label: string; of: Command; onClick: () => void }) {
+function Mover({
+  label,
+  of,
+  onClick,
+}: {
+  label: string;
+  of: Command;
+  onClick: () => void;
+}) {
   const { settings } = usePigeon().state;
   return (
-    <Button variant="ghost" className="px-1.5" aria-label={`Move ${label}`} aria-keyshortcuts={ariaKeys(of, settings)} onClick={onClick}>
+    <Button
+      variant="ghost"
+      className="px-1.5"
+      aria-label={`Move ${label}`}
+      aria-keyshortcuts={ariaKeys(of, settings)}
+      onClick={onClick}
+    >
       <Key caps={caps(of, settings)} />
     </Button>
   );
@@ -182,9 +297,14 @@ type Change = (zoom: Zoom, picture: Size, stage: Size) => Zoom;
  * Two fingers move the picture, pinching zooms at the pointer. Chrome sends a
  * pinch as wheel events with ctrlKey, the Mac's WebKit as gesture events.
  */
-function usePinchAndScroll(area: HTMLDivElement | null, apply: (change: Change) => void) {
+function usePinchAndScroll(
+  area: HTMLDivElement | null,
+  apply: (change: Change) => void,
+) {
   const latest = useRef(apply);
-  latest.current = apply;
+  useLayoutEffect(() => {
+    latest.current = apply;
+  });
 
   useEffect(() => {
     if (!area) return;
@@ -193,12 +313,17 @@ function usePinchAndScroll(area: HTMLDivElement | null, apply: (change: Change) 
       return { x: event.clientX - left, y: event.clientY - top };
     };
     const zoomAt = (factor: number, point: Point) =>
-      latest.current((zoom, picture, stage) => zoomBy(zoom, factor, picture, stage, point));
+      latest.current((zoom, picture, stage) =>
+        zoomBy(zoom, factor, picture, stage, point),
+      );
 
     function onWheel(event: WheelEvent) {
       event.preventDefault();
       if (event.ctrlKey) zoomAt(Math.exp(-event.deltaY / 100), pointIn(event));
-      else latest.current((zoom, picture, stage) => move(zoom, -event.deltaX, -event.deltaY, picture, stage));
+      else
+        latest.current((zoom, picture, stage) =>
+          move(zoom, -event.deltaX, -event.deltaY, picture, stage),
+        );
     }
 
     type Gesture = Event & { scale: number; clientX: number; clientY: number };
@@ -206,15 +331,16 @@ function usePinchAndScroll(area: HTMLDivElement | null, apply: (change: Change) 
     function onGesture(event: Event) {
       event.preventDefault();
       const gesture = event as Gesture;
-      if (event.type === "gesturechange") zoomAt(gesture.scale / last, pointIn(gesture));
-      last = event.type === "gesturechange" ? gesture.scale : 1;
+      if (event.type === 'gesturechange')
+        zoomAt(gesture.scale / last, pointIn(gesture));
+      last = event.type === 'gesturechange' ? gesture.scale : 1;
     }
 
-    const gestures = ["gesturestart", "gesturechange", "gestureend"];
-    area.addEventListener("wheel", onWheel, { passive: false });
+    const gestures = ['gesturestart', 'gesturechange', 'gestureend'];
+    area.addEventListener('wheel', onWheel, { passive: false });
     for (const name of gestures) area.addEventListener(name, onGesture);
     return () => {
-      area.removeEventListener("wheel", onWheel);
+      area.removeEventListener('wheel', onWheel);
       for (const name of gestures) area.removeEventListener(name, onGesture);
     };
   }, [area]);

@@ -1,5 +1,5 @@
-import { lessMotion, time } from "./motion";
-import { clamp, run, seenFor, share, softFor, Spring } from "./spring";
+import { lessMotion, time } from './motion';
+import { clamp, run, seenFor, share, softFor, Spring } from './spring';
 
 /** px per second². Real gravity, no curve. */
 const GRAVITY = 14500;
@@ -56,11 +56,12 @@ class Toast {
     readonly element: HTMLElement,
     private readonly stack: ToastStack,
   ) {
-    const part = (name: string) => element.querySelector<HTMLElement>(`[data-toast-${name}]`);
-    this.icon = part("icon")!;
-    this.body = part("content")!;
-    this.words = part("words")!;
-    this.button = this.body.querySelector("button");
+    const part = (name: string) =>
+      element.querySelector<HTMLElement>(`[data-toast-${name}]`);
+    this.icon = part('icon')!;
+    this.body = part('content')!;
+    this.words = part('words')!;
+    this.button = this.body.querySelector('button');
     this.measure();
     this.w = new Spring(this.dot, 380);
     this.h = new Spring(this.dot, 380);
@@ -76,7 +77,10 @@ class Toast {
 
   measure() {
     this.dot = this.icon.offsetWidth;
-    this.full = { width: this.dot + this.body.offsetWidth, height: Math.max(this.dot, this.body.offsetHeight) };
+    this.full = {
+      width: this.dot + this.body.offsetWidth,
+      height: Math.max(this.dot, this.body.offsetHeight),
+    };
     this.text = this.dot + this.words.offsetWidth;
     this.left = this.element.parentElement!.clientWidth - this.full.width;
     // Its key went to a newer one, for example. Its right edge stays where it is.
@@ -86,12 +90,12 @@ class Toast {
   arrive() {
     if (lessMotion()) {
       this.open = true;
-      this.element.animate({ opacity: [0, 1] }, time("--time-fade"));
+      this.element.animate({ opacity: [0, 1] }, time('--time-fade'));
       return;
     }
     // Together with the question that comes up, see departure.ts.
     this.waits = true;
-    void seenFor(time("--time-mark")).then(() => (this.waits = false));
+    void seenFor(time('--time-mark')).then(() => (this.waits = false));
     this.y.x = BELOW;
     this.y.v = -Math.sqrt(2 * GRAVITY * (BELOW + HIGH));
     this.turn.x = -0.5;
@@ -100,11 +104,17 @@ class Toast {
   }
 
   /** `at`: how many are in front of it, `above`: the room they need when all are fanned out. */
-  place(at: number, above: number, fanned: boolean, front: Toast, level: number) {
+  place(
+    at: number,
+    above: number,
+    fanned: boolean,
+    front: Toast,
+    level: number,
+  ) {
     const covered = at > 0 && !fanned;
     const depth = Math.min(at, BEHIND);
     this.element.style.zIndex = String(level);
-    this.element.toggleAttribute("data-behind", covered);
+    this.element.toggleAttribute('data-behind', covered);
     this.deep = covered && at > BEHIND;
     // Dealt from the front to the back. Together again at once.
     if (fanned && this.y.to !== -above) this.later = at * DEAL;
@@ -118,7 +128,11 @@ class Toast {
     // What it says goes while the front one closes over it, not before.
     this.seen.pull = covered ? 200 : 700;
     if (this.open) {
-      this.w.to = covered ? front.full.width : fanned ? Math.max(this.full.width, front.full.width) : this.full.width;
+      this.w.to = covered
+        ? front.full.width
+        : fanned
+          ? Math.max(this.full.width, front.full.width)
+          : this.full.width;
       this.h.to = covered ? front.full.height : this.full.height;
       if (at > 0 || fanned) {
         // Only the one that just landed opens with a swing.
@@ -134,9 +148,14 @@ class Toast {
   leave(gone: () => void) {
     if (this.leaving) return;
     this.leaving = gone;
-    this.element.removeAttribute("data-hidden");
+    this.element.removeAttribute('data-hidden');
     if (lessMotion()) {
-      void this.element.animate({ opacity: [1, 0] }, { duration: time("--time-fade"), fill: "forwards" }).finished.then(gone, gone);
+      void this.element
+        .animate(
+          { opacity: [1, 0] },
+          { duration: time('--time-fade'), fill: 'forwards' },
+        )
+        .finished.then(gone, gone);
       return;
     }
     this.air = false;
@@ -155,7 +174,16 @@ class Toast {
       return true;
     }
     let moves = false;
-    for (const spring of [this.w, this.h, this.scale, this.flat, this.turn, this.seen, this.pin]) moves = spring.step(seconds) || moves;
+    for (const spring of [
+      this.w,
+      this.h,
+      this.scale,
+      this.flat,
+      this.turn,
+      this.seen,
+      this.pin,
+    ])
+      moves = spring.step(seconds) || moves;
     if (this.air) {
       this.fall(seconds);
       moves = true;
@@ -194,7 +222,17 @@ class Toast {
   }
 
   private move() {
-    if (lessMotion()) for (const spring of [this.x, this.y, this.w, this.h, this.scale, this.seen, this.pin]) spring.jump(spring.to);
+    if (lessMotion())
+      for (const spring of [
+        this.x,
+        this.y,
+        this.w,
+        this.h,
+        this.scale,
+        this.seen,
+        this.pin,
+      ])
+        spring.jump(spring.to);
     this.draw();
     if (!lessMotion()) run(this.step);
   }
@@ -205,12 +243,17 @@ class Toast {
     const height = Math.max(dot, this.h.x);
     const round = clamp(1 - (width - dot) / 40);
     // Fast things get a bit longer in the direction they move. Only the shell: the picture in it keeps its shape.
-    const long = this.leaving ? 0 : clamp(Math.abs(y.v) / 14000, 0, 0.12) * round;
+    const long = this.leaving
+      ? 0
+      : clamp(Math.abs(y.v) / 14000, 0, 0.12) * round;
     const flat = this.flat.x;
     const more = width - full.width;
     const { style } = this.element;
     // Up from behind the others, and gone behind them only when it is there.
-    this.element.toggleAttribute("data-hidden", this.deep && Math.abs(y.x - y.to) < 1);
+    this.element.toggleAttribute(
+      'data-hidden',
+      this.deep && Math.abs(y.x - y.to) < 1,
+    );
     style.left = `${this.left}px`;
     style.width = `${width}px`;
     style.height = `${height}px`;
@@ -221,9 +264,13 @@ class Toast {
     this.icon.style.opacity = String(clamp(this.seen.x));
     this.reveal(this.words, (width - dot - 20) / (text - dot - 20));
     if (this.button) {
-      this.reveal(this.button, (width - text) / Math.max(1, full.width - text - 6));
+      this.reveal(
+        this.button,
+        (width - text) / Math.max(1, full.width - text - 6),
+      );
       // As wide as a longer one in front: its button stays at the right end.
-      this.button.style.transform = more > 0 ? `translateX(${more * this.pin.x}px)` : "";
+      this.button.style.transform =
+        more > 0 ? `translateX(${more * this.pin.x}px)` : '';
     }
   }
 
@@ -231,7 +278,7 @@ class Toast {
   private reveal({ style }: HTMLElement, part: number) {
     const shown = clamp(part);
     style.opacity = String(shown * clamp(this.seen.x));
-    style.filter = shown < 0.98 ? `blur(${(1 - shown) * 2}px)` : "";
+    style.filter = shown < 0.98 ? `blur(${(1 - shown) * 2}px)` : '';
   }
 }
 
@@ -254,17 +301,25 @@ export class ToastStack {
   /** Returns how high all of them are together. */
   arrange(order = this.order, fanned = this.fanned): number {
     Object.assign(this, { order, fanned });
-    const all = order.flatMap((key) => this.toasts.get(key) ?? []);
+    const all = order.flatMap(key => this.toasts.get(key) ?? []);
     let above = 0;
     // One that is still in the air covers nothing. The others go to the back when it lands.
-    const landed = all.findIndex((toast) => toast.landed);
+    const landed = all.findIndex(toast => toast.landed);
     const first = fanned || landed < 0 ? 0 : landed;
     all.forEach((toast, i) => {
-      toast.place(Math.max(0, i - first), above, fanned, all[i < first ? i : first]!, 20 - i);
+      toast.place(
+        Math.max(0, i - first),
+        above,
+        fanned,
+        all[i < first ? i : first]!,
+        20 - i,
+      );
       above += toast.size.height + GAP;
     });
     if (all.length === 0) return 0;
-    return fanned ? above - GAP : all[0]!.size.height + Math.min(all.length - 1, BEHIND) * EDGE;
+    return fanned
+      ? above - GAP
+      : all[0]!.size.height + Math.min(all.length - 1, BEHIND) * EDGE;
   }
 
   measure() {

@@ -1,11 +1,14 @@
-import { usePigeon } from "../context";
-import { caps, printedWhere, type Command } from "../keys";
-import { Key } from "./Key";
+import { usePigeon } from '../context';
+import { caps, printedWhere, type Command } from '../keys';
+import { Key } from './Key';
 
 /** The keys one needs most right now, for the eye only: screen readers get them from the buttons. */
-export function Hints({ className = "" }: { className?: string }) {
+export function Hints({ className = '' }: { className?: string }) {
   return (
-    <span aria-hidden className={`flex shrink-0 gap-4 text-small text-muted-foreground ${className}`}>
+    <span
+      aria-hidden
+      className={`flex shrink-0 gap-4 text-small text-muted-foreground ${className}`}
+    >
       <Hint of="note" does="note" />
       <Hint of="next" does="next question" />
     </span>
@@ -18,7 +21,7 @@ export function FieldHints({ empty }: { empty: boolean }) {
     <span aria-hidden className="flex gap-4 text-small text-muted-foreground">
       {empty && (
         <span className="glides flex items-center gap-1.5">
-          <Key caps={["⌘", "↓"]} /> next question
+          <Key caps={['⌘', '↓']} /> next question
         </span>
       )}
     </span>
@@ -30,7 +33,10 @@ export function Hint({ of, does }: { of: Command; does: string }) {
   const keys = caps(of, settings);
   if (keys.length === 0) return null;
   return (
-    <span data-where={printedWhere(of, settings).join(" ")} className="flex items-center gap-1.5">
+    <span
+      data-where={printedWhere(of, settings).join(' ')}
+      className="flex items-center gap-1.5"
+    >
       <Key caps={keys} /> {does}
     </span>
   );

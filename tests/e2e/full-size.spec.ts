@@ -1,220 +1,309 @@
-import { expect, test, type Page } from "@playwright/test";
-import type { Scene } from "../../src/demo";
-import { capsOf, open, sent, still, title } from "./helpers";
+import { expect, test, type Page } from '@playwright/test';
 
-const full = (page: Page) => page.getByRole("dialog");
-const button = (page: Page, name: string | RegExp) => full(page).getByRole("button", { name });
-const all = (page: Page) => button(page, "All answers");
-const answers = (page: Page) => full(page).locator("[data-all-answers]");
+import type { Scene } from '../../src/demo';
+import { capsOf, open, sent, still, title } from './helpers';
 
-async function look(page: Page, scene: Scene, { down = 0, right = 0, more = "" } = {}) {
+const full = (page: Page) => page.getByRole('dialog');
+const button = (page: Page, name: string | RegExp) =>
+  full(page).getByRole('button', { name });
+const all = (page: Page) => button(page, 'All answers');
+const answers = (page: Page) => full(page).locator('[data-all-answers]');
+
+async function look(
+  page: Page,
+  scene: Scene,
+  { down = 0, right = 0, more = '' } = {},
+) {
   await open(page, scene, more);
-  for (let i = 0; i < down; i++) await page.keyboard.press("Meta+ArrowDown");
-  await page.keyboard.press("Space");
+  for (let i = 0; i < down; i++) await page.keyboard.press('Meta+ArrowDown');
+  await page.keyboard.press('Space');
   await expect(full(page)).toBeVisible();
-  for (let i = 0; i < right; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < right; i++) await page.keyboard.press('ArrowRight');
 }
 
-test("the picture's answer has the button, and every other one is in the list", async ({ page }) => {
-  await look(page, "many", { right: 1 });
-  expect(await capsOf(button(page, "Use D"))).toEqual(["⌘↵"]);
+test("the picture's answer has the button, and every other one is in the list", async ({
+  page,
+}) => {
+  await look(page, 'many', { right: 1 });
+  expect(await capsOf(button(page, 'Use D'))).toEqual(['⌘↵']);
   await expect(answers(page)).toHaveCount(0);
   await all(page).click();
-  await expect(all(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(answers(page).getByRole("listitem")).toHaveCount(7);
-  await expect(answers(page).getByRole("button", { name: /Use C/ })).toContainText("Recommended");
-  await answers(page).getByRole("button", { name: "None of them" }).click();
+  await expect(all(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(answers(page).getByRole('listitem')).toHaveCount(7);
+  await expect(
+    answers(page).getByRole('button', { name: /Use C/ }),
+  ).toContainText('Recommended');
+  await answers(page).getByRole('button', { name: 'None of them' }).click();
   await expect(full(page)).toBeHidden();
-  expect(await sent(page)).toMatchObject([{ option: "no" }]);
+  expect(await sent(page)).toMatchObject([{ option: 'no' }]);
 });
 
-test("a yes or no about one picture: both are there, Cmd + Return takes the recommended one", async ({ page }) => {
-  await open(page, "wide");
-  await page.keyboard.press("Meta+ArrowUp");
-  while ((await title(page).textContent()) !== "Keep the fog on the water?") await page.keyboard.press("Meta+ArrowDown");
-  await page.keyboard.press("Space");
-  await expect(button(page, "Yes, keep it")).toBeVisible();
-  expect(await capsOf(button(page, "No, remove it"))).toEqual(["⌘↵"]);
+test('a yes or no about one picture: both are there, Cmd + Return takes the recommended one', async ({
+  page,
+}) => {
+  await open(page, 'wide');
+  await page.keyboard.press('Meta+ArrowUp');
+  while ((await title(page).textContent()) !== 'Keep the fog on the water?')
+    await page.keyboard.press('Meta+ArrowDown');
+  await page.keyboard.press('Space');
+  await expect(button(page, 'Yes, keep it')).toBeVisible();
+  expect(await capsOf(button(page, 'No, remove it'))).toEqual(['⌘↵']);
   await expect(all(page)).toHaveCount(0);
-  await page.keyboard.press("Meta+Enter");
-  await expect.poll(() => sent(page)).toMatchObject([{ option: "no" }]);
+  await page.keyboard.press('Meta+Enter');
+  await expect.poll(() => sent(page)).toMatchObject([{ option: 'no' }]);
 });
 
-test("the recommended picture is marked in the names, shown or not, also for screen readers", async ({ page }) => {
-  await look(page, "wide");
-  const best = button(page, "A Recommended");
-  const colour = (name: string) => page.evaluate((v) => {
-    const probe = document.body.appendChild(document.createElement("i"));
-    probe.style.color = `var(${v})`;
-    const { color } = getComputedStyle(probe);
-    probe.remove();
-    return color;
-  }, name);
-  const violet = await colour("--recommend");
-  await expect(best).toHaveCSS("color", await colour("--on-recommend-shown"));
-  await expect(best).toHaveCSS("background-color", await colour("--recommend-shown"));
-  await page.keyboard.press("ArrowRight");
-  await expect(best).toHaveCSS("color", violet);
-  await expect(best).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(button(page, /^B$/)).not.toHaveCSS("color", violet);
+test('the recommended picture is marked in the names, shown or not, also for screen readers', async ({
+  page,
+}) => {
+  await look(page, 'wide');
+  const best = button(page, 'A Recommended');
+  const colour = (name: string) =>
+    page.evaluate(v => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.color = `var(${v})`;
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    }, name);
+  const violet = await colour('--recommend');
+  await expect(best).toHaveCSS('color', await colour('--on-recommend-shown'));
+  await expect(best).toHaveCSS(
+    'background-color',
+    await colour('--recommend-shown'),
+  );
+  await page.keyboard.press('ArrowRight');
+  await expect(best).toHaveCSS('color', violet);
+  await expect(best).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(button(page, /^B$/)).not.toHaveCSS('color', violet);
 });
 
-test("a letter only answers what one sees: another one opens the list first", async ({ page }) => {
-  await look(page, "wide", { right: 1 });
-  await page.keyboard.press("a");
+test('a letter only answers what one sees: another one opens the list first', async ({
+  page,
+}) => {
+  await look(page, 'wide', { right: 1 });
+  await page.keyboard.press('a');
   await expect(answers(page)).toBeFocused();
   expect(await sent(page)).toEqual([]);
-  await page.keyboard.press("a");
-  await expect.poll(() => sent(page)).toMatchObject([{ option: "A" }]);
+  await page.keyboard.press('a');
+  await expect.poll(() => sent(page)).toMatchObject([{ option: 'A' }]);
 });
 
-test("the list: arrows, the key follows the focus, another picture takes it back, Esc goes one step", async ({ page }) => {
-  await look(page, "wide");
-  await page.keyboard.press("c");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  const second = answers(page).getByRole("button", { name: /^Use A/ });
+test('the list: arrows, the key follows the focus, another picture takes it back, Esc goes one step', async ({
+  page,
+}) => {
+  await look(page, 'wide');
+  await page.keyboard.press('c');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  const second = answers(page).getByRole('button', { name: /^Use A/ });
   await expect(second).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  expect(await capsOf(answers(page).getByRole("button", { name: /Keep today/ }))).toContain("⌘↵");
-  expect(await capsOf(full(page).getByRole("group", { name: "Answers", exact: true }).getByRole("button", { name: "Use A" }))).toEqual(["A"]);
+  await page.keyboard.press('ArrowUp');
+  expect(
+    await capsOf(answers(page).getByRole('button', { name: /Keep today/ })),
+  ).toContain('⌘↵');
+  expect(
+    await capsOf(
+      full(page)
+        .getByRole('group', { name: 'Answers', exact: true })
+        .getByRole('button', { name: 'Use A' }),
+    ),
+  ).toEqual(['A']);
 
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press('ArrowRight');
   await expect(answers(page)).toBeFocused();
-  await expect(button(page, /^B$/)).toHaveAttribute("aria-pressed", "true");
-  expect(await capsOf(answers(page).getByRole("button", { name: /^Use B/ }))).toContain("⌘↵");
+  await expect(button(page, /^B$/)).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    await capsOf(answers(page).getByRole('button', { name: /^Use B/ })),
+  ).toContain('⌘↵');
 
-  await page.keyboard.press("Escape");
+  await page.keyboard.press('Escape');
   await expect(answers(page)).toHaveCount(0);
   await expect(full(page)).toBeVisible();
-  await page.keyboard.press("Meta+Enter");
-  await expect.poll(() => sent(page)).toMatchObject([{ option: "B" }]);
+  await page.keyboard.press('Meta+Enter');
+  await expect.poll(() => sent(page)).toMatchObject([{ option: 'B' }]);
 });
 
-test("the list never covers the x, however long it is", async ({ page }) => {
-  for (const size of [{ width: 1100, height: 700 }, { width: 320, height: 640 }]) {
+test('the list never covers the x, however long it is', async ({ page }) => {
+  for (const size of [
+    { width: 1100, height: 700 },
+    { width: 320, height: 640 },
+  ]) {
     await page.setViewportSize(size);
-    await look(page, "many");
+    await look(page, 'many');
     await all(page).click();
     await still(page);
-    const [x, list] = [(await button(page, "Close").boundingBox())!, (await answers(page).boundingBox())!];
+    const [x, list] = [
+      (await button(page, 'Close').boundingBox())!,
+      (await answers(page).boundingBox())!,
+    ];
     expect(list.y).toBeGreaterThanOrEqual(x.y + x.height);
   }
 });
 
 test("200 % text: the list doesn't cover the x either", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await look(page, "many");
-  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await look(page, 'many');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
   await all(page).click();
   await still(page);
-  const [x, list] = [(await button(page, "Close").boundingBox())!, (await answers(page).boundingBox())!];
+  const [x, list] = [
+    (await button(page, 'Close').boundingBox())!,
+    (await answers(page).boundingBox())!,
+  ];
   expect(list.y).toBeGreaterThanOrEqual(x.y + x.height);
 });
 
-test("with the focus on the picture's button it goes along with the picture, and so does Cmd + Return", async ({ page }) => {
-  await look(page, "wide");
-  await button(page, "Use A").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(button(page, "Use B")).toBeFocused();
-  expect(await capsOf(button(page, "Use B"))).toEqual(["⌘↵"]);
-  await page.keyboard.press("Meta+Enter");
-  await expect.poll(() => sent(page)).toMatchObject([{ option: "B" }]);
+test("with the focus on the picture's button it goes along with the picture, and so does Cmd + Return", async ({
+  page,
+}) => {
+  await look(page, 'wide');
+  await button(page, 'Use A').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(page, 'Use B')).toBeFocused();
+  expect(await capsOf(button(page, 'Use B'))).toEqual(['⌘↵']);
+  await page.keyboard.press('Meta+Enter');
+  await expect.poll(() => sent(page)).toMatchObject([{ option: 'B' }]);
 });
 
-test("opened with its button, the arrows go into the list", async ({ page }) => {
-  await look(page, "wide");
+test('opened with its button, the arrows go into the list', async ({
+  page,
+}) => {
+  await look(page, 'wide');
   await all(page).click();
-  await page.keyboard.press("ArrowDown");
-  await expect(answers(page).getByRole("button", { name: /Keep today/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(
+    answers(page).getByRole('button', { name: /Keep today/ }),
+  ).toBeFocused();
 });
 
-test("an answer further down in the list is shown before it can be sent", async ({ page }) => {
+test('an answer further down in the list is shown before it can be sent', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await look(page, "many");
+  await look(page, 'many');
   await all(page).click();
-  const none = answers(page).getByRole("button", { name: /None of them/ });
+  const none = answers(page).getByRole('button', { name: /None of them/ });
   await expect(none).not.toBeInViewport();
-  await page.keyboard.press("x");
+  await page.keyboard.press('x');
   await expect(none).toBeInViewport();
   expect(await sent(page)).toEqual([]);
-  await page.keyboard.press("x");
-  await expect.poll(() => sent(page)).toMatchObject([{ option: "no" }]);
+  await page.keyboard.press('x');
+  await expect.poll(() => sent(page)).toMatchObject([{ option: 'no' }]);
 });
 
-for (const [scene, pictures] of [["inbox", 3], ["wide", 4], ["many", 5]] as const) {
-  test(`${scene}: nothing moves while one goes through the pictures, at any width`, async ({ page }) => {
+for (const [scene, pictures] of [
+  ['inbox', 3],
+  ['wide', 4],
+  ['many', 5],
+] as const) {
+  test(`${scene}: nothing moves while one goes through the pictures, at any width`, async ({
+    page,
+  }) => {
     await look(page, scene);
     for (const width of [320, 480, 700, 760, 800, 840, 880, 960, 1100]) {
       await page.setViewportSize({ width, height: 700 });
       const tops = new Set<number>();
       for (let i = 0; i < pictures; i++) {
-        await page.keyboard.press("ArrowRight");
-        tops.add(Math.round((await full(page).getByRole("group", { name: "Zoom" }).boundingBox())!.y));
+        await page.keyboard.press('ArrowRight');
+        tops.add(
+          Math.round(
+            (await full(page)
+              .getByRole('group', { name: 'Zoom' })
+              .boundingBox())!.y,
+          ),
+        );
       }
       expect([width, tops.size]).toEqual([width, 1]);
     }
   });
 }
 
-test("it has its name for screen readers also where the title has no room", async ({ page }) => {
-  await look(page, "wide");
+test('it has its name for screen readers also where the title has no room', async ({
+  page,
+}) => {
+  await look(page, 'wide');
   for (const width of [1280, 800, 560, 320]) {
     await page.setViewportSize({ width, height: 700 });
-    await expect(full(page)).toHaveAccessibleName("Which title screen?");
+    await expect(full(page)).toHaveAccessibleName('Which title screen?');
   }
 });
 
-for (const [width, height, text] of [[480, 480, 1], [980, 720, 2]] as const) {
-  test(`several, ${width} by ${height}, text ${text * 100} %: every tick was in view before they are sent`, async ({ page }) => {
+for (const [width, height, text] of [
+  [480, 480, 1],
+  [980, 720, 2],
+] as const) {
+  test(`several, ${width} by ${height}, text ${text * 100} %: every tick was in view before they are sent`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
-    await look(page, "loose");
+    await look(page, 'loose');
     await page.addStyleTag({ content: `html { font-size: ${text * 100}% }` });
     const seen = new Set<string>();
-    for (let presses = 0; presses < 6 && (await sent(page)).length === 0; presses++) {
-      await page.keyboard.press("Meta+Enter");
+    for (
+      let presses = 0;
+      presses < 6 && (await sent(page)).length === 0;
+      presses++
+    ) {
+      await page.keyboard.press('Meta+Enter');
       await page.waitForTimeout(150);
-      for (const id of ["A", "B"]) {
+      for (const id of ['A', 'B']) {
         const row = answers(page).locator(`[data-option=${id}]`);
-        if (await row.count() === 0) continue;
-        const [box, list] = [(await row.boundingBox())!, (await answers(page).boundingBox())!];
-        if (Math.min(box.y + box.height, list.y + list.height) - Math.max(box.y, list.y) >= box.height / 2) seen.add(id);
+        if ((await row.count()) === 0) continue;
+        const [box, list] = [
+          (await row.boundingBox())!,
+          (await answers(page).boundingBox())!,
+        ];
+        if (
+          Math.min(box.y + box.height, list.y + list.height) -
+            Math.max(box.y, list.y) >=
+          box.height / 2
+        )
+          seen.add(id);
       }
     }
-    expect([...seen].sort()).toEqual(["A", "B"]);
-    expect(await sent(page)).toMatchObject([{ options: ["A", "B"] }]);
+    expect([...seen].sort()).toEqual(['A', 'B']);
+    expect(await sent(page)).toMatchObject([{ options: ['A', 'B'] }]);
   });
 }
 
-test("several: the button that sends shows ticks nobody has seen first, too", async ({ page }) => {
+test('several: the button that sends shows ticks nobody has seen first, too', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 640, height: 480 });
-  await look(page, "loose");
-  await page.addStyleTag({ content: "html { font-size: 200% }" });
-  await page.keyboard.press("Meta+Enter");
-  await answers(page).getByRole("button", { name: /^Send 2/ }).focus();
-  await page.keyboard.press("Enter");
+  await look(page, 'loose');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await page.keyboard.press('Meta+Enter');
+  await answers(page)
+    .getByRole('button', { name: /^Send 2/ })
+    .focus();
+  await page.keyboard.press('Enter');
   await page.waitForTimeout(150);
   expect(await sent(page)).toEqual([]);
   for (let i = 0; i < 4 && (await sent(page)).length === 0; i++) {
-    await page.keyboard.press("Enter");
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(150);
   }
-  expect(await sent(page)).toMatchObject([{ options: ["A", "B"] }]);
+  expect(await sent(page)).toMatchObject([{ options: ['A', 'B'] }]);
 });
 
-test("a letter works even where its answer never fits into the list", async ({ page }) => {
+test('a letter works even where its answer never fits into the list', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 640, height: 480 });
-  await look(page, "many");
-  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await look(page, 'many');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
   for (let i = 0; i < 3 && (await sent(page)).length === 0; i++) {
-    await page.keyboard.press("x");
+    await page.keyboard.press('x');
     await page.waitForTimeout(150);
   }
-  expect(await sent(page)).toMatchObject([{ option: "no" }]);
+  expect(await sent(page)).toMatchObject([{ option: 'no' }]);
 });
 
-test("a click on the picture closes the list, moving the picture doesn't", async ({ page }) => {
-  await look(page, "wide");
+test("a click on the picture closes the list, moving the picture doesn't", async ({
+  page,
+}) => {
+  await look(page, 'wide');
   await all(page).click();
   await page.mouse.move(300, 300);
   await page.mouse.down();
@@ -226,98 +315,144 @@ test("a click on the picture closes the list, moving the picture doesn't", async
   expect(await sent(page)).toEqual([]);
 });
 
-for (const key of ["Meta+Enter", "c"]) {
-  test(`several: ${key} shows what is ticked first, the next press counts`, async ({ page }) => {
-    await look(page, "loose");
-    expect(await capsOf(all(page))).toEqual(["⌘↵"]);
+for (const key of ['Meta+Enter', 'c']) {
+  test(`several: ${key} shows what is ticked first, the next press counts`, async ({
+    page,
+  }) => {
+    await look(page, 'loose');
+    expect(await capsOf(all(page))).toEqual(['⌘↵']);
     await page.keyboard.press(key);
-    const ticked = answers(page).getByRole("checkbox", { checked: true });
+    const ticked = answers(page).getByRole('checkbox', { checked: true });
     await expect(ticked).toHaveCount(2);
     expect(await sent(page)).toEqual([]);
-    await page.keyboard.press("c");
+    await page.keyboard.press('c');
     await expect(ticked).toHaveCount(3);
-    await expect(button(page, "Send 3 of 4")).toBeVisible();
-    await page.keyboard.press("Meta+Enter");
-    await expect.poll(() => sent(page)).toMatchObject([{ options: ["A", "B", "C"] }]);
+    await expect(button(page, 'Send 3 of 4')).toBeVisible();
+    await page.keyboard.press('Meta+Enter');
+    await expect
+      .poll(() => sent(page))
+      .toMatchObject([{ options: ['A', 'B', 'C'] }]);
   });
 }
 
-for (const from of ["picture", "list"]) {
-  test(`several, with Return chosen, opened from the ${from}: the next Return sends`, async ({ page }) => {
-    await open(page, "loose", "&accept=return");
-    if (from === "list") await page.keyboard.press("Meta+ArrowLeft");
-    else await page.getByRole("button", { name: /show in full size/ }).focus();
-    await page.keyboard.press("Space");
-    await page.keyboard.press("Enter");
+for (const from of ['picture', 'list']) {
+  test(`several, with Return chosen, opened from the ${from}: the next Return sends`, async ({
+    page,
+  }) => {
+    await open(page, 'loose', '&accept=return');
+    if (from === 'list') await page.keyboard.press('Meta+ArrowLeft');
+    else await page.getByRole('button', { name: /show in full size/ }).focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
     await expect(answers(page)).toBeFocused();
     expect(await sent(page)).toEqual([]);
-    await page.keyboard.press("Enter");
-    await expect.poll(() => sent(page)).toMatchObject([{ options: ["A", "B"] }]);
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(() => sent(page))
+      .toMatchObject([{ options: ['A', 'B'] }]);
   });
 }
 
-for (const key of ["Meta+Enter", "a"]) {
-  test(`parts: ${key} goes back to the question and answers none`, async ({ page }) => {
-    await look(page, "loose", { down: 1 });
-    await expect(button(page, "Answer in the question")).toBeVisible();
+for (const key of ['Meta+Enter', 'a']) {
+  test(`parts: ${key} goes back to the question and answers none`, async ({
+    page,
+  }) => {
+    await look(page, 'loose', { down: 1 });
+    await expect(button(page, 'Answer in the question')).toBeVisible();
     await page.keyboard.press(key);
     await expect(full(page)).toBeHidden();
     await expect(title(page)).toBeFocused();
-    await expect(page.getByText("0 of 3 answered")).toBeVisible();
+    await expect(page.getByText('0 of 3 answered')).toBeVisible();
   });
 }
 
-test("parts, all answered: Cmd + Return goes back first, then sends", async ({ page }) => {
-  await open(page, "loose");
-  await page.keyboard.press("Meta+ArrowDown");
-  for (let n = 0; n < 3; n++) await page.keyboard.press("Meta+Enter");
-  await expect(page.getByRole("button", { name: "Send all 3 answers" })).toBeFocused();
-  await page.getByRole("button", { name: /show in full size/ }).click();
-  await page.keyboard.press("Meta+Enter");
+test('parts, all answered: Cmd + Return goes back first, then sends', async ({
+  page,
+}) => {
+  await open(page, 'loose');
+  await page.keyboard.press('Meta+ArrowDown');
+  for (let n = 0; n < 3; n++) await page.keyboard.press('Meta+Enter');
+  await expect(
+    page.getByRole('button', { name: 'Send all 3 answers' }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: /show in full size/ }).click();
+  await page.keyboard.press('Meta+Enter');
   await expect(full(page)).toBeHidden();
   expect(await sent(page)).toEqual([]);
-  await page.keyboard.press("Meta+Enter");
-  await expect.poll(() => sent(page)).toMatchObject([{ parts: [{ option: "A" }, { option: "A" }, { option: "B" }] }]);
+  await page.keyboard.press('Meta+Enter');
+  await expect
+    .poll(() => sent(page))
+    .toMatchObject([
+      { parts: [{ option: 'A' }, { option: 'A' }, { option: 'B' }] },
+    ]);
 });
 
-test("what can't be undone still asks, a change needs words", async ({ page }) => {
-  await look(page, "loose", { down: 2 });
-  await page.keyboard.press("Meta+Enter");
-  await expect(page.getByRole("alertdialog")).toBeVisible();
+test("what can't be undone still asks, a change needs words", async ({
+  page,
+}) => {
+  await look(page, 'loose', { down: 2 });
+  await page.keyboard.press('Meta+Enter');
+  await expect(page.getByRole('alertdialog')).toBeVisible();
   expect(await sent(page)).toEqual([]);
-  await page.keyboard.press("Escape");
-  await expect(title(page)).toHaveText("Publish the new title screen?");
-  await page.keyboard.press("Space");
-  await button(page, "Change it").click();
+  await page.keyboard.press('Escape');
+  await expect(title(page)).toHaveText('Publish the new title screen?');
+  await page.keyboard.press('Space');
+  await button(page, 'Change it').click();
   await expect(full(page)).toBeHidden();
-  await expect(page.locator("#note")).toBeFocused();
+  await expect(page.locator('#note')).toBeFocused();
 });
 
-test("own words: the button leads to the field", async ({ page }) => {
-  await open(page, "loose");
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Meta+ArrowDown");
-  await page.getByRole("button", { name: /show in full size/ }).click();
-  await button(page, "Write an answer").click();
+test('own words: the button leads to the field', async ({ page }) => {
+  await open(page, 'loose');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Meta+ArrowDown');
+  await page.getByRole('button', { name: /show in full size/ }).click();
+  await button(page, 'Write an answer').click();
   await expect(full(page)).toBeHidden();
-  await expect(page.locator("#note")).toBeFocused();
+  await expect(page.locator('#note')).toBeFocused();
 });
 
 /** Width of the picture in full size before there was a list, measured at 0618529. The user: it should be as large as possible. */
-const before: [scene: Scene, down: number, right: number, width: number, height: number, picture: number][] = [
-  ["wide", 0, 1, 1440, 900, 1440], ["wide", 0, 1, 1100, 700, 1100], ["wide", 0, 1, 320, 640, 320],
-  ["many", 0, 0, 1440, 900, 468], ["many", 0, 0, 1100, 700, 390], ["many", 0, 2, 1100, 700, 390], ["many", 0, 2, 700, 760, 390], ["many", 0, 2, 320, 640, 234],
-  ["inbox", 0, 0, 800, 560, 312], ["inbox", 0, 0, 800, 680, 390], ["inbox", 0, 0, 800, 800, 468], ["inbox", 0, 0, 320, 640, 312], ["three", 0, 0, 760, 560, 753], ["wide", 0, 0, 840, 480, 840],
-  ["mixed", 0, 0, 1100, 700, 720], ["mixed", 0, 0, 700, 760, 700],
-  ["loose", 0, 0, 700, 760, 700], ["loose", 0, 0, 320, 640, 320], ["loose", 2, 0, 1100, 700, 1100], ["loose", 2, 0, 320, 640, 320],
+const before: [
+  scene: Scene,
+  down: number,
+  right: number,
+  width: number,
+  height: number,
+  picture: number,
+][] = [
+  ['wide', 0, 1, 1440, 900, 1440],
+  ['wide', 0, 1, 1100, 700, 1100],
+  ['wide', 0, 1, 320, 640, 320],
+  ['many', 0, 0, 1440, 900, 468],
+  ['many', 0, 0, 1100, 700, 390],
+  ['many', 0, 2, 1100, 700, 390],
+  ['many', 0, 2, 700, 760, 390],
+  ['many', 0, 2, 320, 640, 234],
+  ['inbox', 0, 0, 800, 560, 312],
+  ['inbox', 0, 0, 800, 680, 390],
+  ['inbox', 0, 0, 800, 800, 468],
+  ['inbox', 0, 0, 320, 640, 312],
+  ['three', 0, 0, 760, 560, 753],
+  ['wide', 0, 0, 840, 480, 840],
+  ['mixed', 0, 0, 1100, 700, 720],
+  ['mixed', 0, 0, 700, 760, 700],
+  ['loose', 0, 0, 700, 760, 700],
+  ['loose', 0, 0, 320, 640, 320],
+  ['loose', 2, 0, 1100, 700, 1100],
+  ['loose', 2, 0, 320, 640, 320],
 ];
 for (const [scene, down, right, width, height, picture] of before) {
-  test(`${scene} ${down} ${right}, ${width} by ${height}: the picture is as large as before, and nothing sticks out`, async ({ page }) => {
+  test(`${scene} ${down} ${right}, ${width} by ${height}: the picture is as large as before, and nothing sticks out`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
     await look(page, scene, { down, right });
     await still(page);
-    const media = full(page).locator("img, video").first();
-    expect(Math.round((await media.boundingBox())!.width)).toBeGreaterThanOrEqual(picture);
-    for (const control of await full(page).getByRole("button").all()) {
+    const media = full(page).locator('img, video').first();
+    expect(
+      Math.round((await media.boundingBox())!.width),
+    ).toBeGreaterThanOrEqual(picture);
+    for (const control of await full(page).getByRole('button').all()) {
       const box = (await control.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);

@@ -1,9 +1,11 @@
-import { cn } from "@/lib/utils";
-import { usePigeon } from "../context";
-import { caps, optionAriaKeys, optionLetter, whereOf } from "../keys";
-import type { ReactNode } from "react";
-import { CheckIcon } from "./Icons";
-import { Key } from "./Key";
+import type { ReactNode } from 'react';
+
+import { cn } from '@/lib/utils';
+
+import { usePigeon } from '../context';
+import { caps, optionAriaKeys, optionLetter, whereOf } from '../keys';
+import { CheckIcon } from './Icons';
+import { Key } from './Key';
 
 type Props = {
   options: {
@@ -29,41 +31,86 @@ type Props = {
 };
 
 /** Options made of words, one below the other, with room to say what each one means. */
-export function Rows({ options, recommended, meant, ticked, label, className, onCard, given }: Props) {
+export function Rows({
+  options,
+  recommended,
+  meant,
+  ticked,
+  label,
+  className,
+  onCard,
+  given,
+}: Props) {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
   return (
-    <ul aria-label={label} className={cn("my-[18px] grid max-w-[47.5rem] gap-2.5", className)}>
+    <ul
+      aria-label={label}
+      className={cn('my-[18px] grid max-w-[47.5rem] gap-2.5', className)}
+    >
       {options.map(({ id, button, explanation, onSelect, disabled, below }) => {
         const best = !ticked && id === recommended;
         const on = ticked?.includes(id);
         const tinted = best && settings.recommendedStandsOut;
-        const letter = !onSelect && settings.letterKeys && <Key caps={[optionLetter(id)]} className="mt-px" />;
+        const letter = !onSelect && settings.letterKeys && (
+          <Key caps={[optionLetter(id)]} className="mt-px" />
+        );
         return (
-          <li key={id} data-option={onSelect ? undefined : id} data-left={(given && given !== id) || undefined}>
+          <li
+            key={id}
+            data-option={onSelect ? undefined : id}
+            data-left={(given && given !== id) || undefined}
+          >
             <button
               type="button"
-              {...(ticked && { role: "checkbox", "aria-checked": on })}
+              {...(ticked && { role: 'checkbox', 'aria-checked': on })}
               disabled={disabled}
               data-stop={onSelect ? undefined : id}
               aria-label={onSelect ? id : undefined}
-              aria-describedby={onSelect && explanation ? id + "-about" : undefined}
-              aria-keyshortcuts={onSelect ? undefined : optionAriaKeys(id, !ticked && id === meant, settings)}
+              aria-describedby={
+                onSelect && explanation ? id + '-about' : undefined
+              }
+              aria-keyshortcuts={
+                onSelect
+                  ? undefined
+                  : optionAriaKeys(id, !ticked && id === meant, settings)
+              }
               data-heavy
-              className={`group/option pressable flex w-full items-start gap-3 rounded-field px-4 py-3 text-left ${tinted ? "bg-recommend-tint hover:bg-recommend-tint-hover" : `${onCard ? "bg-background" : "bg-muted"} hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover`}`}
+              className={`group/option pressable flex w-full items-start gap-3 rounded-field px-4 py-3 text-left ${tinted ? 'bg-recommend-tint hover:bg-recommend-tint-hover' : `${onCard ? 'bg-background' : 'bg-muted'} hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover`}`}
               onClick={onSelect ?? (() => pigeon.choose(id))}
             >
               {ticked ? <Box on={on ?? false} /> : letter}
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-3">
-                  <b data-words className="flex-[1_0_min(100%,6rem)] font-semibold">
+                  <b
+                    data-words
+                    className="flex-[1_0_min(100%,6rem)] font-semibold"
+                  >
                     {button}
                   </b>
-                  {best && <span className={`rounded-full px-2.5 font-bold ${tinted ? "bg-primary text-primary-foreground" : "bg-recommend-soft text-recommend"}`}>Recommended</span>}
-                  {!ticked && id === meant && <Key caps={caps("take", settings)} where={whereOf("take")} />}
+                  {best && (
+                    <span
+                      className={`rounded-full px-2.5 font-bold ${tinted ? 'bg-primary text-primary-foreground' : 'bg-recommend-soft text-recommend'}`}
+                    >
+                      Recommended
+                    </span>
+                  )}
+                  {!ticked && id === meant && (
+                    <Key
+                      caps={caps('take', settings)}
+                      where={whereOf('take')}
+                    />
+                  )}
                 </span>
                 {/* Pressed, the row is too dark for grey words. */}
-                {explanation && <span id={onSelect ? id + "-about" : undefined} className="block text-pretty text-muted-foreground group-active/option:text-foreground group-data-down/option:text-foreground">{explanation}</span>}
+                {explanation && (
+                  <span
+                    id={onSelect ? id + '-about' : undefined}
+                    className="block text-pretty text-muted-foreground group-active/option:text-foreground group-data-down/option:text-foreground"
+                  >
+                    {explanation}
+                  </span>
+                )}
               </span>
               {ticked && letter}
             </button>
@@ -80,7 +127,7 @@ function Box({ on }: { on: boolean }) {
     <span
       aria-hidden
       data-on={on || undefined}
-      className={`tick-box mt-px grid size-[1.1875rem] shrink-0 place-items-center rounded-[7px] border-[1.5px] text-background ${on ? "border-answered bg-answered" : "border-muted-foreground"}`}
+      className={`tick-box mt-px grid size-[1.1875rem] shrink-0 place-items-center rounded-[7px] border-[1.5px] text-background ${on ? 'border-answered bg-answered' : 'border-muted-foreground'}`}
     >
       <CheckIcon className="draws size-3.5" />
     </span>

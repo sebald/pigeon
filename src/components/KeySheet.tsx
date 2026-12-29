@@ -1,34 +1,52 @@
-import { useRef } from "react";
-import { Dialog, DialogHeader, DialogSheet } from "@/components/ui/dialog";
-import { usePigeon } from "../context";
-import { useFocusBack } from "../focus";
-import { ariaKeys, sheet } from "../keys";
-import { QUESTION } from "../state";
-import { Key } from "./Key";
+import { useRef } from 'react';
+
+import { Dialog, DialogHeader, DialogSheet } from '@/components/ui/dialog';
+
+import { usePigeon } from '../context';
+import { useFocusBack } from '../focus';
+import { ariaKeys, sheet } from '../keys';
+import { QUESTION } from '../state';
+import { Key } from './Key';
 
 /** What a screen reader says for the signs. */
 const SPOKEN: Record<string, string> = {
-  "⌘": "Command", "⇧": "Shift", "⌥": "Option", "↵": "Return", "↑": "Up", "↓": "Down", "←": "Left", "→": "Right",
-  Esc: "Escape", "?": "Question mark", "/": "Slash",
+  '⌘': 'Command',
+  '⇧': 'Shift',
+  '⌥': 'Option',
+  '↵': 'Return',
+  '↑': 'Up',
+  '↓': 'Down',
+  '←': 'Left',
+  '→': 'Right',
+  Esc: 'Escape',
+  '?': 'Question mark',
+  '/': 'Slash',
 };
-const spoken = (keys: string[][]) => keys.map((key) => key.map((cap) => SPOKEN[cap] ?? cap).join(" ")).join(", ");
+const spoken = (keys: string[][]) =>
+  keys.map(key => key.map(cap => SPOKEN[cap] ?? cap).join(' ')).join(', ');
 
 export function KeySheet() {
   const { pigeon, state } = usePigeon();
-  const open = state.view.kind === "keys";
-  useFocusBack(open, (opener) => opener);
+  const open = state.view.kind === 'keys';
+  useFocusBack(open, opener => opener);
   const close = useRef<HTMLButtonElement>(null);
   const { settings } = state;
-  const back = () => pigeon.dispatch({ type: "show", view: QUESTION });
+  const back = () => pigeon.dispatch({ type: 'show', view: QUESTION });
 
   return (
     // onOpenChange is only for a click beside it. Esc is in the key table.
-    <Dialog open={open} onOpenChange={(next) => !next && back()}>
+    <Dialog open={open} onOpenChange={next => !next && back()}>
       <DialogSheet initialFocus={close} finalFocus={false}>
-        <DialogHeader title="Keys" onClose={back} shortcut={ariaKeys("close", settings)} closeRef={close} />
+        <DialogHeader
+          title="Keys"
+          onClose={back}
+          shortcut={ariaKeys('close', settings)}
+          closeRef={close}
+        />
         <KeyLists />
         <p className="mt-2 text-small text-muted-foreground">
-          Single letters, and what takes the recommendation, can be changed in the settings.
+          Single letters, and what takes the recommendation, can be changed in
+          the settings.
         </p>
       </DialogSheet>
     </Dialog>
@@ -42,7 +60,9 @@ function KeyLists() {
     <div className="columns-2 gap-x-9 small:columns-1">
       {sheet(settings).map(({ title, rows }) => (
         <section key={title} aria-label={title} className="mb-4">
-          <h3 className="text-small font-bold text-muted-foreground">{title}</h3>
+          <h3 className="text-small font-bold text-muted-foreground">
+            {title}
+          </h3>
           <dl>
             {rows.map(({ keys, does }) => (
               <div
@@ -51,7 +71,7 @@ function KeyLists() {
               >
                 <dt className="flex flex-wrap gap-1.5 pt-px">
                   <span className="sr-only">{spoken(keys)}</span>
-                  {keys.map((key) => (
+                  {keys.map(key => (
                     <Key key={key.join()} caps={key} />
                   ))}
                 </dt>

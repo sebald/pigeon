@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": true,
+  "singleQuote": true,
+  "tabWidth": 2,
+  "trailingComma": "all",
+  "printWidth": 80,
+  "arrowParens": "avoid",
+  "sortImports": {
+    "groups": [
+      ["type-builtin", "type-external", "builtin", "external"],
+      ["type-internal", "internal"],
+      [
+        "type-parent",
+        "type-sibling",
+        "type-index",
+        "parent",
+        "sibling",
+        "index"
+      ],
+      "unknown"
+    ],
+    "internalPattern": ["@/"],
+    "ignoreCase": true,
+    "newlinesBetween": true
+  },
+  "sortPackageJson": false,
+  "sortTailwindcss": {
+    "stylesheet": "./src/app.css"
+  },
+  "ignorePatterns": [
+    "**/*.css",
+    "**/*.md",
+    "src/types.gen.ts",
+    "plugin/",
+    "codex/",
+    "crates/",
+    "dist/",
+    "target/",
+    "src-tauri/gen/",
+    "src-tauri/binaries/",
+    "icon-test/",
+    "storybook-static/",
+    "test-results/",
+    "sketches/",
+    ".impeccable/",
+    ".storybook/storybook.lock"
+  ]
+}

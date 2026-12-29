@@ -1,10 +1,10 @@
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import { Switch as SwitchPrimitive } from '@base-ui/react/switch';
 
 type Props = {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  "aria-labelledby": string;
-  "aria-describedby": string;
+  'aria-labelledby': string;
+  'aria-describedby': string;
 };
 
 export function Switch({ checked, onChange, ...names }: Props) {

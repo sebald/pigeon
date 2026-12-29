@@ -1,4 +1,4 @@
-import { isPixelArt, type Size } from "./pictures";
+import { isPixelArt, type Size } from './pictures';
 
 /**
  * What the full-size view looks at. `scale` is screen pixels per picture pixel,
@@ -15,13 +15,21 @@ const LARGEST = { photo: 8, pixels: 32 };
 
 /** Pictures are never enlarged on their own, except pixel art by whole numbers. */
 export function fitScale(picture: Size, stage: Size): number {
-  const scale = Math.min(stage.width / picture.width, stage.height / picture.height);
-  return isPixelArt(picture) ? Math.max(1, Math.floor(scale)) : Math.min(1, scale);
+  const scale = Math.min(
+    stage.width / picture.width,
+    stage.height / picture.height,
+  );
+  return isPixelArt(picture)
+    ? Math.max(1, Math.floor(scale))
+    : Math.min(1, scale);
 }
 
 function limited(scale: number, picture: Size, stage: Size): number {
   const largest = isPixelArt(picture) ? LARGEST.pixels : LARGEST.photo;
-  return Math.min(largest, Math.max(Math.min(1, fitScale(picture, stage)), scale));
+  return Math.min(
+    largest,
+    Math.max(Math.min(1, fitScale(picture, stage)), scale),
+  );
 }
 
 export function shownScale(zoom: Zoom, picture: Size, stage: Size): number {
@@ -63,10 +71,19 @@ export function place(zoom: Zoom, picture: Size, stage: Size) {
 }
 
 /** `point` is measured from the top left of the stage and stays where it is. */
-export function zoomTo(zoom: Zoom, scale: number, picture: Size, stage: Size, point?: Point): Zoom {
+export function zoomTo(
+  zoom: Zoom,
+  scale: number,
+  picture: Size,
+  stage: Size,
+  point?: Point,
+): Zoom {
   const at = point ?? { x: stage.width / 2, y: stage.height / 2 };
   const now = place(zoom, picture, stage);
-  const spot = { x: (at.x - now.left) / now.width, y: (at.y - now.top) / now.height };
+  const spot = {
+    x: (at.x - now.left) / now.width,
+    y: (at.y - now.top) / now.height,
+  };
   const next: Zoom = { ...zoom, scale: limited(scale, picture, stage) };
   const shown = shownScale(next, picture, stage);
   return keepInside(
@@ -81,26 +98,49 @@ export function zoomTo(zoom: Zoom, scale: number, picture: Size, stage: Size, po
 }
 
 /** Pinching: `factor` 1.1 is ten percent larger. */
-export function zoomBy(zoom: Zoom, factor: number, picture: Size, stage: Size, point?: Point): Zoom {
+export function zoomBy(
+  zoom: Zoom,
+  factor: number,
+  picture: Size,
+  stage: Size,
+  point?: Point,
+): Zoom {
   const scale = zoom.scale ?? fitScale(picture, stage);
   return zoomTo(zoom, scale * factor, picture, stage, point);
 }
 
 /** The buttons: one step in or out. */
-export function zoomStep(zoom: Zoom, direction: 1 | -1, picture: Size, stage: Size): Zoom {
+export function zoomStep(
+  zoom: Zoom,
+  direction: 1 | -1,
+  picture: Size,
+  stage: Size,
+): Zoom {
   const now = shownScale(zoom, picture, stage);
   if (isPixelArt(picture)) return zoomTo(zoom, now + direction, picture, stage);
   const next =
-    direction > 0 ? STEPS.find((step) => step > now + 0.001) : STEPS.findLast((step) => step < now - 0.001);
+    direction > 0
+      ? STEPS.find(step => step > now + 0.001)
+      : STEPS.findLast(step => step < now - 0.001);
   return zoomTo(zoom, next ?? now, picture, stage);
 }
 
 /** Moves the picture by px, like dragging it. */
-export function move(zoom: Zoom, dx: number, dy: number, picture: Size, stage: Size): Zoom {
+export function move(
+  zoom: Zoom,
+  dx: number,
+  dy: number,
+  picture: Size,
+  stage: Size,
+): Zoom {
   const scale = shownScale(zoom, picture, stage);
   const { x, y } = keepInside(zoom, picture, stage);
   return keepInside(
-    { ...zoom, x: x - dx / (picture.width * scale), y: y - dy / (picture.height * scale) },
+    {
+      ...zoom,
+      x: x - dx / (picture.width * scale),
+      y: y - dy / (picture.height * scale),
+    },
     picture,
     stage,
   );

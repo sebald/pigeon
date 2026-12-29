@@ -32,14 +32,24 @@
   "bundle": {
     "active": true,
     "targets": ["app"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"],
-    "resources": { "../LICENSE": "LICENSE", "../THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt" },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns"
+    ],
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt"
+    },
     "macOS": { "signingIdentity": "-", "minimumSystemVersion": "13.0" }
   },
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJCMTRENTA5QTc1MkM2NEIKUldSTHhsS25DZFVVS3hYY3dmZWk1cUN6cjNIcEpBUVpKQ0J3NGozSEJET3I0U1V4bXlOb3d1VHEK",
-      "endpoints": ["https://github.com/sebald/pigeon/releases/latest/download/latest.json"],
+      "endpoints": [
+        "https://github.com/sebald/pigeon/releases/latest/download/latest.json"
+      ],
       "requireSignedVersion": true
     }
   }

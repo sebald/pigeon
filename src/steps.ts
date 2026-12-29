@@ -1,5 +1,5 @@
-import { lessMotion } from "./motion";
-import { clamp, run, share, Spring } from "./spring";
+import { lessMotion } from './motion';
+import { clamp, run, share, Spring } from './spring';
 
 /** Going away is quicker than coming, so between the two cards a gap opens, and closes when the next one arrives. */
 const AWAY = 220;
@@ -37,45 +37,57 @@ export function createSteps() {
   let room = 0;
   let heads: number[] = [];
 
-  const all = (name: string) => [...root!.querySelectorAll<HTMLElement>(`[${name}]`)];
+  const all = (name: string) => [
+    ...root!.querySelectorAll<HTMLElement>(`[${name}]`),
+  ];
 
   function read() {
-    room = Math.max(...all("data-panel").map((panel) => (panel.firstElementChild as HTMLElement).offsetHeight));
-    heads = all("data-head").map((head) => head.offsetHeight);
+    room = Math.max(
+      ...all('data-panel').map(
+        panel => (panel.firstElementChild as HTMLElement).offsetHeight,
+      ),
+    );
+    heads = all('data-head').map(head => head.offsetHeight);
     // Where the open one will be when it has arrived, to scroll there: focus.ts
-    const goal = root!.querySelector<HTMLElement>("[data-goal]")!;
-    Object.assign(goal.style, { top: `${topOf(open)}px`, height: `${heads[open] ?? 0}px` });
+    const goal = root!.querySelector<HTMLElement>('[data-goal]')!;
+    Object.assign(goal.style, {
+      top: `${topOf(open)}px`,
+      height: `${heads[open] ?? 0}px`,
+    });
   }
-  const topOf = (part: number) => heads.slice(0, part).reduce((sum, height) => sum + height, 0);
+  const topOf = (part: number) =>
+    heads.slice(0, part).reduce((sum, height) => sum + height, 0);
   /** Where an edge belongs. Edge 2 * i is the upper one of part i. */
   const goalOf = (edge: number) => (edge > 2 * open ? 1 : 0);
 
   function draw() {
-    const cards = all("data-card");
-    all("data-head").forEach((head, i) => {
+    const cards = all('data-card');
+    all('data-head').forEach((head, i) => {
       const hit = forward ? i <= open : i >= open;
-      head.style.transform = hit && load.x ? `translateY(${load.x}px)` : "";
+      head.style.transform = hit && load.x ? `translateY(${load.x}px)` : '';
     });
-    all("data-panel").forEach((panel, i) => {
+    all('data-panel').forEach((panel, i) => {
       const upper = edges[2 * i]!.at.x;
       const lower = edges[2 * i + 1]!.at.x;
       const size = lower - upper;
       const whole = size === 1;
       const hem = Math.min(HEM, (1 - lower) * room);
       // The gap to the card above. All rooms and gaps together are always one room.
-      (panel.closest<HTMLElement>("[data-part]") ?? panel).style.marginTop = `${(upper - (edges[2 * i - 1]?.at.x ?? 0)) * room}px`;
+      (panel.closest<HTMLElement>('[data-part]') ?? panel).style.marginTop =
+        `${(upper - (edges[2 * i - 1]?.at.x ?? 0)) * room}px`;
       Object.assign(panel.style, {
         height: `${size * room}px`,
         // The open one can have the focus before it is on its way: the next key may come at once.
-        visibility: size > 0 || i === open ? "" : "hidden",
-        overflow: whole ? "" : "clip",
-        maskImage: hem > 0 ? `linear-gradient(transparent, black ${hem}px)` : "",
+        visibility: size > 0 || i === open ? '' : 'hidden',
+        overflow: whole ? '' : 'clip',
+        maskImage:
+          hem > 0 ? `linear-gradient(transparent, black ${hem}px)` : '',
       });
       // What is on the card moves with the edge that moves.
       const off = (lower - 1) * room + (i === open ? load.x : 0);
       Object.assign((panel.firstElementChild as HTMLElement).style, {
-        transform: size > 0 && off ? `translateY(${off}px)` : "",
-        opacity: whole ? "" : String(clamp(size * 2)),
+        transform: size > 0 && off ? `translateY(${off}px)` : '',
+        opacity: whole ? '' : String(clamp(size * 2)),
       });
       const card = cards[i];
       if (!card) return;
@@ -99,8 +111,7 @@ export function createSteps() {
         if ((edge.at.x - edge.at.to) * (edge.at.to - 0.5) >= 0) {
           if (edge === arrives) load.v = clamp(edge.at.v * room, -HIT, HIT);
           edge.at.jump(edge.at.to);
-        }
-        else moves = true;
+        } else moves = true;
       }
     }
     // Who comes behind waits for who is in front.
@@ -127,7 +138,10 @@ export function createSteps() {
       forward = part > open;
       open = part;
       read();
-      if (first) edges = all("data-panel").flatMap(() => [0, 0].map(() => ({ at: share(0, COME, HEAVY), wait: 0 })));
+      if (first)
+        edges = all('data-panel').flatMap(() =>
+          [0, 0].map(() => ({ at: share(0, COME, HEAVY), wait: 0 })),
+        );
       // The edge of the last card that closes it.
       const leads = 2 * last + (forward ? 1 : 0);
       edges.forEach((edge, i) => {

@@ -1,9 +1,13 @@
-import preview from "../../.storybook/preview";
-import { useState } from "react";
-import { Count } from "../../src/components/Count";
-import { Do } from "../Playground";
+import { useState } from 'react';
 
-const meta = preview.meta({ title: "Components/Content/Count", component: Count });
+import preview from '../../.storybook/preview';
+import { Count } from '../../src/components/Count';
+import { Do } from '../Playground';
+
+const meta = preview.meta({
+  title: 'Components/Content/Count',
+  component: Count,
+});
 
 function Play() {
   const [of, setOf] = useState(9);
@@ -15,4 +19,4 @@ function Play() {
     </div>
   );
 }
-export const Default = meta.story({ name: "Count", render: () => <Play /> });
+export const Default = meta.story({ name: 'Count', render: () => <Play /> });

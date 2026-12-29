@@ -1,8 +1,11 @@
-import preview from "../../.storybook/preview";
-import { Parts } from "../../src/components/Parts";
-import { Alone, Do, usePigeon, useThread } from "../Playground";
+import preview from '../../.storybook/preview';
+import { Parts } from '../../src/components/Parts';
+import { Alone, Do, usePigeon, useThread } from '../Playground';
 
-const meta = preview.meta({ title: "Patterns/Answering/Parts", component: Parts });
+const meta = preview.meta({
+  title: 'Patterns/Answering/Parts',
+  component: Parts,
+});
 
 function Play() {
   const { pigeon } = usePigeon();
@@ -17,4 +20,11 @@ function Play() {
   );
 }
 /** The open question is a card with its answers right below it. All of them together are always equally high. */
-export const Default = meta.story({ name: "Parts", render: () => <Alone scene="kinds" open={75}><Play /></Alone> });
+export const Default = meta.story({
+  name: 'Parts',
+  render: () => (
+    <Alone scene="kinds" open={75}>
+      <Play />
+    </Alone>
+  ),
+});

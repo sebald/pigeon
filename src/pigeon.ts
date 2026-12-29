@@ -1,29 +1,58 @@
-import type { Bridge } from "./bridge";
-import { connectionOf, isReady, usesCommand } from "./connection";
-import type { Stage } from "./departure";
-import { answerable, answerInput, CHANGE, inPart, isDeed, isWaiting, justBack, lastPart, lastSent, lostByRestart, openThread, reduce, QUESTION, SETTINGS, start, tooSoon, type Action } from "./state";
-import { answerToCopy } from "./text";
-import type { Looked } from "./looked";
-import type { AnswerError, Settings } from "./types.gen";
+import type { Bridge } from './bridge';
+import { connectionOf, isReady, usesCommand } from './connection';
+import type { Stage } from './departure';
+import type { Looked } from './looked';
+import {
+  answerable,
+  answerInput,
+  CHANGE,
+  inPart,
+  isDeed,
+  isWaiting,
+  justBack,
+  lastPart,
+  lastSent,
+  lostByRestart,
+  openThread,
+  reduce,
+  QUESTION,
+  SETTINGS,
+  start,
+  tooSoon,
+  type Action,
+} from './state';
+import { answerToCopy } from './text';
+import type { AnswerError, Settings } from './types.gen';
 
 export type Pigeon = ReturnType<typeof createPigeon>;
 
 /** Settings that can't be read must not keep the questions away. */
 export async function openPigeon(bridge: Bridge, stage: Stage) {
   let problem: string | null = null;
-  const settings = await bridge.settings().catch((error) => {
+  const settings = await bridge.settings().catch(error => {
     problem = words(error);
     return SETTINGS;
   });
   // Without it every question is new, that does no harm.
   const looked = await bridge.looked().catch(() => ({}));
   const pigeon = createPigeon(bridge, settings, stage, looked);
-  if (problem !== null) pigeon.dispatch({ type: "tell", tone: "problem", text: `Can't read the settings: ${problem}`, now: Date.now() });
+  if (problem !== null)
+    pigeon.dispatch({
+      type: 'tell',
+      tone: 'problem',
+      text: `Can't read the settings: ${problem}`,
+      now: Date.now(),
+    });
   return pigeon;
 }
 
 /** Ties the pure state to the bridge. Everything that talks to the store is here. */
-export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, looked: Looked = {}) {
+export function createPigeon(
+  bridge: Bridge,
+  settings: Settings,
+  stage: Stage,
+  looked: Looked = {},
+) {
   let state = start(settings, bridge.first, looked);
   const listeners = new Set<() => void>();
   // One thing at a time, in the order it was done.
@@ -39,41 +68,73 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
 
   function dispatch(action: Action) {
     // Space pressed twice on the way back from the earlier answers.
-    if (action.type === "show" && action.view.kind === "full" && justBack(state, Date.now())) return;
+    if (
+      action.type === 'show' &&
+      action.view.kind === 'full' &&
+      justBack(state, Date.now())
+    )
+      return;
     const before = state.looked;
     state = reduce(state, action);
-    if (isDeed(action)) state = reduce(state, { type: "touched", now: Date.now(), writes: action.type === "write" });
+    if (isDeed(action))
+      state = reduce(state, {
+        type: 'touched',
+        now: Date.now(),
+        writes: action.type === 'write',
+      });
     if (state.looked !== before) saveLooked(state.looked);
     for (const run of listeners) run();
-    if (action.type === "show" && action.view.kind === "settings") void askMac({ loginProblem: null, codexProblem: null, commandProblem: null, skillProblem: null, askProblem: null });
+    if (action.type === 'show' && action.view.kind === 'settings')
+      void askMac({
+        loginProblem: null,
+        codexProblem: null,
+        commandProblem: null,
+        skillProblem: null,
+        askProblem: null,
+      });
   }
   /** In the queue, so a restart waits for it. If it fails, a question is new once more: nothing to bother the user with. */
   function saveLooked(looked: Looked) {
     queue = queue.then(() => bridge.saveLooked(looked)).catch(() => {});
   }
   /** Every time anew: the user may have changed it in the Mac's own settings. */
-  async function askMac(problems: { codexProblem?: string | null; loginProblem?: string | null; commandProblem?: string | null; skillProblem?: string | null; askProblem?: string | null } = {}) {
+  async function askMac(
+    problems: {
+      codexProblem?: string | null;
+      loginProblem?: string | null;
+      commandProblem?: string | null;
+      skillProblem?: string | null;
+      askProblem?: string | null;
+    } = {},
+  ) {
     const mac = await bridge.mac().catch(() => null);
-    if (mac) dispatch({ type: "mac", mac, ...problems });
+    if (mac) dispatch({ type: 'mac', mac, ...problems });
   }
   function load() {
     queue = queue.then(async () => {
       const before = deeds;
       try {
         const inbox = await bridge.inbox();
-        if (before === deeds) dispatch({ type: "loaded", inbox, now: Date.now() });
+        if (before === deeds)
+          dispatch({ type: 'loaded', inbox, now: Date.now() });
       } catch (error) {
-        dispatch({ type: "tell", tone: "problem", text: `Can't read the questions: ${words(error)}`, now: Date.now() });
+        dispatch({
+          type: 'tell',
+          tone: 'problem',
+          text: `Can't read the questions: ${words(error)}`,
+          now: Date.now(),
+        });
       }
     });
   }
 
   function send(option: string | null) {
     const now = Date.now();
-    const input = restarting || stage.covered() ? null : answerInput(state, option, now);
+    const input =
+      restarting || stage.covered() ? null : answerInput(state, option, now);
     if (!input) return;
     const go = stage.away(input);
-    dispatch({ type: "answer", option, now });
+    dispatch({ type: 'answer', option, now });
     go();
     const sent = lastSent(state);
     if (!sent) return;
@@ -86,7 +147,14 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
       } catch (error) {
         deeds++;
         refused.add(thread.number);
-        dispatch({ type: "refused", thread, note, draft, error: asAnswerError(error), now: Date.now() });
+        dispatch({
+          type: 'refused',
+          thread,
+          note,
+          draft,
+          error: asAnswerError(error),
+          now: Date.now(),
+        });
       }
     });
     load();
@@ -96,16 +164,25 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
   function changeSettings(change: Partial<Settings>): Promise<string | null> {
     const before = state.settings.allSessionsAsk;
     const next = { ...state.settings, ...change };
-    dispatch({ type: "settings", settings: next });
+    dispatch({ type: 'settings', settings: next });
     // In the queue, so that the next answer already waits as long as was chosen.
     const saved = queue.then(async () => {
       try {
         await bridge.saveSettings(next);
         return null;
       } catch (error) {
-        dispatch({ type: "tell", tone: "problem", text: `Couldn't save the settings: ${words(error)}`, now: Date.now() });
+        dispatch({
+          type: 'tell',
+          tone: 'problem',
+          text: `Couldn't save the settings: ${words(error)}`,
+          now: Date.now(),
+        });
         // The sessions read this one from the file, so here it must not say anything else.
-        if ("allSessionsAsk" in change) dispatch({ type: "settings", settings: { ...state.settings, allSessionsAsk: before } });
+        if ('allSessionsAsk' in change)
+          dispatch({
+            type: 'settings',
+            settings: { ...state.settings, allSessionsAsk: before },
+          });
         return words(error);
       }
     });
@@ -114,23 +191,36 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
   }
 
   bridge.onChanged(load);
-  bridge.onOpenSettings(() => dispatch({ type: "show", view: { kind: "settings" } }));
-  bridge.onOpenQuestion((number) => {
+  bridge.onOpenSettings(() =>
+    dispatch({ type: 'show', view: { kind: 'settings' } }),
+  );
+  bridge.onOpenQuestion(number => {
     load();
     queue = queue.then(() => {
       if (!isWaiting(state, number)) return;
-      dispatch({ type: "filter", to: "waiting" });
-      dispatch({ type: "select", number, place: "question" });
+      dispatch({ type: 'filter', to: 'waiting' });
+      dispatch({ type: 'select', number, place: 'question' });
     });
   });
   bridge.onInFront(() => void askMac());
-  bridge.onUpdate((update) => dispatch({ type: "update", update }));
+  bridge.onUpdate(update => dispatch({ type: 'update', update }));
   load();
-  void askMac().then(() => queue).then(() => {
-    // The empty inbox says it itself. With questions in it nobody would notice that no new ones come.
-    const lost = state.settings.allSessionsAsk && state.mac && ["none", "half"].includes(connectionOf(state.mac).state);
-    if (lost && state.inbox?.waiting.length) dispatch({ type: "tell", tone: "problem", text: "Claude isn't connected any more. Connect it again in the settings", now: Date.now() });
-  });
+  void askMac()
+    .then(() => queue)
+    .then(() => {
+      // The empty inbox says it itself. With questions in it nobody would notice that no new ones come.
+      const lost =
+        state.settings.allSessionsAsk &&
+        state.mac &&
+        ['none', 'half'].includes(connectionOf(state.mac).state);
+      if (lost && state.inbox?.waiting.length)
+        dispatch({
+          type: 'tell',
+          tone: 'problem',
+          text: "Claude isn't connected any more. Connect it again in the settings",
+          now: Date.now(),
+        });
+    });
 
   return {
     get: () => state,
@@ -145,12 +235,16 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     choose(id: string) {
       const thread = answerable(state);
       if (!thread || stage.covered() || tooSoon(state, Date.now())) return;
-      if (inPart(state, thread)) return dispatch({ type: "answerPart", option: id });
-      if (thread.question.several) return dispatch({ type: "toggle", option: id });
-      const option = thread.question.options.find((o) => o.id === id);
+      if (inPart(state, thread))
+        return dispatch({ type: 'answerPart', option: id });
+      if (thread.question.several)
+        return dispatch({ type: 'toggle', option: id });
+      const option = thread.question.options.find(o => o.id === id);
       if (!option) return;
-      if (id === CHANGE && !state.notes[thread.number]?.trim()) dispatch({ type: "focus", place: "note" });
-      else if (option.confirm) dispatch({ type: "show", view: { kind: "confirm", option: id } });
+      if (id === CHANGE && !state.notes[thread.number]?.trim())
+        dispatch({ type: 'focus', place: 'note' });
+      else if (option.confirm)
+        dispatch({ type: 'show', view: { kind: 'confirm', option: id } });
       else send(id);
     },
 
@@ -158,13 +252,14 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     sendWritten() {
       if (stage.covered() || tooSoon(state, Date.now())) return;
       const thread = openThread(state);
-      if (thread && inPart(state, thread)) dispatch({ type: "answerPart", option: null });
+      if (thread && inPart(state, thread))
+        dispatch({ type: 'answerPart', option: null });
       else send(null);
     },
 
     /** The last thing the user did: the answer to a part, or else what was sent last. */
     undoLast() {
-      if (lastPart(state) !== null) dispatch({ type: "undoPart" });
+      if (lastPart(state) !== null) dispatch({ type: 'undoPart' });
       else this.undo();
     },
 
@@ -172,7 +267,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
     undo(number = lastSent(state)?.thread.number) {
       if (restarting) return;
       const before = state;
-      if (number !== undefined) dispatch({ type: "undo", number });
+      if (number !== undefined) dispatch({ type: 'undo', number });
       if (number === undefined || state === before) return;
       stage.back();
       deeds++;
@@ -182,7 +277,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
           await bridge.undo(number);
         } catch {
           deeds++;
-          dispatch({ type: "tooLate", number, now: Date.now() });
+          dispatch({ type: 'tooLate', number, now: Date.now() });
         }
       });
       load();
@@ -190,18 +285,36 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
 
     /** The switch goes there at once, and back if the Mac says something else. */
     async openAtLogin(on: boolean) {
-      if (state.mac) dispatch({ type: "mac", mac: { ...state.mac, openAtLogin: on }, loginProblem: null });
-      await askMac({ loginProblem: await bridge.openAtLogin(on).then(() => null, words) });
+      if (state.mac)
+        dispatch({
+          type: 'mac',
+          mac: { ...state.mac, openAtLogin: on },
+          loginProblem: null,
+        });
+      await askMac({
+        loginProblem: await bridge.openAtLogin(on).then(() => null, words),
+      });
     },
-    giveFeedback: (what: "bug" | "idea") => void bridge.giveFeedback(what),
+    giveFeedback: (what: 'bug' | 'idea') => void bridge.giveFeedback(what),
     async setCodexAsk(on: boolean) {
       if (connecting || !state.mac) return;
       connecting = true;
       const before = state.mac;
-      dispatch({ type: "mac", mac: { ...before, codexAsk: on }, codexProblem: null });
+      dispatch({
+        type: 'mac',
+        mac: { ...before, codexAsk: on },
+        codexProblem: null,
+      });
       try {
-        const codexProblem = await bridge.setCodexAsk(on).then(() => null, words);
-        if (codexProblem && state.mac) dispatch({ type: "mac", mac: { ...state.mac, codexAsk: before.codexAsk }, codexProblem });
+        const codexProblem = await bridge
+          .setCodexAsk(on)
+          .then(() => null, words);
+        if (codexProblem && state.mac)
+          dispatch({
+            type: 'mac',
+            mac: { ...state.mac, codexAsk: before.codexAsk },
+            codexProblem,
+          });
         await askMac({ codexProblem });
       } finally {
         connecting = false;
@@ -215,13 +328,21 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
         const shared = usesCommand(state.mac, false);
         let codexProblem: string | null = null;
         if (on) {
-          if (state.mac.codexLink !== "linked") codexProblem = await bridge.linkSkill(true).then(() => null, words);
-          if (!codexProblem && state.mac.command !== "linked") codexProblem = await bridge.linkCommand().then(() => null, words);
+          if (state.mac.codexLink !== 'linked')
+            codexProblem = await bridge.linkSkill(true).then(() => null, words);
+          if (!codexProblem && state.mac.command !== 'linked')
+            codexProblem = await bridge.linkCommand().then(() => null, words);
         } else {
           // Remove the startup hook before removing the command it runs.
-          codexProblem = await bridge.setCodexAsk(false).then(() => null, words);
-          if (!codexProblem && ours.codex) codexProblem = await bridge.unlinkSkill(true).then(() => null, words);
-          if (!codexProblem && ours.command && !shared) codexProblem = await bridge.unlinkCommand().then(() => null, words);
+          codexProblem = await bridge
+            .setCodexAsk(false)
+            .then(() => null, words);
+          if (!codexProblem && ours.codex)
+            codexProblem = await bridge
+              .unlinkSkill(true)
+              .then(() => null, words);
+          if (!codexProblem && ours.command && !shared)
+            codexProblem = await bridge.unlinkCommand().then(() => null, words);
         }
         await askMac({ codexProblem });
       } finally {
@@ -235,13 +356,16 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
         const { command, skill } = connectionOf(state.mac);
         // Also if it is there: a link from an older version gets its note.
         const linked = await bridge.linkCommand().then(() => null, words);
-        const commandProblem = command === "there" ? null : linked;
-        const skillProblem = skill === "there" ? null : await bridge.linkSkill().then(() => null, words);
-        dispatch({ type: "turned", to: null });
+        const commandProblem = command === 'there' ? null : linked;
+        const skillProblem =
+          skill === 'there'
+            ? null
+            : await bridge.linkSkill().then(() => null, words);
+        dispatch({ type: 'turned', to: null });
         await askMac({ commandProblem, skillProblem, askProblem: null });
         if (!isReady(state.mac)) return;
         const askProblem = await changeSettings({ allSessionsAsk: true });
-        if (askProblem === null) dispatch({ type: "turned", to: "connected" });
+        if (askProblem === null) dispatch({ type: 'turned', to: 'connected' });
         else await askMac({ askProblem });
       } finally {
         connecting = false;
@@ -256,51 +380,85 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
         const shared = usesCommand(state.mac, true);
         // First of all no session is told to ask here any more. If that fails, everything stays: told to ask but without the command is worse.
         const askProblem = await changeSettings({ allSessionsAsk: false });
-        dispatch({ type: "turned", to: "disconnected" });
-        if (askProblem !== null) return await askMac({ commandProblem: null, skillProblem: null, askProblem });
-        const skillProblem = ours.skill ? await bridge.unlinkSkill().then(() => null, words) : null;
-        const commandProblem = ours.command && !shared ? await bridge.unlinkCommand().then(() => null, words) : null;
+        dispatch({ type: 'turned', to: 'disconnected' });
+        if (askProblem !== null)
+          return await askMac({
+            commandProblem: null,
+            skillProblem: null,
+            askProblem,
+          });
+        const skillProblem = ours.skill
+          ? await bridge.unlinkSkill().then(() => null, words)
+          : null;
+        const commandProblem =
+          ours.command && !shared
+            ? await bridge.unlinkCommand().then(() => null, words)
+            : null;
         await askMac({ commandProblem, skillProblem, askProblem: null });
       } finally {
         connecting = false;
       }
     },
-    showSkillLink: (codex = false) => void bridge.showSkillLink(codex).catch(() => {}),
+    showSkillLink: (codex = false) =>
+      void bridge.showSkillLink(codex).catch(() => {}),
     /** For the terminal. Says whether it worked, the settings lie over the toasts. */
-    copyLine: (line: string) => bridge.copy(line).then(() => true, () => false),
-    openMacSettings: (page: "login" | "notifications") => void bridge.openMacSettings(page),
+    copyLine: (line: string) =>
+      bridge.copy(line).then(
+        () => true,
+        () => false,
+      ),
+    openMacSettings: (page: 'login' | 'notifications') =>
+      void bridge.openMacSettings(page),
     lookForUpdate: () => void bridge.lookForUpdate(),
 
     /** Asks first if something would be lost. `sure`: the user has said yes. */
     restart(sure = false) {
       if (restarting) return;
-      if (!sure && lostByRestart(state).length > 0) return dispatch({ type: "show", view: { kind: "restart" } });
+      if (!sure && lostByRestart(state).length > 0)
+        return dispatch({ type: 'show', view: { kind: 'restart' } });
       restarting = true;
-      dispatch({ type: "show", view: QUESTION });
+      dispatch({ type: 'show', view: QUESTION });
       // What was sent before is written down first.
-      void queue.then(bridge.restartToUpdate).catch((error) => {
+      void queue.then(bridge.restartToUpdate).catch(error => {
         restarting = false;
-        dispatch({ type: "tell", tone: "problem", text: `Not updated. ${words(error)}`, now: Date.now() });
+        dispatch({
+          type: 'tell',
+          tone: 'problem',
+          text: `Not updated. ${words(error)}`,
+          now: Date.now(),
+        });
       });
     },
 
     changeSettings,
     setSidebar(open: boolean) {
-      if (open !== state.settings.sidebarOpen) changeSettings({ sidebarOpen: open });
+      if (open !== state.settings.sidebarOpen)
+        changeSettings({ sidebarOpen: open });
     },
 
     async copyAnswer() {
       const thread = openThread(state);
       if (!thread) return;
-      const copied = await bridge.copy(answerToCopy(thread)).then(() => true, () => false);
-      dispatch({ type: "tell", ...(copied ? { tone: "good", text: "Copied" } : { tone: "problem", text: "Couldn't copy the answer" }), now: Date.now() });
+      const copied = await bridge.copy(answerToCopy(thread)).then(
+        () => true,
+        () => false,
+      );
+      dispatch({
+        type: 'tell',
+        ...(copied
+          ? { tone: 'good', text: 'Copied' }
+          : { tone: 'problem', text: "Couldn't copy the answer" }),
+        now: Date.now(),
+      });
     },
   };
 }
 
-const words = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const words = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 function asAnswerError(error: unknown): AnswerError {
-  if (typeof error === "object" && error !== null && "kind" in error) return error as AnswerError;
-  return { kind: "io", message: words(error) };
+  if (typeof error === 'object' && error !== null && 'kind' in error)
+    return error as AnswerError;
+  return { kind: 'io', message: words(error) };
 }

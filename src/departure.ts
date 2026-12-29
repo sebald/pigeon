@@ -1,6 +1,6 @@
-import { lessMotion, time } from "./motion";
-import { clamp, run, seenFor, share } from "./spring";
-import type { AnswerInput } from "./types.gen";
+import { lessMotion, time } from './motion';
+import { clamp, run, seenFor, share } from './spring';
+import type { AnswerInput } from './types.gen';
 
 /**
  * The question is like a big key. An answer presses it in, one sees what was
@@ -22,36 +22,69 @@ export type Stage = {
 type Copy = { card: HTMLElement; content: HTMLElement; show(): void };
 
 /** They would be found instead of the real ones. */
-const NAMES = ["id", "data-page", "data-footer", "data-note", "data-field", "data-only", "data-stop", "data-shot", "data-part-now", "data-send", "data-confirm"];
+const NAMES = [
+  'id',
+  'data-page',
+  'data-footer',
+  'data-note',
+  'data-field',
+  'data-only',
+  'data-stop',
+  'data-shot',
+  'data-part-now',
+  'data-send',
+  'data-confirm',
+];
 
-const make = (className: string) => Object.assign(document.createElement("div"), { className });
-const childrenOf = (element: HTMLElement) => [...element.children] as HTMLElement[];
+const make = (className: string) =>
+  Object.assign(document.createElement('div'), { className });
+const childrenOf = (element: HTMLElement) =>
+  [...element.children] as HTMLElement[];
 
 /** The question as it looks right now, without the part outside of the window. */
 function copyQuestion(main: HTMLElement): Copy {
   const { left, top, bottom, width, height } = main.getBoundingClientRect();
   const from = Math.max(0, top);
-  const [card, content] = [make("card"), make("card-content")];
+  const [card, content] = [make('card'), make('card-content')];
   card.append(content);
   card.inert = true;
-  card.setAttribute("aria-hidden", "true");
-  content.append(...childrenOf(main).map((child) => child.cloneNode(true)));
-  Object.assign(card.style, { left: `${left}px`, top: `${from}px`, width: `${width}px`, height: `${Math.min(innerHeight, bottom) - from}px` });
-  Object.assign(content.style, { width: `${width}px`, height: `${height}px`, top: `${top - from}px` });
+  card.setAttribute('aria-hidden', 'true');
+  content.append(...childrenOf(main).map(child => child.cloneNode(true)));
+  Object.assign(card.style, {
+    left: `${left}px`,
+    top: `${from}px`,
+    width: `${width}px`,
+    height: `${Math.min(innerHeight, bottom) - from}px`,
+  });
+  Object.assign(content.style, {
+    width: `${width}px`,
+    height: `${height}px`,
+    top: `${top - from}px`,
+  });
 
   // Its answers don't grow any more when the note field is left.
-  const places = content.querySelectorAll<HTMLElement>(".keyed");
-  main.querySelectorAll(".keyed").forEach((place, i) => places[i]!.style.setProperty("--typing", getComputedStyle(place).getPropertyValue("--typing")));
+  const places = content.querySelectorAll<HTMLElement>('.keyed');
+  main
+    .querySelectorAll('.keyed')
+    .forEach((place, i) =>
+      places[i]!.style.setProperty(
+        '--typing',
+        getComputedStyle(place).getPropertyValue('--typing'),
+      ),
+    );
 
-  const written = main.querySelector("textarea")?.value;
-  const field = content.querySelector("textarea");
+  const written = main.querySelector('textarea')?.value;
+  const field = content.querySelector('textarea');
   if (field && written) field.value = written;
-  const scrolled = main.querySelector("[data-page]")?.scrollTop ?? 0;
-  const scroller = content.querySelector("[data-page]");
+  const scrolled = main.querySelector('[data-page]')?.scrollTop ?? 0;
+  const scroller = content.querySelector('[data-page]');
   return {
-    card, content,
+    card,
+    content,
     show() {
-      for (const name of NAMES) for (const element of content.querySelectorAll(`[${name}]`)) element.removeAttribute(name);
+      for (const name of NAMES)
+        for (const element of content.querySelectorAll(`[${name}]`))
+          element.removeAttribute(name);
       document.body.append(card);
       if (scroller) scroller.scrollTop = scrolled;
     },
@@ -60,24 +93,36 @@ function copyQuestion(main: HTMLElement): Copy {
 
 function mark({ content }: Copy, { option, options, parts }: AnswerInput) {
   const chosen = new Set([option, ...(options ?? [])]);
-  const all = [...content.querySelectorAll<HTMLElement>("[data-option]")];
-  for (const element of all) element.dataset.mark = chosen.has(element.dataset.option!) ? "chosen" : "quiet";
-  if (all.some((element) => element.dataset.mark === "chosen")) return;
+  const all = [...content.querySelectorAll<HTMLElement>('[data-option]')];
+  for (const element of all)
+    element.dataset.mark = chosen.has(element.dataset.option!)
+      ? 'chosen'
+      : 'quiet';
+  if (all.some(element => element.dataset.mark === 'chosen')) return;
   for (const element of all) delete element.dataset.mark;
-  for (const element of content.querySelectorAll<HTMLElement>(parts.length > 0 ? "[data-part] h2 > button" : "[data-field]")) {
-    element.dataset.mark = "chosen";
+  for (const element of content.querySelectorAll<HTMLElement>(
+    parts.length > 0 ? '[data-part] h2 > button' : '[data-field]',
+  )) {
+    element.dataset.mark = 'chosen';
   }
 }
 
 /** `depth` 1 is all the way down, below 0 it is lifted, 0 leaves nothing behind. Small on purpose: this happens with every answer. */
 function push(page: HTMLElement, depth: number) {
   const { left, top, bottom, width } = page.getBoundingClientRect();
-  const middle = { x: left + width / 2, y: (Math.max(0, top) + Math.min(innerHeight, bottom)) / 2 };
+  const middle = {
+    x: left + width / 2,
+    y: (Math.max(0, top) + Math.min(innerHeight, bottom)) / 2,
+  };
   for (const child of childrenOf(page)) {
     Object.assign(child.style, {
-      transformOrigin: depth ? `${middle.x - left - child.offsetLeft}px ${middle.y - top - child.offsetTop}px` : "",
-      transform: depth ? `translateY(${depth * 2}px) scale(${1 - depth * 0.014})` : "",
-      opacity: depth ? String(1 - clamp(Math.abs(depth)) * 0.14) : "",
+      transformOrigin: depth
+        ? `${middle.x - left - child.offsetLeft}px ${middle.y - top - child.offsetTop}px`
+        : '',
+      transform: depth
+        ? `translateY(${depth * 2}px) scale(${1 - depth * 0.014})`
+        : '',
+      opacity: depth ? String(1 - clamp(Math.abs(depth)) * 0.14) : '',
     });
   }
 }
@@ -102,7 +147,7 @@ export function createStage(): Stage {
   /** It comes up again, as what is there now. */
   function letGo() {
     drop();
-    page = document.querySelector("main");
+    page = document.querySelector('main');
     Object.assign(depth, { pull: 1700, soft: 0.6, to: 0 });
     if (page) push(page, depth.x);
     run(move);
@@ -113,7 +158,7 @@ export function createStage(): Stage {
 
     away(input) {
       drop();
-      const main = document.querySelector("main");
+      const main = document.querySelector('main');
       if (!main) return () => {};
       const mine = (copy = copyQuestion(main));
       push(main, 0);
@@ -126,11 +171,14 @@ export function createStage(): Stage {
         run(move);
       }
       return async () => {
-        await seenFor(time(calm ? "--time-mark-calm" : "--time-mark"));
+        await seenFor(time(calm ? '--time-mark-calm' : '--time-mark'));
         if (copy !== mine) return;
         if (!calm) return letGo();
         copy = null;
-        await mine.card.animate({ opacity: [1, 0] }, { duration: time("--time-fade"), fill: "forwards" }).finished;
+        await mine.card.animate(
+          { opacity: [1, 0] },
+          { duration: time('--time-fade'), fill: 'forwards' },
+        ).finished;
         mine.card.remove();
       };
     },

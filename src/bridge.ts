@@ -1,34 +1,53 @@
 /** The only file that knows Tauri. */
-import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import type { Looked } from "./looked";
-import type { Swipe } from "./swipe";
-import type { AnswerInput, Inbox, Settings } from "./types.gen";
+import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+
+import type { Looked } from './looked';
+import type { Swipe } from './swipe';
+import type { AnswerInput, Inbox, Settings } from './types.gen';
 
 /** How far a new version is. `off`: this copy can't update itself. `quiet`: nothing to say. The same as in src-tauri/src/update.rs. */
 export type Update = { version: string } & (
-  | { state: "off" | "quiet" | "looking" | "latest" }
-  | { state: "ready"; next: string }
-  | { state: "failed"; problem: string }
+  | { state: 'off' | 'quiet' | 'looking' | 'latest' }
+  | { state: 'ready'; next: string }
+  | { state: 'failed'; problem: string }
 );
 
 /** The command `pigeon` for sessions. `linked`: it is the one inside the app. `other`: something else has that name, it is the user's. `homeless`: the app lies where it won't stay. `off`: this copy doesn't have one. The same as in src-tauri/src/command_link.rs. */
-export type Command = "off" | "homeless" | "missing" | "other" | "linked";
+export type Command = 'off' | 'homeless' | 'missing' | 'other' | 'linked';
 
 /** The skills, as Claude Code has them installed. The same as in src-tauri/src/claude.rs. */
 export type Skills =
-  | { state: "missing" | "unknown" }
-  | { state: "latest"; version: string }
-  | { state: "old"; version: string; next: string; id: string };
+  | { state: 'missing' | 'unknown' }
+  | { state: 'latest'; version: string }
+  | { state: 'old'; version: string; next: string; id: string };
 
 /** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `installed`: Claude Code has the plugin itself, no link is needed. `turnedOff`: it has it, but turned off. `off`, `homeless`: as for the command, `off` also with a `PIGEON_HOME` only, or if Claude Code has its folder somewhere else. The same as in src-tauri/src/skill_link.rs. */
-export type SkillLink = "off" | "homeless" | "missing" | "moved" | "other" | "linked" | "installed" | "turnedOff";
+export type SkillLink =
+  | 'off'
+  | 'homeless'
+  | 'missing'
+  | 'moved'
+  | 'other'
+  | 'linked'
+  | 'installed'
+  | 'turnedOff';
 
 /** Which of the two links Pigeon can take back, however they are now. */
 export type Ours = { command: boolean; skill: boolean; codex?: boolean };
 
 /** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
-export type Mac = { openAtLogin: boolean; loginBlocked: boolean; notificationsBlocked: boolean; command: Command; skills: Skills; skillLink: SkillLink; codexLink: SkillLink; codexAsk: boolean; ours: Ours };
+export type Mac = {
+  openAtLogin: boolean;
+  loginBlocked: boolean;
+  notificationsBlocked: boolean;
+  command: Command;
+  skills: Skills;
+  skillLink: SkillLink;
+  codexLink: SkillLink;
+  codexAsk: boolean;
+  ours: Ours;
+};
 
 export type Bridge = {
   inbox(): Promise<Inbox>;
@@ -55,9 +74,9 @@ export type Bridge = {
   mac(): Promise<Mac>;
   /** Rejects with the reason, if the Mac doesn't want to. */
   openAtLogin(on: boolean): Promise<unknown>;
-  openMacSettings(page: "login" | "notifications"): Promise<unknown>;
+  openMacSettings(page: 'login' | 'notifications'): Promise<unknown>;
   /** Opens the form for an issue on GitHub in the browser. */
-  giveFeedback(what: "bug" | "idea"): Promise<unknown>;
+  giveFeedback(what: 'bug' | 'idea'): Promise<unknown>;
   /** Makes the command in the app the one that sessions use. Rejects with the reason. */
   linkCommand(): Promise<unknown>;
   /** Takes it back, and what was there before comes back. */
@@ -78,45 +97,49 @@ export type Bridge = {
 };
 
 const app: Bridge = {
-  inbox: () => invoke<Inbox>("inbox"),
-  answer: (input) => invoke("answer", { input }),
-  undo: (number) => invoke("undo", { number }),
-  settings: () => invoke<Settings>("settings"),
-  saveSettings: (settings) => invoke("save_settings", { settings }),
-  looked: () => invoke<Looked>("looked"),
-  saveLooked: (looked) => invoke("save_looked", { looked }),
-  picture: (path) => convertFileSrc(path),
-  copy: (text) => navigator.clipboard.writeText(text),
+  inbox: () => invoke<Inbox>('inbox'),
+  answer: input => invoke('answer', { input }),
+  undo: number => invoke('undo', { number }),
+  settings: () => invoke<Settings>('settings'),
+  saveSettings: settings => invoke('save_settings', { settings }),
+  looked: () => invoke<Looked>('looked'),
+  saveLooked: looked => invoke('save_looked', { looked }),
+  picture: path => convertFileSrc(path),
+  copy: text => navigator.clipboard.writeText(text),
   // Once more as soon as it listens: nobody tells what changed before.
-  onChanged: (run) => void listen("changed", run).then(() => run()),
-  onSwipe: (run) => void listen<Swipe>("swipe", (event) => run(event.payload)),
-  onOpenSettings: (run) => void listen("open-settings", run),
+  onChanged: run => void listen('changed', run).then(() => run()),
+  onSwipe: run => void listen<Swipe>('swipe', event => run(event.payload)),
+  onOpenSettings: run => void listen('open-settings', run),
   onOpenQuestion(run) {
-    const ask = () => void invoke<number | null>("clicked").then((number) => number !== null && run(number));
-    void listen("notification-clicked", ask).then(ask);
+    const ask = () =>
+      void invoke<number | null>('clicked').then(
+        number => number !== null && run(number),
+      );
+    void listen('notification-clicked', ask).then(ask);
   },
   onUpdate(run) {
-    const ask = () => void invoke<Update>("update").then(run);
-    void listen("update", ask).then(ask);
+    const ask = () => void invoke<Update>('update').then(run);
+    void listen('update', ask).then(ask);
   },
-  mac: () => invoke<Mac>("mac"),
-  openAtLogin: (on) => invoke("open_at_login", { on }),
-  openMacSettings: (page) => invoke("open_mac_settings", { page }),
-  giveFeedback: (what) => invoke("give_feedback", { what }),
-  linkCommand: () => invoke("link_command"),
-  unlinkCommand: () => invoke("unlink_command"),
-  linkSkill: (codex = false) => invoke("link_skill", { codex }),
-  unlinkSkill: (codex = false) => invoke("unlink_skill", { codex }),
-  setCodexAsk: (on) => invoke("set_codex_ask", { on }),
-  showSkillLink: (codex = false) => invoke("show_skill_link", { codex }),
-  onInFront: (run) => void listen("in-front", run),
-  lookForUpdate: () => invoke("look_for_update"),
-  restartToUpdate: () => invoke("restart_to_update"),
+  mac: () => invoke<Mac>('mac'),
+  openAtLogin: on => invoke('open_at_login', { on }),
+  openMacSettings: page => invoke('open_mac_settings', { page }),
+  giveFeedback: what => invoke('give_feedback', { what }),
+  linkCommand: () => invoke('link_command'),
+  unlinkCommand: () => invoke('unlink_command'),
+  linkSkill: (codex = false) => invoke('link_skill', { codex }),
+  unlinkSkill: (codex = false) => invoke('unlink_skill', { codex }),
+  setCodexAsk: on => invoke('set_codex_ask', { on }),
+  showSkillLink: (codex = false) => invoke('show_skill_link', { codex }),
+  onInFront: run => void listen('in-front', run),
+  lookForUpdate: () => invoke('look_for_update'),
+  restartToUpdate: () => invoke('restart_to_update'),
   first: null,
 };
 
 export async function connect(): Promise<Bridge> {
   // The made-up questions are left out of the built app: this whole branch goes away there.
-  if (import.meta.env.DEV && !isTauri()) return (await import("./demo")).demo(new URLSearchParams(location.search));
+  if (import.meta.env.DEV && !isTauri())
+    return (await import('./demo')).demo(new URLSearchParams(location.search));
   return app;
 }

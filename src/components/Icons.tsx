@@ -1,50 +1,58 @@
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import Appearance from "@hugeicons/core-free-icons/PaintBoardIcon";
-import Answering from "@hugeicons/core-free-icons/MessageSquareReplyIcon";
-import Cleanup from "@hugeicons/core-free-icons/Delete02Icon";
-import Preferences from "@hugeicons/core-free-icons/ComputerSettingsIcon";
-import Feedback from "@hugeicons/core-free-icons/Comment01Icon";
-import Expand from "@hugeicons/core-free-icons/ArrowExpand01Icon";
-import Alert from "@hugeicons/core-free-icons/Alert02Icon";
-import ArrowDown from "@hugeicons/core-free-icons/ArrowDown02Icon";
-import ArrowLeft from "@hugeicons/core-free-icons/ArrowLeft02Icon";
-import ArrowRight from "@hugeicons/core-free-icons/ArrowRight02Icon";
-import ArrowUp from "@hugeicons/core-free-icons/ArrowUp02Icon";
-import Shift from "@hugeicons/core-free-icons/ArrowUpBigIcon";
-import Option from "@hugeicons/core-free-icons/OptionIcon";
-import Cancel from "@hugeicons/core-free-icons/Cancel01Icon";
-import ChatGpt from "@hugeicons/core-free-icons/ChatGptIcon";
-import Claude from "@hugeicons/core-free-icons/ClaudeIcon";
-import Chevron from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import CheckCircle from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
-import CheckList from "@hugeicons/core-free-icons/CheckListIcon";
-import Command from "@hugeicons/core-free-icons/CommandIcon";
-import Return from "@hugeicons/core-free-icons/CornerDownLeftIcon";
-import Exclamation from "@hugeicons/core-free-icons/ExclamationMarkIcon";
-import Page from "@hugeicons/core-free-icons/File02Icon";
-import Play from "@hugeicons/core-free-icons/PlayIcon";
-import PullRequest from "@hugeicons/core-free-icons/GitPullRequestIcon";
-import Hand from "@hugeicons/core-free-icons/HandIcon";
-import History from "@hugeicons/core-free-icons/HistoryIcon";
-import Layers from "@hugeicons/core-free-icons/Layers01Icon";
-import Message from "@hugeicons/core-free-icons/MessageQuestionIcon";
-import Minus from "@hugeicons/core-free-icons/MinusSignIcon";
-import Plus from "@hugeicons/core-free-icons/PlusSignIcon";
-import SidebarLeft from "@hugeicons/core-free-icons/SidebarLeftIcon";
-import Split from "@hugeicons/core-free-icons/SplitIcon";
-import Thumbs from "@hugeicons/core-free-icons/ThumbsUpDownIcon";
-import Tick from "@hugeicons/core-free-icons/Tick02Icon";
-import Volume from "@hugeicons/core-free-icons/VolumeHighIcon";
-import type { ReactElement } from "react";
-import type { Kind } from "../kinds";
-import type { Filter } from "../state";
-import { HourglassIcon } from "./Hourglass";
-import { TrayIcon } from "./Tray";
+import Alert from '@hugeicons/core-free-icons/Alert02Icon';
+import ArrowDown from '@hugeicons/core-free-icons/ArrowDown02Icon';
+import Expand from '@hugeicons/core-free-icons/ArrowExpand01Icon';
+import ArrowLeft from '@hugeicons/core-free-icons/ArrowLeft02Icon';
+import Chevron from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import ArrowRight from '@hugeicons/core-free-icons/ArrowRight02Icon';
+import ArrowUp from '@hugeicons/core-free-icons/ArrowUp02Icon';
+import Shift from '@hugeicons/core-free-icons/ArrowUpBigIcon';
+import Cancel from '@hugeicons/core-free-icons/Cancel01Icon';
+import ChatGpt from '@hugeicons/core-free-icons/ChatGptIcon';
+import CheckList from '@hugeicons/core-free-icons/CheckListIcon';
+import CheckCircle from '@hugeicons/core-free-icons/CheckmarkCircle02Icon';
+import Claude from '@hugeicons/core-free-icons/ClaudeIcon';
+import Command from '@hugeicons/core-free-icons/CommandIcon';
+import Feedback from '@hugeicons/core-free-icons/Comment01Icon';
+import Preferences from '@hugeicons/core-free-icons/ComputerSettingsIcon';
+import Return from '@hugeicons/core-free-icons/CornerDownLeftIcon';
+import Cleanup from '@hugeicons/core-free-icons/Delete02Icon';
+import Exclamation from '@hugeicons/core-free-icons/ExclamationMarkIcon';
+import Page from '@hugeicons/core-free-icons/File02Icon';
+import PullRequest from '@hugeicons/core-free-icons/GitPullRequestIcon';
+import Hand from '@hugeicons/core-free-icons/HandIcon';
+import History from '@hugeicons/core-free-icons/HistoryIcon';
+import Layers from '@hugeicons/core-free-icons/Layers01Icon';
+import Message from '@hugeicons/core-free-icons/MessageQuestionIcon';
+import Answering from '@hugeicons/core-free-icons/MessageSquareReplyIcon';
+import Minus from '@hugeicons/core-free-icons/MinusSignIcon';
+import Option from '@hugeicons/core-free-icons/OptionIcon';
+import Appearance from '@hugeicons/core-free-icons/PaintBoardIcon';
+import Play from '@hugeicons/core-free-icons/PlayIcon';
+import Plus from '@hugeicons/core-free-icons/PlusSignIcon';
+import SidebarLeft from '@hugeicons/core-free-icons/SidebarLeftIcon';
+import Split from '@hugeicons/core-free-icons/SplitIcon';
+import Thumbs from '@hugeicons/core-free-icons/ThumbsUpDownIcon';
+import Tick from '@hugeicons/core-free-icons/Tick02Icon';
+import Volume from '@hugeicons/core-free-icons/VolumeHighIcon';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+import type { ReactElement } from 'react';
+
+import type { Kind } from '../kinds';
+import type { Filter } from '../state';
+import { HourglassIcon } from './Hourglass';
+import { TrayIcon } from './Tray';
 
 /** All icons of the app: Hugeicons, stroke rounded. One file each, the package has thousands. */
-const make = (icon: IconSvgElement, strokeWidth: number, turned = "") =>
-  function Icon({ className = "size-4" }: { className?: string }) {
-    return <HugeiconsIcon icon={icon} strokeWidth={strokeWidth} aria-hidden className={`shrink-0 ${turned} ${className}`} />;
+const make = (icon: IconSvgElement, strokeWidth: number, turned = '') =>
+  function Icon({ className = 'size-4' }: { className?: string }) {
+    return (
+      <HugeiconsIcon
+        icon={icon}
+        strokeWidth={strokeWidth}
+        aria-hidden
+        className={`shrink-0 ${turned} ${className}`}
+      />
+    );
   };
 
 export const AppearanceIcon = make(Appearance, 2);
@@ -57,7 +65,7 @@ export const CodexIcon = make(ChatGpt, 1.85);
 export const CheckIcon = make(Tick, 2.75);
 export const CloseIcon = make(Cancel, 2.25);
 /** An exclamation mark upside down: the set has no "i" without a circle. */
-export const InfoIcon = make(Exclamation, 2.25, "rotate-180");
+export const InfoIcon = make(Exclamation, 2.25, 'rotate-180');
 export const ProblemIcon = make(Exclamation, 2.25);
 export const ListIcon = make(SidebarLeft, 1.75);
 export const MoreIcon = make(Chevron, 2);
@@ -80,11 +88,14 @@ export const KINDS: Record<Kind, ReturnType<typeof make>> = {
   parts: make(Layers, 1.75),
   yesNo: make(Thumbs, 1.75),
   /** From left to right. Upright it looks like a pull request. */
-  choice: make(Split, 1.75, "rotate-90"),
+  choice: make(Split, 1.75, 'rotate-90'),
 };
 
 /** The three lists. Two of them look different with something in them. */
-export const FILTER_ICONS: Record<Filter, (props: { className?: string; count?: number }) => ReactElement> = {
+export const FILTER_ICONS: Record<
+  Filter,
+  (props: { className?: string; count?: number }) => ReactElement
+> = {
   waiting: TrayIcon,
   answered: make(CheckCircle, 1.75),
   notPickedUp: HourglassIcon,
@@ -95,6 +106,12 @@ const LIKE_LETTERS = 2.42;
 
 /** The signs on keys that are drawn, not written. */
 export const SIGNS: Record<string, ReturnType<typeof make>> = {
-  "⌘": make(Command, LIKE_LETTERS), "⇧": make(Shift, LIKE_LETTERS), "⌥": make(Option, LIKE_LETTERS), "↵": make(Return, LIKE_LETTERS),
-  "↑": make(ArrowUp, LIKE_LETTERS), "↓": make(ArrowDown, LIKE_LETTERS), "←": make(ArrowLeft, LIKE_LETTERS), "→": make(ArrowRight, LIKE_LETTERS),
+  '⌘': make(Command, LIKE_LETTERS),
+  '⇧': make(Shift, LIKE_LETTERS),
+  '⌥': make(Option, LIKE_LETTERS),
+  '↵': make(Return, LIKE_LETTERS),
+  '↑': make(ArrowUp, LIKE_LETTERS),
+  '↓': make(ArrowDown, LIKE_LETTERS),
+  '←': make(ArrowLeft, LIKE_LETTERS),
+  '→': make(ArrowRight, LIKE_LETTERS),
 };

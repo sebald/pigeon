@@ -1,5 +1,7 @@
 /** From src-tauri/src/swipe.rs. `x`: px since the fingers touched, to the right is positive. `speed`: px per ms. */
-export type Swipe = { kind: "move"; x: number } | { kind: "end"; x: number; speed: number };
+export type Swipe =
+  | { kind: 'move'; x: number }
+  | { kind: 'end'; x: number; speed: number };
 
 /** Faster than this the direction decides, no matter how short the way was. */
 const FLICK = 0.25;
@@ -14,8 +16,14 @@ export function followed(from: number, x: number, width: number): number {
 }
 
 /** Where it goes when the fingers lift. */
-export const opens = (position: number, speed: number) => (Math.abs(speed) > FLICK ? speed > 0 : position > 0.5);
+export const opens = (position: number, speed: number) =>
+  Math.abs(speed) > FLICK ? speed > 0 : position > 0.5;
 
 /** ms for the rest of the way (px), so that it goes on as fast as the fingers were. */
 export const settleTime = (rest: number, speed: number) =>
-  Math.round(Math.min(260, Math.max(120, (STEEP * rest) / Math.max(Math.abs(speed), 0.01))));
+  Math.round(
+    Math.min(
+      260,
+      Math.max(120, (STEEP * rest) / Math.max(Math.abs(speed), 0.01)),
+    ),
+  );

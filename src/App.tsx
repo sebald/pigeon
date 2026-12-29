@@ -1,28 +1,39 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Bridge } from "./bridge";
-import { ConfirmDialog } from "./components/ConfirmDialog";
-import { EarlierPage } from "./components/Earlier";
-import { Edge } from "./components/Edge";
-import { Empty } from "./components/Empty";
-import { Finished } from "./components/Finished";
-import { FullSize, type FullSizeHandle } from "./components/FullSize";
-import { KeySheet } from "./components/KeySheet";
-import { QuestionView } from "./components/QuestionView";
-import { RestartDialog } from "./components/RestartDialog";
-import { SettingsDialog } from "./components/SettingsDialog";
-import { Sidebar, SidebarButton } from "./components/Sidebar";
-import { StatusLine } from "./components/StatusLine";
-import { Toaster } from "./components/Toaster";
-import { PigeonContext } from "./context";
-import { focusQuestion, useFocusWhereItBelongs } from "./focus";
-import type { Pigeon } from "./pigeon";
-import { isWaiting, looksBack, openThread } from "./state";
-import { glide } from "./glide";
-import { useKeys } from "./use-keys";
-import { useLooking } from "./use-looking";
-import { useSwipe } from "./use-swipe";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
-type Props = { pigeon: Pigeon; picture: Bridge["picture"]; onSwipe: Bridge["onSwipe"] };
+import type { Bridge } from './bridge';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { EarlierPage } from './components/Earlier';
+import { Edge } from './components/Edge';
+import { Empty } from './components/Empty';
+import { Finished } from './components/Finished';
+import { FullSize, type FullSizeHandle } from './components/FullSize';
+import { KeySheet } from './components/KeySheet';
+import { QuestionView } from './components/QuestionView';
+import { RestartDialog } from './components/RestartDialog';
+import { SettingsDialog } from './components/SettingsDialog';
+import { Sidebar, SidebarButton } from './components/Sidebar';
+import { StatusLine } from './components/StatusLine';
+import { Toaster } from './components/Toaster';
+import { PigeonContext } from './context';
+import { focusQuestion, useFocusWhereItBelongs } from './focus';
+import { glide } from './glide';
+import type { Pigeon } from './pigeon';
+import { isWaiting, looksBack, openThread } from './state';
+import { useKeys } from './use-keys';
+import { useLooking } from './use-looking';
+import { useSwipe } from './use-swipe';
+
+type Props = {
+  pigeon: Pigeon;
+  picture: Bridge['picture'];
+  onSwipe: Bridge['onSwipe'];
+};
 
 export function App({ pigeon, picture, onSwipe }: Props) {
   const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
@@ -48,13 +59,19 @@ export function App({ pigeon, picture, onSwipe }: Props) {
   // A question that opens by itself is seen coming.
   const { brought } = state;
   useLayoutEffect(() => {
-    if (brought) glide([...document.querySelectorAll("main [data-page], main [data-footer]")]);
+    if (brought)
+      glide([
+        ...document.querySelectorAll('main [data-page], main [data-footer]'),
+      ]);
   }, [brought]);
 
-  const until = Math.min(...state.toasts.map((toast) => toast.until));
+  const until = Math.min(...state.toasts.map(toast => toast.until));
   useEffect(() => {
     if (until === Infinity) return;
-    const timer = setTimeout(() => pigeon.dispatch({ type: "tick", now: Date.now() }), until - Date.now() + 10);
+    const timer = setTimeout(
+      () => pigeon.dispatch({ type: 'tick', now: Date.now() }),
+      until - Date.now() + 10,
+    );
     return () => clearTimeout(timer);
   }, [until, pigeon]);
 
@@ -77,14 +94,18 @@ export function App({ pigeon, picture, onSwipe }: Props) {
         <main
           data-list-open={sidebarOpen || undefined}
           // In one column a question gets the whole window below the list, the empty inbox only what is left.
-          className={`question relative flex min-h-0 min-w-0 flex-col scrolls overflow-y-auto bg-background wide:h-full narrow:overflow-visible ${thread ? "narrow:min-h-dvh" : "narrow:flex-1"}`}
+          className={`question scrolls relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-background narrow:overflow-visible wide:h-full ${thread ? 'narrow:min-h-dvh' : 'narrow:flex-1'}`}
         >
           <Edge side="top" />
           <StatusLine thread={thread} waiting={waiting} />
           {thread === null ? (
             <Empty />
           ) : looking ? (
-            <EarlierPage key={thread.number} thread={thread} waiting={waiting} />
+            <EarlierPage
+              key={thread.number}
+              thread={thread}
+              waiting={waiting}
+            />
           ) : waiting ? (
             <QuestionView key={thread.number} thread={thread} />
           ) : (

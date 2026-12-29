@@ -26,7 +26,11 @@ export class Spring {
       this.v += (-this.pull * (this.x - this.to) - damping * this.v) * dt;
       this.x += this.v * dt;
     }
-    if (Math.abs(this.v) >= this.fine * 10 || Math.abs(this.x - this.to) >= this.fine) return true;
+    if (
+      Math.abs(this.v) >= this.fine * 10 ||
+      Math.abs(this.x - this.to) >= this.fine
+    )
+      return true;
     this.jump(this.to);
     return false;
   }
@@ -38,7 +42,8 @@ export class Spring {
 }
 
 /** For scales, shares and angles, which are small numbers. */
-export const share = (x: number, pull = 420, soft = 1) => new Spring(x, pull, soft, 0.002);
+export const share = (x: number, pull = 420, soft = 1) =>
+  new Spring(x, pull, soft, 0.002);
 
 /** How far a spring goes past its goal grows with the way. A long way needs a calmer one, so that it is always the same few px. */
 export function softFor(way: number, give = 2): number {
@@ -46,7 +51,8 @@ export function softFor(way: number, give = 2): number {
   return l / Math.hypot(Math.PI, l);
 }
 
-export const clamp = (value: number, from = 0, to = 1) => Math.min(to, Math.max(from, value));
+export const clamp = (value: number, from = 0, to = 1) =>
+  Math.min(to, Math.max(from, value));
 
 /** Moves something on by that many seconds. False when it is done. */
 type Task = (seconds: number) => boolean;
@@ -60,11 +66,12 @@ export const clock = { speed: 1 };
 function tick(now: number) {
   // After a pause it goes on where it was. A frame's time can also lie before the moment it was asked for: never go back.
   // The first ones can take long, because everything on them is new. What moved meanwhile would never be seen.
-  const seconds = clamp((now - last) / 1000, 0, ++frames <= 2 ? 1 / 60 : 0.05) * clock.speed;
+  const seconds =
+    clamp((now - last) / 1000, 0, ++frames <= 2 ? 1 / 60 : 0.05) * clock.speed;
   last = now;
   for (const task of tasks) if (!task(seconds)) tasks.delete(task);
   if (tasks.size > 0) requestAnimationFrame(tick);
-  else document.documentElement.removeAttribute("data-moving");
+  else document.documentElement.removeAttribute('data-moving');
 }
 
 /** One clock for everything that moves. The same task twice counts once. */
@@ -72,7 +79,7 @@ export function run(task: Task) {
   if (tasks.size === 0) {
     last = performance.now();
     frames = 0;
-    document.documentElement.setAttribute("data-moving", "");
+    document.documentElement.setAttribute('data-moving', '');
     requestAnimationFrame(tick);
   }
   tasks.add(task);
@@ -80,4 +87,8 @@ export function run(task: Task) {
 
 /** That long after what just changed is on the screen, however long the first frame takes. */
 export const seenFor = (ms: number) =>
-  new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, ms / clock.speed))));
+  new Promise<void>(done =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => setTimeout(done, ms / clock.speed)),
+    ),
+  );

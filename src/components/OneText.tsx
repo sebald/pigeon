@@ -1,9 +1,10 @@
-import type { RefObject } from "react";
-import { usePigeon } from "../context";
-import { textsOf } from "../texts";
-import type { Thread } from "../types.gen";
-import { AnswerButton } from "./AnswerButton";
-import { Edge } from "./Edge";
+import type { RefObject } from 'react';
+
+import { usePigeon } from '../context';
+import { textsOf } from '../texts';
+import type { Thread } from '../types.gen';
+import { AnswerButton } from './AnswerButton';
+import { Edge } from './Edge';
 
 type Props = {
   thread: Thread;
@@ -17,7 +18,8 @@ type Props = {
   ref: RefObject<HTMLElement | null>;
 };
 
-const READING = "box-content max-w-[52ch] px-6 pt-5 pb-4 wrap-break-word whitespace-pre-line [unicode-bidi:plaintext] narrow:px-4";
+const READING =
+  'box-content max-w-[52ch] px-6 pt-5 pb-4 wrap-break-word whitespace-pre-line [unicode-bidi:plaintext] narrow:px-4';
 
 /** Answers that are texts, one at a time: their names, and beside them one whole text with its button. */
 export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
@@ -26,11 +28,12 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
   const texts = textsOf(question);
   const option = texts.find(({ id }) => id === shown)!;
   const best = taken === undefined ? question.recommend?.option : undefined;
-  const read = (id: string) => id !== shown && pigeon.dispatch({ type: "read", number, option: id });
+  const read = (id: string) =>
+    id !== shown && pigeon.dispatch({ type: 'read', number, option: id });
 
   return (
     <section
-      ref={(section) => void (ref.current = section)}
+      ref={section => void (ref.current = section)}
       aria-label="Texts"
       className="@container mt-5 mb-2 max-w-[64rem]"
     >
@@ -43,26 +46,41 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
                 type="button"
                 data-stop={id}
                 data-shot={i}
-                aria-current={id === shown ? "true" : undefined}
+                aria-current={id === shown ? 'true' : undefined}
                 // One stop for Tab, the arrows go through them. Otherwise Tab would change the text on the way to its button.
                 tabIndex={id === shown ? 0 : -1}
-                className={`block w-full rounded-field px-4 py-2.5 text-left ${id === shown ? "bg-secondary" : "hover:bg-muted"}`}
+                className={`block w-full rounded-field px-4 py-2.5 text-left ${id === shown ? 'bg-secondary' : 'hover:bg-muted'}`}
                 onFocus={() => read(id)}
                 // Safari doesn't focus what is clicked.
-                onClick={(event) => event.currentTarget.focus()}
-                onKeyDown={(event) => {
-                  if (event.key !== " " || event.repeat) return;
+                onClick={event => event.currentTarget.focus()}
+                onKeyDown={event => {
+                  if (event.key !== ' ' || event.repeat) return;
                   // As with a picture that has the focus.
                   event.preventDefault();
-                  pigeon.dispatch({ type: "show", view: { kind: "full", shot: i, from: "picture" } });
+                  pigeon.dispatch({
+                    type: 'show',
+                    view: { kind: 'full', shot: i, from: 'picture' },
+                  });
                 }}
               >
                 <span className="flex flex-wrap gap-x-[9px]">
-                  <b className="font-bold">{id === "today" ? "Today" : id}</b>
-                  {id === best && <span className="font-bold text-recommend">Recommended</span>}
-                  {id === taken && <span className="font-bold text-answered">You chose this</span>}
+                  <b className="font-bold">{id === 'today' ? 'Today' : id}</b>
+                  {id === best && (
+                    <span className="font-bold text-recommend">
+                      Recommended
+                    </span>
+                  )}
+                  {id === taken && (
+                    <span className="font-bold text-answered">
+                      You chose this
+                    </span>
+                  )}
                 </span>
-                {explanation && <span className="block text-pretty text-muted-foreground">{explanation}</span>}
+                {explanation && (
+                  <span className="block text-pretty text-muted-foreground">
+                    {explanation}
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -70,20 +88,29 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
         <div
           data-option={shown}
           className="grid min-w-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden rounded-picture bg-muted wide:max-h-(--room)"
-          style={{ "--room": `max(16rem, ${height ?? 0}px)` } as React.CSSProperties}
+          style={
+            { '--room': `max(16rem, ${height ?? 0}px)` } as React.CSSProperties
+          }
         >
           {/* As high as the longest one needs, so the button stays where it is. */}
-          <div aria-hidden className="invisible grid min-h-0 overflow-hidden [grid-area:1/1] narrow:hidden">
-            {texts.map(({ id, text }) => <p key={id} className={`${READING} [grid-area:1/1]`}>{text}</p>)}
+          <div
+            aria-hidden
+            className="invisible grid min-h-0 overflow-hidden [grid-area:1/1] narrow:hidden"
+          >
+            {texts.map(({ id, text }) => (
+              <p key={id} className={`${READING} [grid-area:1/1]`}>
+                {text}
+              </p>
+            ))}
           </div>
           <div
             // Another text is another element: it starts at its top, also while the one before still scrolls.
             key={shown}
             role="region"
-            aria-label={`Text ${shown === "today" ? "of today" : shown}`}
+            aria-label={`Text ${shown === 'today' ? 'of today' : shown}`}
             tabIndex={0}
             data-reading
-            className="scrolls relative min-h-0 overflow-y-auto rounded-picture [grid-area:1/1] -outline-offset-4! [--edge:var(--muted)] narrow:overflow-visible"
+            className="scrolls relative min-h-0 overflow-y-auto rounded-picture -outline-offset-4! [--edge:var(--muted)] [grid-area:1/1] narrow:overflow-visible"
           >
             <Edge side="top" className="narrow:hidden" />
             <p className={READING}>{option.text}</p>
@@ -91,7 +118,12 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
           </div>
           {taken === undefined && (
             <div className="relative z-20 flex px-5 pt-2 pb-4 narrow:px-4">
-              <AnswerButton option={option} recommended={shown === best} meant={shown === meant} className="max-w-full" />
+              <AnswerButton
+                option={option}
+                recommended={shown === best}
+                meant={shown === meant}
+                className="max-w-full"
+              />
             </div>
           )}
         </div>

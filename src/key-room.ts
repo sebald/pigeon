@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from 'react';
 
 /**
  * An answer without its key is only as wide as its words. That happens while one
@@ -11,8 +11,11 @@ export function useKeyRoom(caps: string[]) {
   const key = caps.join();
   useLayoutEffect(() => {
     const mine = place.current!;
-    const row = mine.closest<HTMLElement>("[data-answers]");
-    const measure = () => (row ? closeUp([...row.querySelectorAll<HTMLElement>(".keyed")]) : give(mine));
+    const row = mine.closest<HTMLElement>('[data-answers]');
+    const measure = () =>
+      row
+        ? closeUp([...row.querySelectorAll<HTMLElement>('.keyed')])
+        : give(mine);
     // At once: with the click that gives it another key, the next event already looks where it is.
     measure();
     // Both are always the same size, with the key and without it.
@@ -26,15 +29,29 @@ export function useKeyRoom(caps: string[]) {
 
 /** How much smaller it gets. Without its key it has the same room on both sides. */
 function give(place: HTMLElement): number {
-  const key = place.querySelector("kbd");
+  const key = place.querySelector('kbd');
   let room = 0;
   if (key) {
     // Its width from there too: with its fractions, and not smaller while the button is pressed.
-    const [button, words, cap] = [place.firstElementChild!, key.parentElement!, key].map((element) => getComputedStyle(element)) as [CSSStyleDeclaration, CSSStyleDeclaration, CSSStyleDeclaration];
+    const [button, words, cap] = [
+      place.firstElementChild!,
+      key.parentElement!,
+      key,
+    ].map(element => getComputedStyle(element)) as [
+      CSSStyleDeclaration,
+      CSSStyleDeclaration,
+      CSSStyleDeclaration,
+    ];
     const px = parseFloat;
-    room = px(cap.width) + px(words.columnGap) + px(words.marginLeft) + px(words.marginRight) + px(button.paddingRight) - px(button.paddingLeft);
+    room =
+      px(cap.width) +
+      px(words.columnGap) +
+      px(words.marginLeft) +
+      px(words.marginRight) +
+      px(button.paddingRight) -
+      px(button.paddingLeft);
   }
-  place.style.setProperty("--room", `${room}px`);
+  place.style.setProperty('--room', `${room}px`);
   return room;
 }
 
@@ -43,7 +60,7 @@ function closeUp(places: HTMLElement[]) {
   let [line, way] = [NaN, 0];
   for (const place of places) {
     if (place.offsetTop !== line) [line, way] = [place.offsetTop, 0];
-    place.style.setProperty("--way", `${-way}px`);
+    place.style.setProperty('--way', `${-way}px`);
     way += give(place);
   }
 }
@@ -58,27 +75,42 @@ export function stayWhilePressed(signal: AbortSignal) {
   const options = { capture: true, signal };
   let held: Animation[] = [];
   const go = () => {
-    root.removeAttribute("data-still-typing");
+    root.removeAttribute('data-still-typing');
     // One that goes the other way by now is over.
-    for (const animation of held) if (animation.playState === "paused") animation.play();
+    for (const animation of held)
+      if (animation.playState === 'paused') animation.play();
     held = [];
   };
-  window.addEventListener("pointerdown", () => {
-    go();
-    held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && animation.transitionProperty === "--typing");
-    for (const animation of held) {
-      const now = animation.currentTime;
-      animation.pause();
-      // Pausing alone would still show one frame more, and that can be 10 px.
-      animation.currentTime = now;
-    }
-    root.toggleAttribute("data-still-typing", document.querySelector("[data-note]:focus-within") !== null);
-  }, options);
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      go();
+      held = document
+        .getAnimations()
+        .filter(
+          animation =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === '--typing',
+        );
+      for (const animation of held) {
+        const now = animation.currentTime;
+        animation.pause();
+        // Pausing alone would still show one frame more, and that can be 10 px.
+        animation.currentTime = now;
+      }
+      root.toggleAttribute(
+        'data-still-typing',
+        document.querySelector('[data-note]:focus-within') !== null,
+      );
+    },
+    options,
+  );
   // Before the answer goes out, so the next question starts with its keys.
-  window.addEventListener("click", go, options);
+  window.addEventListener('click', go, options);
   // Let go somewhere else there is no click. If there is one, it comes first.
-  window.addEventListener("pointerup", () => setTimeout(go), options);
-  for (const lost of ["pointercancel", "contextmenu"]) window.addEventListener(lost, go, options);
-  window.addEventListener("blur", go, { signal });
-  signal.addEventListener("abort", go);
+  window.addEventListener('pointerup', () => setTimeout(go), options);
+  for (const lost of ['pointercancel', 'contextmenu'])
+    window.addEventListener(lost, go, options);
+  window.addEventListener('blur', go, { signal });
+  signal.addEventListener('abort', go);
 }

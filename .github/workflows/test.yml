@@ -3,7 +3,7 @@ name: Test
 
 on:
   push:
-    branches: ["**"]
+    branches: ['**']
   # Pushes in this repository already run. This is for pull requests from somebody else's copy.
   pull_request:
 
@@ -32,6 +32,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+      - run: pnpm format:check
       - run: pnpm test
 
   browser:
