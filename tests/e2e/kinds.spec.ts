@@ -80,8 +80,22 @@ test("a text: Change it goes to the note, and what is written there is sent as t
   await expect(page.getByRole("textbox")).toBeFocused();
   expect(await sent(page)).toEqual([]);
   await page.keyboard.type("Friendlier");
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("Enter");
   await expect.poll(() => sent(page)).toMatchObject([{ option: "change", note: "Friendlier" }]);
+});
+
+test("an update keeps the old words available without attaching them to new parts", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  await page.keyboard.press("n");
+  await page.keyboard.insertText("明日 🎥");
+  await page.keyboard.press("Meta+Enter");
+  await expect(page.getByText("1 of 3 answered")).toBeVisible();
+  await update(page, 75, "The tutorial changed.");
+  await page.getByRole("button", { name: "View my note" }).click();
+  await expect(page.locator("[data-folded]")).toContainText("明日 🎥");
+  await expect(page.getByText("0 of 3 answered")).toBeVisible();
+  await expect(page.locator("#note")).toHaveValue("");
+  expect(await sent(page)).toEqual([]);
 });
 
 test("parts: one after the other, back and forth, own words too, and nothing is sent before the end", async ({ page }) => {
@@ -95,8 +109,9 @@ test("parts: one after the other, back and forth, own words too, and nothing is 
   await page.keyboard.press("b");
   await page.keyboard.press("n");
   await page.keyboard.type("90 seconds");
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("Enter");
   await expect(part("Which keys should it show?")).toBeFocused();
+  await page.waitForTimeout(800); // who writes on after Return answers nothing with it
   await page.keyboard.press("Meta+Enter");
   await expect(page.getByRole("button", { name: "Send all 3 answers" })).toBeFocused();
   expect(await sent(page)).toEqual([]);
@@ -279,12 +294,12 @@ test("a tick is drawn, and wiped away", async ({ page }) => {
 
 /** Return in the field, for every kind of question that has one. */
 const written: (Pick<Kind, "scene" | "at" | "title"> & { button: string; sends: object })[] = [
-  { scene: "inbox", title: "Which hat", button: "Send only this", sends: { option: null, note: "Hm" } },
-  { scene: "kinds", title: "Where should the label", button: "Send only this", sends: { option: null, note: "Hm" } },
-  { scene: "wide", at: 1, title: "Keep the fog", button: "Send only this", sends: { option: null, note: "Hm" } },
-  { scene: "pull-request", title: "Merge the date picker fix?", button: "Send only this", sends: { option: null, note: "Hm" } },
+  { scene: "inbox", title: "Which hat", button: "Send as my own answer", sends: { option: null, note: "Hm" } },
+  { scene: "kinds", title: "Where should the label", button: "Send as my own answer", sends: { option: null, note: "Hm" } },
+  { scene: "wide", at: 1, title: "Keep the fog", button: "Send as my own answer", sends: { option: null, note: "Hm" } },
+  { scene: "pull-request", title: "Merge the date picker fix?", button: "Send as my own answer", sends: { option: null, note: "Hm" } },
   { scene: "kinds", at: 2, title: "May I send this reply", button: "Send as a change", sends: { option: "change", note: "Hm" } },
-  { scene: "kinds", at: 3, title: "Please sign in", button: "Send only this", sends: { option: null, note: "Hm" } },
+  { scene: "kinds", at: 3, title: "Please sign in", button: "Send as my own answer", sends: { option: null, note: "Hm" } },
   { scene: "kinds", at: 5, title: "Is the new menu clear", button: "Send", sends: { option: null, note: "Hm" } },
 ];
 for (const { scene, at, title: name, button, sends } of written) {
@@ -344,12 +359,12 @@ test("Return in the field of a part: takes the words for it, and at the end goes
 
 test("a note for an answer: the field says that Return leaves the answer out, and Esc keeps both", async ({ page }) => {
   await open(page, "inbox");
-  const hint = page.getByText("to add it to an answer");
+  const hint = page.locator("[data-field]").getByText("to the answers").and(page.locator("[data-where]"));
   await expect(hint).toHaveCount(0);
   await page.keyboard.press("n");
   await page.keyboard.type("but smaller");
   await expect(hint).toBeVisible();
-  await expect(page.locator("#note")).toHaveAccessibleDescription("Return: Send only this. Shift Return makes a new line. Escape, then an answer: your note goes along.");
+  await expect(page.locator("#note")).toHaveAccessibleDescription(/Return: Send as my own answer\. .*Escape goes to the answers\.$/);
   await page.keyboard.press("Escape");
   await expect(hint).toBeHidden();
   await page.keyboard.press("b");

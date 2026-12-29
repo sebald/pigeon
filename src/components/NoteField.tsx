@@ -3,45 +3,48 @@ import { usePigeon } from "../context";
 import { EARLIER, CONTEXT, NOTE, TITLE } from "../focus";
 import { useKeyRoom } from "../key-room";
 import { ariaKeys, caps } from "../keys";
-import { CHANGE, inPart, together as goesTogether } from "../state";
+import { CHANGE, choices, inPart, shownText, together as goesTogether, written } from "../state";
 import type { Thread } from "../types.gen";
 import { Grow } from "./Grow";
 import { Hint, Hints } from "./Hints";
-import { Key } from "./Key";
 
 type Props = {
   thread: Thread;
-  withPictures: boolean;
   /** There is no other place for them. */
   hints: boolean;
   /** The only way to answer this question. */
   big?: boolean;
 };
 
-export function NoteField({ thread, withPictures, hints, big = false }: Props) {
+export function NoteField({ thread, hints, big = false }: Props) {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
   const note = state.notes[thread.number] ?? "";
-  const { options, parts } = thread.question;
+  const { options } = thread.question;
   const now = inPart(state, thread);
   const together = goesTogether(state, thread);
-  const sendable = note.trim() !== "" && !together;
+  const sendable = written(state, thread) && !together;
+  // What Cmd + Return takes from here, see use-keys.ts.
+  const { options: answers, recommended } = choices(state, thread);
+  const meant = answers.find(({ id }) => id === (shownText(state, thread) ?? recommended));
   const change = options.some((option) => option.id === CHANGE);
   // Without an option, and it says so: a note for one of them would lose it.
-  const send = big ? "Send" : now ? "Take only this" : change ? "Send as a change" : "Send only this";
+  const send = big ? "Send" : now ? "Take as my own answer" : change ? "Send as a change" : "Send as my own answer";
+  // It stands there all the time, so that nothing moves when one starts to write.
+  const line = together
+    ? "Goes along with your answers."
+    : `Goes along with your answer, or ${now ? "take it on its own" : change ? "send it as a change" : "send it on its own"}.`;
   const placeholder = big
     ? "Write your answer"
-    : change
-      ? "Add a note, or say what should change"
-      : now
-        ? "Or write your own answer"
-        : together
-          ? `Add a note${parts.length > 0 ? " to all of them" : ""}`
-          : withPictures
-            ? "Add a note before you choose, or write your own answer"
-            : "Add a note, or write your own answer";
+    : together
+      ? "Write a note"
+      : change
+        ? "Write a note or a change"
+        : "Write a note or an answer";
 
   return (
+    <>
+    {!big && <p id={`${NOTE}-line`} className="mb-1 text-small leading-5 text-muted-foreground">{line}</p>}
     <div data-note className={`group flex ${big ? "my-[18px] max-w-[47.5rem]" : "items-end"}`}>
       <Grow
         data-field
@@ -54,7 +57,7 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
         data-only={big || undefined}
         // It has the focus as soon as the question opens, so its name has to say what the question is.
         aria-labelledby={big ? `${TITLE} ${NOTE}-name` : undefined}
-        aria-describedby={`${big ? `${CONTEXT} ${thread.rounds.length > 0 ? `${EARLIER} ` : ""}` : ""}${NOTE}-keys`}
+        aria-describedby={`${big ? `${CONTEXT} ${thread.rounds.length > 0 ? `${EARLIER} ` : ""}` : `${NOTE}-line `}${NOTE}-keys`}
         aria-label={big ? undefined : together ? "Your note" : "Your note or own answer"}
         aria-keyshortcuts={ariaKeys("note", settings)}
         placeholder={placeholder}
@@ -69,23 +72,23 @@ export function NoteField({ thread, withPictures, hints, big = false }: Props) {
       {big && <span id={`${NOTE}-name`} hidden>Your answer</span>}
       <span id={`${NOTE}-keys`} hidden>
         {together ? "Return goes to the button that sends." : `Return: ${send}.`} Shift Return makes a new line.
-        {!big && !together && " Escape, then an answer: your note goes along."}
+        {!big && !together && `${meant ? ` Command Return: ${meant.button}, with your note.` : ""} Escape goes to the answers.`}
       </span>
       {!big && sendable && (
         <span aria-hidden className="invisible shrink-0 text-small text-muted-foreground group-focus-within:visible @max-[30rem]:hidden">
-          <Hint of="leave" does="to add it to an answer" />
+          <Hint of="leave" does="to the answers" />
         </span>
       )}
       {big && (
-        <Button className="-mr-2.5 mb-2 pr-2.5" disabled={!sendable} aria-keyshortcuts={ariaKeys("send", settings)} onClick={() => pigeon.sendWritten()}>
+        <Button className="-mr-2.5 mb-2" keys={caps("write", settings)} where={["note"]} disabled={!sendable} aria-keyshortcuts={ariaKeys("send", settings)} onClick={() => pigeon.sendWritten()}>
           {send}
-          <Key caps={caps("write", settings)} where={["note"]} />
         </Button>
       )}
       {hints && !sendable && <Hints className="@max-[46rem]:hidden" />}
       </Grow>
       <Grow side="width" className="shrink-0">{!big && sendable && <SendBeside>{send}</SendBeside>}</Grow>
     </div>
+    </>
   );
 }
 
@@ -97,11 +100,22 @@ function SendBeside({ children }: { children: string }) {
   return (
     <div className="glides my-1 ml-2">
       <div ref={place} className="keyed keyed-in-field keyed-right">
-        <Button className="min-w-0 shrink grow overflow-clip pr-2.5" aria-keyshortcuts={ariaKeys("send", state.settings)} onClick={() => pigeon.sendWritten()}>
-          <span className="inline-flex items-center gap-1.5">
-            {children}
-            <Key caps={keys} where={["note"]} className="invisible group-focus-within:visible" />
-          </span>
+        <Button
+          keys={keys}
+          className="@max-[16rem]:[&>kbd]:hidden"
+          aria-label={children}
+          aria-keyshortcuts={ariaKeys("write", state.settings)}
+          onClick={() => pigeon.sendWritten()}
+        >
+          {children.endsWith("my own answer") ? (
+            // The short one where the field would get too narrow to write in. One of the two is there.
+            <>
+              <span className="@max-[26rem]:hidden">{children}</span>
+              <span className="hidden @max-[26rem]:inline">My own answer</span>
+            </>
+          ) : (
+            children
+          )}
         </Button>
       </div>
     </div>

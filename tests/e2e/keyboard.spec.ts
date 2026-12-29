@@ -35,7 +35,7 @@ test("a note goes along with the letter, and Return in the field sends only the 
   await page.keyboard.type("of ");
   await page.keyboard.press("Alt+Enter");
   await page.keyboard.type("them");
-  expect(await capsOf(page.getByRole("button", { name: "Send only this" }))).toEqual(["↵"]);
+  expect(await capsOf(page.getByRole("button", { name: "Send as my own answer" }))).toEqual(["↵"]);
   await page.keyboard.press("Meta+ArrowDown"); // belongs to the text
   await expect(title(page)).toHaveText("Which title screen?");
   await page.keyboard.press("Enter");
@@ -567,6 +567,9 @@ test("Delivered names nobody if another session took the answer, and is never sa
   await expect(toasts(page)).toContainText('Sent "Use B"');
   await expect(title(page)).toBeFocused();
   await page.clock.runFor(6000);
+  await expect(toasts(page).getByRole("img", { name: "Waiting for pickup" })).toBeVisible();
+  await toasts(page).hover();
+  await toasts(page).getByRole("button", { name: "Close" }).click();
   await expect(toasts(page)).toHaveCount(0);
   await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
 });

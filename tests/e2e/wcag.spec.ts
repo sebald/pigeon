@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Scene } from "../../src/demo";
 import { oneAtATime, open, still, toasts } from "./helpers";
 
-const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => Promise<void> }[] = [
+const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => Promise<void>; /** Keys and words are cut off on purpose, note.spec.ts looks at the rest. */ clips?: true }[] = [
   { name: "inbox", scene: "inbox" },
   { name: "wide", scene: "wide" },
   { name: "three wide pictures", scene: "three" },
@@ -148,6 +148,13 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
       await page.keyboard.press("ArrowDown");
     },
   },
+  ...(["pull-request", "wide", "kinds"] as const).map((scene) => ({
+    name: `something written, ${scene}`, scene, clips: true as const,
+    act: async (page: Page) => {
+      await page.locator("#note").focus();
+      await page.keyboard.type("hm");
+    },
+  })),
   { name: "confirmation", scene: "pull-request", act: (page) => page.keyboard.press("Meta+Enter") },
   {
     name: "confirmation, refused", scene: "pull-request",
@@ -173,7 +180,7 @@ const looks: { name: string; scene: Scene; more?: string; act?: (page: Page) => 
   })),
 ];
 
-for (const { name, scene, more, act } of looks) {
+for (const { name, scene, more, act, clips } of looks) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`${name}, ${colorScheme}: axe finds nothing`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
@@ -187,6 +194,7 @@ for (const { name, scene, more, act } of looks) {
     });
   }
 
+  if (clips) continue;
   for (const [size, width, height, text] of [["320 px", 320, 640, 1], ["200 % text", 1440, 900, 2], ["200 % text, small window", 980, 720, 2]] as const) {
     test(`${name}, ${size}: nothing is cut off, everything can be reached`, async ({ page }) => {
       await page.setViewportSize({ width, height });

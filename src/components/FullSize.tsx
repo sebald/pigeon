@@ -13,7 +13,6 @@ import { useLast } from "../use-last";
 import { fitted, move, place, zoomBy, zoomStep, type Point, type Zoom } from "../zoom";
 import { CloseFullSize, FullSizeBar, Group, Picker } from "./FullSizeBar";
 import { MinusIcon, PlusIcon } from "./Icons";
-import { Key } from "./Key";
 import { LargeText } from "./LargeText";
 import { Player, type PlayerHandle } from "./Video";
 
@@ -83,9 +82,12 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
 
   useLayoutEffect(() => {
     if (!area) return;
-    const measure = () => setStage({ width: area.clientWidth, height: area.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
+    setStage({ width: area.clientWidth, height: area.clientHeight });
+    // The size it tells, not the one of right now: that can be another one for a moment, and nobody would tell when it is back.
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setStage({ width: Math.round(width), height: Math.round(height) });
+    });
     observer.observe(area);
     return () => observer.disconnect();
   }, [area]);
@@ -137,16 +139,16 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
         <Picker label={shots.some((shot) => shot.media.kind === "video") ? "Pictures and videos" : "Pictures"} thread={thread} view={view} />
         {film && <Group label="Video" ref={setControls} />}
         <Group label="Zoom">
-          <Button variant="ghost" aria-label="Zoom out" onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}>
+          <Button variant="ghost" size="bar" aria-label="Zoom out" onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}>
             <MinusIcon />
           </Button>
           <output aria-label="Zoom" className="min-w-[4.5rem] text-center font-semibold">
             {Math.round(at.scale * 100)}%
           </output>
-          <Button variant="ghost" aria-label="Zoom in" onClick={() => setZoom(zoomStep(zoom, 1, media, stage))}>
+          <Button variant="ghost" size="bar" aria-label="Zoom in" onClick={() => setZoom(zoomStep(zoom, 1, media, stage))}>
             <PlusIcon />
           </Button>
-          <Button variant="ghost" onClick={() => setZoom(fitted)}>
+          <Button variant="ghost" size="bar" onClick={() => setZoom(fitted)}>
             Fit
           </Button>
         </Group>
@@ -170,9 +172,7 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
 function Mover({ label, of, onClick }: { label: string; of: Command; onClick: () => void }) {
   const { settings } = usePigeon().state;
   return (
-    <Button variant="ghost" className="px-1.5" aria-label={`Move ${label}`} aria-keyshortcuts={ariaKeys(of, settings)} onClick={onClick}>
-      <Key caps={caps(of, settings)} />
-    </Button>
+    <Button variant="ghost" size="key" keys={caps(of, settings)} aria-label={`Move ${label}`} aria-keyshortcuts={ariaKeys(of, settings)} onClick={onClick} />
   );
 }
 

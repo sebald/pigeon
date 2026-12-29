@@ -80,7 +80,7 @@ export function Parts({ thread, meant }: { thread: Thread; meant: string | null 
               <div id={`part-${i}`} data-panel inert={!now}>
                 <div className="flow-root px-4 pb-4">
                   {part.context && <p className="-mt-1 pl-8">{part.context}</p>}
-                  <Rows label={part.title} options={part.options} recommended={part.recommend.option} meant={now ? meant : null} given={answer?.option} onCard />
+                  <Rows label={part.title} options={part.options} recommended={part.recommend.option} meant={now ? meant : null} given={answer?.option} waits={!now} onCard />
                   <p className="pl-8">
                     <b className="font-bold text-recommend">{part.recommend.short}</b> {part.recommend.reason}
                   </p>

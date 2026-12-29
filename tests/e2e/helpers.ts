@@ -42,4 +42,4 @@ export const still = (page: Page) =>
 
 /** The key caps on it, as one sees them. */
 export const capsOf = (button: Locator) =>
-  button.locator("kbd").evaluateAll((all) => all.filter((kbd) => getComputedStyle(kbd).visibility === "visible").map((kbd) => [...kbd.querySelectorAll<HTMLElement>("[data-cap]")].map((cap) => cap.dataset.cap).join("")));
+  button.locator("kbd").evaluateAll((all) => all.filter((kbd) => kbd.checkVisibility({ visibilityProperty: true })).map((kbd) => [...kbd.querySelectorAll<HTMLElement>("[data-cap]")].map((cap) => cap.dataset.cap).join("")));

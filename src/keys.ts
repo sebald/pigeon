@@ -77,8 +77,8 @@ export const KEYS: Key[] = [
   { command: "settings", key: ",", with: "Mod", where: [...AROUND, "note"], caps: ["⌘", ","], aria: "Meta+,", does: "Settings" },
 
   // Like in a chat. What can only go along with ticks or parts isn't sent by it, see use-keys.ts.
-  { command: "write", key: "Enter", where: ["note"], caps: ["↵"], does: "Sends what is written" },
-  { command: "send", key: "Enter", with: "Mod", where: ["note"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Sends what is written" },
+  { command: "write", key: "Enter", where: ["note"], caps: ["↵"], aria: "Enter", does: "Sends what is written, on its own" },
+  { command: "send", key: "Enter", with: "Mod", where: ["note"], caps: ["⌘", "↵"], aria: "Meta+Enter", does: "Takes the recommendation, with what is written" },
   // The browser makes the first one. Not every one makes the second.
   { command: "newLine", key: "Enter", with: "Shift", where: ["note"], caps: ["⇧", "↵"], does: "New line", repeats: true },
   { command: "insertLine", key: "Enter", with: "Alt", where: ["note"], caps: ["⌥", "↵"], does: "New line", repeats: true },
@@ -200,18 +200,18 @@ export const ariaKeys = (command: Command, settings: KeySettings): string | unde
 export const goCaps = (position: number) => ["⌘", String(position)];
 export const goAriaKeys = (position: number) => `Meta+${position}`;
 
-/** The option that Cmd + Return would take shows that, the others their letter. */
-export function optionCaps(id: string, meant: boolean, settings: KeySettings): string[] {
-  if (meant) return caps("take", settings);
+/** The option that Cmd + Return would take shows that, the others their letter. `noted`: something is written, then it works in the note field too. */
+export function optionCaps(id: string, meant: boolean, settings: KeySettings, noted = false): string[] {
+  if (meant) return caps(noted ? "send" : "take", settings);
   return settings.letterKeys ? [optionLetter(id)] : [];
 }
 
 /** Where the printed one works: in the list, Return alone goes to the question. */
-export const optionWhere = (meant: boolean, settings: KeySettings) =>
-  (meant && first("take", settings)?.where) || OPTIONS;
+export const optionWhere = (meant: boolean, settings: KeySettings, noted = false): Where[] =>
+  meant && noted ? [...whereOf("take"), ...whereOf("send")] : (meant && first("take", settings)?.where) || OPTIONS;
 
-export function optionAriaKeys(id: string, meant: boolean, settings: KeySettings): string | undefined {
-  const keys = [meant && ariaKeys("take", settings), settings.letterKeys && optionLetter(id)].filter(Boolean);
+export function optionAriaKeys(id: string, meant: boolean, settings: KeySettings, noted = false): string | undefined {
+  const keys = [meant && ariaKeys(noted ? "send" : "take", settings), settings.letterKeys && optionLetter(id)].filter(Boolean);
   return keys.join(" ") || undefined;
 }
 

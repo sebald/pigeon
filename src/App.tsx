@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "./components/ui/button";
 import type { Bridge } from "./bridge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { EarlierPage } from "./components/Earlier";
@@ -27,6 +28,7 @@ type Props = { pigeon: Pigeon; picture: Bridge["picture"]; onSwipe: Bridge["onSw
 export function App({ pigeon, picture, onSwipe }: Props) {
   const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
   const now = useNow();
+  const [retrying, setRetrying] = useState(false);
   const fullSize = useRef<FullSizeHandle>(null);
 
   const thread = openThread(state);
@@ -62,6 +64,24 @@ export function App({ pigeon, picture, onSwipe }: Props) {
     // Usually for a moment. If the questions can't be read, this says why.
     return (
       <PigeonContext value={{ pigeon, state, picture, now }}>
+        {state.loadProblem !== null && (
+          <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-5 py-12 text-center">
+            <div role="alert" className="max-w-[65ch]">
+              <h1 className="font-heading text-dialog font-bold">Can’t read your questions</h1>
+              <p className="mt-1 select-text text-muted-foreground">{state.loadProblem}</p>
+            </div>
+            <Button
+              disabled={retrying}
+              onClick={async () => {
+                setRetrying(true);
+                await pigeon.retryLoad();
+                setRetrying(false);
+              }}
+            >
+              {retrying ? "Trying again…" : "Try again"}
+            </Button>
+          </main>
+        )}
         <Toaster />
         <Announcer said={state.said} />
       </PigeonContext>

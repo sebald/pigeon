@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { caps, commandFor, KEYS, optionCaps, optionWhere, sheet, whereOf, type Context, type KeySettings, type Press, type Where } from "../../src/keys";
+import { caps, commandFor, KEYS, optionAriaKeys, optionCaps, optionWhere, sheet, whereOf, type Context, type KeySettings, type Press, type Where } from "../../src/keys";
 import { option } from "./fixtures";
 
 const press = (key: string, more: Partial<Press> = {}): Press => ({
@@ -228,6 +228,15 @@ describe("Return alone, for those who chose it", () => {
     expect(optionCaps("A", true, RETURN)).toEqual(["↵"]);
     expect(optionWhere(true, RETURN)).not.toContain("list");
     expect(optionWhere(true, ON)).toContain("list");
+  });
+  test("with something written it is Cmd + Return, which works in the note field too", () => {
+    for (const settings of [ON, RETURN]) {
+      expect(optionCaps("A", true, settings, true)).toEqual(["⌘", "↵"]);
+      expect(optionWhere(true, settings, true)).toEqual(expect.arrayContaining(["list", "question", "full", "note"]));
+      expect(optionAriaKeys("A", true, settings, true)).toBe("Meta+Enter A");
+    }
+    expect(optionCaps("A", false, ON, true)).toEqual(["A"]);
+    expect(optionWhere(false, ON, true)).not.toContain("note");
   });
 });
 

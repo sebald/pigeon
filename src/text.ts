@@ -34,6 +34,10 @@ export function day(at: string, now: number): string {
 /** "18:05" */
 export const clock = (at: string) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+/** The button that sends several answers together. */
+export const sendWords = ({ parts, options }: Question, ticked: number) =>
+  parts.length > 0 ? `Send all ${parts.length} answers` : ticked > 0 ? `Send ${ticked} of ${options.length}` : "None of them";
+
 const buttonOf = (options: Option[], id: string) => options.find((o) => o.id === id)?.button ?? id;
 const withNote = (button: string | null, note: string | null) =>
   button && note ? `${button}, "${note}"` : (button ?? note ?? "");
