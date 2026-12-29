@@ -112,7 +112,7 @@ There are two places: the **list** and the **question**. One of them has the foc
   - **It never sends ticks or parts.** With several answers, or at the end of the parts, Return goes to the button that sends them, and a second one presses it.
   - Nothing happens with an empty field, only spaces, a Return held down, one that confirms a word of an input method, or one within 0.7 seconds after the question changed by itself. Who expected a new line and writes on answers nothing with it.
 - If writing is all one can do, "Send" stands inside of the field, at its bottom right, as in a chat. Below it, it looked like a form (the user, 2026-12-28).
-- **⌘ Return in the note field takes the recommended answer, with the note** (the user, 2026-12-29). It is the answer that shows the key: with one text at a time the one that one sees. One that asks first opens that, with the note. With several answers, or at the end of the parts, it presses the button that sends them. In an empty field it does nothing, and without a recommendation it only goes to the first answer.
+- **⌘ Return in the note field takes the recommended answer, with the note** (the user, 2026-12-29). It is the answer that shows the key: with one text at a time the one that one sees. One that asks first opens that, with the note. With several answers, or at the end of the parts, it presses the button that sends them. In an empty field it does nothing, and without a recommendation it only goes to the first answer. Pressed again within 0.7 seconds it does nothing, so pressing twice by accident sends nothing.
 - "Send as my own answer" beside the field is the other way round than the answers: its key works only in the field, so it gets as narrow as its words when one leaves. Its right edge and the field stay.
 - Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes and a sentence below the button says what to hold. That is enough: the keys on the button never light up or move (the user, 2026-12-27).
 - **Full size never answers what one can't see there.** Its button and ⌘ Return take the answer of the picture one sees, or the recommended one if it belongs to none. The letter of another answer, and ⌘ Return with several answers, open the list of all answers first. The next press counts. Parts and own words are answered in the question, so there the keys only go back to it. "Change it" goes to the note field.
@@ -126,7 +126,7 @@ One field is for both, a note for an answer and an answer of one's own. Which on
 
 - **A line above the field says it all the time:** "Goes along with your answer, or send it on its own." Under a text to check "or send it as a change", in a part "or take it on its own", with several answers and at the end of the parts "Goes along with your answers." It is always there, so nothing moves when one starts to write. If writing is all one can do, there is no line.
 - **With something written, every button that sends says "+ note":** "Use B + note", "Send 2 of 4 + note", also in rows, in full size and in the confirmation. It depends on what is written, not on the focus, and spaces don't count. A tick says nothing, it doesn't send anything.
-- **Nothing makes room for it but the buttons of its own line.** Where that isn't enough, a small note in a dark circle stands on the corner of the button instead. All buttons of a line do the same. Sometimes there is only room while one types, because the letters are gone then: when the field is left, the words become the sign. Beside the words below a picture it has its room from the start.
+- **Nothing makes room for it but the buttons of its own line.** Where that isn't enough, a small note in a dark circle stands on the corner of the button instead. All buttons of a line do the same. Sometimes there is only room while one types, because the letters are gone then: when the field is left, the words become the sign. Beside the words below a picture it has its room from the start. In full size the words are only there if every button stays in its line with them, so the picture never moves.
 - Screen readers hear "Use B, with your note", and the line belongs to the description of the field.
 
 ### How a key looks
@@ -138,7 +138,7 @@ Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px 
 - Nothing else moves for it: every answer keeps the place it needs with its key, and is only drawn smaller in it, or larger with "+ note" (`src/key-room.ts`). The answers of one line close up, but none goes to another line, and the note field and the pictures stay where they are.
 - Below pictures the edge they share stays: the left one, or the right one if the answers stand beside the words.
 - Rows over the whole width stay as wide as they are.
-- As long as the pointer is down nothing grows. So a click always takes the answer it began on.
+- As long as the pointer is down nothing grows, shrinks or moves, and the ⌘ Return key only goes to the pressed answer afterwards. So a click always takes the answer it began on.
 
 ## Icons
 

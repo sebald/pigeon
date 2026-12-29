@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, type FocusEvent } from "react";
+import { useLayoutEffect, useRef, type FocusEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { usePigeon } from "../context";
 import { optionAt, showUnseen, watchSeen } from "../focus";
 import { answersFor } from "../full-size";
+import { useFocused } from "../key-room";
 import { ariaKeys, caps, whereOf } from "../keys";
 import { draftOf, type View } from "../state";
 import { largeOnes } from "../pictures";
@@ -34,7 +35,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
   const all = list ? [...new Set(largeOnes(question).flatMap((_, i) => answersFor(question, i).near))] : [];
 
   // The one with the focus is the one meant, as in the question. use-keys.ts does the same.
-  const [focused, setFocused] = useState<string | null>(null);
+  const [focused, setFocused] = useFocused();
   const now = focused ?? meant;
   const following = {
     // The button of the picture is another answer with the next picture, and stays the one meant.
@@ -59,7 +60,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
 
   return (
     <div className="contents" {...following}>
-      <div role="group" aria-label="Answers" className="fades ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+      <div role="group" aria-label="Answers" data-full-answers className="fades ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
         {back && (
           <Button onClick={() => pigeon.dispatch({ type: "focus", place: "question" })} aria-keyshortcuts={ariaKeys("take", settings)} className="pr-2.5 small:pr-2">
             {options.length === 0 && question.parts.length === 0 ? "Write an answer" : "Answer in the question"}
@@ -69,13 +70,13 @@ export function FullSizeAnswers({ thread, view }: Props) {
         <div className={list ? "grid max-w-full justify-items-end empty:hidden *:[grid-area:1/1]" : "contents"}>
           {all.map((option) => (
             <div key={option.id} aria-hidden className="invisible max-w-full">
-              <AnswerButton option={option} recommended={false} meant className="max-w-full" />
+              <AnswerButton full option={option} recommended={false} meant className="max-w-full" />
             </div>
           ))}
           {near.map((option) => (
             // The same button for every picture, so it keeps the focus.
             <div key={list ? "shown" : option.id} data-option={option.id} className="max-w-full">
-              <AnswerButton option={option} recommended={option.id === recommended} meant={option.id === now} className="max-w-full" />
+              <AnswerButton full option={option} recommended={option.id === recommended} meant={option.id === now} className="max-w-full" />
             </div>
           ))}
         </div>

@@ -9,13 +9,15 @@ type Props = {
   recommended: boolean;
   /** Cmd + Return would take it. */
   meant: boolean;
+  /** In full size there is no note field, so its key stays the one that works there. */
+  full?: boolean;
   className?: string;
 };
 
-export function AnswerButton({ option, recommended, meant, className }: Props) {
+export function AnswerButton({ option, recommended, meant, full, className }: Props) {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
-  const noted = useNoted();
+  const noted = useNoted() && !full;
   // As wide as with the key of Cmd + Return, so the buttons beside it stay when Cmd + Return moves.
   const oneCap = !meant && settings.letterKeys && settings.acceptWith === "commandReturn";
   return (

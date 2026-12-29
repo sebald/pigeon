@@ -193,6 +193,115 @@ test("own words only: no line, and nothing to go along with", async ({ page }) =
   await expect.poll(() => sent(page)).toMatchObject([{ option: null, note: "Yes" }]);
 });
 
+/** Every answer is held down at its right end, where it would get away first, and one of them is really clicked. */
+for (const [scene, at, widths, option] of [
+  ["pull-request", 0, [640, 700, 1000, 1200], "show"], ["inbox", 0, [560, 680, 840, 880], "today"], ["many", 0, [800, 1000, 1600], "show"], ["kinds", 4, [680, 800], "no"], ["kinds", 3, [640, 1000], "no"],
+] as const) {
+  for (const width of widths) test(`with something written, nothing in the line moves while an answer is held down: ${scene} ${at || ""}, ${width}`, async ({ page }) => {
+    const place = (id: string) => page.locator(`main [data-option="${id}"] .keyed > button`);
+    const look = () => page.locator("main .keyed:not(.keyed-in-field)").evaluateAll((all) => all.map((one) => {
+      const box = one.querySelector("button")!.getBoundingClientRect();
+      const seen = (what: string) => Number(getComputedStyle(one.querySelector(what)!).opacity).toFixed(1);
+      // Pressed it gets a bit smaller, but its middle stays.
+      return { middle: Math.round((box.left + box.right) / 2), words: seen(".plus-note"), sign: seen(".note-sign") };
+    }));
+    /** The end of the button, seen as wide as it is while nobody presses it. */
+    const hold = async (id: string) => {
+      await place(id).scrollIntoViewIfNeeded();
+      const { right, y } = await place(id).evaluate((one) => {
+        const box = one.getBoundingClientRect();
+        return { right: box.right, y: box.top + box.height / 2 };
+      });
+      await page.mouse.move(right - 5, y);
+      const before = await look();
+      await page.mouse.down();
+      await page.waitForTimeout(250);
+      expect(await look(), id).toEqual(before);
+    };
+    await page.setViewportSize({ width, height: 900 });
+    await goTo(page, scene, at);
+    await page.waitForTimeout(800); // for one that Pigeon opened itself
+    await write(page, "hm");
+    const ids = await page.locator("main [data-option]:has(.keyed)").evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.option!));
+    for (const id of ids) {
+      await hold(id);
+      await page.mouse.move(2, 2);
+      await page.mouse.up();
+      await page.locator("#note").focus();
+      await still(page);
+    }
+    await hold(option);
+    await page.mouse.up();
+    await expect.poll(() => sent(page)).toMatchObject([{ option, note: "hm" }]);
+  });
+}
+
+test("nothing is recommended: Cmd + Return twice only goes to the first answer, a later one takes it", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  await write(page, "Safari asks for a code");
+  await page.keyboard.press("Meta+Enter");
+  const first = answer(page, "Done, I'm signed in, with your note");
+  await expect(first).toBeFocused();
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Meta+Enter");
+  await page.waitForTimeout(150);
+  expect(await sent(page)).toEqual([]);
+  await expect(first).toBeFocused();
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "done", note: "Safari asks for a code" }]);
+});
+
+for (const [scene, at, width, form] of [
+  ["loose", 3, 480, "sign"], ["loose", 3, 520, "sign"], ["loose", 3, 880, "sign"], ["loose", 3, 1000, "sign"], ["loose", 3, 1440, "words"],
+  ["media", 2, 480, "words"], ["media", 2, 840, "sign"], ["media", 2, 900, "sign"], ["media", 2, 1200, "words"], ["wide", 2, 480, "words"], ["wide", 2, 1200, "words"],
+] as const) {
+  test(`full size is laid out the same with a note: ${scene}, ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const look = async (words: string, more: string) => {
+      await open(page, scene, more);
+      await page.keyboard.press(`Meta+${at}`);
+      if (words) await write(page, words);
+      await page.keyboard.press("Meta+y");
+      await expect(page.locator(".full .keyed").first()).toBeAttached();
+      await page.waitForTimeout(400);
+      await still(page);
+      if (words) for (const seen of await looks(page, ".full .keyed:not([aria-hidden] *)")) expect(more ? ["words", "sign"] : [form]).toContain(seen); // Return is a shorter key, so more fits
+      return page.locator(".full").evaluate((full) => ({
+        picture: full.querySelector("img, video")!.getBoundingClientRect().toJSON() as DOMRect,
+        lines: [...full.querySelectorAll("[role=group], .keyed > button")].map((one) => [one.getBoundingClientRect().top, one.getBoundingClientRect().height].map(Math.round)),
+        inside: [...full.querySelectorAll(".keyed > button")].every((one) => one.getBoundingClientRect().right <= innerWidth && one.getBoundingClientRect().left >= 0),
+      }));
+    };
+    for (const more of ["", "&accept=return"]) expect(await look("NN", more), more).toEqual(await look("", more));
+  });
+}
+
+test("a row without room for the words shows the sign", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await goTo(page, "kinds", 1);
+  const words = page.locator("main [data-stop] > span > span > [data-words]");
+  await expect(words).toHaveCount(3);
+  // A last line that is nearly full, whatever the font.
+  await words.first().evaluate((one) => {
+    const text = one.firstChild as Text;
+    const range = document.createRange();
+    const end = () => {
+      range.selectNodeContents(text);
+      return [...range.getClientRects()].at(-1)!.right;
+    };
+    while (one.getBoundingClientRect().right - end() > 25) text.data += "i";
+  });
+  const height = await words.first().evaluate((one) => one.closest("button")!.offsetHeight);
+  await write(page, "hm");
+  const forms = await looks(page, "main button[data-stop]");
+  expect(forms[0]).toBe("sign");
+  expect(forms).toContain("words");
+  const sign = (await page.locator("main button[data-stop] > .note-sign").first().boundingBox())!;
+  expect(sign.x + sign.width).toBeLessThanOrEqual(320);
+  expect(await words.first().evaluate((one) => one.closest("button")!.offsetHeight)).toBe(height);
+});
+
 /** The field gets narrower for the button beside it, as before. Everything else stays. */
 const PLACES = "main :is([data-shot], figcaption p, [data-page], [data-footer], [data-answers], [data-words], [data-caption] p, [data-reading])";
 for (const [scene, at, width] of [

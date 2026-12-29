@@ -203,8 +203,11 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
           const shown = shownText(state, thread);
           const meant = shown ?? choices(state, thread).recommended;
           // Nothing is recommended: the user has to say which one.
-          if (meant === null) moveToOption("down", null, null);
-          else take(meant, shown);
+          if (meant === null) {
+            moveToOption("down", null, null);
+            // Pressed twice, the second one would take it. The same as after Return, see stray().
+            typed = performance.now();
+          } else take(meant, shown);
           return true;
         }
         case "undo":

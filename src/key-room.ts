@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 /**
  * An answer without its key is only as wide as its words, and with something written
@@ -21,6 +21,8 @@ export function useKeyRoom(caps: string[], noted = false) {
     const observer = new ResizeObserver(measure);
     observer.observe(mine);
     observer.observe(row ?? mine.parentElement!);
+    // Whatever changes beside them, the title in between gets another size.
+    for (const part of mine.closest("[data-full-bar]")?.querySelectorAll("[data-full-title], [data-full-answers]") ?? []) observer.observe(part);
     return () => observer.disconnect();
   }, [key, noted]);
   return place;
@@ -85,8 +87,8 @@ const GAP = 12;
 function alone(place: HTMLElement) {
   const room = roomOf(place);
   const around = place.parentElement!;
-  // In full size nobody types, so there it simply gets wider.
-  if (place.closest(".full")) return give(place, room, "always");
+  const bar = place.closest<HTMLElement>("[data-full-bar]");
+  if (bar) return inFull(bar, place.closest<HTMLElement>("[data-full-answers]") ?? place.parentElement!);
   const beside = place.previousElementSibling;
   if (place.classList.contains("keyed-right")) {
     return give(place, room, beside instanceof HTMLElement ? fitsIn(place.offsetLeft - endOf(beside) - GAP, [room]) : "always");
@@ -94,6 +96,19 @@ function alone(place: HTMLElement) {
   const start = place.offsetParent === around ? 0 : around.offsetLeft;
   const end = start + around.clientWidth - px(getComputedStyle(around).paddingRight);
   give(place, room, fitsIn(end - place.offsetLeft - place.offsetWidth, [room]));
+}
+
+/** Nobody types in full size, so there "+ note" is part of the layout. But only if everything stays in its line with it, or the picture would move. */
+function inFull(bar: HTMLElement, answers: HTMLElement) {
+  const places = [...answers.querySelectorAll<HTMLElement>(".keyed")];
+  const rooms = places.map(roomOf);
+  const parts = [bar, ...bar.querySelectorAll<HTMLElement>("[role=group]"), ...places];
+  const lines = (fits: Fits) => {
+    places.forEach((place, i) => give(place, rooms[i]!, fits));
+    return parts.map((part) => `${part === bar ? 0 : part.offsetTop} ${part.offsetHeight}`).join();
+  };
+  const without = lines("never");
+  if (lines("always") !== without) lines("never");
 }
 
 /** What those before it in its line give away, it moves to the left, and to the right what they need. */
@@ -140,6 +155,28 @@ export function useRowRoom(noted: boolean) {
   return list;
 }
 
+/** What waits until the pointer is up. */
+const waiting = new Set<() => void>();
+let down = false;
+
+/**
+ * The option with the focus shows the key of Cmd + Return, and needs another room with
+ * it. A click gives it the focus when the button goes down, so that waits for the end
+ * of the click: otherwise the answer could get away from under the pointer.
+ */
+export function useFocused() {
+  const [focused, setFocused] = useState<string | null>(null);
+  const latest = useRef(focused);
+  const apply = useCallback(() => setFocused(latest.current), []);
+  useLayoutEffect(() => () => void waiting.delete(apply), [apply]);
+  const follow = useCallback((option: string | null) => {
+    latest.current = option;
+    if (down) waiting.add(apply);
+    else apply();
+  }, [apply]);
+  return [focused, follow] as const;
+}
+
 /**
  * A click takes the focus out of the note field when the button goes down. If the
  * answers grew right then, another one could be under the pointer when it comes up.
@@ -155,8 +192,15 @@ export function stayWhilePressed(signal: AbortSignal) {
     for (const animation of held) if (animation.playState === "paused") animation.play();
     held = [];
   };
-  window.addEventListener("pointerdown", () => {
+  const up = () => {
     go();
+    down = false;
+    for (const apply of waiting) apply();
+    waiting.clear();
+  };
+  window.addEventListener("pointerdown", () => {
+    up();
+    down = true;
     held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && animation.transitionProperty === "--typing");
     for (const animation of held) {
       const now = animation.currentTime;
@@ -169,8 +213,8 @@ export function stayWhilePressed(signal: AbortSignal) {
   // Before the answer goes out, so the next question starts with its keys.
   window.addEventListener("click", go, options);
   // Let go somewhere else there is no click. If there is one, it comes first.
-  window.addEventListener("pointerup", () => setTimeout(go), options);
-  for (const lost of ["pointercancel", "contextmenu"]) window.addEventListener(lost, go, options);
-  window.addEventListener("blur", go, { signal });
-  signal.addEventListener("abort", go);
+  window.addEventListener("pointerup", () => setTimeout(up), options);
+  for (const lost of ["pointercancel", "contextmenu"]) window.addEventListener(lost, up, options);
+  window.addEventListener("blur", up, { signal });
+  signal.addEventListener("abort", up);
 }

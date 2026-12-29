@@ -1,6 +1,7 @@
-import { useRef, useState, type FocusEvent } from "react";
+import { useRef, type FocusEvent } from "react";
 import { usePigeon } from "../context";
 import { CONTEXT, optionAt } from "../focus";
+import { useFocused } from "../key-room";
 import { ariaKeys, caps, whereOf } from "../keys";
 import { shots } from "../pictures";
 import { sendWords } from "../text";
@@ -44,7 +45,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
   const changedNow = now - (state.changedAt[thread.number] ?? 0) < JUST_NOW_MS;
 
   // Follows the focus: this is the one Cmd + Return would take, see use-keys.ts.
-  const [focused, setFocused] = useState<string | null>(null);
+  const [focused, setFocused] = useFocused();
   const shown = shownText(state, thread);
   const meant = focused ?? shown ?? recommended;
   const following = {
