@@ -237,6 +237,9 @@ export function choices(state: State, thread: Thread): { options: Option[]; reco
 export const together = (state: State, thread: Thread) =>
   thread.question.several || (thread.question.parts.length > 0 && !inPart(state, thread));
 
+/** Something is written that would go out, not only spaces. Every answer takes it along: to a part, to the whole question, and through a confirmation. */
+export const written = (state: State, { number }: Thread) => (state.notes[number] ?? "").trim() !== "";
+
 /** The one text that can be seen, if they are shown one at a time. It is the one that is meant, wherever the focus is. */
 export function shownText(state: State, { number, question, answer }: Thread): string | null {
   if (state.settings.textsToChoose !== "oneAtATime") return null;

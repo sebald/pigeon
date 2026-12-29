@@ -1,9 +1,9 @@
 import { useRef, useState, type FocusEvent } from "react";
 import { usePigeon } from "../context";
-import { Button } from "@/components/ui/button";
 import { CONTEXT, optionAt } from "../focus";
 import { ariaKeys, caps, whereOf } from "../keys";
 import { shots } from "../pictures";
+import { sendWords } from "../text";
 import { textsOf } from "../texts";
 import type { Thread } from "../types.gen";
 import { usePlan } from "../use-plan";
@@ -14,7 +14,7 @@ import { Details, Draft, Facts } from "./Extras";
 import { FieldHints, Hints } from "./Hints";
 import { NoteField } from "./NoteField";
 import { choices, draftOf, inPart, shownText } from "../state";
-import { Key } from "./Key";
+import { KeyedButton } from "./KeyedButton";
 import { Opener } from "./Opener";
 import { OneText } from "./OneText";
 import { Parts } from "./Parts";
@@ -92,7 +92,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
             />
           )}
           {hasParts && <Parts thread={thread} meant={meant} />}
-          {ownWords && <NoteField thread={thread} withPictures={false} hints={false} big />}
+          {ownWords && <NoteField thread={thread} hints={false} big />}
           {question.facts.length > 0 && <Facts facts={question.facts} />}
           {question.recommend && (
             <p className="max-w-[76ch]">
@@ -103,28 +103,26 @@ export function QuestionView({ thread }: { thread: Thread }) {
         </div>
         <Edge side="bottom" className="narrow:hidden" />
       </div>
-      <div data-footer className="@container shrink-0 px-10 pt-3 pb-4 small:px-5" {...following}>
-        {!ownWords && <NoteField thread={thread} withPictures={pictures.length > 0} hints={buttons} />}
+      <div data-footer className={`@container shrink-0 px-10 pb-4 small:px-5 ${ownWords ? "pt-3" : "pt-1.5"}`} {...following}>
+        {!ownWords && <NoteField thread={thread} hints={buttons} />}
         {/* Always there and always as high. The toast may lie on top of its right end. */}
-        <div className="mt-4 flex min-h-14 items-center">
+        <div className={`flex min-h-14 items-center ${ownWords ? "mt-4" : "mt-2"}`}>
           {together ? (
-            <Button
+            <KeyedButton
               data-part-now={hasParts || undefined}
               data-send
               variant="default"
-              className={`pr-2.5 ${hasParts ? "glides" : ""}`}
+              className="max-w-full"
+              button={`pr-2.5 ${hasParts ? "glides" : ""}`}
+              words={sendWords(question, ticked.length)}
+              caps={caps("take", settings)}
+              where={[...whereOf("take"), "note"]}
+              works="always"
               aria-keyshortcuts={ariaKeys("take", settings)}
               onClick={() => pigeon.send(null)}
-            >
-              {hasParts
-                ? `Send all ${question.parts.length} answers`
-                : ticked.length > 0
-                  ? `Send ${ticked.length} of ${question.options.length}`
-                  : "None of them"}
-              <Key caps={caps("take", settings)} where={[...whereOf("take"), "note"]} />
-            </Button>
+            />
           ) : buttons ? (
-            <div role="group" aria-label="Answers" data-answers className="flex flex-wrap gap-2">
+            <div role="group" aria-label="Answers" data-answers className="flex min-w-0 grow flex-wrap gap-2">
               {withoutPicture.map((option) => (
                 <div key={option.id} data-option={option.id}>
                   <AnswerButton option={option} recommended={option.id === recommended} meant={option.id === meant} />

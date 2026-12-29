@@ -6,6 +6,7 @@ import ArrowLeft from "@hugeicons/core-free-icons/ArrowLeft02Icon";
 import ArrowRight from "@hugeicons/core-free-icons/ArrowRight02Icon";
 import ArrowUp from "@hugeicons/core-free-icons/ArrowUp02Icon";
 import Shift from "@hugeicons/core-free-icons/ArrowUpBigIcon";
+import Note from "@hugeicons/core-free-icons/Note01Icon";
 import Option from "@hugeicons/core-free-icons/OptionIcon";
 import Cancel from "@hugeicons/core-free-icons/Cancel01Icon";
 import Chevron from "@hugeicons/core-free-icons/ArrowRight01Icon";
@@ -51,6 +52,8 @@ export const MinusIcon = make(Minus, 2.25);
 export const PlusIcon = make(Plus, 2.25);
 export const HistoryIcon = make(History, 2);
 export const ExpandIcon = make(Expand, 2);
+/** What is written goes along, where there is no room to say so. */
+export const NoteIcon = make(Note, 2.25);
 export const PlayIcon = make(Play, 2);
 export const SoundIcon = make(Volume, 2);
 

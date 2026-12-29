@@ -208,23 +208,89 @@
   inherits: true;
   initial-value: 0;
 }
+/* And with something written it says "+ note", the same way: 1 is all of it. */
+@property --noted {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 .keyed {
   --typing: 0;
+  --noted: 0;
+  /* How much of its key is gone. The one that works in the note field keeps it once something is written. */
+  --hides: var(--typing);
+  /* How much of "+ note" is there. The rest is the sign on the corner. */
+  --says: var(--noted);
+  /* How much wider ⌘ ↵ is than ↵ alone. */
+  --wider: 0px;
   display: flex;
-  translate: calc(var(--typing) * var(--way, 0px)) 0;
-  transition: --typing var(--time-glide) var(--ease);
+  translate: calc(var(--typing) * (var(--way, 0px) + var(--noted) * var(--way-kept, 0px)) + var(--says) * var(--way-note, 0px) + var(--noted) * var(--way-wider, 0px)) 0;
+  transition:
+    --typing var(--time-glide) var(--ease),
+    --noted var(--time-glide) var(--ease);
 }
 :root:is(:has([data-note]:focus-within), [data-still-typing]) .keyed {
   --typing: 1;
-  transition-duration: var(--time-glide-out);
+  transition-duration: var(--time-glide-out), var(--time-glide);
+}
+.keyed[data-noted] {
+  --noted: 1;
+}
+.keyed[data-works="noted"] {
+  --hides: calc(var(--typing) * (1 - var(--noted)));
+}
+.keyed[data-works="always"] {
+  --hides: 0;
+}
+.keyed[data-fits="typing"] {
+  --says: calc(var(--noted) * var(--typing));
+}
+.keyed[data-fits="never"] {
+  --says: 0;
+}
+.keyed[data-wider] {
+  --wider: 0.8125rem;
 }
 .keyed > button {
-  margin-right: calc(var(--typing) * var(--room, 0px));
+  margin-right: calc(var(--hides) * var(--room, 0px) - var(--says) * var(--note, 0px) - var(--noted) * var(--wider));
+}
+/* Nobody types in full size, so there it takes the room it needs. */
+.full .keyed > button {
+  margin-right: 0;
 }
 /* Exactly as much, so the words never break at another place. */
 .keyed kbd {
-  margin-right: calc(var(--typing) * var(--room, 0px) * -1);
-  opacity: calc(1 - var(--typing));
+  margin-right: calc(var(--hides) * var(--room, 0px) * -1 - (1 - var(--noted)) * var(--wider));
+  opacity: calc(1 - var(--hides));
+}
+.keyed .plus-note {
+  margin-left: -0.125rem;
+  margin-right: calc((var(--says) - 1) * var(--note, 0px));
+  opacity: var(--says);
+}
+.plus-note::after {
+  content: "+ note";
+}
+/* Out of the way, but it can still be measured. */
+.keyed:is(:not([data-noted]), [data-fits="never"]) .plus-note {
+  position: absolute;
+  left: 0;
+  margin: 0 0 0 -0.125rem;
+  visibility: hidden;
+}
+/* On the corner of what one sees, not of its place. */
+.keyed > .note-sign {
+  right: calc(var(--hides) * var(--room, 0px) - var(--noted) * var(--wider) - 0.375rem);
+  opacity: calc(var(--noted) - var(--says));
+}
+/* In a row it never needs room: it stands behind the words, or as the sign on the corner. */
+[data-words] > .plus-note {
+  position: absolute;
+  padding-left: 0.25rem;
+}
+button:is(:not([data-noted]), [data-short]) .plus-note:not(.keyed *),
+button:not([data-noted][data-short]) > .note-sign {
+  visibility: hidden;
 }
 /* "Send" beside the note field: the other way round, its key only works while one types. */
 .keyed-in-field {
@@ -236,6 +302,11 @@
 /* At the right edge of its picture or of the page, and it stays there. */
 .keyed-right {
   --way: var(--room, 0px);
+  --way-note: calc(-1 * var(--note, 0px));
+  --way-wider: calc(-1 * var(--wider));
+}
+.keyed-right[data-works="noted"] {
+  --way-kept: calc(-1 * var(--room, 0px));
 }
 
 /*

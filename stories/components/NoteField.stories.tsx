@@ -6,7 +6,7 @@ const meta = preview.meta({ title: "Components/Input/Note field", component: Not
 
 function Play({ of, big }: { of: number; big?: boolean }) {
   const thread = useThread(of);
-  return <div className="p-8">{thread ? <NoteField thread={thread} withPictures={false} hints={!big} big={big} /> : "Sent."}</div>;
+  return <div className="p-8">{thread ? <NoteField thread={thread} hints={!big} big={big} /> : "Sent."}</div>;
 }
 /** Goes along with an answer, or is the answer. "Send" appears with the first letter. */
 export const Note = meta.story({ name: "Beside the answers", render: () => <Alone scene="inbox" open={41}><Play of={41} /></Alone> });

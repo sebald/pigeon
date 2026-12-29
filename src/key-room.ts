@@ -1,51 +1,143 @@
 import { useLayoutEffect, useRef } from "react";
 
 /**
- * An answer without its key is only as wide as its words. That happens while one
- * types, so nothing else may move for it: every button keeps its whole place, and
- * is drawn smaller in it. So no row breaks at another word, the pictures and the
- * note field stay, and only the buttons of one line close up. When and how: app.css, .keyed
+ * An answer without its key is only as wide as its words, and with something written
+ * it says "+ note". Both happen while one types, so nothing else may move for it:
+ * every button keeps its whole place, and is drawn smaller or larger in it. So no row
+ * breaks at another word, the pictures and the note field stay, and only the buttons
+ * of one line make room for each other. Where that isn't enough, a sign on the corner
+ * says it. When and how: app.css, .keyed
  */
-export function useKeyRoom(caps: string[]) {
+export function useKeyRoom(caps: string[], noted = false) {
   const place = useRef<HTMLDivElement>(null);
   const key = caps.join();
   useLayoutEffect(() => {
     const mine = place.current!;
     const row = mine.closest<HTMLElement>("[data-answers]");
-    const measure = () => (row ? closeUp([...row.querySelectorAll<HTMLElement>(".keyed")]) : give(mine));
+    const measure = () => (row ? closeUp(row) : alone(mine));
     // At once: with the click that gives it another key, the next event already looks where it is.
     measure();
     // Both are always the same size, with the key and without it.
     const observer = new ResizeObserver(measure);
     observer.observe(mine);
-    if (row) observer.observe(row);
+    observer.observe(row ?? mine.parentElement!);
     return () => observer.disconnect();
-  }, [key]);
+  }, [key, noted]);
   return place;
 }
 
-/** How much smaller it gets. Without its key it has the same room on both sides. */
-function give(place: HTMLElement): number {
+type Room = { /** What it gives away with its key. */ key: number; /** The part of it that it keeps once something is written. */ kept: number; /** What "+ note" needs. */ note: number; /** What ⌘ ↵ needs more than ↵. */ wider: number };
+/** When there is room for "+ note": also with all the keys, only without them, while one types, or never. */
+type Fits = "always" | "typing" | "never";
+
+const px = parseFloat;
+
+function roomOf(place: HTMLElement): Room {
   const key = place.querySelector("kbd");
-  let room = 0;
-  if (key) {
-    // Its width from there too: with its fractions, and not smaller while the button is pressed.
-    const [button, words, cap] = [place.firstElementChild!, key.parentElement!, key].map((element) => getComputedStyle(element)) as [CSSStyleDeclaration, CSSStyleDeclaration, CSSStyleDeclaration];
-    const px = parseFloat;
-    room = px(cap.width) + px(words.columnGap) + px(words.marginLeft) + px(words.marginRight) + px(button.paddingRight) - px(button.paddingLeft);
-  }
-  place.style.setProperty("--room", `${room}px`);
-  return room;
+  const plus = place.querySelector<HTMLElement>(".plus-note");
+  const words = (key ?? plus)?.parentElement;
+  if (!words) return { key: 0, kept: 0, note: 0, wider: 0 };
+  // Its width from there too: with its fractions, and not smaller while the button is pressed.
+  const [button, line] = [getComputedStyle(place.querySelector("button")!), getComputedStyle(words)];
+  const gap = px(line.columnGap);
+  // Without its key it has the same room on both sides.
+  const room = key?.offsetWidth && place.dataset.works !== "always"
+    ? px(getComputedStyle(key).width) + gap + px(line.marginLeft) + px(line.marginRight) + px(button.paddingRight) - px(button.paddingLeft)
+    : 0;
+  return {
+    key: room,
+    kept: place.dataset.works ? room : 0,
+    note: plus ? px(getComputedStyle(plus).width) + px(getComputedStyle(plus).marginLeft) + gap : 0,
+    wider: place.dataset.wider ? px(getComputedStyle(place).getPropertyValue("--wider")) * px(getComputedStyle(document.documentElement).fontSize) : 0,
+  };
 }
 
-/** What those before it in its line give away, it moves to the left. */
-function closeUp(places: HTMLElement[]) {
-  let [line, way] = [NaN, 0];
-  for (const place of places) {
-    if (place.offsetTop !== line) [line, way] = [place.offsetTop, 0];
-    place.style.setProperty("--way", `${-way}px`);
-    way += give(place);
+function give(place: HTMLElement, { key, note }: Room, fits: Fits) {
+  place.style.setProperty("--room", `${key}px`);
+  place.style.setProperty("--note", `${note}px`);
+  place.dataset.fits = fits;
+}
+
+/** How far the words beside it reach, if it stands at their right. Their lines, not the boxes around them. */
+function endOf(words: HTMLElement): number {
+  const texts = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const start = words.getBoundingClientRect().left;
+  let end = 0;
+  while (texts.nextNode()) {
+    range.selectNodeContents(texts.currentNode);
+    for (const { right } of range.getClientRects()) end = Math.max(end, right - start);
   }
+  return words.offsetLeft + end;
+}
+
+/** `left`: what there is besides the places as they are, with all their keys. */
+function fitsIn(left: number, rooms: Room[]): Fits {
+  const sum = (of: (room: Room) => number) => rooms.reduce((all, room) => all + of(room), 0);
+  const need = sum(({ note, wider }) => note + wider);
+  return need <= left ? "always" : need - sum(({ key, kept }) => key - kept) <= left ? "typing" : "never";
+}
+
+/** The least between a button and the words beside it. */
+const GAP = 12;
+
+/** Below a picture or a text, or the only button of its line. */
+function alone(place: HTMLElement) {
+  const room = roomOf(place);
+  const around = place.parentElement!;
+  // In full size nobody types, so there it simply gets wider.
+  if (place.closest(".full")) return give(place, room, "always");
+  const beside = place.previousElementSibling;
+  if (place.classList.contains("keyed-right")) {
+    return give(place, room, beside instanceof HTMLElement ? fitsIn(place.offsetLeft - endOf(beside) - GAP, [room]) : "always");
+  }
+  const start = place.offsetParent === around ? 0 : around.offsetLeft;
+  const end = start + around.clientWidth - px(getComputedStyle(around).paddingRight);
+  give(place, room, fitsIn(end - place.offsetLeft - place.offsetWidth, [room]));
+}
+
+/** What those before it in its line give away, it moves to the left, and to the right what they need. */
+function closeUp(row: HTMLElement) {
+  const lines = new Map<number, HTMLElement[]>();
+  for (const place of row.querySelectorAll<HTMLElement>(".keyed")) lines.set(place.offsetTop, [...(lines.get(place.offsetTop) ?? []), place]);
+  for (const line of lines.values()) {
+    const [first, last] = [line[0]!, line.at(-1)!];
+    const rooms = line.map(roomOf);
+    const fits = fitsIn(row.clientWidth - (last.offsetLeft + last.offsetWidth - first.offsetLeft), rooms);
+    const before = { key: 0, kept: 0, note: 0, wider: 0 };
+    line.forEach((place, i) => {
+      place.style.setProperty("--way", `${-before.key}px`);
+      place.style.setProperty("--way-kept", `${before.kept}px`);
+      place.style.setProperty("--way-note", `${before.note}px`);
+      place.style.setProperty("--way-wider", `${before.wider}px`);
+      const room = rooms[i]!;
+      give(place, room, fits);
+      for (const what of ["key", "kept", "note", "wider"] as const) before[what] += room[what];
+    });
+  }
+}
+
+/** The same for answers that are rows: "+ note" stands behind their words, if the last line of them has room for it. */
+export function useRowRoom(noted: boolean) {
+  const list = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const rows = [...list.current!.querySelectorAll<HTMLElement>("[data-words]")];
+    const measure = () => {
+      for (const words of rows) {
+        const plus = words.querySelector<HTMLElement>(".plus-note");
+        if (!plus) continue;
+        const range = document.createRange();
+        range.selectNodeContents(words.firstChild!);
+        const end = [...range.getClientRects()].at(-1)?.right ?? 0;
+        words.closest("button")!.toggleAttribute("data-short", end + plus.offsetWidth > words.getBoundingClientRect().right);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const words of rows) observer.observe(words);
+    return () => observer.disconnect();
+  }, [noted]);
+  return list;
 }
 
 /**

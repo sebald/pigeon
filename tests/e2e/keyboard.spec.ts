@@ -35,7 +35,7 @@ test("a note goes along with the letter, and Return in the field sends only the 
   await page.keyboard.type("of ");
   await page.keyboard.press("Alt+Enter");
   await page.keyboard.type("them");
-  expect(await capsOf(page.getByRole("button", { name: "Send only this" }))).toEqual(["↵"]);
+  expect(await capsOf(page.getByRole("button", { name: "Send as my own answer" }))).toEqual(["↵"]);
   await page.keyboard.press("Meta+ArrowDown"); // belongs to the text
   await expect(title(page)).toHaveText("Which title screen?");
   await page.keyboard.press("Enter");

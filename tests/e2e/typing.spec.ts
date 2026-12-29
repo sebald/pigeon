@@ -71,7 +71,7 @@ test("Send beside the field is only its words when one leaves it, and nothing el
   await type(page);
   expect(await boxes(page, "[data-note] [data-slot=button]")).toEqual([send]);
   // Clicked while one types: it doesn't get away from under the pointer.
-  await button(page, "Send only this").click();
+  await button(page, "Send as my own answer").click();
   expect(await sent(page)).toMatchObject([{ option: null, note: "Looks good" }]);
 });
 
@@ -214,7 +214,7 @@ test("after an answer the next question has its keys from the start", async ({ p
   await page.keyboard.press("Meta+ArrowDown");
   await type(page);
   await page.keyboard.type("Not now");
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("Enter");
   await expect(title(page)).toHaveText("Which title screen?");
   expect(await page.locator("main .keyed").evaluateAll((all) => all.map((one) => getComputedStyle(one).getPropertyValue("--typing")))).toEqual(["0", "0", "0", "0"]);
   // What goes down is still as it was.

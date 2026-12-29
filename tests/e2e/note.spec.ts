@@ -1,0 +1,257 @@
+/** With something written, every button that sends says whether the note goes along. See DESIGN.md, "The note says where it goes". */
+import { expect, test, type Page } from "@playwright/test";
+import { capsOf, oneAtATime, open, sent, still, title } from "./helpers";
+import type { Scene } from "../../src/demo";
+
+const main = (page: Page) => page.getByRole("main");
+const answer = (page: Page, name: string) => main(page).getByRole("button", { name, exact: true });
+const write = async (page: Page, words: string) => {
+  await page.locator("#note").focus();
+  await page.keyboard.type(words);
+  await still(page);
+};
+async function goTo(page: Page, scene: Scene, at?: number) {
+  await open(page, scene);
+  if (at) await page.keyboard.press(`Meta+${at}`);
+}
+/** What one sees on every answer: its words, "+ note", or the sign on the corner. */
+const looks = (page: Page, all = "main [data-option] :is(.keyed, button[data-stop])") =>
+  page.locator(all).evaluateAll((places) => places.filter((place) => !place.parentElement!.closest(".keyed") && place.querySelector(".plus-note")).map((place) => {
+    const seen = (what: string) => {
+      const style = getComputedStyle(place.querySelector(what)!);
+      return style.visibility === "visible" && Number(style.opacity) > 0.99;
+    };
+    return seen(".plus-note") ? "words" : seen(".note-sign") ? "sign" : "nothing";
+  }));
+
+test("an answer says that the note goes along as long as something is written, not only spaces, also after leaving the field", async ({ page }) => {
+  await open(page, "inbox");
+  expect(await looks(page)).toEqual(["nothing", "nothing", "nothing"]);
+  await expect(answer(page, "Use B")).toBeVisible();
+  await write(page, "  ");
+  expect(await looks(page)).toEqual(["nothing", "nothing", "nothing"]);
+  await write(page, "but smaller");
+  expect(await looks(page)).toEqual(["words", "words", "words"]);
+  await expect(answer(page, "Use B, with your note")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await still(page);
+  expect(await looks(page)).toEqual(["words", "words", "words"]);
+  await page.locator("#note").fill("");
+  await still(page);
+  expect(await looks(page)).toEqual(["nothing", "nothing", "nothing"]);
+});
+
+test("the line above the field is always there and belongs to what the field says", async ({ page }) => {
+  await open(page, "inbox");
+  const line = page.getByText("Goes along with your answer, or send it on its own.", { exact: true });
+  await expect(line).toBeVisible();
+  await write(page, "hm");
+  await expect(line).toBeVisible();
+  await expect(page.locator("#note")).toHaveAccessibleDescription("Goes along with your answer, or send it on its own. Return: Send as my own answer. Shift Return makes a new line. Command Return: Use B, with your note. Escape goes to the answers.");
+});
+
+test("Cmd + Return in the field takes the recommended answer with the note, and it shows that key", async ({ page }) => {
+  await open(page, "inbox");
+  await page.locator("#note").focus();
+  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.type("  ");
+  await page.keyboard.press("Meta+Enter");
+  expect(await sent(page)).toEqual([]);
+  expect(await capsOf(answer(page, "Use B"))).toEqual([]);
+  await write(page, "but smaller");
+  expect(await capsOf(answer(page, "Use B, with your note"))).toEqual(["⌘↵"]);
+  expect(await capsOf(answer(page, "Use A, with your note"))).toEqual([]);
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ number: 42, option: "B", note: "but smaller" }]);
+});
+
+test("Return in the field still sends only the words", async ({ page }) => {
+  await open(page, "inbox");
+  await write(page, "None of them");
+  await expect(answer(page, "Send as my own answer")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: null, note: "None of them" }]);
+});
+
+test("with Return chosen the answer shows Cmd + Return while it goes along, and nothing lies on the next one", async ({ page }) => {
+  await open(page, "pull-request", "&accept=return");
+  await write(page, "after lunch");
+  expect(await capsOf(answer(page, "Yes, merge it, with your note"))).toEqual(["⌘↵"]);
+  const boxes = await page.locator("main [data-answers] button").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.left - boxes[i - 1]!.right).toBeCloseTo(8, 0);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: null, note: "after lunch" }]);
+});
+
+test("an answer that asks first: Cmd + Return in the field opens that, sends nothing, and the note is still there", async ({ page }) => {
+  await open(page, "pull-request");
+  await write(page, "after lunch");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Meta+Enter");
+  const dialog = page.getByRole("alertdialog");
+  const yes = dialog.getByRole("button", { name: "Yes, merge it, with your note" });
+  await expect(yes).toContainText("Yes, merge it + note");
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#note")).toHaveValue("after lunch");
+  await expect(page.locator("#note")).toBeFocused();
+  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("Meta+Shift+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "yes", note: "after lunch" }]);
+});
+
+test("nothing is recommended: Cmd + Return in the field sends nothing and goes to the first answer", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  await expect(title(page)).toContainText("Please sign in");
+  await write(page, "in Safari");
+  await page.keyboard.press("Meta+Enter");
+  await expect(answer(page, "Done, I'm signed in, with your note")).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+});
+
+test("a text to check: the words alone are a change", async ({ page }) => {
+  await goTo(page, "kinds", 3);
+  await expect(page.getByText("Goes along with your answer, or send it as a change.", { exact: true })).toBeVisible();
+  await write(page, "say thanks");
+  await expect(answer(page, "Send as a change")).toBeVisible();
+  expect(await looks(page)).toEqual(["words", "words", "words"]);
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "yes", note: "say thanks" }]);
+});
+
+test("one text at a time: Cmd + Return in the field takes the one that one sees", async ({ page }) => {
+  await open(page, "texts");
+  await oneAtATime(page);
+  await main(page).getByRole("button", { name: /^C\b/ }).click();
+  await write(page, "Without the link");
+  await expect(page.locator("#note")).toHaveAccessibleDescription(/Command Return: Go on with C, with your note\./);
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "C", note: "Without the link" }]);
+});
+
+test("several answers: a tick takes nothing along, the button that sends them does", async ({ page }) => {
+  await goTo(page, "kinds", 2);
+  await expect(page.getByText("Goes along with your answers.", { exact: true })).toBeVisible();
+  await write(page, "the rest can wait");
+  await expect(page.getByRole("checkbox", { name: /your note/ })).toHaveCount(0);
+  expect(await looks(page, "main [data-footer] .keyed:has([data-send])")).toEqual(["words"]);
+  const send = answer(page, "Send 2 of 4, with your note");
+  expect(await capsOf(send)).toEqual(["⌘↵"]);
+  await page.keyboard.press("Enter");
+  await expect(send).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+  await page.waitForTimeout(800); // the rest of a sentence isn't a key
+  await page.keyboard.press("a");
+  await page.keyboard.press("b");
+  await expect(answer(page, "None of them, with your note")).toBeVisible();
+  await page.keyboard.press("n");
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ options: [], note: "the rest can wait" }]);
+});
+
+test("parts: the note goes along with the open one, and at the end with all of them", async ({ page }) => {
+  await goTo(page, "kinds", 5);
+  await expect(page.getByText("Goes along with your answer, or take it on its own.", { exact: true })).toBeVisible();
+  await write(page, "but shorter");
+  await expect(answer(page, "Take as my own answer")).toBeVisible();
+  await expect(main(page).getByRole("button", { name: /The problem ?, with your note/ })).toBeVisible();
+  // The other parts, which are closed, say nothing of it.
+  expect(await page.locator("main [data-part] [data-noted]").count()).toBe(2);
+  await page.keyboard.press("Meta+Enter");
+  await expect(page.getByRole("heading", { name: "How long should it be?" })).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press("a");
+  await page.keyboard.press("a");
+  await expect(page.getByText("Goes along with your answers.", { exact: true })).toBeVisible();
+  await write(page, "no hurry");
+  await page.keyboard.press("Enter");
+  await expect(answer(page, "Send all 3 answers, with your note")).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ note: "no hurry", parts: [{ option: "A", note: "but shorter" }, { option: "A", note: null }, { option: "A", note: null }] }]);
+});
+
+test("in full size the answers say it too, and take it along", async ({ page }) => {
+  await open(page, "wide");
+  await write(page, "but darker");
+  await page.keyboard.press("Meta+y");
+  const full = page.getByRole("dialog");
+  await expect(full.getByRole("button", { name: "Use A, with your note" })).toBeVisible();
+  await full.getByRole("button", { name: "All answers" }).click();
+  await still(page);
+  expect(await looks(page, "[data-all-answers] button[data-stop]")).toEqual(["words", "words", "words", "words"]);
+  await full.getByRole("button", { name: /Use C ?, with your note/ }).click();
+  await expect.poll(() => sent(page)).toMatchObject([{ option: "C", note: "but darker" }]);
+});
+
+test("own words only: no line, and nothing to go along with", async ({ page }) => {
+  await goTo(page, "kinds", 6);
+  await expect(page.getByText(/^Goes along/)).toHaveCount(0);
+  await page.keyboard.type("Yes");
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => sent(page)).toMatchObject([{ option: null, note: "Yes" }]);
+});
+
+/** The field gets narrower for the button beside it, as before. Everything else stays. */
+const PLACES = "main :is([data-shot], figcaption p, [data-page], [data-footer], [data-answers], [data-words], [data-caption] p, [data-reading])";
+for (const [scene, at, width] of [
+  ["inbox", 0, 1200], ["wide", 0, 1440], ["three", 0, 1440], ["many", 0, 900], ["many", 0, 320], ["pull-request", 0, 1200], ["pull-request", 0, 1000], ["pull-request", 0, 900],
+  ["pull-request", 0, 560], ["pull-request", 0, 320], ["texts", 0, 1000], ["kinds", 1, 320], ["kinds", 5, 400], ["kinds", 2, 320],
+] as const) {
+  test(`writing moves nothing: ${scene} ${at || ""}, ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await goTo(page, scene, at);
+    await page.locator("#note").focus();
+    await still(page);
+    const look = () => page.evaluate((places) => ({
+      rest: [...document.querySelectorAll(places)].map((one) => {
+        const { x, y, width, height } = one.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      }),
+      // The lines of the answers and of the field.
+      lines: [...document.querySelectorAll("main :is([data-option] button, [data-field], [data-send])")].map((one) => [one.getBoundingClientRect().top, one.getBoundingClientRect().bottom].map(Math.round)),
+    }), PLACES);
+    const before = await look();
+    // In every frame on the way too.
+    await page.evaluate((places) => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      const step = () => {
+        seen.add([...document.querySelectorAll(places)].map((one) => Math.round(one.getBoundingClientRect().top)).join());
+        requestAnimationFrame(step);
+      };
+      step();
+    }, PLACES);
+    await page.keyboard.type("hm");
+    await page.waitForTimeout(300);
+    await still(page);
+    expect(await look()).toEqual(before);
+    expect(await page.evaluate(() => (window as unknown as { seen: Set<string> }).seen.size)).toBe(1);
+    const said = await looks(page, scene === "kinds" && at === 2 ? "main .keyed:has([data-send])" : "main [data-option]:not([inert] *) :is(.keyed, button[data-stop]:not([data-shot]))");
+    expect(said.length).toBeGreaterThan(0);
+    expect(said).not.toContain("nothing");
+    // Where there is plenty of room it is never only the sign.
+    if (width >= 1200) expect(said).not.toContain("sign");
+    // Inside of the window, and not on top of each other.
+    const wrong = await page.locator("main [data-answers] button").evaluateAll((all) => {
+      const boxes = all.map((one) => one.getBoundingClientRect());
+      return boxes.filter((box, i) => box.right > innerWidth || boxes.some((other, j) => j > i && other.top === box.top && other.left < box.right + 7));
+    });
+    expect(wrong).toEqual([]);
+    // Nor over the words beside a button.
+    const over = await page.locator("main figcaption").evaluateAll((all) => all.some((caption) => {
+      const button = caption.querySelector("button")!.getBoundingClientRect();
+      return [...caption.querySelectorAll("b, span.text-recommend")].some((words) => {
+        const box = words.getBoundingClientRect();
+        return box.right > button.left && box.left < button.right && box.bottom > button.top && box.top < button.bottom;
+      });
+    }));
+    expect(over).toBe(false);
+    // Not with Esc: in one column that scrolls up to the title.
+    await page.locator("#note").blur();
+    await page.waitForTimeout(300);
+    await still(page);
+    expect((await look()).rest).toEqual(before.rest);
+  });
+}

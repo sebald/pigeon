@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { answerInput, looksBack, draftOf, numbersOf, tooSoon, lastPart, DELIVERED_MS, ON_ITS_WAY_MS, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, type Action, type State } from "../../src/state";
+import { answerInput, looksBack, draftOf, numbersOf, tooSoon, lastPart, DELIVERED_MS, ON_ITS_WAY_MS, lastSent, lostByRestart, openThread, reduce, rowsOf, TOO_SOON_MS, written, type Action, type State } from "../../src/state";
 import { ago, inbox, NOW, opened, option, settings, thread, UNDO_MS } from "./fixtures";
 import type { Thread } from "../../src/types.gen";
 
@@ -34,6 +34,17 @@ describe("answering", () => {
   test("after the last question nothing is open", () => {
     const state = reduce(opened(inbox([thread(1)], [thread(9)])), { type: "answer", option: "A", now: NOW });
     expect(state.selected).toBeNull();
+  });
+
+  test("only spaces aren't a note", () => {
+    const state = opened(inbox([thread(1)]));
+    const has = (note: string) => written(reduce(state, { type: "write", number: 1, note }), thread(1));
+    expect([written(state, thread(1)), has(" \n "), has(" hm ")]).toEqual([false, false, true]);
+  });
+
+  test("only spaces are no note", () => {
+    const has = (note: string) => written(reduce(three(), { type: "write", number: 1, note }), thread(1));
+    expect([written(three(), thread(1)), has(" \n "), has(" hm ")]).toEqual([false, false, true]);
   });
 
   test("nothing is sent without an option or a note, or for a question that is already answered", () => {
