@@ -134,7 +134,7 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 7. **The tab was closed, or the Mac restarted.** Nobody can be woken then. The hook tells the session when it comes back. A new session in the same folder or repository hears of it too, to take over if it wants.
 8. **`/clear`.** The session has a new id and forgot the question, but `wait` runs on. The hook finds it through the process named in `listening`.
 
-9. **`wait new` starts before its question is there, or finds another one.** It looks for 10 seconds, only at questions of its own session from the last two minutes. After that also at an older one that lost its `wait`, else it says that nothing was asked. Several at once each take another question. After an update of Pigeon it goes on with the number.
+9. **`wait new` starts before its question is there, or finds another one.** It looks for 10 seconds, only at questions of its own session from the last 10 seconds. After that also at an older one that lost its `wait`, else it says that nothing was asked. Several at once each take another question. After an update of Pigeon it goes on with the number.
 
 **The hook** (`plugin/hooks/hooks.json`) runs `pigeon session-start` whenever a session starts, comes back, was cleared or compacted. It prints nothing if nothing is open, because every session pays for each word. An older command doesn't know it and stays silent too.
 

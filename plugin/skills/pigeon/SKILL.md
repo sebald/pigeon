@@ -9,7 +9,7 @@ allowed-tools: Bash(pigeon ask *), Bash(pigeon wait *), Bash(pigeon update *), B
 
 Until `/pigeon off`, **everything you need from the user goes to Pigeon**, never to the chat as well and not to AskUserQuestion. `/pigeon <something>` asks that. After `off`, withdraw what is waiting and ask in the chat.
 
-If the command `pigeon` isn't found, say so once in the chat and ask there. Install nothing.
+Don't check first whether the command `pigeon` is there. If `pigeon ask` isn't found, say so once in the chat and ask there. Install nothing.
 
 ## When to ask
 
@@ -38,13 +38,13 @@ pigeon ask - <<< '{"session":"Snowfall hats", … }'     # prints its number, fo
 pigeon wait new
 ```
 
-Several questions: all in that one step, each with its own `pigeon wait new`. It finds what you just sent and wakes you with the answer, also after hours. Don't poll. If it was stopped, or asks for a number (older Pigeon): `pigeon wait P42`, in the background.
+Several questions: all in that one step, each with its own `pigeon wait new`. It finds what you just sent and wakes you with the answer, also after hours. Don't poll. If it was stopped, the answer is kept: `pigeon wait P42`, in the background. The same if it asks for a number (older Pigeon).
 
 - **Write every apostrophe in the JSON as `\u0027`**, also in texts by others. Two forgotten ones, like in rock'n'roll, vanish without an error. "Unexpected argument" means one was forgotten too. Line breaks are `\n`.
 - Nothing else goes into these commands, no file, no `cd`: then the user gets no permission prompt.
 - If something is wrong, `ask` names it all and sent nothing. Fix it and send both again.
 
-Then tell the user in one line that P42 is waiting, go on with everything that doesn't depend on it, and end your turn. If only the answer is missing by then, update `blocked` to `true`. **Never follow your own recommendation because no answer came.**
+Then tell the user in one line that P42 is waiting, nothing more. Go on with everything that doesn't depend on it, then end your turn. If you said `false` and later nothing useful is left without the answer, update `blocked` to `true`. **Never follow your own recommendation because no answer came.**
 
 - `session`: what you work on, one to three words, always the same. `project`: its name, as the user says it
 - `work`: a short fixed name for the piece of work. Another session finds the answer with it
@@ -67,7 +67,7 @@ Other kinds:
 
 ## A good question
 
-- **It stands alone.** The user hasn't seen your work for a day. No "as discussed", no names only you know, no file paths or function names unless it is about them. Plain, short words, in the user's language.
+- **It stands alone.** The user hasn't seen your work for a day. No "as discussed", no names only you know, no file paths or function names unless it is about them. Plain, short words, in the language the user writes to you in.
 - **The options are real and different.** The button says what happens: "Use A", not "OK". The explanation says what it means for the user, not how it works inside.
 - **One honest recommendation.** If unsure, say in the reason what it depends on.
 - **Show it.** Every option that looks different gets its own picture, same place, same size, today's version among them. Movement needs a video. Look at every picture yourself first.

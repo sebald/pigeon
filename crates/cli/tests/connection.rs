@@ -707,13 +707,13 @@ fn several_new_questions_each_get_a_wait_of_their_own() {
     }
 }
 
-/// Makes a question look as if it was asked an hour ago.
-fn an_hour_older(world: &World, p: &str) {
+/// Makes a question look as if it was asked earlier.
+fn older(world: &World, p: &str, seconds: u64) {
     let log = world.path(&format!("home/questions/{}/log.jsonl", number(p)));
     let text = fs::read_to_string(&log).unwrap();
     let mut line: Value = serde_json::from_str(text.trim()).unwrap();
     let at: Timestamp = line["at"].as_str().unwrap().parse().unwrap();
-    line["at"] = json!((at - Duration::from_secs(3600)).to_string());
+    line["at"] = json!((at - Duration::from_secs(seconds)).to_string());
     fs::write(&log, format!("{line}\n")).unwrap();
 }
 
@@ -721,7 +721,7 @@ fn an_hour_older(world: &World, p: &str) {
 fn wait_new_prefers_the_new_question_and_else_takes_an_old_one_that_lost_its_wait() {
     let world = World::new();
     let old = world.ask("one", json!({ "title": "Old?" }));
-    an_hour_older(&world, &old);
+    older(&world, &old, 30);
     let mut first = wait_new(&world, "one");
     sleep(Duration::from_millis(700));
     assert!(!world.thread(&old).listening);
@@ -739,6 +739,19 @@ fn wait_new_prefers_the_new_question_and_else_takes_an_old_one_that_lost_its_wai
         child.kill().unwrap();
         child.wait().unwrap();
     }
+}
+
+#[test]
+fn of_two_questions_from_just_now_the_newest_comes_first() {
+    let world = World::new();
+    let first = world.ask("one", json!({ "title": "First?" }));
+    older(&world, &first, 3);
+    let second = world.ask("one", json!({ "title": "Second?" }));
+    let mut waiting = wait_new(&world, "one");
+    until(|| listening(&world) == 1);
+    assert!(world.thread(&second).listening);
+    waiting.kill().unwrap();
+    waiting.wait().unwrap();
 }
 
 #[test]
@@ -787,6 +800,10 @@ fn asking_prints_the_texts_back_but_only_the_number_to_stdout() {
     assert_eq!(out(&same), "P1\n");
     assert!(problems(&same).contains("Text A, as the user reads it:\nIt's rock'n'roll."), "{}", problems(&same));
     assert!(problems(&same).contains("Second draft."));
+    let updated = world.run("one", &["update", "P1", "question.json", "--change", "Same."]);
+    assert_eq!(out(&updated), "P1 is updated.\n");
+    assert_eq!(problems(&updated), problems(&same));
+
     let plain = world.ask("one", json!({}));
     let again = world.run("one", &["update", &plain, "question.json", "--change", "Same."]);
     assert_eq!(problems(&again), "");

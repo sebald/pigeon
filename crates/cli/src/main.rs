@@ -25,8 +25,9 @@ const POLL: Duration = Duration::from_millis(500);
 /// `wait new` may start a moment before the question that is sent in the same step.
 const LONGEST_UNTIL_ASKED: Duration = Duration::from_secs(10);
 
-/// Until then only a question from just now counts as new.
-const JUST_NOW: Duration = Duration::from_secs(120);
+/// Until then only a question from just now counts as new. Short, so that another one without
+/// a wait is hardly ever taken for it. One that is older is still found, only later.
+const JUST_NOW: Duration = Duration::from_secs(10);
 
 /// Ask the user something and get the answer back.
 #[derive(Parser)]
