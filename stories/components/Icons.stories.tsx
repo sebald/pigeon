@@ -1,7 +1,7 @@
 import preview from "../../.storybook/preview";
 import * as Icons from "../../src/components/Icons";
 
-const meta = preview.meta({ title: "Building blocks/Icons" });
+const meta = preview.meta({ title: "Foundations/Icons" });
 
 const { KINDS, FILTER_ICONS, SIGNS, ...named } = Icons;
 /** Hugeicons, stroke rounded. The signs on keys are icons too. */

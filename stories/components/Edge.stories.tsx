@@ -1,7 +1,7 @@
 import preview from "../../.storybook/preview";
 import { Edge } from "../../src/components/Edge";
 
-const meta = preview.meta({ title: "Building blocks/Edge", component: Edge });
+const meta = preview.meta({ title: "Components/Containers/Edge", component: Edge });
 
 /** Scroll: what goes on above or below is blurred and fades. */
 export const Both = meta.story({

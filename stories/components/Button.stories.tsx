@@ -7,7 +7,7 @@ import { PigeonContext } from "../../src/context";
 import { Alone, usePigeon, useThread } from "../Playground";
 
 const meta = preview.meta({
-  title: "Building blocks/Button",
+  title: "Components/Actions/Button",
   component: Button,
   args: { children: "Use B", variant: "secondary" },
   argTypes: { variant: { control: "inline-radio", options: ["default", "secondary", "ghost"] } },

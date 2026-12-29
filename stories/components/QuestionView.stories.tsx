@@ -3,7 +3,7 @@ import { QuestionView } from "../../src/components/QuestionView";
 import { Alone, useThread } from "../Playground";
 import type { Scene } from "../../src/demo";
 
-const meta = preview.meta({ title: "The question/Every kind", component: QuestionView });
+const meta = preview.meta({ title: "Patterns/Answering/Every kind", component: QuestionView });
 
 function Play({ of }: { of: number }) {
   const thread = useThread(of);

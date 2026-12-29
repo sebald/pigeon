@@ -4,7 +4,7 @@ import { OneText } from "../../src/components/OneText";
 import { shownText } from "../../src/state";
 import { Alone, usePigeon, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/One text at a time", component: OneText });
+const meta = preview.meta({ title: "Patterns/Answering/One text at a time", component: OneText });
 
 function Play({ of }: { of: number }) {
   const { state } = usePigeon();

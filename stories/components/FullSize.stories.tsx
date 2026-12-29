@@ -3,7 +3,7 @@ import { useEffect, type Ref } from "react";
 import { FullSize, type FullSizeHandle } from "../../src/components/FullSize";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/Full size", component: FullSize });
+const meta = preview.meta({ title: "Patterns/Full size/Full size", component: FullSize });
 
 function Play({ keys }: { keys: Ref<FullSizeHandle> }) {
   const { pigeon } = usePigeon();

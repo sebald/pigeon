@@ -2,7 +2,7 @@ import preview from "../../.storybook/preview";
 import { NoteField } from "../../src/components/NoteField";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Note field", component: NoteField });
+const meta = preview.meta({ title: "Components/Input/Note field", component: NoteField });
 
 function Play({ of, big }: { of: number; big?: boolean }) {
   const thread = useThread(of);

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogSheet, DialogTitle } from "../../src/components/ui/dialog";
 import { Button } from "../../src/components/ui/button";
 
-const meta = preview.meta({ title: "Building blocks/Dialog", component: Dialog });
+const meta = preview.meta({ title: "Components/Containers/Dialog", component: Dialog });
 
 function Play({ full = false }) {
   const [open, setOpen] = useState(true);

@@ -4,7 +4,7 @@ import type { Demo } from "../../src/demo";
 import { SettingsDialog } from "../../src/components/SettingsDialog";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/Settings", component: SettingsDialog });
+const meta = preview.meta({ title: "Patterns/Messages and dialogs/Settings", component: SettingsDialog });
 
 function Play() {
   const { pigeon } = usePigeon();

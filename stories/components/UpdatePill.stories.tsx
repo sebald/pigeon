@@ -4,7 +4,7 @@ import { UpdatePill } from "../../src/components/UpdatePill";
 import type { Demo } from "../../src/demo";
 import { Alone } from "../Playground";
 
-const meta = preview.meta({ title: "The list/Update button", component: UpdatePill });
+const meta = preview.meta({ title: "Components/Actions/Update button", component: UpdatePill });
 
 function Play({ hooks }: { hooks: Demo }) {
   useEffect(() => hooks.updated({ version: "0.1.0", state: "ready", next: "0.2.0" }), [hooks]);

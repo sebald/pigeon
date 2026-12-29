@@ -2,7 +2,7 @@ import preview from "../../.storybook/preview";
 import { Details, Draft, Facts } from "../../src/components/Extras";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Extras" });
+const meta = preview.meta({ title: "Components/Content/Extras" });
 
 function Play() {
   const thread = useThread(42);

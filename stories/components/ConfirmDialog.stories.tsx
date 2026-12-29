@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { ConfirmDialog } from "../../src/components/ConfirmDialog";
 import { Alone, Do, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/Confirmation", component: ConfirmDialog });
+const meta = preview.meta({ title: "Patterns/Messages and dialogs/Confirmation", component: ConfirmDialog });
 
 function Play() {
   const { pigeon } = usePigeon();

@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { block, contrast, pointsTo, read, roleOf, type Theme } from "../../stories/foundations/css";
+import { PRINCIPLES, type Principle } from "../../stories/foundations/principles";
 import { FONTS, PURPOSE, SIGNS, SIZES, TEXT, WEIGHTS } from "../../stories/foundations/words";
 
 const colors = readFileSync("design/colors.css", "utf8");
@@ -9,7 +10,7 @@ const tokens = read(colors, app);
 const { steps, roles, aliases, shadows, times, curves, lengths, fonts, sizes, radii, utilities, rest, valuesIn } = tokens;
 const code = globSync("src/**/*.tsx").map((file) => readFileSync(file, "utf8"));
 
-test("every value in the CSS is on one of the pages under Foundations", () => {
+test("every value in the CSS is on one of the pages under Foundations or Motion", () => {
   expect(rest).toEqual([]);
   // Counted without our own reader, in case that one misses some.
   const top = [colors, app.slice(0, app.indexOf("@layer base"))].join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^@media[\s\S]*?^\}/gm, "");
@@ -65,4 +66,13 @@ test("contrast is counted as in WCAG", () => {
   expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21);
   expect(contrast([118, 118, 118], [255, 255, 255])).toBeCloseTo(4.54, 2);
   expect(valuesIn.dark.ink).not.toBe(valuesIn.light.ink);
+});
+
+test("every principle still quotes its section word for word", () => {
+  const principles: readonly Principle[] = PRINCIPLES;
+  const gone = principles.flatMap(({ from }) => from).filter(({ file, section, quote }) => {
+    const text = readFileSync(file, "utf8").split(/^#+ /m).find((part) => part.startsWith(`${section}\n`));
+    return !text?.replaceAll("**", "").includes(quote);
+  });
+  expect(gone).toEqual([]);
 });

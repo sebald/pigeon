@@ -5,7 +5,7 @@ import { textsOf } from "../../src/texts";
 import { useTextPlan } from "../../src/use-text-plan";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Texts", component: Texts });
+const meta = preview.meta({ title: "Patterns/Answering/Texts", component: Texts });
 
 function Play({ of }: { of: number }) {
   const question = useThread(of)?.question;

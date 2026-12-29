@@ -3,7 +3,7 @@ import light from "../../design/examples/harbor-light.mp4";
 import { Video } from "../../src/components/Video";
 
 const meta = preview.meta({
-  title: "The question/Video",
+  title: "Components/Content/Video",
   component: Video,
   args: { src: light, alt: "The lighthouse at night, its light comes on", style: { width: 720, height: 342 }, opener: { type: "button", className: "grid w-full cursor-zoom-in overflow-hidden rounded-picture" } },
   decorators: [(Story) => <div className="m-8 flex h-[342px] w-[720px] rounded-picture bg-muted"><Story /></div>],

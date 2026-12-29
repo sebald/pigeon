@@ -2,7 +2,7 @@ import preview from "../../.storybook/preview";
 import { Finished } from "../../src/components/Finished";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Answered question", component: Finished });
+const meta = preview.meta({ title: "Patterns/Answering/Answered question", component: Finished });
 
 function Play({ list }: { list: "answered" | "notPickedUp" }) {
   return <Finished thread={usePigeon().state.inbox![list][0]!} />;

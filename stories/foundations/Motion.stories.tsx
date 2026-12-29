@@ -5,7 +5,7 @@ import { Do } from "../Playground";
 import { Name, Page, Part } from "./parts";
 import { purposeOf, tokens } from "./tokens";
 
-const meta = preview.meta({ title: "Foundations/Motion" });
+const meta = preview.meta({ title: "Motion/Motion values" });
 
 const { times, curves } = tokens;
 const ms = (value: string) => parseFloat(value) * (value.endsWith("ms") ? 1 : 1000);
@@ -85,7 +85,7 @@ function Moves() {
 
 /** How long things take, and how they move. */
 export const Motion = meta.story({
-  name: "Motion",
+  name: "Motion values",
   render: () => (
     <Page title="Motion" about="Motion shows where something came from and where it went. With “Reduce motion” there are only short fades. Springs have no fixed time, they are in src/spring.ts.">
       <Moves />

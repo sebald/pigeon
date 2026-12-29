@@ -5,7 +5,7 @@ import { Actions, Alone, Do, usePigeon } from "../Playground";
 import type { Scene } from "../../src/demo";
 import type { Filter } from "../../src/state";
 
-const meta = preview.meta({ title: "The list/Whole list", component: Sidebar });
+const meta = preview.meta({ title: "Patterns/The inbox/Whole list", component: Sidebar });
 
 const List = ({ scene }: { scene: Scene }) => <Alone scene={scene}><div className="h-dvh w-(--list-width) *:h-full"><Sidebar /></div></Alone>;
 

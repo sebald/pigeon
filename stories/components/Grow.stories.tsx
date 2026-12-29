@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Grow } from "../../src/components/Grow";
 import { Do } from "../Playground";
 
-const meta = preview.meta({ title: "Building blocks/Grow", component: Grow });
+const meta = preview.meta({ title: "Motion/Grow", component: Grow });
 
 function Play() {
   const [lines, setLines] = useState(1);

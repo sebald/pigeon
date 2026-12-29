@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { RestartDialog } from "../../src/components/RestartDialog";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/Restart", component: RestartDialog });
+const meta = preview.meta({ title: "Patterns/Messages and dialogs/Restart", component: RestartDialog });
 
 function Play() {
   const { pigeon } = usePigeon();

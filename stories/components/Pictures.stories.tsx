@@ -4,7 +4,7 @@ import { shots } from "../../src/pictures";
 import { usePlan } from "../../src/use-plan";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Pictures", component: Pictures });
+const meta = preview.meta({ title: "Patterns/Answering/Pictures", component: Pictures });
 
 function Play({ of }: { of: number }) {
   const question = useThread(of)?.question;

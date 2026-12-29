@@ -1,7 +1,7 @@
 import preview from "../../.storybook/preview";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../src/components/ui/collapsible";
 
-const meta = preview.meta({ title: "Building blocks/Collapsible", component: Collapsible });
+const meta = preview.meta({ title: "Components/Containers/Collapsible", component: Collapsible });
 
 export const Default = meta.story({
   name: "Collapsible",

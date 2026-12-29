@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Count } from "../../src/components/Count";
 import { Do } from "../Playground";
 
-const meta = preview.meta({ title: "The list/Count", component: Count });
+const meta = preview.meta({ title: "Components/Content/Count", component: Count });
 
 function Play() {
   const [of, setOf] = useState(9);

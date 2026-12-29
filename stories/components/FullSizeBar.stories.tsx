@@ -4,7 +4,7 @@ import { FullSizeBar, Picker } from "../../src/components/FullSizeBar";
 import type { Scene } from "../../src/demo";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/Bar in full size", component: FullSizeBar });
+const meta = preview.meta({ title: "Patterns/Full size/Bar in full size", component: FullSizeBar });
 
 function Play({ of, label }: { of: number; label: string }) {
   const thread = useThread(of);

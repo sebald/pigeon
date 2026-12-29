@@ -3,7 +3,7 @@ import { AnswerButton } from "../../src/components/AnswerButton";
 import { NoteField } from "../../src/components/NoteField";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Answer buttons", component: AnswerButton });
+const meta = preview.meta({ title: "Components/Actions/Answer buttons", component: AnswerButton });
 
 function Play() {
   const thread = useThread(41);

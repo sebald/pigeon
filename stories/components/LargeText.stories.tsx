@@ -4,7 +4,7 @@ import { FullSize, type FullSizeHandle } from "../../src/components/FullSize";
 import { LargeText } from "../../src/components/LargeText";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/Text in full size", component: LargeText });
+const meta = preview.meta({ title: "Patterns/Full size/Text in full size", component: LargeText });
 
 function Play({ keys, shot = 0 }: { keys: Ref<FullSizeHandle>; shot?: number }) {
   const { pigeon } = usePigeon();

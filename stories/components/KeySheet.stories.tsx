@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { KeySheet } from "../../src/components/KeySheet";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/All keys", component: KeySheet });
+const meta = preview.meta({ title: "Patterns/Messages and dialogs/All keys", component: KeySheet });
 
 function Play() {
   const { pigeon } = usePigeon();

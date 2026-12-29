@@ -2,7 +2,7 @@ import preview from "../../.storybook/preview";
 import { Opener } from "../../src/components/Opener";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Open the pictures", component: Opener });
+const meta = preview.meta({ title: "Components/Actions/Open the pictures", component: Opener });
 
 function One({ of }: { of: number }) {
   const question = useThread(of)?.question;

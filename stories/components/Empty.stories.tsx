@@ -5,7 +5,7 @@ import { Empty } from "../../src/components/Empty";
 import { PigeonContext } from "../../src/context";
 import { Alone, Do, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "The list/Empty inbox", component: Empty });
+const meta = preview.meta({ title: "Patterns/The inbox/Empty inbox", component: Empty });
 
 export const NobodyIsWaiting = meta.story({ name: "Nobody is waiting", render: () => <Alone scene="empty"><div className="flex h-dvh flex-col"><Empty /></div></Alone> });
 

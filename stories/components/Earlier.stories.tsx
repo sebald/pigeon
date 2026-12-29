@@ -3,7 +3,7 @@ import { EarlierPage } from "../../src/components/Earlier";
 import { StatusLine } from "../../src/components/StatusLine";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Earlier answers", component: EarlierPage });
+const meta = preview.meta({ title: "Patterns/Answering/Earlier answers", component: EarlierPage });
 
 function Button({ of }: { of: number }) {
   return <StatusLine thread={useThread(of)} waiting />;

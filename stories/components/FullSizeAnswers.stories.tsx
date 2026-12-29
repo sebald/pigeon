@@ -4,7 +4,7 @@ import { FullSize, type FullSizeHandle } from "../../src/components/FullSize";
 import { FullSizeAnswers } from "../../src/components/FullSizeAnswers";
 import { Alone, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/Answers in full size", component: FullSizeAnswers });
+const meta = preview.meta({ title: "Patterns/Full size/Answers in full size", component: FullSizeAnswers });
 
 function Play({ keys, shot = 0, answers = false }: { keys: Ref<FullSizeHandle>; shot?: number; answers?: boolean }) {
   const { pigeon } = usePigeon();

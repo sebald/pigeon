@@ -1,4 +1,4 @@
-/** Reads the names, values and comments out of design/colors.css and src/app.css, so the pages under "Foundations" never say anything else than the app does. */
+/** Reads the names, values and comments out of design/colors.css and src/app.css, so the pages under "Foundations" and "Motion" never say anything else than the app does. */
 export type Token = {
   /** Without the two dashes. */
   name: string;

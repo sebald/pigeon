@@ -2,7 +2,7 @@ import preview from "../../.storybook/preview";
 import { Parts } from "../../src/components/Parts";
 import { Alone, Do, usePigeon, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Parts", component: Parts });
+const meta = preview.meta({ title: "Patterns/Answering/Parts", component: Parts });
 
 function Play() {
   const { pigeon } = usePigeon();

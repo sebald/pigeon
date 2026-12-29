@@ -5,7 +5,7 @@ import { PigeonContext } from "../../src/context";
 import type { Toast, Tone } from "../../src/state";
 import { Actions, Alone, Do, usePigeon } from "../Playground";
 
-const meta = preview.meta({ title: "Dialogs and toasts/Toasts", component: Toaster });
+const meta = preview.meta({ title: "Patterns/Messages and dialogs/Toasts", component: Toaster });
 
 const WORDS: Record<Tone, string> = { good: "Copied", info: "Pip's hat took its question back", problem: "Not sent, the question changed. Please look again" };
 

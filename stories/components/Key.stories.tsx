@@ -1,7 +1,7 @@
 import preview from "../../.storybook/preview";
 import { Key } from "../../src/components/Key";
 
-const meta = preview.meta({ title: "Building blocks/Key", component: Key });
+const meta = preview.meta({ title: "Components/Content/Key", component: Key });
 
 /** Always as high as the small text beside it. Keys that are pressed together share one cap. */
 export const All = meta.story({

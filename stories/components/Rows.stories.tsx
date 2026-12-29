@@ -4,7 +4,7 @@ import { draftOf } from "../../src/state";
 import { PigeonContext } from "../../src/context";
 import { Alone, usePigeon, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/Rows", component: Rows });
+const meta = preview.meta({ title: "Patterns/Answering/Rows", component: Rows });
 
 function Play({ of }: { of: number }) {
   const { state } = usePigeon();
