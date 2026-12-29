@@ -43,7 +43,7 @@ export const PRINCIPLES = [
   {
     title: "It works for everyone",
     from: [{ file: "DESIGN.md", section: "Accessibility", quote: "The whole app meets WCAG 2.2, level AA. This is a requirement, not a wish." }],
-    means: ["Every screen is checked automatically, by keyboard only and with VoiceOver.", "Text can grow to 200 %, and the window can be narrow, without losing anything.", "Whatever a swipe or drag does also works with a click."],
+    means: ["A screen is finished only after three checks: automatic, by keyboard only and with VoiceOver.", "Text can grow to 200 %, and the window can be narrow, without losing anything.", "Whatever a swipe or drag does also works with a click."],
   },
   {
     title: "It stays small",
