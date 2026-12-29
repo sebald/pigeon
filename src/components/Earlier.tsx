@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { usePigeon } from "../context";
 import { EARLIER, TITLE } from "../focus";
-import { caps } from "../keys";
+import { ariaKeys, caps } from "../keys";
 import { isPixelArt, shots, type Shot } from "../pictures";
 import { looksBack, TOO_SOON_MS } from "../state";
 import { textsOf, type TextOption } from "../texts";
@@ -10,36 +10,42 @@ import type { Answer, Media, Option, Question, Round, Thread } from "../types.ge
 import { Edge } from "./Edge";
 import { Details, Draft, Facts } from "./Extras";
 import { Folded } from "./Folded";
-import { CheckIcon, HistoryIcon, MoreIcon } from "./Icons";
+import { CheckIcon, CloseIcon, HistoryIcon, MoreIcon } from "./Icons";
 import { Key } from "./Key";
-import { Button } from "./ui/button";
 import { EarlierVideo } from "./Video";
 
 /** px. As far apart two clicks may be and still be one double click. */
 const SAME_PLACE = 12;
 
-/** Back to the question. The second of two clicks would land on whatever lies there now: an answer, a picture, the list. It goes nowhere. */
+/** The second of two clicks would land on whatever lies there now: an answer, a picture, the list, "Now". It goes nowhere. With `onlyDouble` two clicks one after the other still count, as when somebody opens and closes at once. */
+function swallowSecond({ detail, clientX, clientY }: MouseEvent, onlyDouble = false) {
+  // A click with the keyboard has no count and no place.
+  if (detail === 0) return;
+  const stop = new AbortController();
+  const swallow = (event: globalThis.MouseEvent) => {
+    // Its pointerdown has no count.
+    if (onlyDouble && event.detail < 2) return;
+    if (Math.hypot(event.clientX - clientX, event.clientY - clientY) >= SAME_PLACE) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  // The press too: it is what moves the focus. Only a click with the keyboard has no count.
+  addEventListener("pointerdown", swallow, { capture: true, signal: stop.signal });
+  addEventListener("mousedown", swallow, { capture: true, signal: stop.signal });
+  addEventListener("click", (event) => event.detail > 0 && swallow(event), { capture: true, signal: stop.signal });
+  setTimeout(() => stop.abort(), TOO_SOON_MS);
+}
+
+/** Back to the question. */
 function useBack() {
   const { pigeon } = usePigeon();
-  return ({ detail, clientX, clientY }: MouseEvent) => {
+  return (event: MouseEvent) => {
     pigeon.dispatch({ type: "lookBack", on: false, pressedAt: Date.now() });
-    // A click with the keyboard has no count and no place.
-    if (detail === 0) return;
-    const stop = new AbortController();
-    const swallow = (event: globalThis.MouseEvent) => {
-      if (Math.hypot(event.clientX - clientX, event.clientY - clientY) >= SAME_PLACE) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    // The press too: it is what moves the focus. Only a click with the keyboard has no count.
-    addEventListener("pointerdown", swallow, { capture: true, signal: stop.signal });
-    addEventListener("mousedown", swallow, { capture: true, signal: stop.signal });
-    addEventListener("click", (event) => event.detail > 0 && swallow(event), { capture: true, signal: stop.signal });
-    setTimeout(() => stop.abort(), TOO_SOON_MS);
+    swallowSecond(event);
   };
 }
 
-/** Says that the question came back, and leads to what was answered before. Without earlier answers there is none. */
+/** Says that the question came back, leads to what was answered before, and closes it again. Without earlier answers there is none. */
 export function EarlierButton({ thread }: { thread: Thread }) {
   const { pigeon, state } = usePigeon();
   const back = useBack();
@@ -50,119 +56,107 @@ export function EarlierButton({ thread }: { thread: Thread }) {
     <button
       id={EARLIER}
       type="button"
-      aria-expanded={on}
+      // Its words say what it does, so it is never "expanded" as well.
+      aria-keyshortcuts={on ? ariaKeys("close", state.settings) : undefined}
+      // Open it is a bit wider. It counts as less, or it would go into the next line, away from where it was clicked.
       // As high as it can be without making the line higher. What can be pressed goes a bit further.
-      className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground aria-expanded:bg-secondary aria-expanded:text-foreground"
-      // A click with the keyboard has no count.
-      onClick={(event) => (on ? back(event) : pigeon.dispatch({ type: "lookBack", on: true, byKey: event.detail === 0 }))}
+      className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground data-on:-mr-4 data-on:bg-secondary data-on:text-foreground"
+      data-on={on || undefined}
+      onClick={(event) => {
+        // The second of two clicks that opened it, however slow they are set on this Mac.
+        if (on && event.detail > 1) return;
+        if (on) return back(event);
+        // A click with the keyboard has no count.
+        pigeon.dispatch({ type: "lookBack", on: true, byKey: event.detail === 0 });
+        swallowSecond(event, true);
+      }}
     >
-      <HistoryIcon />
-      {count} earlier {count === 1 ? "answer" : "answers"}
+      {on ? <CloseIcon className="size-3.5" /> : <HistoryIcon />}
+      {on ? "Close history" : `${count} earlier ${count === 1 ? "answer" : "answers"}`}
+      {on && <Key caps={caps("close", state.settings)} className="-mr-1" />}
     </button>
   );
 }
 
-/** How it came to the open question: every round, the oldest first, and "Now" at the end. One of them is open. */
+/** How it came to the open question: "Now", and below it every round, the latest first. The latest is open. */
 export function EarlierPage({ thread, waiting }: { thread: Thread; waiting: boolean }) {
-  const { state, now } = usePigeon();
+  const { now } = usePigeon();
   const back = useBack();
-  const rounds = thread.rounds.toReversed();
-  const [open, setOpen] = useState<number | null>(rounds.length - 1);
+  const { rounds } = thread;
+  // By revision. Opening one closes no other: what was clicked would jump away from the pointer.
+  const [open, setOpen] = useState<readonly number[]>(() => rounds.slice(0, 1).map((round) => round.answer.revision));
   const list = useRef<HTMLOListElement>(null);
-  /** Where the clicked line was, so that it stays under the pointer when another one above it closes. */
-  const kept = useRef<{ line: Element; top: number } | null>(null);
 
-  // The newest one as far as it fits, but always its first line.
+  // In one column the list of questions lies above. Only if the word "Now" is outside of it, also not to keep it clear of the fade: the button stays where it was clicked.
   useLayoutEffect(() => {
-    const newest = list.current!.children[rounds.length - 1]!;
-    newest.scrollIntoView({ block: "nearest" });
-    newest.querySelector("button")!.scrollIntoView({ block: "nearest" });
+    list.current!.querySelector("span")!.scrollIntoView({ block: "nearest" });
   }, []);
 
-  useLayoutEffect(() => {
-    if (!kept.current) return;
-    const { line, top } = kept.current;
-    kept.current = null;
-    const off = () => line.getBoundingClientRect().top - top;
-    line.closest("[data-page]")!.scrollTop += off();
-    // In one column the window scrolls.
-    scrollBy({ top: off(), behavior: "instant" });
-  }, [open]);
-
   return (
-    <>
-      <div className="shrink-0 px-10 pt-2 pb-2 small:px-5 narrow:sticky narrow:top-0 narrow:z-10 narrow:bg-background">
-        <Button className="pr-2.5 pl-3 text-left small:pr-2.5" onClick={back}>
-          <MoreIcon className="size-3.5 rotate-180" />
-          {waiting ? "Back to the open question" : "Back to the last answer"}
-          <Key caps={caps("close", state.settings)} />
-        </Button>
-      </div>
-      <section
-        id={TITLE}
-        tabIndex={-1}
-        data-page
-        aria-label={`Earlier answers to “${thread.question.title}”`}
-        className="scrolls @container relative min-h-0 flex-1 scroll-py-4 overflow-y-auto px-10 pb-8 outline-none small:px-5 narrow:scroll-mt-14 narrow:overflow-visible narrow:[&_:is(button,video)]:scroll-mt-20"
-      >
-        <Edge side="top" className="narrow:hidden!" />
-        <h1 className="sr-only">Earlier answers</h1>
-        <ol ref={list} aria-label="All answers, the oldest first" className="max-w-[56rem] pt-1">
-          {rounds.map((round, i) => (
-            <Step key={round.answer.revision} when={day(round.answer.at, now)} at={round.answer.at} open={i === open}>
+    <section
+      data-page
+      aria-labelledby={TITLE}
+      className="scrolls @container relative min-h-0 flex-1 scroll-py-4 overflow-y-auto px-10 pt-2 pb-8 small:px-5 narrow:overflow-visible narrow:[&_:is(button,video)]:scroll-mt-24"
+    >
+      <Edge side="top" className="narrow:hidden!" />
+      {/* Gets the focus. The whole page would pull the window along in one column. */}
+      <h1 id={TITLE} tabIndex={-1} className="sr-only narrow:-scroll-mb-24">Earlier answers to “{thread.question.title}”</h1>
+      <ol ref={list} aria-label="All answers, the latest first" className="max-w-[56rem] pt-1">
+        <Step when={waiting ? "Now" : day(thread.answer?.at ?? thread.askedAt, now)} now>
+          <button type="button" className={LINE} onClick={back}>
+            {!waiting && thread.answer ? (
+              <Said title={thread.question.title} question={thread.question} answer={thread.answer} open={false} />
+            ) : (
+              <span className="min-w-0 flex-1 wrap-break-word">
+                <span className="block font-semibold">{thread.question.title}</span>
+                <span className="line-clamp-2 text-muted-foreground">{thread.question.context}</span>
+              </span>
+            )}
+            <span className="shrink-0 text-small text-muted-foreground">Go back</span>
+          </button>
+        </Step>
+        {rounds.map((round, i) => {
+          const { revision, at } = round.answer;
+          const isOpen = open.includes(revision);
+          return (
+            <Step key={revision} when={day(at, now)} at={at} open={isOpen} last={i === rounds.length - 1}>
               <button
                 type="button"
-                aria-expanded={i === open}
+                aria-expanded={isOpen}
                 className={LINE}
-                onClick={(event) => {
-                  kept.current = { line: event.currentTarget, top: event.currentTarget.getBoundingClientRect().top };
-                  setOpen(i === open ? null : i);
-                }}
+                onClick={() => setOpen(isOpen ? open.filter((other) => other !== revision) : [...open, revision])}
               >
-                <Said title={round.question.title} question={round.question} answer={round.answer} open={i === open} />
-                {i !== open && <Small round={round} />}
-                <MoreIcon className={`size-3.5 text-muted-foreground ${i === open ? "rotate-90" : ""}`} />
+                <Said title={round.question.title} question={round.question} answer={round.answer} open={isOpen} />
+                {!isOpen && <Small round={round} />}
+                <MoreIcon className={`size-3.5 text-muted-foreground ${isOpen ? "rotate-90" : ""}`} />
               </button>
-              {i === open && <Whole round={round} />}
+              {isOpen && <Whole round={round} />}
             </Step>
-          ))}
-          <Step when={waiting ? "Now" : day(thread.answer?.at ?? thread.askedAt, now)} last>
-            <button type="button" className={LINE} onClick={back}>
-              {!waiting && thread.answer ? (
-                <Said title={thread.question.title} question={thread.question} answer={thread.answer} open={false} />
-              ) : (
-                <span className="min-w-0 flex-1 wrap-break-word">
-                  <span className="block font-semibold">{thread.question.title}</span>
-                  <span className="line-clamp-2 text-muted-foreground">{thread.question.context}</span>
-                </span>
-              )}
-              <span className="shrink-0 text-small text-muted-foreground">Go back</span>
-            </button>
-          </Step>
-        </ol>
-        <Edge side="bottom" className="narrow:hidden!" />
-      </section>
-    </>
+          );
+        })}
+      </ol>
+      <Edge side="bottom" className="narrow:hidden!" />
+    </section>
   );
 }
 
 const LINE = "pressable -ml-2.5 flex w-[calc(100%+0.625rem)] items-center gap-3 rounded-field px-2.5 py-1.5 text-left hover:bg-muted";
 
-type StepProps = { when: string; at?: string; open?: boolean; last?: boolean; children: React.ReactNode };
+type StepProps = { when: string; at?: string; open?: boolean; now?: boolean; last?: boolean; children: React.ReactNode };
 
 /** A point on the way, with its day on the left. Where that leaves too little room, the day stands above. */
-const Step = ({ when, at, open = false, last = false, children }: StepProps) => (
+const Step = ({ when, at, open = false, now = false, last = false, children }: StepProps) => (
   <li
     className={`relative grid grid-cols-[4.5rem_0.625rem_minmax(0,1fr)] gap-x-4 @max-[34rem]:grid-cols-[0.625rem_minmax(0,1fr)] ${last ? "" : "pb-2"}`}
   >
-    <span className={`pt-2 text-right text-small @max-[34rem]:col-start-2 @max-[34rem]:text-left ${last ? "font-semibold" : "text-muted-foreground"}`}>
+    <span className={`pt-2 text-right text-small @max-[34rem]:col-start-2 @max-[34rem]:text-left ${now ? "font-semibold narrow:-scroll-mb-24" : "text-muted-foreground"}`}>
       {when}
       {open && at && <span className="block @max-[34rem]:inline"><span className="hidden @max-[34rem]:inline">, </span>{clock(at)}</span>}
     </span>
     <span aria-hidden className="relative @max-[34rem]:col-start-1 @max-[34rem]:row-span-2 @max-[34rem]:row-start-1">
       {!last && <span className="absolute top-4 -bottom-6 left-1/2 w-0.5 -translate-x-1/2 bg-secondary" />}
       <span
-        className={`absolute top-[0.8125rem] size-2.5 rounded-full ${last ? "border-2 border-foreground bg-background" : open ? "bg-foreground" : "bg-muted-foreground"}`}
+        className={`absolute top-[0.8125rem] size-2.5 rounded-full ${now ? "border-2 border-foreground bg-background" : open ? "bg-foreground" : "bg-muted-foreground"}`}
       />
     </span>
     <div className="min-w-0 @max-[34rem]:col-start-2">{children}</div>

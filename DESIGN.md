@@ -218,16 +218,16 @@ It appears in the list. With the list closed, the button for it carries the same
 
 ## Earlier answers
 
-**Looking back is rare, so it only takes a small button, and it never gets in the way of the question** (the user, 2026-12-28, chosen from three ideas after five rounds). "4 earlier answers" stands beside the number, with a clock that runs backwards and always with its words: nobody recognises that sign alone. Grey like the line it stands in, dark only with the pointer on it or while the page is open. It stands above the title, where one starts, so Shift + Tab leads to it. A screen reader says it right after the title.
+**Looking back is rare, so it only takes a small button, and it never gets in the way of the question** (the user, 2026-12-28, chosen from three ideas after five rounds). "4 earlier answers" stands beside the number, with a clock that runs backwards and always with its words: nobody recognises that sign alone. Grey like the line it stands in, dark only with the pointer on it or while the page is open. **Then the same button, in the same place, says "Close history" with a cross and Esc** (the user, 2026-12-29: a button of its own below it looked misplaced). A second click right after the first doesn't close it again. In one column its line stays at the top while one scrolls. It stands above the title, where one starts, so Shift + Tab leads to it. A screen reader says it right after the title.
 
-**The page shows the way from the first question to now.** It takes the place of the question, the line with the sender stays.
+**The page shows the way from now back to the first question** (the user, 2026-12-29). It takes the place of the question, the line with the sender stays.
 
-- The oldest round is on top, "Now" at the end, like one would tell it. Each has its day, small what was asked, and in semibold what the user said. The chosen picture stands small on the right.
-- One round is open, at first the newest, and it is in view. It shows the question as it was, with that time's own pictures. The chosen one is large with a teal ring and "You chose this", the others are small. If nothing was chosen, all have the same size, and it says "You chose none of these and wrote instead". "Today" of back then is called "As it was". Of texts to choose from the chosen one can be read right away, the others unfold.
+- "Now" is on top, then the latest round, the oldest at the end. Each has its day, small what was asked, and in semibold what the user said. The chosen picture stands small on the right.
+- At first the latest round is open, and it is in view. An open one shows the question as it was, with that time's own pictures. The chosen one is large with a teal ring and "You chose this", the others are small. If nothing was chosen, all have the same size, and it says "You chose none of these and wrote instead". "Today" of back then is called "As it was". Of texts to choose from the chosen one can be read right away, the others unfold.
 - A choice is said so that it still means something: "A: A plain hat", not "Use A". A long answer is cut after two lines, open it is there as a whole.
-- A clicked line stays under the pointer, also when another round above it closes.
+- A clicked line stays under the pointer: opening a round closes no other.
 - **While one looks back nothing can be answered,** by no key, and there is no button for it. Nothing there is violet. A note that was begun is still there afterwards, and if the session changes the question, it comes back by itself.
-- "Back to the open question", Esc, "Now" and the button itself lead back. Who came with the keyboard has the focus on the button again. After a click or Return on one of them nothing is answered or opened for 0.7 seconds: the second of two clicks would land on an answer. After Esc the next key counts at once.
+- The button, Esc and "Now" lead back. Who came with the keyboard has the focus on the button again. After a click or Return on one of them nothing is answered or opened for 0.7 seconds: the second of two clicks would land on an answer. After Esc the next key counts at once.
 - Pictures can't be opened in full size from there yet. Videos play in their place, with the controls of the system.
 
 ## Videos in full size

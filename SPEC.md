@@ -67,7 +67,7 @@ The app sends a question back to the session if a required part is missing or to
 
 - Every question has a short number that counts up across all projects: P1, P2, ... P42. Sessions and the user refer to it: "P42", or "P42 B" for an option. The thread keeps its number for good, also after updates, and a number is never used again, even after the question is deleted. "P" so it isn't mistaken for a pull request (#42). It stands small and grey next to the sender in the open question.
 - After an answer, the question leaves the inbox. If the session needs the user again, the same question comes back. It comes back at the top, below the blocked ones. [proposed]
-- **One sees that it came back, and can read it again** (the user, 2026-12-28): a small button beside the number says "4 earlier answers". It opens the whole way here on one page: every question with the answer it got, the pictures and videos of that time, and what is asked now. A question that was asked only once has no button.
+- **One sees that it came back, and can read it again** (the user, 2026-12-28): a small button beside the number says "4 earlier answers". It opens the whole way here on one page, the latest first: what is asked now, then every question with the answer it got and the pictures and videos of that time. The same button closes it. A question that was asked only once has no button.
 - A session can update its question: "Updated", plus one sentence on what changed. If the user has it open, they see the change before a click counts.
 - A session can withdraw its question. Later it can be found under "Answered", with the reason.
 

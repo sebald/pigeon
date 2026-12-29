@@ -1,10 +1,10 @@
 import { usePigeon } from "../context";
-import { draftOf } from "../state";
+import { draftOf, looksBack } from "../state";
 import { EarlierButton } from "./Earlier";
 import { answeredAgo, sender } from "../text";
 import type { Thread } from "../types.gen";
 
-/** Who is asking. Stays at the top while the question scrolls. */
+/** Who is asking. Stays at the top while the question scrolls. In one column only over the earlier answers, because the way back stands in it. */
 export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting: boolean }) {
   const { state, now } = usePigeon();
   const { sidebarOpen } = state.settings;
@@ -13,7 +13,7 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
       data-tauri-drag-region
       className={`flex min-h-[46px] shrink-0 items-center px-10 pt-[16px] text-muted-foreground small:min-h-[38px] small:px-5 small:pt-[8px] ${
         sidebarOpen ? "" : "pr-[138px] small:pr-[138px]"
-      }`}
+      } ${looksBack(state) ? "narrow:sticky narrow:top-0 narrow:z-10 narrow:min-h-[46px]! narrow:bg-background narrow:pb-2" : ""}`}
     >
       {thread && (
         // Without the list it is next to the window's buttons and in line with them, see app.css.
