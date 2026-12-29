@@ -102,7 +102,7 @@ function SendBeside({ children }: { children: string }) {
       <div ref={place} className="keyed keyed-in-field keyed-right">
         <Button
           keys={keys}
-          className="@max-[16rem]:[&>kbd]:hidden"
+          className="@max-[16rem]:[&_kbd]:hidden"
           aria-label={children}
           aria-keyshortcuts={ariaKeys("write", state.settings)}
           onClick={() => pigeon.sendWritten()}

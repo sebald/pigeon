@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import preview from "../../.storybook/preview";
 import { Button } from "../../src/components/ui/button";
 import { CloseIcon, ExpandIcon, MoreIcon } from "../../src/components/Icons";
 import { Rows } from "../../src/components/Rows";
 import { PigeonContext } from "../../src/context";
-import { Alone, usePigeon, useThread } from "../Playground";
+import { Actions, Alone, Do, usePigeon, useThread } from "../Playground";
 
 const meta = preview.meta({
   title: "Components/Actions/Button",
@@ -52,6 +52,20 @@ export const Sizes = meta.story({
     </div>
   ),
 });
+function Glides() {
+  const [on, setOn] = useState(true);
+  return (
+    <div className="grid justify-items-start gap-3 p-6">
+      <div data-note className="rounded-button bg-muted px-4 py-2"><input aria-label="Your note" placeholder="Click here, and away" className="outline-none placeholder:text-muted-foreground placeholder:opacity-100" /></div>
+      <Button size="compact" before={<ExpandIcon />} keys={["Space"]} otherwise={["⌘", "Y"]}>Open 3 pictures</Button>
+      <Button keys={["⌘", "Z"]} where={["question"]}>Undo</Button>
+      <Button size="tight" keys={on ? ["⌘", "↵"] : []} after={<MoreIcon className="size-4 rotate-90" />}>All answers</Button>
+      <Actions><Do onClick={() => setOn(!on)}>{on ? "Take the key of the last one" : "Give it back"}</Do></Actions>
+    </div>
+  );
+}
+/** The key comes, goes or becomes another one, and the button glides to its other width: 200 ms wider, 110 ms narrower. With "Reduce motion" at once. */
+export const KeyThatComesAndGoes = meta.story({ name: "A key that comes and goes", render: () => <Glides /> });
 export const Disabled = meta.story({ args: { disabled: true, children: "Send" } });
 
 function Options() {

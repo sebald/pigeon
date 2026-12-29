@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import type { Where } from "../../keys";
-import { Key } from "../Key";
+import { KeyRoom } from "../Key";
 
 // From shadcn/ui (base-nova), with Pigeon's sizes and only the looks it needs.
 // `middle` is the middle of small letters, 0.0875rem below the middle of the line.
 const buttonVariants = cva(
-  "pressable inline-block max-w-full shrink-0 rounded-button text-center text-balance font-semibold select-none [&>:is(kbd,svg)]:-mt-[0.0875rem] [&>:is(kbd,svg)]:mb-[0.0875rem] [&>:is(kbd,svg)]:align-middle [--gap:0.375rem] [&>kbd]:ml-(--gap) [&>svg]:inline-block",
+  "pressable inline-block max-w-full shrink-0 rounded-button text-center text-balance font-semibold select-none [&>svg]:-mt-[0.0875rem] [&>svg]:mb-[0.0875rem] [&>svg]:align-middle [&>.key-room>kbd]:-mt-[0.0875rem] [&>.key-room>kbd]:mb-[0.0875rem] [&>.key-room>kbd]:align-middle [--gap:0.375rem] [&>.key-room>kbd]:ml-(--gap) [&>svg]:inline-block",
   {
     variants: {
       variant: {
@@ -29,7 +29,7 @@ const buttonVariants = cva(
         /** Inside a group that already has a grey area. */
         bar: "min-h-[30px] px-4 small:px-3 [--gap:0.5rem]",
         /** Only a key, inside such a group. */
-        key: "min-h-[30px] px-1.5 small:px-3 [&>kbd]:ml-0",
+        key: "min-h-[30px] px-1.5 small:px-3 [&>.key-room>kbd]:ml-0",
       },
     },
     defaultVariants: { variant: "secondary", size: "default" },
@@ -55,8 +55,8 @@ function Button({ className, variant, size, before, after, keys, where, otherwis
     <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size }), before && "[&>svg]:mr-(--gap)", after && "[&>svg]:ml-(--gap)", className)} {...props}>
       {before}
       {children}
-      {keys && <Key caps={keys} where={where} className={otherwise && "with-space"} />}
-      {otherwise && <Key caps={otherwise} className="without-space" />}
+      {keys && <KeyRoom caps={keys} where={where} className={otherwise && "with-space"} />}
+      {otherwise && <KeyRoom caps={otherwise} className="without-space" />}
       {after}
     </ButtonPrimitive>
   );

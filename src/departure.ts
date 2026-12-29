@@ -42,6 +42,12 @@ function copyQuestion(main: HTMLElement): Copy {
   // Its answers don't grow any more when the note field is left.
   const places = content.querySelectorAll<HTMLElement>(".keyed");
   main.querySelectorAll(".keyed").forEach((place, i) => places[i]!.style.setProperty("--typing", getComputedStyle(place).getPropertyValue("--typing")));
+  // Neither do the other buttons.
+  const rooms = content.querySelectorAll<HTMLElement>(".key-room");
+  main.querySelectorAll(".key-room").forEach((room, i) => {
+    const { width, opacity, visibility } = getComputedStyle(room);
+    if (!room.closest(".keyed")) Object.assign(rooms[i]!.style, { width, opacity, visibility, transition: "none" });
+  });
 
   const written = main.querySelector("textarea")?.value;
   const field = content.querySelector("textarea");
