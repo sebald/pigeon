@@ -1,13 +1,16 @@
 import { usePigeon } from "../context";
-import { draftOf, looksBack } from "../state";
+import { draftOf, FILTER_NAMES, FILTERS, looksBack } from "../state";
 import { EarlierButton } from "./Earlier";
 import { answeredAgo, sender } from "../text";
 import type { Thread } from "../types.gen";
 
 /** Who is asking. Stays at the top while the question scrolls. In one column only over the earlier answers, because the way back stands in it. */
 export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting: boolean }) {
-  const { state, now } = usePigeon();
+  const { pigeon, state, now } = usePigeon();
   const { sidebarOpen } = state.settings;
+  const source = sidebarOpen && thread && !looksBack(state)
+    ? FILTERS.find((filter) => state.inbox?.[filter].includes(thread))
+    : undefined;
   return (
     <div
       data-tauri-drag-region
@@ -34,6 +37,15 @@ export function StatusLine({ thread, waiting }: { thread: Thread | null; waiting
               <span data-tauri-drag-region className="text-small font-semibold">
                 {draftOf(state, thread).parts.filter(Boolean).length} of {thread.question.parts.length} answered
               </span>
+            )}
+            {source && source !== state.filter && (
+              <button
+                type="button"
+                className="pressable -my-1 min-h-7 rounded-full bg-muted px-2.5 text-small font-medium hover:bg-secondary hover:text-foreground"
+                onClick={() => pigeon.dispatch({ type: "filter", to: source, place: "question" })}
+              >
+                Show in {FILTER_NAMES[source]}
+              </button>
             )}
             <EarlierButton thread={thread} />
           </div>

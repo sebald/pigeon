@@ -10,6 +10,7 @@ import Note from "@hugeicons/core-free-icons/Note01Icon";
 import Option from "@hugeicons/core-free-icons/OptionIcon";
 import Cancel from "@hugeicons/core-free-icons/Cancel01Icon";
 import Chevron from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import CheckCheck from "@hugeicons/core-free-icons/CheckCheckIcon";
 import CheckCircle from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import CheckList from "@hugeicons/core-free-icons/CheckListIcon";
 import Command from "@hugeicons/core-free-icons/CommandIcon";
@@ -41,6 +42,7 @@ const make = (icon: IconSvgElement, strokeWidth: number, turned = "") =>
     return <HugeiconsIcon icon={icon} strokeWidth={strokeWidth} aria-hidden className={`shrink-0 ${turned} ${className}`} />;
   };
 
+export const CheckCheckIcon = make(CheckCheck, 2.5);
 export const CheckIcon = make(Tick, 2.75);
 export const CloseIcon = make(Cancel, 2.25);
 /** An exclamation mark upside down: the set has no "i" without a circle. */

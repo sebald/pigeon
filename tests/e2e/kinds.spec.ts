@@ -84,6 +84,20 @@ test("a text: Change it goes to the note, and what is written there is sent as t
   await expect.poll(() => sent(page)).toMatchObject([{ option: "change", note: "Friendlier" }]);
 });
 
+test("an update keeps the old words available without attaching them to new parts", async ({ page }) => {
+  await goTo(page, "kinds", 4);
+  await page.keyboard.press("n");
+  await page.keyboard.insertText("明日 🎥");
+  await page.keyboard.press("Meta+Enter");
+  await expect(page.getByText("1 of 3 answered")).toBeVisible();
+  await update(page, 75, "The tutorial changed.");
+  await page.getByRole("button", { name: "View my note" }).click();
+  await expect(page.locator("[data-folded]")).toContainText("明日 🎥");
+  await expect(page.getByText("0 of 3 answered")).toBeVisible();
+  await expect(page.locator("#note")).toHaveValue("");
+  expect(await sent(page)).toEqual([]);
+});
+
 test("parts: one after the other, back and forth, own words too, and nothing is sent before the end", async ({ page }) => {
   await goTo(page, "kinds", 4);
   const part = (name: string) => page.getByRole("heading", { name });

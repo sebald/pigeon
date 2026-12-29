@@ -53,6 +53,19 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
   return { bridge, calls, answered, change: () => changed() };
 }
 
+test("a failed first read stays visible until retry succeeds", async () => {
+  const { bridge } = store([1]);
+  bridge.inbox = vi.fn(bridge.inbox).mockRejectedValueOnce(new Error("Can't open the folder"));
+  const pigeon = createPigeon(bridge, settings, stage);
+  await settle();
+  pigeon.dispatch({ type: "tick", now: Date.now() + 60_000 });
+  expect(pigeon.get().loadProblem).toBe("Can't open the folder");
+  pigeon.retryLoad();
+  await settle();
+  expect(pigeon.get().loadProblem).toBeNull();
+  expect(waiting(pigeon)).toEqual([1]);
+});
+
 const waiting = (pigeon: ReturnType<typeof createPigeon>) => pigeon.get().inbox?.waiting.map((t) => t.number);
 
 describe("the settings can't be read", () => {

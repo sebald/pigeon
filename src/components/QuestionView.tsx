@@ -18,6 +18,7 @@ import { choices, draftOf, inPart, shownText } from "../state";
 import { KeyedButton } from "./KeyedButton";
 import { Opener } from "./Opener";
 import { OneText } from "./OneText";
+import { QuestionUpdate } from "./QuestionUpdate";
 import { Parts } from "./Parts";
 import { Pictures } from "./Pictures";
 import { Rows } from "./Rows";
@@ -35,7 +36,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
   const texts = textsOf(question);
   const withoutPicture = question.options.filter((option) => !option.media && !option.text);
   const { recommended } = choices(state, thread);
-  const { ticked } = draftOf(state, thread);
+  const { ticked, previous } = draftOf(state, thread);
   const hasParts = question.parts.length > 0;
   const asRows = question.several || withoutPicture.some((option) => option.explanation);
   const ownWords = question.options.length === 0 && !hasParts;
@@ -70,12 +71,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
         <div ref={above} className="flow-root">
           <Title cameBack={thread.rounds.length > 0}>{question.title}</Title>
           <p id={CONTEXT} className="max-w-[76ch] whitespace-pre-line">{question.context}</p>
-          {thread.change !== null && (
-            <p className="mt-3 rounded-field bg-muted px-4 py-[11px]">
-              <b className="font-bold">{changedNow ? "Changed just now:" : "Changed:"}</b> {thread.change} Your click counts for
-              this version.
-            </p>
-          )}
+          <QuestionUpdate change={thread.change} recent={changedNow} notes={previous} />
           <Opener question={question} />
         </div>
         {pictures.length > 0 && <Pictures ref={list} question={question} shots={pictures} plan={plan} meant={meant} />}
