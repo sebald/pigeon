@@ -4,7 +4,7 @@ import { NoteField } from "../../src/components/NoteField";
 import { NoteSign } from "../../src/components/Noted";
 import { Alone, useThread } from "../Playground";
 
-const meta = preview.meta({ title: "The question/The note goes along", component: KeyedButton });
+const meta = preview.meta({ title: "Components/Actions/The note goes along", component: KeyedButton });
 
 function Play({ narrow }: { narrow?: boolean }) {
   const thread = useThread(72);

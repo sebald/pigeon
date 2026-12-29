@@ -10,7 +10,7 @@ export default defineMain({
         "The whole app",
         "Foundations", ["Design principles", "Palettes", "Colour roles", "Contrast", "Typography", "Shapes", "Icons"],
         "Components", [
-          "Actions", ["Button", "Answer buttons", "Open the pictures", "Update button"],
+          "Actions", ["Button", "Answer buttons", "The note goes along", "Open the pictures", "Update button"],
           "Input", ["Note field", "Segmented", "Switch", "Three lists"],
           "Content", ["Status line", "Title", "Extras", "Video", "Count", "Key", "Hints", "Pigeon"],
           "Containers", ["Dialog", "Alert dialog", "Collapsible", "Folded", "Edge"],
