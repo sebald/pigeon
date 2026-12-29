@@ -101,18 +101,26 @@ test("“Now” and the button go back too", async ({ page }) => {
   await expect(answers(page)).toHaveCount(3);
 });
 
-// Two are so narrow that the button only just fits beside the sender, and one so low that "Now" is close to the edge.
-for (const { width, height, sender } of [
+// `full`: the sender leaves just enough room for the button. `low`: the page begins close to the lower edge.
+for (const { width, height, full, low } of [
   { width: 1200, height: 740 }, { width: 360, height: 740 },
-  { width: 740, height: 740, sender: "Checkout form · Tulip Design System" }, { width: 480, height: 600 }, { width: 460, height: 740, sender: "Checkout form · Tulip Design" },
+  { width: 740, height: 740, full: true }, { width: 480, height: 740, full: true }, { width: 480, height: 520, low: true }, { width: 480, height: 600, low: true },
 ]) {
-  test(`${width} × ${height}: one button opens and closes, in the same place, and says which of the two it does`, async ({ page }) => {
+  test(`${width} × ${height}${full ? ", a long sender" : ""}: one button opens and closes, in the same place, and says which of the two it does`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, "thread");
-    if (sender) await page.locator(".sender span").first().evaluate((span, text) => { span.textContent = text; }, sender);
-    await button(page).scrollIntoViewIfNeeded();
+    if (full) {
+      await button(page).evaluate((element) => {
+        const text = document.querySelector(".sender span")!.firstChild as Text;
+        const top = element.getBoundingClientRect().top;
+        while (element.getBoundingClientRect().top === top) text.data += "i";
+        text.data = text.data.slice(0, -1);
+      });
+    }
+    if (low) await button(page).evaluate((element) => scrollBy({ top: element.getBoundingClientRect().top - innerHeight + 110, behavior: "instant" }));
     const before = (await button(page).boundingBox())!;
-    await button(page).click();
+    // Not `click`: it scrolls by itself first.
+    await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
     await expect(button(page)).toHaveCount(0);
     await expect(back(page)).toHaveCount(1);
     // It says "Close", so "expanded" would say it twice.
@@ -136,6 +144,21 @@ for (const [width, height] of [[1200, 740], [480, 640], [480, 480], [320, 640]] 
     expect(await sent(page)).toEqual([]);
   });
 }
+
+test("a slow double click leaves them open too, a new click closes them", async ({ page }) => {
+  await open(page, "thread");
+  const box = (await button(page).boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(TOO_SOON_MS + 100);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await still(page);
+  await expect(rounds(page)).toHaveCount(5);
+  await back(page).click();
+  await expect(answers(page)).toHaveCount(3);
+});
 
 test("if the question changes meanwhile, it comes back", async ({ page }) => {
   await open(page, "thread");

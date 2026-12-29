@@ -63,6 +63,8 @@ export function EarlierButton({ thread }: { thread: Thread }) {
       className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground data-on:-mr-4 data-on:bg-secondary data-on:text-foreground"
       data-on={on || undefined}
       onClick={(event) => {
+        // The second of two clicks that opened it, however slow they are set on this Mac.
+        if (on && event.detail > 1) return;
         if (on) return back(event);
         // A click with the keyboard has no count.
         pigeon.dispatch({ type: "lookBack", on: true, byKey: event.detail === 0 });
