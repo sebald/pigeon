@@ -132,7 +132,8 @@ test("it turns around where it is", async ({ page }) => {
   expect(all.some((width) => width > Math.min(...all) + 1 && width < Math.max(...all) - 1)).toBe(true);
 });
 
-test("nothing glides when a question opens, or another one", async ({ page }) => {
+// "media" has one that is answered in words: there the field gets the focus once the button is there.
+for (const [scene, numbers] of [["wide", [1, 2, 3, 2]], ["media", [2, 1, 2, 1]]] as const) test(`nothing glides when a question opens, or another one: ${scene}`, async ({ page }) => {
   // Every size a button ever has, from the first frame on.
   await page.addInitScript(() => {
     const sizes = new Map<Element, Set<string>>();
@@ -144,10 +145,14 @@ test("nothing glides when a question opens, or another one", async ({ page }) =>
     next();
   });
   const most = () => page.evaluate(() => [...(window as unknown as { sizes: Map<Element, Set<string>> }).sizes].map(([one, all]) => `${one.textContent}: ${[...all].join(", ")}`));
-  await open(page, "wide");
+  await open(page, scene);
+  await still(page);
+  const first = await page.evaluate(() => [...(window as unknown as { sizes: Map<Element, Set<string>> }).sizes.values()].map((all) => [...all].map(parseFloat)).map((all) => Math.max(...all) - Math.min(...all)));
+  // Its letters are rounded a bit differently once the font is there.
+  expect(Math.max(...first), `at the start: ${(await most()).join(" | ")}`).toBeLessThan(0.1);
   let all = 0;
   for (const from of ["title", "note"]) {
-    for (const number of [1, 2, 3, 2]) {
+    for (const number of numbers) {
       if (from === "note") await page.locator("#note").focus();
       await still(page);
       await page.evaluate(() => (window as unknown as { sizes: Map<Element, unknown> }).sizes.clear());
@@ -237,4 +242,34 @@ test("the toasts still end where they belong", async ({ page }) => {
   await still(page);
   await expect(toasts(page)).toHaveCount(1);
   expect(await right()).toBe(before);
+});
+
+for (const fanned of [false, true]) test(`a toast goes straight to its place when it gets its key back${fanned ? ", fanned out" : ""}`, async ({ page }) => {
+  await open(page, "inbox");
+  for (const key of ["a", "x"]) {
+    await page.keyboard.press(key);
+    await still(page);
+  }
+  if (fanned) {
+    await toasts(page).last().hover();
+    await still(page);
+  }
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    Object.assign(window, { seen });
+    const next = () => {
+      const { left, width } = document.querySelector(".toast:nth-child(1) [data-toast-icon]")!.getBoundingClientRect();
+      seen.push(left + width / 2);
+      requestAnimationFrame(next);
+    };
+    next();
+  });
+  await page.keyboard.press("Meta+z");
+  await expect(toasts(page)).toHaveCount(1);
+  await still(page);
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  const [from, to] = [seen[0]!, seen.at(-1)!];
+  // Not past its place on either side.
+  expect(Math.max(...seen)).toBeLessThan(Math.max(from, to) + 2);
+  expect(Math.min(...seen)).toBeGreaterThan(Math.min(from, to) - 2);
 });

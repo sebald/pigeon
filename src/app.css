@@ -232,6 +232,10 @@
     transition-duration: var(--time-glide-out);
   }
 }
+/* It only keeps the room that another one glides in: Toaster.tsx */
+.at-once .key-room {
+  transition: none;
+}
 /* The answers do that themselves, see .keyed. */
 .keyed .key-room {
   display: contents;
