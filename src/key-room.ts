@@ -59,13 +59,15 @@ function roomOf(place: HTMLElement): Room {
   const key = button.querySelector("kbd");
   const { top = 0, height = 0 } = key?.getBoundingClientRect() ?? {};
   const wraps = new Set(lines.map(({ top }) => Math.round(top))).size > 1 || top + height / 2 > Math.max(...lines.map(({ bottom }) => bottom));
-  const room = wraps || place.dataset.works === "always" ? 0 : widthOf(key);
+  const wider = place.dataset.wider ? px(getComputedStyle(place).getPropertyValue("--wider")) * px(getComputedStyle(document.documentElement).fontSize) : 0;
+  // What ⌘ ↵ needs more was never part of the place. A key that gave that away too would be less than nothing, and WebKit makes the place wider then.
+  const room = wraps || place.dataset.works === "always" ? 0 : Math.max(0, widthOf(key) - wider);
   return {
     key: room,
     kept: place.dataset.works ? room : 0,
     note: widthOf(button.querySelector(".plus-note")),
     wraps,
-    wider: place.dataset.wider ? px(getComputedStyle(place).getPropertyValue("--wider")) * px(getComputedStyle(document.documentElement).fontSize) : 0,
+    wider,
   };
 }
 
@@ -225,12 +227,12 @@ export function useFocused() {
 export function stayWhilePressed(signal: AbortSignal) {
   const root = document.documentElement;
   const options = { capture: true, signal };
-  let held: Animation[] = [];
+  const held = new Map<HTMLElement, Set<string>>();
   const go = () => {
     root.removeAttribute("data-still-typing");
-    // One that goes the other way by now is over.
-    for (const animation of held) if (animation.playState === "paused") animation.play();
-    held = [];
+    // From here they glide on to where they belong by now.
+    for (const [place, names] of held) for (const name of names) place.style.removeProperty(name);
+    held.clear();
   };
   const up = () => {
     go();
@@ -242,13 +244,14 @@ export function stayWhilePressed(signal: AbortSignal) {
   window.addEventListener("pointerdown", () => {
     up();
     down = true;
-    held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && ["--typing", "--noted"].includes(animation.transitionProperty));
-    for (const animation of held) {
-      const now = animation.currentTime;
-      animation.pause();
-      // Pausing alone would still show one frame more, and that can be 10 px.
-      animation.currentTime = now;
+    // They get the value they have right now. Only pausing the glide isn't enough: as soon as the button changes its colour, WebKit draws it as if the glide were over.
+    for (const animation of document.getAnimations()) {
+      if (!(animation instanceof CSSTransition && ["--typing", "--noted"].includes(animation.transitionProperty))) continue;
+      const place = (animation.effect as KeyframeEffect).target as HTMLElement;
+      held.set(place, (held.get(place) ?? new Set()).add(animation.transitionProperty));
     }
+    const now = [...held].flatMap(([place, names]) => [...names].map((name) => [place, name, getComputedStyle(place).getPropertyValue(name)] as const));
+    for (const [place, name, value] of now) place.style.setProperty(name, value);
     root.toggleAttribute("data-still-typing", document.querySelector("[data-note]:focus-within") !== null);
   }, options);
   // Before the answer goes out, so the next question starts with its keys.

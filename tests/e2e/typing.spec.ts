@@ -224,3 +224,28 @@ test("after an answer the next question has its keys from the start", async ({ p
   const copy = await page.locator(".card .keyed:not(.keyed-in-field)").evaluateAll((all) => all.map((one) => getComputedStyle(one).getPropertyValue("--typing")));
   expect(copy.every((value) => value === "1")).toBe(true);
 });
+
+test("a key never gives away more room than it has, or WebKit makes its answer wider for a moment", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=inbox&accept=return");
+  await page.locator("#title").waitFor();
+  await page.locator("#note").focus();
+  await still(page);
+  // In every frame, from the first letter to the end of the glide.
+  const least = page.evaluate(async () => {
+    let least = Infinity;
+    const start = performance.now();
+    while (performance.now() - start < 600) {
+      const key = document.querySelector("main .keyed[data-wider] kbd");
+      if (key) {
+        const { width, marginLeft, marginRight } = getComputedStyle(key);
+        least = Math.min(least, parseFloat(width) + parseFloat(marginLeft) + parseFloat(marginRight));
+      }
+      await new Promise(requestAnimationFrame);
+    }
+    return least;
+  });
+  await page.keyboard.type("h");
+  expect(await least).toBeGreaterThan(-0.1);
+  expect(await least).toBeLessThan(100);
+});
