@@ -1,18 +1,20 @@
-import { useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
+import { useLayoutEffect, useRef, type FocusEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 
 import { usePigeon } from '../context';
 import { optionAt, showUnseen, watchSeen } from '../focus';
 import { answersFor } from '../full-size';
-import { ariaKeys, caps } from '../keys';
+import { useFocused } from '../key-room';
+import { ariaKeys, caps, whereOf } from '../keys';
 import { largeOnes } from '../pictures';
 import { draftOf, type View } from '../state';
+import { sendWords } from '../text';
 import type { Thread } from '../types.gen';
 import { AnswerButton } from './AnswerButton';
 import { Edge } from './Edge';
 import { MoreIcon } from './Icons';
-import { Key } from './Key';
+import { KeyedButton } from './KeyedButton';
 import { Rows } from './Rows';
 
 const LIST = 'full-size-answers';
@@ -40,7 +42,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
     : [];
 
   // The one with the focus is the one meant, as in the question. use-keys.ts does the same.
-  const [focused, setFocused] = useState<string | null>(null);
+  const [focused, setFocused] = useFocused();
   const now = focused ?? meant;
   const following = {
     // The button of the picture is another answer with the next picture, and stays the one meant.
@@ -78,20 +80,21 @@ export function FullSizeAnswers({ thread, view }: Props) {
       <div
         role="group"
         aria-label="Answers"
+        data-full-answers
         className="fades ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2"
       >
         {back && (
           <Button
+            size="tight"
             onClick={() =>
               pigeon.dispatch({ type: 'focus', place: 'question' })
             }
+            keys={caps('take', settings)}
             aria-keyshortcuts={ariaKeys('take', settings)}
-            className="pr-2.5 small:pr-2"
           >
             {options.length === 0 && question.parts.length === 0
               ? 'Write an answer'
               : 'Answer in the question'}
-            <Key caps={caps('take', settings)} />
           </Button>
         )}
         <div
@@ -103,12 +106,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
         >
           {all.map(option => (
             <div key={option.id} aria-hidden className="invisible max-w-full">
-              <AnswerButton
-                option={option}
-                recommended={false}
-                meant
-                className="max-w-full"
-              />
+              <AnswerButton full option={option} recommended={false} meant />
             </div>
           ))}
           {near.map(option => (
@@ -119,10 +117,10 @@ export function FullSizeAnswers({ thread, view }: Props) {
               className="max-w-full"
             >
               <AnswerButton
+                full
                 option={option}
                 recommended={option.id === recommended}
                 meant={option.id === now}
-                className="max-w-full"
               />
             </div>
           ))}
@@ -130,12 +128,18 @@ export function FullSizeAnswers({ thread, view }: Props) {
         {list && (
           <Button
             ref={toggle}
+            size="tight"
+            after={
+              <MoreIcon
+                className={`size-4 ${open ? 'rotate-90' : '-rotate-90'}`}
+              />
+            }
             aria-expanded={open}
             aria-controls={open ? LIST : undefined}
             aria-keyshortcuts={
               !meant && !open ? ariaKeys('take', settings) : undefined
             }
-            className="gap-1.5 pr-3 small:pr-2.5"
+            keys={meant || open ? [] : caps('take', settings)}
             onClick={() =>
               pigeon.dispatch({
                 type: 'show',
@@ -144,14 +148,6 @@ export function FullSizeAnswers({ thread, view }: Props) {
             }
           >
             All answers
-            {!meant && (
-              <span className={open ? 'invisible' : undefined}>
-                <Key caps={caps('take', settings)} />
-              </span>
-            )}
-            <MoreIcon
-              className={`size-4 ${open ? 'rotate-90' : '-rotate-90'}`}
-            />
           </Button>
         )}
       </div>
@@ -186,18 +182,18 @@ export function FullSizeAnswers({ thread, view }: Props) {
             onCard
           />
           {several && (
-            <Button
+            <KeyedButton
               data-send
               variant="default"
-              className="mb-4 pr-2.5"
+              size="tight"
+              className="mb-4 w-max"
+              words={sendWords(question, ticked.length)}
+              keys={caps('take', settings)}
+              where={whereOf('take')}
+              works="always"
               aria-keyshortcuts={ariaKeys('take', settings)}
               onClick={() => showUnseen() && pigeon.send(null)}
-            >
-              {ticked.length > 0
-                ? `Send ${ticked.length} of ${options.length}`
-                : 'None of them'}
-              <Key caps={caps('take', settings)} />
-            </Button>
+            />
           )}
           <Edge side="bottom" />
         </div>

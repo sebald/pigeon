@@ -8,6 +8,7 @@ import ArrowUp from '@hugeicons/core-free-icons/ArrowUp02Icon';
 import Shift from '@hugeicons/core-free-icons/ArrowUpBigIcon';
 import Cancel from '@hugeicons/core-free-icons/Cancel01Icon';
 import ChatGpt from '@hugeicons/core-free-icons/ChatGptIcon';
+import CheckCheck from '@hugeicons/core-free-icons/CheckCheckIcon';
 import CheckList from '@hugeicons/core-free-icons/CheckListIcon';
 import CheckCircle from '@hugeicons/core-free-icons/CheckmarkCircle02Icon';
 import Claude from '@hugeicons/core-free-icons/ClaudeIcon';
@@ -25,6 +26,7 @@ import Layers from '@hugeicons/core-free-icons/Layers01Icon';
 import Message from '@hugeicons/core-free-icons/MessageQuestionIcon';
 import Answering from '@hugeicons/core-free-icons/MessageSquareReplyIcon';
 import Minus from '@hugeicons/core-free-icons/MinusSignIcon';
+import Note from '@hugeicons/core-free-icons/Note01Icon';
 import Option from '@hugeicons/core-free-icons/OptionIcon';
 import Appearance from '@hugeicons/core-free-icons/PaintBoardIcon';
 import Play from '@hugeicons/core-free-icons/PlayIcon';
@@ -62,6 +64,7 @@ export const PreferencesIcon = make(Preferences, 2);
 export const FeedbackIcon = make(Feedback, 2);
 export const ClaudeIcon = make(Claude, 2.25);
 export const CodexIcon = make(ChatGpt, 1.85);
+export const CheckCheckIcon = make(CheckCheck, 2.5);
 export const CheckIcon = make(Tick, 2.75);
 export const CloseIcon = make(Cancel, 2.25);
 /** An exclamation mark upside down: the set has no "i" without a circle. */
@@ -73,6 +76,8 @@ export const MinusIcon = make(Minus, 2.25);
 export const PlusIcon = make(Plus, 2.25);
 export const HistoryIcon = make(History, 2);
 export const ExpandIcon = make(Expand, 2);
+/** What is written goes along, where there is no room to say so. */
+export const NoteIcon = make(Note, 2.25);
 export const PlayIcon = make(Play, 2);
 export const SoundIcon = make(Volume, 2);
 

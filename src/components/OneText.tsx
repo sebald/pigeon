@@ -122,7 +122,6 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
                 option={option}
                 recommended={shown === best}
                 meant={shown === meant}
-                className="max-w-full"
               />
             </div>
           )}

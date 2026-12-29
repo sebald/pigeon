@@ -14,9 +14,9 @@ import { useFocusBack } from '../focus';
 import { ariaKeys, caps } from '../keys';
 import { lessMotion } from '../motion';
 import { clock } from '../spring';
-import { QUESTION, openThread } from '../state';
+import { QUESTION, openThread, written } from '../state';
 import { useLast } from '../use-last';
-import { Key } from './Key';
+import { spoken } from './Noted';
 
 /** The "Error state shake" of transitions.dev, with its own numbers: 6 px to the right, to the left, 4 px, back. */
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -55,6 +55,9 @@ export function ConfirmDialog() {
   useFocusBack(view !== null, opener =>
     state.selected === thread?.number ? opener : null,
   );
+  const noted =
+    useLast(view && thread && (written(state, thread) ? 'noted' : 'plain')) ===
+    'noted';
   const option = thread?.question.options.find(o => o.id === id);
   if (!thread || !option?.confirm) return null;
   const recommended = option.id === thread.question.recommend?.option;
@@ -69,20 +72,22 @@ export function ConfirmDialog() {
         <AlertDialogFooter>
           <Button
             ref={cancel}
+            keys={caps('close', settings)}
             aria-keyshortcuts={ariaKeys('close', settings)}
             onClick={() => pigeon.dispatch({ type: 'show', view: QUESTION })}
           >
             Cancel
-            <Key caps={caps('close', settings)} />
           </Button>
           <Button
             data-confirm
             variant={recommended ? 'default' : 'secondary'}
+            keys={caps('confirm', settings)}
             aria-keyshortcuts={ariaKeys('confirm', settings)}
+            aria-label={spoken(option.button, noted)}
             onClick={() => pigeon.send(option.id)}
           >
             {option.button}
-            <Key caps={caps('confirm', settings)} />
+            {noted && ' + note'}
           </Button>
         </AlertDialogFooter>
         <div

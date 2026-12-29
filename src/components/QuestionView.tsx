@@ -1,12 +1,12 @@
-import { useRef, useState, type FocusEvent } from 'react';
-
-import { Button } from '@/components/ui/button';
+import { useRef, type FocusEvent } from 'react';
 
 import { usePigeon } from '../context';
 import { CONTEXT, optionAt } from '../focus';
+import { useFocused } from '../key-room';
 import { ariaKeys, caps, whereOf } from '../keys';
 import { shots } from '../pictures';
 import { choices, draftOf, inPart, shownText } from '../state';
+import { sendWords } from '../text';
 import { textsOf } from '../texts';
 import type { Thread } from '../types.gen';
 import { usePlan } from '../use-plan';
@@ -15,12 +15,13 @@ import { AnswerButton } from './AnswerButton';
 import { Edge } from './Edge';
 import { Details, Draft, Facts } from './Extras';
 import { FieldHints, Hints } from './Hints';
-import { Key } from './Key';
+import { KeyedButton } from './KeyedButton';
 import { NoteField } from './NoteField';
 import { OneText } from './OneText';
 import { Opener } from './Opener';
 import { Parts } from './Parts';
 import { Pictures } from './Pictures';
+import { QuestionUpdate } from './QuestionUpdate';
 import { Rows } from './Rows';
 import { Texts } from './Texts';
 import { Title } from './Title';
@@ -38,7 +39,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
     option => !option.media && !option.text,
   );
   const { recommended } = choices(state, thread);
-  const { ticked } = draftOf(state, thread);
+  const { ticked, previous } = draftOf(state, thread);
   const hasParts = question.parts.length > 0;
   const asRows =
     question.several || withoutPicture.some(option => option.explanation);
@@ -49,7 +50,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
   const changedNow = now - (state.changedAt[thread.number] ?? 0) < JUST_NOW_MS;
 
   // Follows the focus: this is the one Cmd + Return would take, see use-keys.ts.
-  const [focused, setFocused] = useState<string | null>(null);
+  const [focused, setFocused] = useFocused();
   const shown = shownText(state, thread);
   const meant = focused ?? shown ?? recommended;
   const following = {
@@ -81,14 +82,11 @@ export function QuestionView({ thread }: { thread: Thread }) {
           <p id={CONTEXT} className="max-w-[76ch] whitespace-pre-line">
             {question.context}
           </p>
-          {thread.change !== null && (
-            <p className="mt-3 rounded-field bg-muted px-4 py-[11px]">
-              <b className="font-bold">
-                {changedNow ? 'Changed just now:' : 'Changed:'}
-              </b>{' '}
-              {thread.change} Your click counts for this version.
-            </p>
-          )}
+          <QuestionUpdate
+            change={thread.change}
+            recent={changedNow}
+            notes={previous}
+          />
           <Opener question={question} />
         </div>
         {pictures.length > 0 && (
@@ -129,9 +127,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
             />
           )}
           {hasParts && <Parts thread={thread} meant={meant} />}
-          {ownWords && (
-            <NoteField thread={thread} withPictures={false} hints={false} big />
-          )}
+          {ownWords && <NoteField thread={thread} hints={false} big />}
           {question.facts.length > 0 && <Facts facts={question.facts} />}
           {question.recommend && (
             <p className="max-w-[76ch]">
@@ -147,43 +143,33 @@ export function QuestionView({ thread }: { thread: Thread }) {
       </div>
       <div
         data-footer
-        className="@container shrink-0 px-10 pt-3 pb-4 small:px-5"
+        className={`@container shrink-0 px-10 pb-4 small:px-5 ${ownWords ? 'pt-3' : 'pt-1.5'}`}
         {...following}
       >
-        {!ownWords && (
-          <NoteField
-            thread={thread}
-            withPictures={pictures.length > 0}
-            hints={buttons}
-          />
-        )}
+        {!ownWords && <NoteField thread={thread} hints={buttons} />}
         {/* Always there and always as high. The toast may lie on top of its right end. */}
-        <div className="mt-4 flex min-h-14 items-center">
+        <div
+          className={`flex min-h-14 items-center ${ownWords ? 'mt-4' : 'mt-2'}`}
+        >
           {together ? (
-            <Button
+            <KeyedButton
               data-part-now={hasParts || undefined}
               data-send
               variant="default"
-              className={`pr-2.5 ${hasParts ? 'glides' : ''}`}
+              button={hasParts ? 'glides' : undefined}
+              words={sendWords(question, ticked.length)}
+              keys={caps('take', settings)}
+              where={[...whereOf('take'), 'note']}
+              works="always"
               aria-keyshortcuts={ariaKeys('take', settings)}
               onClick={() => pigeon.send(null)}
-            >
-              {hasParts
-                ? `Send all ${question.parts.length} answers`
-                : ticked.length > 0
-                  ? `Send ${ticked.length} of ${question.options.length}`
-                  : 'None of them'}
-              <Key
-                caps={caps('take', settings)}
-                where={[...whereOf('take'), 'note']}
-              />
-            </Button>
+            />
           ) : buttons ? (
             <div
               role="group"
               aria-label="Answers"
               data-answers
-              className="flex flex-wrap gap-2"
+              className="flex min-w-0 grow flex-wrap gap-2"
             >
               {withoutPicture.map(option => (
                 <div key={option.id} data-option={option.id}>

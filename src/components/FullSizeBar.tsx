@@ -24,6 +24,7 @@ export function FullSizeBar({
   const { title } = thread.question;
   return (
     <div
+      data-full-bar
       className="relative isolate flex min-h-[58px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-2"
       // The list stays below the x, which grows with the text, unless the window is very low.
       style={
@@ -38,6 +39,7 @@ export function FullSizeBar({
       <DialogTitle className="sr-only">{title}</DialogTitle>
       <div
         aria-hidden
+        data-full-title
         className="fades @container -ml-3.5 flex min-w-0 flex-[1_1_0] justify-end text-small leading-[1.4] text-muted-foreground"
       >
         {/* Not aligned right: Chrome puts the … outside then, where it is cut off. */}
@@ -68,6 +70,7 @@ export function Picker({ label, thread, view }: Props & { label: string }) {
           <Button
             key={i}
             variant="ghost"
+            size="bar"
             aria-pressed={i === view.shot}
             title={recommended ? 'Recommended' : undefined}
             className={

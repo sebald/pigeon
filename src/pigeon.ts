@@ -119,13 +119,13 @@ export function createPigeon(
           dispatch({ type: 'loaded', inbox, now: Date.now() });
       } catch (error) {
         dispatch({
-          type: 'tell',
-          tone: 'problem',
-          text: `Can't read the questions: ${words(error)}`,
+          type: 'loadFailed',
+          problem: words(error),
           now: Date.now(),
         });
       }
     });
+    return queue;
   }
 
   function send(option: string | null) {
@@ -229,6 +229,7 @@ export function createPigeon(
       return () => void listeners.delete(run);
     },
     dispatch,
+    retryLoad: load,
     send,
 
     /** Takes an option. One with a confirmation opens that first. */

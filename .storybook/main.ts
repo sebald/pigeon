@@ -21,7 +21,13 @@ export default defineMain({
         'Components',
         [
           'Actions',
-          ['Button', 'Answer buttons', 'Open the pictures', 'Update button'],
+          [
+            'Button',
+            'Answer buttons',
+            'The note goes along',
+            'Open the pictures',
+            'Update button',
+          ],
           'Input',
           ['Note field', 'Segmented', 'Switch', 'Three lists'],
           'Content',

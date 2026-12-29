@@ -91,8 +91,8 @@ There are two places: the **list** and the **question**. One of them has the foc
 | **⌘ ↑ ↓** | Previous, next question |
 | **⌘ 1 to ⌘ 9** | That question in the list, from anywhere, also while typing |
 | **Hold ⌘** | After a third of a second the numbers glide onto the rows. Nothing else comes up, however long it is held: only keys that belong to something on the page show themselves, all of them are behind `?` and in the settings (the user, 2026-12-28). Gone when released. Not mentioned in the hints below a question (the user, 2026-12-27) |
-| **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field: sends what is written, like Return |
-| **Return** in the note field | Sends what is written, see below. ⇧ Return or ⌥ Return makes a new line |
+| **⌘ Return** | Takes the focused option, otherwise the recommendation. In the note field too, with what is written there |
+| **Return** in the note field | Sends what is written, on its own, see below. ⇧ Return or ⌥ Return makes a new line |
 | A, B, C ... | Takes that option |
 | T, Y, X, C, S, D | Today's version, yes, no, my comments or a change, show me, done |
 | Space | Full size, and back. On a focused button it presses that |
@@ -108,27 +108,47 @@ There are two places: the **list** and the **question**. One of them has the foc
 
 - **Outside the note field, Return alone never answers anything**, unless the user chose that in the settings. It is too easy to press by accident (the user, 2026-12-26).
 - **In the note field Return sends, like in a chat** (the user's wish, 2026-12-28). There one has written something first, so it isn't an accident. It has no setting, and the one for taking the recommendation changes nothing here. What keeps it safe:
-  - **The button says what goes out:** "Send" if the field is the only answer, "Send only this" beside answers, "Send as a change" under a text to check, "Take only this" in a part. So a note meant for B isn't sent without B unseen, and "Esc to add it to an answer" stands in the field while something is written.
+  - **The button says what goes out:** "Send" if the field is the only answer, "Send as my own answer" beside answers, "Send as a change" under a text to check, "Take as my own answer" in a part. So a note meant for B isn't sent without B unseen, and "Esc to the answers" stands in the field while something is written. Where the field would get too narrow, it is only "My own answer".
   - **It never sends ticks or parts.** With several answers, or at the end of the parts, Return goes to the button that sends them, and a second one presses it.
   - Nothing happens with an empty field, only spaces, a Return held down, one that confirms a word of an input method, or one within 0.7 seconds after the question changed by itself. Who expected a new line and writes on answers nothing with it.
 - If writing is all one can do, "Send" stands inside of the field, at its bottom right, as in a chat. Below it, it looked like a form (the user, 2026-12-28).
-- "Send only this" beside the field is the other way round than the answers: its key works only in the field, so it gets as narrow as its words when one leaves. Its right edge and the field stay.
+- **⌘ Return in the note field takes the recommended answer, with the note** (the user, 2026-12-29). It is the answer that shows the key: with one text at a time the one that one sees. One that asks first opens that, with the note. With several answers, or at the end of the parts, it presses the button that sends them. In an empty field it does nothing, and without a recommendation it only goes to the first answer. Pressed again within 0.7 seconds it does nothing, so pressing twice by accident sends nothing.
+- "Send as my own answer" beside the field is the other way round than the answers: its key works only in the field, so it gets as narrow as its words when one leaves. Its right edge and the field stay.
 - Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes and a sentence below the button says what to hold. That is enough: the keys on the button never light up or move (the user, 2026-12-27).
 - **Full size never answers what one can't see there.** Its button and ⌘ Return take the answer of the picture one sees, or the recommended one if it belongs to none. The letter of another answer, and ⌘ Return with several answers, open the list of all answers first. The next press counts. Parts and own words are answered in the question, so there the keys only go back to it. "Change it" goes to the note field.
 - Ctrl works wherever ⌘ does.
 - Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return.
 - All keys live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there.
 
+### The note says where it goes
+
+One field is for both, a note for an answer and an answer of one's own. Which one it will be has to be clear before anything is sent (the user, 2026-12-29).
+
+- **A line above the field says it all the time:** "Goes along with your answer, or send it on its own." Under a text to check "or send it as a change", in a part "or take it on its own", with several answers and at the end of the parts "Goes along with your answers." It is always there, so nothing moves when one starts to write. If writing is all one can do, there is no line.
+- **With something written, every button that sends says "+ note":** "Use B + note", "Send 2 of 4 + note", also in rows, in full size and in the confirmation. It depends on what is written, not on the focus, and spaces don't count. A tick says nothing, it doesn't send anything.
+- **Nothing makes room for it but the buttons of its own line.** Where that isn't enough, a small note in a dark circle stands on the corner of the button instead. All buttons of a line do the same. Sometimes there is only room while one types, because the letters are gone then: when the field is left, the words become the sign. Beside the words below a picture it has its room from the start. In full size the words are only there if every button stays in its line with them, so the picture never moves.
+- Screen readers hear "Use B, with your note", and the line belongs to the description of the field.
+
+### Buttons
+
+**The words and the key of a button are one group, and it is always in its middle** (the user, 2026-12-29), at most 1 px off. Before, there was less room beside the key than beside the words, and that looked crooked.
+
+- **20 px left and right,** in small windows too, so the buttons look relaxed and calm (the user, 2026-12-29). In full size it is 12 px, because there the picture needs the room (the user, 2026-12-29). The small ones, like "Open picture", the one for a new version and those in the bars of full size, and those with only an icon stay small, also with the same room on both sides.
+- **Words that wrap:** every line is in the middle, and the key flows with them like a last word, so it stands in the last line (the user, 2026-12-29). Left and right are the same then, but can be more than 20 px. CSS alone does all of this, no script measures a button for it.
+- **A key that isn't shown leaves no hole.** The button gets narrower instead. Only words that wrap keep its room while one types, or they would break at another place.
+- When ⌘ ↵ moves to another answer, the buttons between the two shift by about 15 px. That is better than a button that keeps room for a key it doesn't have (the user, 2026-12-29).
+- Only `src/components/ui/button.tsx` knows these sizes. It is given the words, the keys and an icon, no other place sets room inside of a button.
+
 ### How a key looks
 
 Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, no line, only a soft fill of its own colour (12 %), no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, like the times in the list it stands in for. Letters in Geist Mono 11 medium, ⌘ ⇧ ⌥ ↵ and arrows are icons, 11 px like the letters and with lines of the same thickness (1.1 px, stroke 2.42) and in the same colour (the user, 2026-12-27). Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, as quiet as the contrast allows. On violet it takes the colour of the words. Everything that has a key shows it.
 
-**While one types, an answer is only as wide as its words** (the user, 2026-12-28), because its key does nothing then. When the note field is left, it grows and the key is back.
+**While one types, an answer is only as wide as its words** (the user, 2026-12-28), because its key does nothing then. When the note field is left, it grows and the key is back. Once something is written, the answer that ⌘ Return takes shows that key in the field too, because there it works.
 
-- Nothing else moves for it: every answer keeps the place it needs with its key, and is only drawn smaller in it (`src/key-room.ts`). The answers of one line close up, but none goes to another line, and the note field and the pictures stay where they are.
+- Nothing else moves for it: every answer keeps the place it needs with its key, and is only drawn smaller in it, or larger with "+ note" (`src/key-room.ts`). The answers of one line close up, but none goes to another line, and the note field and the pictures stay where they are.
 - Below pictures the edge they share stays: the left one, or the right one if the answers stand beside the words.
 - Rows over the whole width stay as wide as they are.
-- As long as the pointer is down nothing grows. So a click always takes the answer it began on.
+- As long as the pointer is down nothing grows, shrinks or moves, and the ⌘ Return key only goes to the pressed answer afterwards. So a click always takes the answer it began on. A drag, or the next key, ends the press too: the answer that shows ⌘ Return is always the one that is sent.
 
 ## Icons
 
@@ -259,9 +279,11 @@ It only asks before the restart if something would be lost, and then says what: 
 
 What was just sent appears at the bottom right: a teal check or the small version of the chosen picture, *Sent "Use B"*, below it *to Pip's hat*, and an **Undo** button with its key. 56 px high, fully round, as wide as its words. When the 10 seconds are over, Undo goes, because then the answer is on its way. Several answers in a row lie behind each other like in Sonner, with the pointer or the focus on them they fan out, each with its own Undo. ⌘ Z takes back the newest. Other short messages ("Copied") use the same place.
 
-**It says when the answer arrived** (the user, 2026-12-28): as soon as a session has taken it, usually within half a second after Undo is over, the same toast changes to a teal check and *Delivered*, *to Pip's hat*, for 2.5 seconds. Only what Pigeon knows for sure: the answer was handed over completely. Not that Claude has read it. If it wasn't the session that asked, the second line repeats the answer instead of a name. If nobody takes it within 5 seconds, the toast leaves without a word and the hourglass has it.
+**It says when the answer arrived** (the user, 2026-12-28): as soon as a session has taken it, usually within half a second after Undo is over, the same toast changes to a teal double check and *Delivered*, *to Pip's hat*, for 2.5 seconds. Only what Pigeon knows for sure: the answer was handed over completely. Not that Claude has read it. If it wasn't the session that asked, the second line repeats the answer instead of a name. After Undo expires the toast shows an hourglass and stays until pickup or dismissal. Closing it does not cancel the answer. Unclaimed still collects overdue answers.
 
-**It is always at exactly the same place.** Nothing keeps room for it: it may lie on the right end of the answers (the user, 2026-12-27). Clicks beside it go through. Only if what has the focus would be under it, the toasts go up a bit (WCAG 2.4.11).
+**Pickup takes one icon, never another line.** The list and the answer detail use the same fixed space for a grey hourglass with sand and a teal double check (CheckCheckIcon). The hourglass uses the existing turn on hover and respects reduced motion. Hover or a screen reader gives the status in words. The double check means pickup, never read. Single checks still identify choices.
+
+**The toast stays at the bottom right by design.** While people read the next question, the toast may cover part of the note or the right end of an answer. They can close it immediately. Never move the answers or make room for the toast, even in one column. Clicks beside it go through. Only when it would cover keyboard focus does the toast step up (WCAG 2.4.11).
 
 With the pointer or the focus on it, its picture gives way to a × that closes it. Closing only puts it out of the way: the answer still goes out after the same time, and until then ⌘ Z takes it back.
 
@@ -289,6 +311,7 @@ Its shadow is five thin layers, each twice as far away and twice as soft as the 
 | A new question | Glides into its gap from the right, 64 px, the others make room, its grey fades only when it has arrived. If it opens by itself, the question glides in too | 250, 380, 900 ms |
 | Anything pressed | Gets smaller, to 97 % (list rows and answers 98.5 %), and darker, as if pushed in. Up again on a spring of its own that goes a bit too far, that is its weight. The ring of the recommended one goes along. Also for a key on the keyboard, if the button stays (the user, 2026-12-27: smaller instead of down) | 40 in, 160 out |
 | The note field gets the focus, or loses it | The keys of the answers go at once and the answers shrink to their words. Afterwards they grow and the key fades in with it. Straight there, no bounce, and they can turn around at any moment | 110, 200 ms |
+| Something is written, or all of it deleted | "+ note" fades in behind the words, the button gets as wide as it needs and those after it in its line glide along. No bounce | 200 ms |
 | Parts of a question | The open one is a grey card: the question in Outfit 18 and right below it its answers, as one piece (the user, 2026-12-27). When its question has the focus, the glow is around the whole card. The others are one line each, above and below, with their answers, all of it in `--ink-soft` (the user, 2026-12-27). All parts share one room, as high as the longest needs, so the whole never changes its size. Each part is a card of its own: the answered one is put away upwards onto the pile and becomes its line, with the tick and the answer, and the next one comes up after it, with a gap between them (the user picked this out of five, 2026-12-27). It is heavy: slow to get going, fast at the end, it stops at once, what lies on it slides on by 2 px and the pile gives way by as much. Nothing lies on top of each other, no bounce | about 270 ms (200 was a bit too fast for the user), then the 2 px settle |
 | Details | Unfold and push along what is below, the arrow turns. Pictures keep their size | 200, 130 ms |
 | How many are waiting | The new number glides in | 200 ms |

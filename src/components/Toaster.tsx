@@ -16,8 +16,14 @@ import { isPixelArt } from '../pictures';
 import { usePresence, type Shown } from '../presence';
 import { lastPart, lastSent, type Toast, type Tone } from '../state';
 import { ToastStack } from '../toast-stack';
-import { CheckIcon, CloseIcon, InfoIcon, ProblemIcon } from './Icons';
-import { Key } from './Key';
+import { HourglassIcon } from './Hourglass';
+import {
+  CheckCheckIcon,
+  CheckIcon,
+  CloseIcon,
+  InfoIcon,
+  ProblemIcon,
+} from './Icons';
 
 /** The circle is ours and has the colour, the sign lies in it. */
 const SIGNS: Record<Tone, { Icon: typeof CheckIcon; look: string }> = {
@@ -107,6 +113,7 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
   const text = `toast-${toast.id}`;
   const answer = toast.kind === 'info' ? null : toast;
   const undoable = toast.kind === 'sent';
+  const waiting = toast.kind === 'delivery' && !toast.to;
   const to = toast.kind === 'delivery' ? toast.to : null;
   const tone = toast.kind === 'info' ? toast.tone : 'good';
   const { Icon, look } = SIGNS[tone];
@@ -130,7 +137,16 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
       className="toast"
     >
       <span data-toast-icon className="toast-icon">
-        {answer?.picture && !to ? (
+        {waiting ? (
+          <span
+            role="img"
+            aria-label="Waiting for pickup"
+            title="Waiting for pickup"
+            className="toast-sign grid size-10.5 place-items-center rounded-full bg-muted text-muted-foreground"
+          >
+            <HourglassIcon count={1} className="size-6" />
+          </span>
+        ) : answer?.picture && !to ? (
           <img
             src={picture(answer.picture.path)}
             alt=""
@@ -141,12 +157,20 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
             data-tone={tone}
             className={`toast-sign grid size-10.5 place-items-center rounded-full ${look}`}
           >
-            <Icon className="size-6" />
+            {to ? (
+              <CheckCheckIcon className="size-6" />
+            ) : (
+              <Icon className="size-6" />
+            )}
           </span>
         )}
       </span>
       <div data-toast-content className="toast-content">
-        <p id={text} data-toast-words className="min-w-0 pr-4.5 leading-[1.35]">
+        <p
+          id={text}
+          data-toast-words
+          className="min-w-0 pr-4.5 leading-[1.35] narrow:pr-3"
+        >
           <span className={`font-semibold ${answer ? 'block truncate' : ''}`}>
             {to ? 'Delivered' : toast.text}
           </span>
@@ -161,18 +185,29 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
         </p>
         {/* Keeps its room until the words change, so that the toast gets narrower only once. */}
         {answer && !to && (
-          <Button
-            data-toast-undo
-            className={`mr-2.5 bg-toast-button ${undoable ? '' : 'invisible'}`}
-            aria-describedby={text}
-            aria-keyshortcuts={newest ? ariaKeys('undo', settings) : undefined}
-            onClick={() => pigeon.undo(answer.thread.number)}
+          <span
+            data-toast-action
+            className="mr-2.5 grid shrink-0 place-items-center *:col-start-1 *:row-start-1"
           >
-            Undo
-            {newest && (
-              <Key caps={caps('undo', settings)} where={whereOf('undo')} />
+            <Button
+              data-toast-undo
+              className={`bg-toast-button ${undoable ? '' : 'invisible'}`}
+              keys={newest ? caps('undo', settings) : []}
+              where={whereOf('undo')}
+              aria-describedby={text}
+              aria-keyshortcuts={
+                newest ? ariaKeys('undo', settings) : undefined
+              }
+              onClick={() => pigeon.undo(answer.thread.number)}
+            >
+              Undo
+            </Button>
+            {waiting && (
+              <span className="text-small font-semibold text-muted-foreground">
+                Waiting
+              </span>
             )}
-          </Button>
+          </span>
         )}
       </div>
       {/* Where the picture is, so that nothing has to make room for it. */}

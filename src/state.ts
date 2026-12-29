@@ -25,8 +25,6 @@ import type {
 
 /** How long something stays that can't be undone. */
 export const TELL_MS = 10_000;
-/** How long a sent answer stays to see whether a session takes it. After that the hourglass has it, like PICK_UP_GRACE in the store. */
-export const ON_ITS_WAY_MS = 5000;
 /** How long it says that it was delivered. */
 export const DELIVERED_MS = 2500;
 /** An answer this soon after Pigeon itself changed what is open was meant for what was there before. */
@@ -62,6 +60,7 @@ export type Filter = (typeof FILTERS)[number];
 
 /** What the user has chosen but not sent yet, in a question with more than one choice. */
 export type Draft = {
+  previous?: { title: string; note: string }[];
   ticked: string[];
   parts: (PartAnswer | null)[];
   /** The part that can be answered right now. Behind the last one: all have an answer. */
@@ -99,6 +98,7 @@ export type Sent = Extract<Toast, { kind: 'sent' }>;
 
 export type State = {
   inbox: Inbox | null;
+  loadProblem: string | null;
   settings: Settings;
   /** Null until the app has told. */
   update: Update | null;
@@ -153,6 +153,7 @@ export type State = {
 };
 
 export type Action =
+  | { type: 'loadFailed'; problem: string; now: number }
   | { type: 'loaded'; inbox: Inbox; now: number }
   | { type: 'settings'; settings: Settings }
   | { type: 'update'; update: Update }
@@ -241,6 +242,7 @@ export function start(
 ): State {
   return {
     inbox: null,
+    loadProblem: null,
     settings,
     update: null,
     mac: null,
@@ -345,6 +347,10 @@ export function choices(
 export const together = (state: State, thread: Thread) =>
   thread.question.several ||
   (thread.question.parts.length > 0 && !inPart(state, thread));
+
+/** Something is written that would go out, not only spaces. Every answer takes it along: to a part, to the whole question, and through a confirmation. */
+export const written = (state: State, { number }: Thread) =>
+  (state.notes[number] ?? '').trim() !== '';
 
 /** The one text that can be seen, if they are shown one at a time. It is the one that is meant, wherever the focus is. */
 export function shownText(
@@ -500,16 +506,27 @@ const withoutAnswer = (toasts: Toast[], number: number) =>
   );
 
 /** The toasts of answers that a session has taken say so. One that was closed stays closed. */
-function delivered(state: State, { answered }: Inbox, now: number): State {
-  const taken = new Map(
-    answered.filter(t => t.state === 'done').map(t => [t.number, t]),
+function delivered(
+  state: State,
+  { answered, notPickedUp }: Inbox,
+  now: number,
+): State {
+  const records = new Map(
+    [...answered, ...notPickedUp].map(t => [t.number, t]),
   );
   const news: string[] = [];
   const toasts = state.toasts.flatMap((toast): Toast[] => {
     if (toast.kind === 'info' || (toast.kind === 'delivery' && toast.to))
       return [toast];
-    const by = taken.get(toast.thread.number);
-    if (by?.revision !== toast.thread.revision) return [toast];
+    const by = records.get(toast.thread.number);
+    // Drop a permanent receipt when the thread disappears or moves on to a newer revision.
+    if (
+      toast.kind === 'delivery' &&
+      (!by || by.revision > toast.thread.revision)
+    )
+      return [];
+    if (by?.revision !== toast.thread.revision || by.state !== 'done')
+      return [toast];
     if (toast.kind === 'sent' && toast.closed) return [];
     const { id, thread, picture, text } = toast;
     news.push(
@@ -602,18 +619,39 @@ function loaded(
   const damaged = inbox.damaged.filter(
     d => !state.inbox?.damaged.some(known => known.number === d.number),
   );
-  let next: State = { ...delivered(state, inbox, now), inbox };
+  let next: State = {
+    ...delivered(state, inbox, now),
+    inbox,
+    loadProblem: null,
+  };
 
   const changed = inbox.waiting.filter(
     t => t.revision > (waited.get(t.number)?.revision ?? Infinity),
   );
   if (changed.length > 0) {
     // It may have other options now.
-    next.drafts = Object.fromEntries(
-      Object.entries(state.drafts).filter(
-        ([number]) => !changed.some(t => t.number === Number(number)),
-      ),
-    );
+    next.drafts = { ...state.drafts };
+    for (const { number, question } of changed) {
+      const old = waited.get(number)!;
+      const draft = draftOf(state, old);
+      const previous = [...(draft.previous ?? [])];
+      // Part order and prompts may have changed. Never send these words with a different part.
+      for (const [i, part] of old.question.parts.entries()) {
+        const note = draft.parts[i]?.note;
+        if (note) previous.push({ title: part.title, note });
+      }
+      const current = old.question.parts[draft.open];
+      if (current || question.parts.length) {
+        const note = state.notes[number];
+        if (note?.trim() && note !== draft.parts[draft.open]?.note) {
+          previous.push({ title: current?.title ?? old.question.title, note });
+        }
+        next.notes = without(next.notes, number);
+      }
+      if (previous.length)
+        next.drafts[number] = { ...newDraft(question), previous };
+      else delete next.drafts[number];
+    }
     next.changedAt = {
       ...state.changedAt,
       ...Object.fromEntries(changed.map(t => [t.number, now])),
@@ -655,11 +693,11 @@ function loaded(
       const text = old
         ? `P${gone.number} was old and is deleted now`
         : position < 0
-          ? `${gone.question.session} picked up your answer`
+          ? `P${gone.number} is no longer in Unclaimed`
           : `${gone.question.session} took its question back`;
       next = inform(
         { ...next, focus: focusOn(next, 'question') },
-        !old && position < 0 ? 'good' : 'info',
+        'info',
         text,
         now,
       );
@@ -669,12 +707,16 @@ function loaded(
     state.inbox?.notPickedUp.some(t => t.number === state.selected) &&
     inbox.answered.some(t => t.number === state.selected)
   ) {
-    next = inform(
-      next,
-      'good',
-      `${openThread(next)!.question.session} picked up your answer`,
-      now,
+    const picked = openThread(next)!;
+    const receipt = next.toasts.some(
+      t => t.kind === 'delivery' && t.to && t.thread.number === picked.number,
     );
+    if (picked.state === 'done' && !receipt) {
+      const message = picked.reachedAsker
+        ? `${picked.question.session} picked up your answer`
+        : 'Answer picked up';
+      next = inform(next, 'good', message, now);
+    }
   }
   if (next.selected === null) next.selected = inbox.waiting[0]?.number ?? null;
   if (!state.inbox)
@@ -782,6 +824,16 @@ export function reduce(state: State, action: Action): State {
 
 function change(state: State, action: Action): State {
   switch (action.type) {
+    case 'loadFailed':
+      return state.inbox
+        ? inform(
+            state,
+            'problem',
+            `Can't read the questions: ${action.problem}`,
+            action.now,
+          )
+        : { ...state, loadProblem: action.problem };
+
     case 'loaded':
       return loaded(state, action);
 
@@ -1129,7 +1181,7 @@ function change(state: State, action: Action): State {
             thread,
             picture,
             text,
-            until: action.now + ON_ITS_WAY_MS,
+            until: Infinity,
             to: null,
           },
         ];

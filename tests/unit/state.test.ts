@@ -8,13 +8,13 @@ import {
   tooSoon,
   lastPart,
   DELIVERED_MS,
-  ON_ITS_WAY_MS,
   lastSent,
   lostByRestart,
   openThread,
   reduce,
   rowsOf,
   TOO_SOON_MS,
+  written,
   type Action,
   type State,
 } from '../../src/state';
@@ -80,6 +80,27 @@ describe('answering', () => {
       now: NOW,
     });
     expect(state.selected).toBeNull();
+  });
+
+  test("only spaces aren't a note", () => {
+    const state = opened(inbox([thread(1)]));
+    const has = (note: string) =>
+      written(reduce(state, { type: 'write', number: 1, note }), thread(1));
+    expect([written(state, thread(1)), has(' \n '), has(' hm ')]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  test('only spaces are no note', () => {
+    const has = (note: string) =>
+      written(reduce(three(), { type: 'write', number: 1, note }), thread(1));
+    expect([written(three(), thread(1)), has(' \n '), has(' hm ')]).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 
   test('nothing is sent without an option or a note, or for a question that is already answered', () => {
@@ -439,22 +460,35 @@ describe('the three lists', () => {
     ).toEqual([]);
   });
 
-  test('an answer that is picked up while one looks at it stays open', () => {
-    const stuck = reduce(show(full(), 'notPickedUp'), {
-      type: 'select',
-      number: 9,
-      place: 'question',
-    });
-    const state = reduce(stuck, {
-      type: 'loaded',
-      inbox: inbox([thread(1), thread(2)], [], [thread(9), thread(7)]),
-      now: NOW,
-    });
-    expect(state.selected).toBe(9);
-    expect(state.toasts).toMatchObject([
-      { kind: 'info', tone: 'good', text: 'Session 9 picked up your answer' },
-    ]);
-  });
+  test.each([true, false])(
+    'late pickup stays open and credits only the verified asker (%s)',
+    reachedAsker => {
+      const stuck = reduce(show(full(), 'notPickedUp'), {
+        type: 'select',
+        number: 9,
+        place: 'question',
+      });
+      const state = reduce(stuck, {
+        type: 'loaded',
+        inbox: inbox(
+          [thread(1), thread(2)],
+          [],
+          [thread(9, { state: 'done', reachedAsker }), thread(7)],
+        ),
+        now: NOW,
+      });
+      expect(state.selected).toBe(9);
+      expect(state.toasts).toMatchObject([
+        {
+          kind: 'info',
+          tone: 'good',
+          text: reachedAsker
+            ? 'Session 9 picked up your answer'
+            : 'Answer picked up',
+        },
+      ]);
+    },
+  );
 });
 
 describe('an answer is delivered', () => {
@@ -496,13 +530,24 @@ describe('an answer is delivered', () => {
     expect(state.said.text).toBe('Delivered.');
   });
 
-  test('never without a session that took it, then it leaves and the hourglass has it', () => {
+  test('keeps the hourglass until pickup or dismissal, even after the answer moves to Unclaimed', () => {
     const state = read(late(), [done({ state: 'delivered' })]);
     expect(state.toasts).toMatchObject([{ to: null }]);
+    const overdue = reduce(state, {
+      type: 'loaded',
+      inbox: inbox([thread(2), thread(3)], [done({ state: 'delivered' })]),
+      now: NOW + 60_000,
+    });
     expect(
-      reduce(state, { type: 'tick', now: NOW + UNDO_MS + ON_ITS_WAY_MS })
-        .toasts,
-    ).toEqual([]);
+      reduce(overdue, { type: 'tick', now: NOW + 90_000 }).toasts,
+    ).toMatchObject([{ to: null }]);
+    expect(read(overdue, [done()]).toasts).toMatchObject([{ to: 'asker' }]);
+    expect(read(overdue, []).toasts).toEqual([]);
+    const closed = reduce(overdue, {
+      type: 'closeToast',
+      id: overdue.toasts[0]!.id,
+    });
+    expect(read(closed, [done()]).toasts).toEqual([]);
   });
 
   test("an earlier answer in the same thread doesn't count", () => {
@@ -732,6 +777,45 @@ describe('more than one choice', () => {
       open: 2,
       parts: [{ option: 'A' }, { option: 'A' }],
     });
+  });
+
+  test('revisions keep completed and unfinished comments apart from new answers', () => {
+    const state = act(
+      parts(),
+      { type: 'write', number: 1, note: '明日' },
+      { type: 'answerPart', option: 'B' },
+      { type: 'write', number: 1, note: 'half' },
+    );
+    const updated = act(
+      state,
+      ...[2, 3].map((revision): Action => ({
+        type: 'loaded',
+        inbox: inbox([thread(1, { revision })]),
+        now: NOW,
+      })),
+    );
+    expect(updated.drafts[1]?.previous).toEqual([
+      { title: 'Start?', note: '明日' },
+      { title: 'Length?', note: 'half' },
+    ]);
+    expect(answerInput(updated, 'A', NOW + TOO_SOON_MS)).toMatchObject({
+      note: null,
+      parts: [],
+    });
+  });
+
+  test('a general note never becomes the first part’s answer after a revision', () => {
+    const original = opened(inbox([thread(1)]));
+    const updated = { ...openThread(parts())!, revision: 2 };
+    const state = act(
+      original,
+      { type: 'write', number: 1, note: 'Looks good' },
+      { type: 'loaded', inbox: inbox([updated]), now: NOW },
+    );
+    expect(state.notes[1]).toBeUndefined();
+    expect(state.drafts[1]?.previous).toEqual([
+      { title: 'Question 1?', note: 'Looks good' },
+    ]);
   });
 
   test('an update may bring other options, so what was chosen is gone', () => {

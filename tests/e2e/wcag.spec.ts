@@ -9,6 +9,7 @@ const looks: {
   scene: Scene;
   more?: string;
   act?: (page: Page) => Promise<void>;
+  /** Keys and words are cut off on purpose, note.spec.ts looks at the rest. */ clips?: true;
 }[] = [
   { name: 'inbox', scene: 'inbox' },
   { name: 'wide', scene: 'wide' },
@@ -244,6 +245,15 @@ const looks: {
       await page.keyboard.press('ArrowDown');
     },
   },
+  ...(['pull-request', 'wide', 'kinds'] as const).map(scene => ({
+    name: `something written, ${scene}`,
+    scene,
+    clips: true as const,
+    act: async (page: Page) => {
+      await page.locator('#note').focus();
+      await page.keyboard.type('hm');
+    },
+  })),
   {
     name: 'confirmation',
     scene: 'pull-request',
@@ -277,7 +287,7 @@ const looks: {
   })),
 ];
 
-for (const { name, scene, more, act } of looks) {
+for (const { name, scene, more, act, clips } of looks) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`${name}, ${colorScheme}: axe finds nothing`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
@@ -293,6 +303,7 @@ for (const { name, scene, more, act } of looks) {
     });
   }
 
+  if (clips) continue;
   for (const [size, width, height, text] of [
     ['320 px', 320, 640, 1],
     ['200 % text', 1440, 900, 2],

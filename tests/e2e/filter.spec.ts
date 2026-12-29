@@ -53,9 +53,79 @@ test('the three lists: the inbox first, answered ones by day, and the ones nobod
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeVisible();
   await pickUp(page, 37);
   await expect(toasts(page)).toContainText('Blip UI picked up your answer');
+  await expect(
+    page.locator('main').getByRole('img', { name: 'Picked up by Blip UI' }),
+  ).toBeVisible();
   await expect(title(page)).toHaveText('Rounder corners on windows?');
   await expect(page.getByRole('button', { name: 'Copy answer' })).toBeHidden();
-  await expect(list(page)).toContainText('Every answer reached its session.');
+  await expect(list(page)).toContainText('No unclaimed answers');
+});
+
+test('browse another list and return to the open question without answering it', async ({
+  page,
+}) => {
+  await open(page, 'pull-request');
+  await expect(list(page).locator("[data-row='41']")).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(list(page).locator("[data-row='37']")).toHaveCount(0);
+  await tab(page, 'Unclaimed').click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).locator('button')).toHaveAttribute('data-row', '37');
+  await expect(title(page)).toHaveText('Merge the date picker fix?');
+  await page.getByRole('button', { name: 'Show in Inbox' }).click();
+  await expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+  await expect(title(page)).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+});
+
+test('pickup changes the icon without moving the row, the answer or the pictures', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await open(page, 'inbox');
+  await page.keyboard.press('b');
+  await tab(page, 'Answered').click();
+  await row(page, 'Which hat').click();
+  await still(page);
+  const boxes = () =>
+    page
+      .locator(
+        "nav [data-row='42'], main p:has([role=img]), main [data-opener]",
+      )
+      .evaluateAll(elements =>
+        elements.map(el => el.getBoundingClientRect().toJSON()),
+      );
+  await expect(
+    page.getByRole('img', { name: 'Waiting for pickup' }),
+  ).toHaveCount(2);
+  const pending = await boxes();
+  expect(pending).toHaveLength(3);
+  await page.clock.runFor(11_000);
+  await expect(
+    page.getByRole('img', { name: "Picked up by Pip's hat" }),
+  ).toHaveCount(2);
+  expect(await boxes()).toEqual(pending);
+});
+
+test('late pickup by a different session leaves a neutral receipt', async ({
+  page,
+}) => {
+  await open(page, 'not-picked-up', '&taker=other');
+  await expect(
+    page.locator('main').getByRole('img', { name: 'Waiting for pickup' }),
+  ).toBeVisible();
+  await pickUp(page, 37);
+  await expect(toasts(page)).toContainText('Answer picked up');
+  await expect(
+    page.locator('main').getByRole('img', { name: 'Answer picked up' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Show in Answered' }).click();
+  await expect(row(page, 'Rounder corners')).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
 });
 
 test("an old question shows what was chosen and can't be answered again", async ({
@@ -89,6 +159,9 @@ test('an answer is in Answered at once, and gone from there when it is taken bac
   await page.keyboard.press('a');
   await tab(page, 'Answered').click();
   await expect(rows(page).first()).toContainText('Which hat should Pip get?');
+  await expect(
+    rows(page).first().getByRole('img', { name: 'Waiting for pickup' }),
+  ).toBeVisible();
   await page.keyboard.press('Meta+z');
   await expect(rows(page).first()).toContainText('Which scarf');
   await expect(title(page)).toHaveText('Which hat should Pip get?');
@@ -266,7 +339,7 @@ test('an empty list says why, in its middle, and for how long answers stay', asy
   for (const [name, text] of [
     ['Inbox', "You're all caught up."],
     ['Answered', 'Your answers stay here for 14 days.'],
-    ['Unclaimed', 'Every answer reached its session.'],
+    ['Unclaimed', 'No unclaimed answers'],
   ] as const) {
     await tab(page, name).click();
     const panel = page.getByRole('tabpanel');

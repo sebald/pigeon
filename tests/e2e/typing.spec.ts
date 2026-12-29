@@ -56,13 +56,13 @@ for (const [name, more] of [
     const words = await page.locator(`main ${ANSWERS}`).evaluateAll(all =>
       all.map(one => {
         const range = document.createRange();
-        range.selectNodeContents(one.querySelector('span')!.firstChild!);
+        range.selectNodeContents(one.firstChild!);
         const { left, right } = range.getBoundingClientRect();
         const box = one.getBoundingClientRect();
         return [left - box.left, box.right - right];
       }),
     );
-    for (const [left, right] of words) close([left!, right!], [16, 16]);
+    for (const [left, right] of words) close([left!, right!], [20, 20]);
     expect(typing[0]!.width).toBeLessThan(before[0]!.width - 15);
     // They close up, with the same gap as always.
     close([typing[0]!.left], [before[0]!.left]);
@@ -103,7 +103,7 @@ test('Send beside the field is only its words when one leaves it, and nothing el
   await type(page);
   expect(await boxes(page, '[data-note] [data-slot=button]')).toEqual([send]);
   // Clicked while one types: it doesn't get away from under the pointer.
-  await button(page, 'Send only this').click();
+  await button(page, 'Send as my own answer').click();
   expect(await sent(page)).toMatchObject([
     { option: null, note: 'Looks good' },
   ]);
@@ -264,11 +264,12 @@ test('let go beside it, they grow anyway', async ({ page }) => {
   await page.mouse.up();
   await expect(page.locator('[data-still-typing]')).toHaveCount(0);
   await still(page);
-  // The one with the focus has another key now, which is up to 2 px wider.
-  const after = await boxes(page, ANSWERS);
-  after.forEach((box, i) =>
-    expect(Math.abs(box.right - before[i]!.right)).toBeLessThan(2.5),
-  );
+  // The pressed one has the focus, so it has the key of Cmd + Return now.
+  const pressed = await boxes(page, ANSWERS);
+  expect(pressed[1]!.width).toBeGreaterThan(before[1]!.width + 10);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await still(page);
+  expect(await boxes(page, ANSWERS)).toEqual(before);
   expect(await sent(page)).toEqual([]);
 });
 
@@ -329,7 +330,7 @@ test('after an answer the next question has its keys from the start', async ({
   await page.keyboard.press('Meta+ArrowDown');
   await type(page);
   await page.keyboard.type('Not now');
-  await page.keyboard.press('Meta+Enter');
+  await page.keyboard.press('Enter');
   await expect(title(page)).toHaveText('Which title screen?');
   expect(
     await page
@@ -345,4 +346,34 @@ test('after an answer the next question has its keys from the start', async ({
       all.map(one => getComputedStyle(one).getPropertyValue('--typing')),
     );
   expect(copy.every(value => value === '1')).toBe(true);
+});
+
+test('a key never gives away more room than it has, or WebKit makes its answer wider for a moment', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?scene=inbox&accept=return');
+  await page.locator('#title').waitFor();
+  await page.locator('#note').focus();
+  await still(page);
+  // In every frame, from the first letter to the end of the glide.
+  const least = page.evaluate(async () => {
+    let least = Infinity;
+    const start = performance.now();
+    while (performance.now() - start < 600) {
+      const key = document.querySelector('main .keyed[data-wider] kbd');
+      if (key) {
+        const { width, marginLeft, marginRight } = getComputedStyle(key);
+        least = Math.min(
+          least,
+          parseFloat(width) + parseFloat(marginLeft) + parseFloat(marginRight),
+        );
+      }
+      await new Promise(requestAnimationFrame);
+    }
+    return least;
+  });
+  await page.keyboard.type('h');
+  expect(await least).toBeGreaterThan(-0.1);
+  expect(await least).toBeLessThan(100);
 });

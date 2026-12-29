@@ -14,7 +14,6 @@ import { useFocusBack } from '../focus';
 import { ariaKeys, caps } from '../keys';
 import { lostByRestart, QUESTION } from '../state';
 import { useLast } from '../use-last';
-import { Key } from './Key';
 
 /** Only if the restart would lose something. It says what. */
 export function RestartDialog() {
@@ -37,11 +36,11 @@ export function RestartDialog() {
         <AlertDialogFooter>
           <Button
             ref={cancel}
+            keys={caps('close', settings)}
             aria-keyshortcuts={ariaKeys('close', settings)}
             onClick={() => pigeon.dispatch({ type: 'show', view: QUESTION })}
           >
             Not now
-            <Key caps={caps('close', settings)} />
           </Button>
           <Button onClick={() => pigeon.restart(true)}>Restart</Button>
         </AlertDialogFooter>

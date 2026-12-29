@@ -37,6 +37,7 @@ import {
   shownText,
   together,
   TOO_SOON_MS,
+  written,
   type State,
 } from './state';
 import { textsOf } from './texts';
@@ -124,6 +125,13 @@ export function useKeys(
       else pigeon.choose(option);
     }
 
+    /** The answer that shows the key of Cmd + Return. In a small window its text may be further down, then it is shown first. */
+    function take(meant: string | null, shown: string | null) {
+      if (meant === null || (meant === shown && !showText())) return;
+      sink(meant);
+      pigeon.choose(meant);
+    }
+
     /** false: nothing to do here, the browser may have the key. */
     function run(
       command: Command,
@@ -195,14 +203,10 @@ export function useKeys(
           }
           // The same one that shows the key.
           const shown = shownText(state, thread);
-          const meant =
-            optionAt(target) ?? shown ?? choices(state, thread).recommended;
-          // In a small window it may be further down.
-          if (meant !== null && meant === shown && !showText()) return true;
-          if (meant) {
-            sink(meant);
-            pigeon.choose(meant);
-          }
+          take(
+            optionAt(target) ?? shown ?? choices(state, thread).recommended,
+            shown,
+          );
           return true;
         }
         case 'full':
@@ -276,9 +280,27 @@ export function useKeys(
           // Unlike setting the value, Cmd + Z knows about it.
           document.execCommand('insertText', false, '\n');
           return true;
-        case 'send':
-          pigeon.sendWritten();
+        case 'send': {
+          // The words are all there is to send, or the button that sends several answers is the one that shows the key.
+          if (
+            !thread ||
+            together(state, thread) ||
+            choices(state, thread).options.length === 0
+          ) {
+            pigeon.sendWritten();
+            return true;
+          }
+          if (!written(state, thread)) return true;
+          const shown = shownText(state, thread);
+          const meant = shown ?? choices(state, thread).recommended;
+          // Nothing is recommended: the user has to say which one.
+          if (meant === null) {
+            moveToOption('down', null, null);
+            // Pressed twice, the second one would take it. The same as after Return, see stray().
+            typed = performance.now();
+          } else take(meant, shown);
           return true;
+        }
         case 'undo':
           // Also when all of it was deleted again: then the letters should come back.
           if (
@@ -511,6 +533,8 @@ export function useKeys(
     // Before the dialogs' own handling, so that every key is decided in one place.
     const stop = new AbortController();
     const options = { capture: true, signal: stop.signal };
+    // First, so that no key meets an answer that still waits for the end of a press.
+    stayWhilePressed(stop.signal);
     window.addEventListener('keydown', onKeyDown, options);
     window.addEventListener(
       'keyup',
@@ -523,7 +547,6 @@ export function useKeys(
     window.addEventListener('pointerdown', onPointer, options);
     window.addEventListener('pointermove', onPointer, options);
     window.addEventListener('contextmenu', onLost, options);
-    stayWhilePressed(stop.signal);
     // Not capture: a blur inside the page isn't the window's.
     window.addEventListener('blur', onLost, { signal: stop.signal });
     document.addEventListener('visibilitychange', onLost, options);

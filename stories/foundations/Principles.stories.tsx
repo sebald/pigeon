@@ -3,7 +3,6 @@ import { useState, type ReactNode } from 'react';
 import preview from '../../.storybook/preview';
 import { Grow } from '../../src/components/Grow';
 import { CheckIcon } from '../../src/components/Icons';
-import { Key } from '../../src/components/Key';
 import { Button } from '../../src/components/ui/button';
 import { Page, Part } from './parts';
 import { PRINCIPLES, type PrincipleTitle } from './principles';
@@ -42,17 +41,15 @@ const EXAMPLES: Partial<Record<PrincipleTitle, ReactNode>> = {
   ),
   'The keyboard comes first': (
     <>
-      <Button variant="default">
-        Use B <Key caps={['⌘', '↵']} />
+      <Button variant="default" keys={['⌘', '↵']}>
+        Use B
       </Button>
-      <Button>
-        Use A <Key caps={['A']} />
-      </Button>
+      <Button keys={['A']}>Use A</Button>
     </>
   ),
   'No answer by accident': (
-    <Button variant="default">
-      Yes, merge it <Key caps={['⌘', '⇧', '↵']} />
+    <Button variant="default" keys={['⌘', '⇧', '↵']}>
+      Yes, merge it
     </Button>
   ),
   'Motion has a reason': <Growing />,

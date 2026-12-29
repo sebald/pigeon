@@ -305,7 +305,8 @@ export const KEYS: Key[] = [
     key: 'Enter',
     where: ['note'],
     caps: ['↵'],
-    does: 'Sends what is written',
+    aria: 'Enter',
+    does: 'Sends what is written, on its own',
   },
   {
     command: 'send',
@@ -314,7 +315,7 @@ export const KEYS: Key[] = [
     where: ['note'],
     caps: ['⌘', '↵'],
     aria: 'Meta+Enter',
-    does: 'Sends what is written',
+    does: 'Takes the recommendation, with what is written',
   },
   // The browser makes the first one. Not every one makes the second.
   {
@@ -591,27 +592,35 @@ export const ariaKeys = (
 export const goCaps = (position: number) => ['⌘', String(position)];
 export const goAriaKeys = (position: number) => `Meta+${position}`;
 
-/** The option that Cmd + Return would take shows that, the others their letter. */
+/** The option that Cmd + Return would take shows that, the others their letter. `noted`: something is written, then it works in the note field too. */
 export function optionCaps(
   id: string,
   meant: boolean,
   settings: KeySettings,
+  noted = false,
 ): string[] {
-  if (meant) return caps('take', settings);
+  if (meant) return caps(noted ? 'send' : 'take', settings);
   return settings.letterKeys ? [optionLetter(id)] : [];
 }
 
 /** Where the printed one works: in the list, Return alone goes to the question. */
-export const optionWhere = (meant: boolean, settings: KeySettings) =>
-  (meant && first('take', settings)?.where) || OPTIONS;
+export const optionWhere = (
+  meant: boolean,
+  settings: KeySettings,
+  noted = false,
+): Where[] =>
+  meant && noted
+    ? [...whereOf('take'), ...whereOf('send')]
+    : (meant && first('take', settings)?.where) || OPTIONS;
 
 export function optionAriaKeys(
   id: string,
   meant: boolean,
   settings: KeySettings,
+  noted = false,
 ): string | undefined {
   const keys = [
-    meant && ariaKeys('take', settings),
+    meant && ariaKeys(noted ? 'send' : 'take', settings),
     settings.letterKeys && optionLetter(id),
   ].filter(Boolean);
   return keys.join(' ') || undefined;

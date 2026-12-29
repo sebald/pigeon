@@ -90,7 +90,6 @@ export function Texts({ question, plan, meant, taken, ref }: Props) {
                   option={option}
                   recommended={recommended}
                   meant={option.id === meant}
-                  className="max-w-full"
                 />
               )}
             </div>

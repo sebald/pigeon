@@ -128,6 +128,7 @@ export function Parts({
                     recommended={part.recommend.option}
                     meant={now ? meant : null}
                     given={answer?.option}
+                    waits={!now}
                     onCard
                   />
                   <p className="pl-8">

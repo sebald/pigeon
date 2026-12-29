@@ -11,16 +11,7 @@ function Play({ of, big }: { of: number; big?: boolean }) {
   const thread = useThread(of);
   return (
     <div className="p-8">
-      {thread ? (
-        <NoteField
-          thread={thread}
-          withPictures={false}
-          hints={!big}
-          big={big}
-        />
-      ) : (
-        'Sent.'
-      )}
+      {thread ? <NoteField thread={thread} hints={!big} big={big} /> : 'Sent.'}
     </div>
   );
 }

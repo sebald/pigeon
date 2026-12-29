@@ -61,7 +61,7 @@ class Toast {
     this.icon = part('icon')!;
     this.body = part('content')!;
     this.words = part('words')!;
-    this.button = this.body.querySelector('button');
+    this.button = part('action');
     this.measure();
     this.w = new Spring(this.dot, 380);
     this.h = new Spring(this.dot, 380);

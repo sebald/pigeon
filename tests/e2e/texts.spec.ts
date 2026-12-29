@@ -299,7 +299,7 @@ for (const one of [true, false]) {
     await page.keyboard.press('n');
     await page.keyboard.type('Shorter, please');
     await expect(
-      page.getByRole('button', { name: 'Send only this' }),
+      page.getByRole('button', { name: 'Send as my own answer' }),
     ).toBeVisible();
     await page.keyboard.press('Enter');
     await expect
@@ -317,7 +317,12 @@ for (const one of [true, false]) {
     }
     await page.keyboard.press('n');
     await page.keyboard.type('Without the link');
-    await expect(page.getByText('to add it to an answer')).toBeVisible();
+    await expect(
+      page
+        .locator('[data-field]')
+        .getByText('to the answers')
+        .and(page.locator('[data-where]')),
+    ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(
       answer(page, one ? 'C' : 'A')

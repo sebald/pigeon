@@ -76,7 +76,7 @@ export const capsOf = (button: Locator) =>
     .locator('kbd')
     .evaluateAll(all =>
       all
-        .filter(kbd => getComputedStyle(kbd).visibility === 'visible')
+        .filter(kbd => kbd.checkVisibility({ visibilityProperty: true }))
         .map(kbd =>
           [...kbd.querySelectorAll<HTMLElement>('[data-cap]')]
             .map(cap => cap.dataset.cap)

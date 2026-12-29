@@ -1259,7 +1259,10 @@ export function demo(query: URLSearchParams): Bridge {
     pickUp(number) {
       const found = inbox.notPickedUp.find(t => t.number === number)!;
       inbox.notPickedUp = inbox.notPickedUp.filter(t => t !== found);
-      inbox.answered = [{ ...found, state: 'done' }, ...inbox.answered];
+      inbox.answered = [
+        { ...found, state: 'done', reachedAsker: taker !== 'other' },
+        ...inbox.answered,
+      ];
       changed();
     },
     deliver: number => void answered.delete(number),

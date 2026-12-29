@@ -19,8 +19,9 @@ import type { Thread } from '../types.gen';
 import { Count } from './Count';
 import { Edge } from './Edge';
 import { Filter as FilterBar, PANEL } from './Filter';
-import { CheckIcon, FILTER_ICONS, KINDS, ListIcon } from './Icons';
+import { FILTER_ICONS, KINDS, ListIcon } from './Icons';
 import { Key } from './Key';
+import { Pickup } from './Pickup';
 import { UpdatePill } from './UpdatePill';
 
 /** Always at the same place, right of the window's own buttons. */
@@ -81,7 +82,10 @@ function EmptyList({ of }: { of: Filter }) {
       'Nothing answered yet',
       `Your answers stay here${deleteAfterDays === null ? '' : ` for ${deleteAfterDays} days`}.`,
     ],
-    notPickedUp: ['All picked up', 'Every answer reached its session.'],
+    notPickedUp: [
+      'No unclaimed answers',
+      'Answers appear here if a session hasn’t picked them up after a few seconds.',
+    ],
   }[of];
   return (
     <div className="glides m-auto px-1 py-6 text-center text-balance">
@@ -291,9 +295,7 @@ function Row({
             </span>
             {answer ? (
               <span className="flex gap-1 text-small text-muted-foreground">
-                {state.filter === 'answered' && (
-                  <CheckIcon className="mt-0.5 size-3.5 text-answered" />
-                )}
+                <Pickup thread={thread} small />
                 <span className="line-clamp-2">
                   You: {answerLine(question, answer)}
                 </span>

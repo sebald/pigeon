@@ -1,5 +1,4 @@
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 import { usePigeon } from '../context';
 
@@ -8,21 +7,19 @@ export function UpdatePill() {
   const { pigeon, state } = usePigeon();
   if (state.update?.state !== 'ready') return null;
   return (
-    <button
-      type="button"
+    <Button
+      variant="default"
+      size="compact"
       // Space and Return press it, see use-keys.ts.
       data-plain
       aria-label="Restart to update"
       title={`Pigeon ${state.update.next} is ready`}
-      className={cn(
-        buttonVariants({ variant: 'default' }),
-        'glides min-h-7 px-3 text-small',
-      )}
+      className="glides min-h-7"
       onClick={() => pigeon.restart()}
     >
       {/* The button for the list is beside it, in a small window there isn't room for both. */}
       <span className="small:hidden">Restart to update</span>
       <span className="hidden small:inline">Update</span>
-    </button>
+    </Button>
   );
 }

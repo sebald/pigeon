@@ -30,7 +30,6 @@ import {
 } from '../zoom';
 import { CloseFullSize, FullSizeBar, Group, Picker } from './FullSizeBar';
 import { MinusIcon, PlusIcon } from './Icons';
-import { Key } from './Key';
 import { LargeText } from './LargeText';
 import { Player, type PlayerHandle } from './Video';
 
@@ -118,10 +117,13 @@ function Stage({
 
   useLayoutEffect(() => {
     if (!area) return;
-    const measure = () =>
-      setStage({ width: area.clientWidth, height: area.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
+    // oxlint-disable-next-line react/set-state-in-effect -- it can only be measured once it is there, and before it is painted
+    setStage({ width: area.clientWidth, height: area.clientHeight });
+    // The size it tells, not the one of right now: that can be another one for a moment, and nobody would tell when it is back.
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setStage({ width: Math.round(width), height: Math.round(height) });
+    });
     observer.observe(area);
     return () => observer.disconnect();
   }, [area]);
@@ -213,6 +215,7 @@ function Stage({
         <Group label="Zoom">
           <Button
             variant="ghost"
+            size="bar"
             aria-label="Zoom out"
             onClick={() => setZoom(zoomStep(zoom, -1, media, stage))}
           >
@@ -226,12 +229,13 @@ function Stage({
           </output>
           <Button
             variant="ghost"
+            size="bar"
             aria-label="Zoom in"
             onClick={() => setZoom(zoomStep(zoom, 1, media, stage))}
           >
             <PlusIcon />
           </Button>
-          <Button variant="ghost" onClick={() => setZoom(fitted)}>
+          <Button variant="ghost" size="bar" onClick={() => setZoom(fitted)}>
             Fit
           </Button>
         </Group>
@@ -281,13 +285,12 @@ function Mover({
   return (
     <Button
       variant="ghost"
-      className="px-1.5"
+      size="key"
+      keys={caps(of, settings)}
       aria-label={`Move ${label}`}
       aria-keyshortcuts={ariaKeys(of, settings)}
       onClick={onClick}
-    >
-      <Key caps={caps(of, settings)} />
-    </Button>
+    />
   );
 }
 

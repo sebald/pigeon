@@ -40,7 +40,7 @@ function PlayTyping() {
   if (!thread) return 'Sent.';
   return (
     <div className="p-8">
-      <NoteField thread={thread} withPictures={false} hints={false} />
+      <NoteField thread={thread} hints={false} />
       <div data-answers className="mt-4 flex flex-wrap gap-2">
         {thread.question.options.map((option, i) => (
           <AnswerButton

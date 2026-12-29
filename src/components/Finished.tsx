@@ -16,6 +16,7 @@ import { Details, Draft, Facts } from './Extras';
 import { CheckIcon } from './Icons';
 import { OneText } from './OneText';
 import { Opener } from './Opener';
+import { Pickup } from './Pickup';
 import { Pictures } from './Pictures';
 import { Texts } from './Texts';
 import { Title } from './Title';
@@ -55,7 +56,7 @@ export function Finished({ thread }: { thread: Thread }) {
         </p>
         {answer && (
           <p className="mt-4 flex max-w-[47.5rem] gap-2 rounded-field bg-muted px-4 py-3 font-bold">
-            <CheckIcon className="mt-0.5 size-4.5 text-answered" />
+            <Pickup thread={thread} />
             <span className="min-w-0 whitespace-pre-line">
               You: {answerLine(question, answer)}
             </span>
@@ -65,8 +66,8 @@ export function Finished({ thread }: { thread: Thread }) {
           <>
             <p className="mt-3.5 max-w-[76ch]">
               {listening
-                ? "The session is still there but hasn't picked up your answer yet."
-                : 'The session that asked is closed, so your answer is waiting here. It gets the answer when it runs again.'}
+                ? 'The session is still connected. You can copy your answer if you need it now.'
+                : 'The session isn’t listening. Your answer is saved here until a session picks it up.'}
             </p>
             <Button
               className="mt-2.5 mb-1"

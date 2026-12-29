@@ -83,7 +83,7 @@ export function EarlierButton({ thread }: { thread: Thread }) {
       aria-keyshortcuts={on ? ariaKeys('close', state.settings) : undefined}
       // Open it is a bit wider. It counts as less, or it would go into the next line, away from where it was clicked.
       // As high as it can be without making the line higher. What can be pressed goes a bit further.
-      className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground data-on:-mr-4 data-on:bg-secondary data-on:text-foreground"
+      className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground data-on:-mr-5 data-on:bg-secondary data-on:text-foreground"
       data-on={on || undefined}
       onClick={event => {
         // The second of two clicks that opened it, however slow they are set on this Mac.
@@ -102,7 +102,7 @@ export function EarlierButton({ thread }: { thread: Thread }) {
       {on
         ? 'Close history'
         : `${count} earlier ${count === 1 ? 'answer' : 'answers'}`}
-      {on && <Key caps={caps('close', state.settings)} className="-mr-1" />}
+      {on && <Key caps={caps('close', state.settings)} />}
     </button>
   );
 }

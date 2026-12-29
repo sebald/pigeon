@@ -20,6 +20,7 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar, SidebarButton } from './components/Sidebar';
 import { StatusLine } from './components/StatusLine';
 import { Toaster } from './components/Toaster';
+import { Button } from './components/ui/button';
 import { PigeonContext } from './context';
 import { focusQuestion, useFocusWhereItBelongs } from './focus';
 import { glide } from './glide';
@@ -38,6 +39,7 @@ type Props = {
 export function App({ pigeon, picture, onSwipe }: Props) {
   const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
   const now = useNow();
+  const [retrying, setRetrying] = useState(false);
   const fullSize = useRef<FullSizeHandle>(null);
 
   const thread = openThread(state);
@@ -79,6 +81,28 @@ export function App({ pigeon, picture, onSwipe }: Props) {
     // Usually for a moment. If the questions can't be read, this says why.
     return (
       <PigeonContext value={{ pigeon, state, picture, now }}>
+        {state.loadProblem !== null && (
+          <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-5 py-12 text-center">
+            <div role="alert" className="max-w-[65ch]">
+              <h1 className="font-heading text-dialog font-bold">
+                Can’t read your questions
+              </h1>
+              <p className="mt-1 text-muted-foreground select-text">
+                {state.loadProblem}
+              </p>
+            </div>
+            <Button
+              disabled={retrying}
+              onClick={async () => {
+                setRetrying(true);
+                await pigeon.retryLoad();
+                setRetrying(false);
+              }}
+            >
+              {retrying ? 'Trying again…' : 'Try again'}
+            </Button>
+          </main>
+        )}
         <Toaster />
         <Announcer said={state.said} />
       </PigeonContext>
