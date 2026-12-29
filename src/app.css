@@ -187,14 +187,23 @@
 :root:has(#list:focus-within) [data-where]:not([data-where~="list"]) {
   visibility: hidden;
 }
+/* In a button nothing is left of it, or the words wouldn't be in the middle. While one types, the answers do that themselves, see .keyed. */
+:root:is(:has([data-note]:focus-within), [data-still-typing]) :not(.keyed) > [data-slot="button"] > [data-where]:not([data-where~="note"]),
+:root:has(#list:focus-within) [data-slot="button"] > [data-where]:not([data-where~="list"]) {
+  display: none;
+}
 
 /* On the button that opens the pictures: Space, unless what has the focus takes that key for itself. */
-.without-space,
-:root:has([data-note]:focus-within, :is(button, a, summary, input):not([data-shot], [data-opener], [data-row]):focus) .with-space {
-  visibility: hidden;
+.without-space {
+  display: none;
 }
-:root:has([data-note]:focus-within, :is(button, a, summary, input):not([data-shot], [data-opener], [data-row]):focus) .without-space {
-  visibility: visible;
+:root:has([data-note]:focus-within, :is(button, a, summary, input):not([data-shot], [data-opener], [data-row]):focus) {
+  & .with-space {
+    display: none;
+  }
+  & .without-space {
+    display: revert-layer; /* as if nothing hid it here, so a very narrow column still can */
+  }
 }
 
 /*
@@ -224,6 +233,7 @@
   /* How much wider ⌘ ↵ is than ↵ alone. */
   --wider: 0px;
   display: flex;
+  max-width: 100%;
   translate: calc(var(--typing) * (var(--way, 0px) + var(--noted) * var(--way-kept, 0px)) + var(--says) * var(--way-note, 0px) + var(--noted) * var(--way-wider, 0px)) 0;
   transition:
     --typing var(--time-glide) var(--ease),
@@ -251,7 +261,12 @@
 .keyed[data-wider] {
   --wider: 0.8125rem;
 }
+/* It fills its place, whatever Button says about its width. */
 .keyed > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  overflow: clip;
   margin-right: calc(var(--hides) * var(--room, 0px) - var(--says) * var(--note, 0px) - var(--noted) * var(--wider));
 }
 /* Nobody types in full size, so there it takes the room it needs, and at once: WebKit would let it grow when it opens. */
@@ -262,24 +277,29 @@
   margin-right: 0;
 }
 /* Exactly as much, so the words never break at another place. */
-.keyed kbd {
+.keyed > button > kbd {
   margin-right: calc(var(--hides) * var(--room, 0px) * -1 - (1 - var(--noted)) * var(--wider));
   opacity: calc(1 - var(--hides));
 }
+.plus-note::after {
+  content: "+ note";
+  white-space: nowrap;
+}
 .keyed .plus-note {
-  margin-left: -0.125rem;
+  display: inline-block;
+  margin-left: 0.25rem; /* as far from the words as one word from the next */
   margin-right: calc((var(--says) - 1) * var(--note, 0px));
   opacity: var(--says);
 }
-.plus-note::after {
-  content: "+ note";
-}
-/* Out of the way, but it can still be measured. It stays in the line until the button has closed up, or the line breaks at another word on the way. */
+/* It gives away exactly its own room, so its place is as wide in every frame. Behind the words, or large text makes it stick out. */
 .keyed:is(:not([data-noted]), [data-fits="never"]) .plus-note {
-  position: absolute;
-  left: 0;
   visibility: hidden;
-  transition: position 0s var(--time-glide) allow-discrete;
+  position: relative;
+  left: calc(-1 * var(--note, 0px));
+}
+/* Before key-room.ts has measured it nothing gives its room away. */
+.keyed:not([data-fits]) .plus-note {
+  position: absolute;
 }
 /* On the corner of what one sees, not of its place. */
 .keyed > .note-sign {
@@ -298,9 +318,13 @@ button:not([data-noted][data-short]) > .note-sign {
 /* "Send" beside the note field: the other way round, its key only works while one types. */
 .keyed-in-field {
   --typing: 1;
+  max-width: none;
 }
 :root:is(:has([data-note]:focus-within), [data-still-typing]) .keyed-in-field {
   --typing: 0;
+}
+:root:not(:has([data-note]:focus-within)) .keyed-in-field kbd {
+  visibility: hidden;
 }
 /* At the right edge of its picture or of the page, and it stays there. */
 .keyed-right {

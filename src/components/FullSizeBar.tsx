@@ -50,6 +50,7 @@ export function Picker({ label, thread, view }: Props & { label: string }) {
           <Button
             key={i}
             variant="ghost"
+            size="bar"
             aria-pressed={i === view.shot}
             title={recommended ? "Recommended" : undefined}
             className={recommended ? "text-recommend not-aria-pressed:hover:bg-recommend-soft not-aria-pressed:active:bg-recommend-soft aria-pressed:bg-recommend-shown aria-pressed:text-on-recommend-shown" : ""}

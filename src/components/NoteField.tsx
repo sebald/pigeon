@@ -7,7 +7,6 @@ import { CHANGE, choices, inPart, shownText, together as goesTogether, written }
 import type { Thread } from "../types.gen";
 import { Grow } from "./Grow";
 import { Hint, Hints } from "./Hints";
-import { Key } from "./Key";
 
 type Props = {
   thread: Thread;
@@ -81,9 +80,8 @@ export function NoteField({ thread, hints, big = false }: Props) {
         </span>
       )}
       {big && (
-        <Button className="-mr-2.5 mb-2 pr-2.5" disabled={!sendable} aria-keyshortcuts={ariaKeys("send", settings)} onClick={() => pigeon.sendWritten()}>
+        <Button className="-mr-2.5 mb-2" keys={caps("write", settings)} where={["note"]} disabled={!sendable} aria-keyshortcuts={ariaKeys("send", settings)} onClick={() => pigeon.sendWritten()}>
           {send}
-          <Key caps={caps("write", settings)} where={["note"]} />
         </Button>
       )}
       {hints && !sendable && <Hints className="@max-[46rem]:hidden" />}
@@ -91,18 +89,6 @@ export function NoteField({ thread, hints, big = false }: Props) {
       <Grow side="width" className="shrink-0">{!big && sendable && <SendBeside>{send}</SendBeside>}</Grow>
     </div>
     </>
-  );
-}
-
-/** "Send as my own answer" is "My own answer" where the field would get too narrow to write in. */
-function Shorter({ children }: { children: string }) {
-  const [, start, rest] = /^(\w+ as )(my .*)$/.exec(children) ?? [];
-  if (!start) return children;
-  return (
-    <span>
-      <span className="@max-[26rem]:sr-only">{start}</span>
-      <span className="@max-[26rem]:inline-block @max-[26rem]:first-letter:uppercase">{rest}</span>
-    </span>
   );
 }
 
@@ -114,11 +100,22 @@ function SendBeside({ children }: { children: string }) {
   return (
     <div className="glides my-1 ml-2">
       <div ref={place} className="keyed keyed-in-field keyed-right">
-        <Button className="min-w-0 shrink grow overflow-clip pr-2.5" aria-label={children} aria-keyshortcuts={ariaKeys("write", state.settings)} onClick={() => pigeon.sendWritten()}>
-          <span className="inline-flex items-center gap-1.5">
-            <Shorter>{children}</Shorter>
-            <Key caps={keys} where={["note"]} className="invisible group-focus-within:visible @max-[16rem]:hidden" />
-          </span>
+        <Button
+          keys={keys}
+          className="@max-[16rem]:[&>kbd]:hidden"
+          aria-label={children}
+          aria-keyshortcuts={ariaKeys("write", state.settings)}
+          onClick={() => pigeon.sendWritten()}
+        >
+          {children.endsWith("my own answer") ? (
+            // The short one where the field would get too narrow to write in. One of the two is there.
+            <>
+              <span className="@max-[26rem]:hidden">{children}</span>
+              <span className="hidden @max-[26rem]:inline">My own answer</span>
+            </>
+          ) : (
+            children
+          )}
         </Button>
       </div>
     </div>

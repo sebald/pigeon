@@ -12,9 +12,9 @@ function Play({ narrow }: { narrow?: boolean }) {
   return (
     <div className="p-8">
       <NoteField thread={thread} hints={false} />
-      <div data-answers className={`mt-4 flex flex-wrap gap-2 ${narrow ? "w-[16.5rem]" : ""}`}>
-        <KeyedButton variant="default" button="pr-2.5" words="Send 2 of 4" caps={["⌘", "↵"]} where={["question", "list", "full", "note"]} works="always" />
-        <KeyedButton button="pr-2.5" words="Not yet" caps={["X"]} where={["question", "list", "full"]} />
+      <div data-answers className={`mt-4 flex flex-wrap gap-2 ${narrow ? "w-[18.5rem]" : ""}`}>
+        <KeyedButton variant="default" words="Send 2 of 4" keys={["⌘", "↵"]} where={["question", "list", "full", "note"]} works="always" />
+        <KeyedButton words="Not yet" keys={["X"]} where={["question", "list", "full"]} />
       </div>
     </div>
   );

@@ -44,9 +44,9 @@ function DialogSheet({ className, children, ...props }: DialogPrimitive.Popup.Pr
 }
 
 /** Only an x, everybody knows it. */
-function CloseButton({ className, ...props }: ComponentProps<typeof Button>) {
+function CloseButton(props: ComponentProps<typeof Button>) {
   return (
-    <Button aria-label="Close" className={cn("w-9 px-0 small:px-0", className)} {...props}>
+    <Button aria-label="Close" size="icon" {...props}>
       <CloseIcon className="size-5" />
     </Button>
   );

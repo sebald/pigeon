@@ -47,7 +47,7 @@ export function Texts({ question, plan, meant, taken, ref }: Props) {
                 </p>
                 {option.explanation && <p className="text-pretty text-muted-foreground">{option.explanation}</p>}
               </div>
-              {taken === undefined && <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className="max-w-full" />}
+              {taken === undefined && <AnswerButton option={option} recommended={recommended} meant={option.id === meant} />}
             </div>
           </li>
         );

@@ -8,7 +8,6 @@ import { usePresence, type Shown } from "../presence";
 import { lastPart, lastSent, type Toast, type Tone } from "../state";
 import { ToastStack } from "../toast-stack";
 import { CheckIcon, CloseIcon, InfoIcon, ProblemIcon } from "./Icons";
-import { Key } from "./Key";
 
 /** The circle is ours and has the colour, the sign lies in it. */
 const SIGNS: Record<Tone, { Icon: typeof CheckIcon; look: string }> = {
@@ -109,7 +108,7 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
         )}
       </span>
       <div data-toast-content className="toast-content">
-        <p id={text} data-toast-words className="min-w-0 pr-4.5 leading-[1.35]">
+        <p id={text} data-toast-words className="min-w-0 pr-4.5 leading-[1.35] narrow:pr-3">
           <span className={`font-semibold ${answer ? "block truncate" : ""}`}>{to ? "Delivered" : toast.text}</span>
           {answer && <span className="block truncate text-small text-muted-foreground"> {to === "other" ? answer.text : `to ${answer.thread.question.session}`}</span>}
         </p>
@@ -118,12 +117,13 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
           <Button
             data-toast-undo
             className={`mr-2.5 bg-toast-button ${undoable ? "" : "invisible"}`}
+            keys={newest ? caps("undo", settings) : []}
+            where={whereOf("undo")}
             aria-describedby={text}
             aria-keyshortcuts={newest ? ariaKeys("undo", settings) : undefined}
             onClick={() => pigeon.undo(answer.thread.number)}
           >
             Undo
-            {newest && <Key caps={caps("undo", settings)} where={whereOf("undo")} />}
           </Button>
         )}
       </div>

@@ -4,7 +4,6 @@ import { usePigeon } from "../context";
 import { ariaKeys, caps } from "../keys";
 import { lessMotion } from "../motion";
 import { PlayIcon, SoundIcon } from "./Icons";
-import { Key } from "./Key";
 import { Button } from "./ui/button";
 
 const asleep = () => document.visibilityState === "hidden";
@@ -194,7 +193,7 @@ export function Player({ src, alt, shot, open, style, className, frame, controls
   if (broken) {
     return (
       <div className="fades absolute inset-0 grid">
-        <Broken ref={again} alt={alt} onAgain={load} />
+        <Broken size="tight" ref={again} alt={alt} onAgain={load} />
       </div>
     );
   }
@@ -225,9 +224,8 @@ export function Player({ src, alt, shot, open, style, className, frame, controls
       {controls &&
         createPortal(
           <>
-            <Button ref={button} variant="ghost" className="min-w-[5.5rem]" aria-keyshortcuts={ariaKeys("play", settings)} onClick={playOrPause}>
+            <Button ref={button} variant="ghost" size="bar" keys={caps("play", settings)} className="min-w-[5.5rem]" aria-keyshortcuts={ariaKeys("play", settings)} onClick={playOrPause}>
               {paused ? "Play" : "Pause"}
-              <Key caps={caps("play", settings)} />
             </Button>
             {length > 0 && (
               <input
@@ -245,8 +243,7 @@ export function Player({ src, alt, shot, open, style, className, frame, controls
               />
             )}
             {hasSound && (
-              <Button variant="ghost" aria-pressed={sound} onClick={() => setSound(!sound)}>
-                <SoundIcon />
+              <Button variant="ghost" size="bar" before={<SoundIcon />} aria-pressed={sound} onClick={() => setSound(!sound)}>
                 Sound
               </Button>
             )}

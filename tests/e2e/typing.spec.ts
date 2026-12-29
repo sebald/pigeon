@@ -33,12 +33,12 @@ for (const [name, more] of [["with letters", ""], ["without letters", "&letters=
     const typing = await boxes(page, ANSWERS);
     const words = await page.locator(`main ${ANSWERS}`).evaluateAll((all) => all.map((one) => {
       const range = document.createRange();
-      range.selectNodeContents(one.querySelector("span")!.firstChild!);
+      range.selectNodeContents(one.firstChild!);
       const { left, right } = range.getBoundingClientRect();
       const box = one.getBoundingClientRect();
       return [left - box.left, box.right - right];
     }));
-    for (const [left, right] of words) close([left!, right!], [16, 16]);
+    for (const [left, right] of words) close([left!, right!], [20, 20]);
     expect(typing[0]!.width).toBeLessThan(before[0]!.width - 15);
     // They close up, with the same gap as always.
     close([typing[0]!.left], [before[0]!.left]);
@@ -162,9 +162,12 @@ test("let go beside it, they grow anyway", async ({ page }) => {
   await page.mouse.up();
   await expect(page.locator("[data-still-typing]")).toHaveCount(0);
   await still(page);
-  // The one with the focus has another key now, which is up to 2 px wider.
-  const after = await boxes(page, ANSWERS);
-  after.forEach((box, i) => expect(Math.abs(box.right - before[i]!.right)).toBeLessThan(2.5));
+  // The pressed one has the focus, so it has the key of Cmd + Return now.
+  const pressed = await boxes(page, ANSWERS);
+  expect(pressed[1]!.width).toBeGreaterThan(before[1]!.width + 10);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await still(page);
+  expect(await boxes(page, ANSWERS)).toEqual(before);
   expect(await sent(page)).toEqual([]);
 });
 

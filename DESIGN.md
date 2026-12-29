@@ -129,6 +129,16 @@ One field is for both, a note for an answer and an answer of one's own. Which on
 - **Nothing makes room for it but the buttons of its own line.** Where that isn't enough, a small note in a dark circle stands on the corner of the button instead. All buttons of a line do the same. Sometimes there is only room while one types, because the letters are gone then: when the field is left, the words become the sign. Beside the words below a picture it has its room from the start. In full size the words are only there if every button stays in its line with them, so the picture never moves.
 - Screen readers hear "Use B, with your note", and the line belongs to the description of the field.
 
+### Buttons
+
+**The words and the key of a button are one group, and it is always in its middle** (the user, 2026-12-29), at most 1 px off. Before, there was less room beside the key than beside the words, and that looked crooked.
+
+- **20 px left and right,** in small windows too, so the buttons look relaxed and calm (the user, 2026-12-29). In full size it is 12 px, because there the picture needs the room (the user, 2026-12-29). The small ones, like "Open picture", the one for a new version and those in the bars of full size, and those with only an icon stay small, also with the same room on both sides.
+- **Words that wrap:** every line is in the middle, and the key flows with them like a last word, so it stands in the last line (the user, 2026-12-29). Left and right are the same then, but can be more than 20 px. CSS alone does all of this, no script measures a button for it.
+- **A key that isn't shown leaves no hole.** The button gets narrower instead. Only words that wrap keep its room while one types, or they would break at another place.
+- When ⌘ ↵ moves to another answer, the buttons between the two shift by about 15 px. That is better than a button that keeps room for a key it doesn't have (the user, 2026-12-29).
+- Only `src/components/ui/button.tsx` knows these sizes. It is given the words, the keys and an icon, no other place sets room inside of a button.
+
 ### How a key looks
 
 Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px corners, no line, only a soft fill of its own colour (12 %), no shadow, also on round buttons (the user, 2026-12-27). It is exactly as high as a line of the small text, like the times in the list it stands in for. Letters in Geist Mono 11 medium, ⌘ ⇧ ⌥ ↵ and arrows are icons, 11 px like the letters and with lines of the same thickness (1.1 px, stroke 2.42) and in the same colour (the user, 2026-12-27). Keys that are pressed together share one cap: ⌘↵ is one key on the screen, not two (the user, 2026-12-26). Its colour is `--ink-key`, as quiet as the contrast allows. On violet it takes the colour of the words. Everything that has a key shows it.

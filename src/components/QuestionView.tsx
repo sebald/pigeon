@@ -113,10 +113,9 @@ export function QuestionView({ thread }: { thread: Thread }) {
               data-part-now={hasParts || undefined}
               data-send
               variant="default"
-              className="max-w-full"
-              button={`pr-2.5 ${hasParts ? "glides" : ""}`}
+              button={hasParts ? "glides" : undefined}
               words={sendWords(question, ticked.length)}
-              caps={caps("take", settings)}
+              keys={caps("take", settings)}
               where={[...whereOf("take"), "note"]}
               works="always"
               aria-keyshortcuts={ariaKeys("take", settings)}

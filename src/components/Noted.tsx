@@ -13,7 +13,7 @@ export function useNoted(): boolean {
 export const spoken = (words: string, noted: boolean) => (noted ? `${words}, with your note` : undefined);
 
 /** "+ note" behind the words of an answer, the words are in app.css. It is always there, so that key-room.ts knows how much room it needs. */
-export const PlusNote = () => <span aria-hidden className="plus-note whitespace-nowrap" />;
+export const PlusNote = () => <span aria-hidden className="plus-note" />;
 
 /** The same as a sign on the corner, where there is no room for the words: app.css */
 export const NoteSign = () => (

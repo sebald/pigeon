@@ -91,7 +91,7 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
           </div>
           {taken === undefined && (
             <div className="relative z-20 flex px-5 pt-2 pb-4 narrow:px-4">
-              <AnswerButton option={option} recommended={shown === best} meant={shown === meant} className="max-w-full" />
+              <AnswerButton option={option} recommended={shown === best} meant={shown === meant} />
             </div>
           )}
         </div>

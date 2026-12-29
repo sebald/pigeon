@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import preview from "../../.storybook/preview";
 import { Button } from "../../src/components/ui/button";
-import { Key } from "../../src/components/Key";
+import { CloseIcon, ExpandIcon, MoreIcon } from "../../src/components/Icons";
 import { Rows } from "../../src/components/Rows";
 import { PigeonContext } from "../../src/context";
 import { Alone, usePigeon, useThread } from "../Playground";
@@ -21,13 +21,37 @@ export const Plain = meta.story({});
 export const Ghost = meta.story({
   render: () => (
     <div className="flex rounded-button bg-secondary p-[3px]">
-      <Button variant="ghost" aria-pressed>A</Button>
-      <Button variant="ghost" aria-pressed={false}>B</Button>
-      <Button variant="ghost">Fit</Button>
+      <Button variant="ghost" size="bar" aria-pressed>A</Button>
+      <Button variant="ghost" size="bar" aria-pressed={false}>B</Button>
+      <Button variant="ghost" size="bar">Fit</Button>
     </div>
   ),
 });
-export const WithAKey = meta.story({ name: "With a key", render: (args) => <Button {...args}>Use B <Key caps={["⌘", "↵"]} /></Button> });
+export const WithAKey = meta.story({ name: "With a key", args: { keys: ["⌘", "↵"] } });
+
+const LONG = "None of them, please start over with something quieter";
+/** Every size, with and without a key. The room left and right of what one sees is always the same, also where the words wrap. */
+export const Sizes = meta.story({
+  render: () => (
+    <div className="grid w-[22rem] max-w-full justify-items-start gap-3 p-6">
+      <Button>Not yet</Button>
+      <Button keys={["X"]}>Not yet</Button>
+      <Button variant="default" keys={["⌘", "↵"]}>Use B</Button>
+      <Button before={<MoreIcon className="size-3.5 rotate-180" />} keys={["Esc"]}>Back to the open question</Button>
+      <Button>{LONG}</Button>
+      <Button keys={["X"]}>{LONG}</Button>
+      <Button variant="default" keys={["⌘", "↵"]}>{LONG}</Button>
+      <Button size="compact">Restart to update</Button>
+      <Button size="compact" before={<ExpandIcon />} keys={["Space"]}>Open picture</Button>
+      <Button size="icon" aria-label="Close"><CloseIcon className="size-5" /></Button>
+      <div className="flex rounded-button bg-secondary p-[3px]">
+        <Button variant="ghost" size="bar">Fit</Button>
+        <Button variant="ghost" size="bar" keys={["P"]}>Pause</Button>
+        <Button variant="ghost" size="key" keys={["↑"]} aria-label="Move up" />
+      </div>
+    </div>
+  ),
+});
 export const Disabled = meta.story({ args: { disabled: true, children: "Send" } });
 
 function Options() {
@@ -46,9 +70,9 @@ export const InMotion = meta.story({
     <Alone scene="kinds" open={71}>
       <div className="grid h-dvh content-center justify-items-center gap-8 p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="default">Use B <Key caps={["⌘", "↵"]} /></Button>
-          <Button>Keep today's <Key caps={["T"]} /></Button>
-          <Button variant="ghost">Fit</Button>
+          <Button variant="default" keys={["⌘", "↵"]}>Use B</Button>
+          <Button keys={["T"]}>Keep today's</Button>
+          <Button variant="ghost" size="bar">Fit</Button>
         </div>
         <Unsent><Options /></Unsent>
       </div>

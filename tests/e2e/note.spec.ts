@@ -16,12 +16,13 @@ async function goTo(page: Page, scene: Scene, at?: number) {
 }
 /** What one sees on every answer: its words, "+ note", or the sign on the corner. */
 const looks = (page: Page, all = "main [data-option] :is(.keyed, button[data-stop])") =>
-  page.locator(all).evaluateAll((places) => places.filter((place) => !place.parentElement!.closest(".keyed") && place.querySelector(".plus-note")).map((place) => {
-    const seen = (what: string) => {
-      const style = getComputedStyle(place.querySelector(what)!);
+  page.locator(all).evaluateAll((places) => places.filter((place) => !place.parentElement!.closest(".keyed") && place.querySelector(".note-sign")).map((place) => {
+    const seen = (what: Element, part?: string) => {
+      const style = getComputedStyle(what, part);
       return style.visibility === "visible" && Number(style.opacity) > 0.99;
     };
-    return seen(".plus-note") ? "words" : seen(".note-sign") ? "sign" : "nothing";
+    const words = place.querySelector(".plus-note");
+    return (words ? seen(words) : seen(place.querySelector("button")!, "::after")) ? "words" : seen(place.querySelector(".note-sign")!) ? "sign" : "nothing";
   }));
 
 test("an answer says that the note goes along as long as something is written, not only spaces, also after leaving the field", async ({ page }) => {
@@ -327,7 +328,7 @@ test("nothing is recommended: Cmd + Return twice only goes to the first answer, 
 });
 
 for (const [scene, at, width, form] of [
-  ["loose", 3, 480, "sign"], ["loose", 3, 520, "sign"], ["loose", 3, 880, "sign"], ["loose", 3, 1000, "sign"], ["loose", 3, 1440, "words"],
+  ["loose", 3, 480, "sign"], ["loose", 3, 520, "sign"], ["loose", 3, 880, "sign"], ["loose", 3, 1000, "words"], ["loose", 3, 1440, "words"],
   ["media", 2, 480, "words"], ["media", 2, 840, "sign"], ["media", 2, 900, "sign"], ["media", 2, 1200, "words"], ["wide", 2, 480, "words"], ["wide", 2, 1200, "words"],
 ] as const) {
   test(`full size is laid out the same with a note: ${scene}, ${width}`, async ({ page }) => {

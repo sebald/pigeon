@@ -14,7 +14,6 @@ import { QUESTION, openThread, written } from "../state";
 import { lessMotion } from "../motion";
 import { clock } from "../spring";
 import { useLast } from "../use-last";
-import { Key } from "./Key";
 import { spoken } from "./Noted";
 
 /** The "Error state shake" of transitions.dev, with its own numbers: 6 px to the right, to the left, 4 px, back. */
@@ -57,21 +56,21 @@ export function ConfirmDialog() {
         <AlertDialogFooter>
           <Button
             ref={cancel}
+            keys={caps("close", settings)}
             aria-keyshortcuts={ariaKeys("close", settings)}
             onClick={() => pigeon.dispatch({ type: "show", view: QUESTION })}
           >
             Cancel
-            <Key caps={caps("close", settings)} />
           </Button>
           <Button
             data-confirm
             variant={recommended ? "default" : "secondary"}
+            keys={caps("confirm", settings)}
             aria-keyshortcuts={ariaKeys("confirm", settings)}
             aria-label={spoken(option.button, noted)}
             onClick={() => pigeon.send(option.id)}
           >
             {option.button}{noted && " + note"}
-            <Key caps={caps("confirm", settings)} />
           </Button>
         </AlertDialogFooter>
         <div className="hint text-right text-small" data-on={missing.length > 0 || undefined}>

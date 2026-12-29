@@ -28,28 +28,43 @@ export function useKeyRoom(caps: string[], noted = false) {
   return place;
 }
 
-type Room = { /** What it gives away with its key. */ key: number; /** The part of it that it keeps once something is written. */ kept: number; /** What "+ note" needs. */ note: number; /** What ⌘ ↵ needs more than ↵. */ wider: number };
+type Room = { /** What it gives away with its key. */ key: number; /** The part of it that it keeps once something is written. */ kept: number; /** What "+ note" needs. */ note: number; /** It is on several lines, if only because of its key. Its words would break somewhere else if it got narrower, so it stays as it is. */ wraps: boolean; /** What ⌘ ↵ needs more than ↵. */ wider: number };
 /** When there is room for "+ note": also with all the keys, only without them, while one types, or never. */
 type Fits = "always" | "typing" | "never";
 
 const px = parseFloat;
 
+/** The lines of the words in it, as one sees them. A key isn't one of its words. */
+function linesOf(element: Element): DOMRect[] {
+  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const lines: DOMRect[] = [];
+  while (texts.nextNode()) {
+    if (texts.currentNode.parentElement!.closest("kbd, .sr-only")) continue;
+    range.selectNodeContents(texts.currentNode);
+    lines.push(...range.getClientRects());
+  }
+  return lines;
+}
+
 function roomOf(place: HTMLElement): Room {
-  const key = place.querySelector("kbd");
-  const plus = place.querySelector<HTMLElement>(".plus-note");
-  const words = (key ?? plus)?.parentElement;
-  if (!words) return { key: 0, kept: 0, note: 0, wider: 0 };
-  // Its width from there too: with its fractions, and not smaller while the button is pressed.
-  const [button, line] = [getComputedStyle(place.querySelector("button")!), getComputedStyle(words)];
-  const gap = px(line.columnGap);
-  // Without its key it has the same room on both sides.
-  const room = key?.offsetWidth && place.dataset.works !== "always"
-    ? px(getComputedStyle(key).width) + gap + px(line.marginLeft) + px(line.marginRight) + px(button.paddingRight) - px(button.paddingLeft)
-    : 0;
+  const button = place.querySelector("button")!;
+  // With the room at its left. From there it has its fractions, and isn't smaller while the button is pressed.
+  const widthOf = (one: Element | null) => {
+    if (!one) return 0;
+    const { display, width, marginLeft } = getComputedStyle(one);
+    return display === "none" ? 0 : px(width) + px(marginLeft);
+  };
+  const lines = linesOf(button);
+  const key = button.querySelector("kbd");
+  const { top = 0, height = 0 } = key?.getBoundingClientRect() ?? {};
+  const wraps = new Set(lines.map(({ top }) => Math.round(top))).size > 1 || top + height / 2 > Math.max(...lines.map(({ bottom }) => bottom));
+  const room = wraps || place.dataset.works === "always" ? 0 : widthOf(key);
   return {
     key: room,
     kept: place.dataset.works ? room : 0,
-    note: plus ? px(getComputedStyle(plus).width) + px(getComputedStyle(plus).marginLeft) + gap : 0,
+    note: widthOf(button.querySelector(".plus-note")),
+    wraps,
     wider: place.dataset.wider ? px(getComputedStyle(place).getPropertyValue("--wider")) * px(getComputedStyle(document.documentElement).fontSize) : 0,
   };
 }
@@ -61,20 +76,11 @@ function give(place: HTMLElement, { key, note }: Room, fits: Fits) {
 }
 
 /** How far the words beside it reach, if it stands at their right. Their lines, not the boxes around them. */
-function endOf(words: HTMLElement): number {
-  const texts = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  const start = words.getBoundingClientRect().left;
-  let end = 0;
-  while (texts.nextNode()) {
-    range.selectNodeContents(texts.currentNode);
-    for (const { right } of range.getClientRects()) end = Math.max(end, right - start);
-  }
-  return words.offsetLeft + end;
-}
+const endOf = (words: HTMLElement) => words.offsetLeft + Math.max(...linesOf(words).map(({ right }) => right)) - words.getBoundingClientRect().left;
 
 /** `left`: what there is besides the places as they are, with all their keys. */
 function fitsIn(left: number, rooms: Room[]): Fits {
+  if (rooms.some(({ wraps }) => wraps)) return "never";
   const sum = (of: (room: Room) => number) => rooms.reduce((all, room) => all + of(room), 0);
   const need = sum(({ note, wider }) => note + wider);
   return need <= left ? "always" : need - sum(({ key, kept }) => key - kept) <= left ? "typing" : "never";
@@ -173,9 +179,7 @@ export function useRowRoom(noted: boolean) {
       for (const words of rows) {
         const plus = words.querySelector<HTMLElement>(".plus-note");
         if (!plus) continue;
-        const range = document.createRange();
-        range.selectNodeContents(words.firstChild!);
-        const end = [...range.getClientRects()].at(-1)?.right ?? 0;
+        const end = linesOf(words).at(-1)?.right ?? 0;
         words.closest("button")!.toggleAttribute("data-short", end + plus.offsetWidth > words.getBoundingClientRect().right);
       }
     };
@@ -212,8 +216,7 @@ export function useFocused() {
 /**
  * A click takes the focus out of the note field when the button goes down. If the
  * answers grew right then, another one could be under the pointer when it comes up.
- * So nothing moves while it is down, also not for "+ note", which leaves its line
- * after the glide, with "position".
+ * So nothing moves while it is down, also not for "+ note".
  *
  * Not every press ends with a pointerup: WebKit says nothing after a drag, and it can
  * get lost outside the window. So whatever shows that it is over ends it, and a key
@@ -239,7 +242,7 @@ export function stayWhilePressed(signal: AbortSignal) {
   window.addEventListener("pointerdown", () => {
     up();
     down = true;
-    held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && ["--typing", "--noted", "position"].includes(animation.transitionProperty));
+    held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && ["--typing", "--noted"].includes(animation.transitionProperty));
     for (const animation of held) {
       const now = animation.currentTime;
       animation.pause();

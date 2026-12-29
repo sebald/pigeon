@@ -80,7 +80,7 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
                   </div>
                   {/* Beside the words "+ note" has its room from the start, so they never have to give way. */}
                   {taken === undefined && (
-                    <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className={`max-w-full justify-self-start ${plan?.beside ? "keyed-right ml-(--note)" : "mt-2"}`} />
+                    <AnswerButton option={option} recommended={recommended} meant={option.id === meant} className={`justify-self-start ${plan?.beside ? "keyed-right ml-(--note)" : "mt-2"}`} />
                   )}
                 </figcaption>
               )}
