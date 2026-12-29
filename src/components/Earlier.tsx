@@ -26,12 +26,15 @@ function useBack() {
     // A click with the keyboard has no count and no place.
     if (detail === 0) return;
     const stop = new AbortController();
-    addEventListener("click", (event) => {
-      if (event.detail > 0 && Math.hypot(event.clientX - clientX, event.clientY - clientY) < SAME_PLACE) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    }, { capture: true, signal: stop.signal });
+    const swallow = (event: globalThis.MouseEvent) => {
+      if (Math.hypot(event.clientX - clientX, event.clientY - clientY) >= SAME_PLACE) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    // The press too: it is what moves the focus. Only a click with the keyboard has no count.
+    addEventListener("pointerdown", swallow, { capture: true, signal: stop.signal });
+    addEventListener("mousedown", swallow, { capture: true, signal: stop.signal });
+    addEventListener("click", (event) => event.detail > 0 && swallow(event), { capture: true, signal: stop.signal });
     setTimeout(() => stop.abort(), TOO_SOON_MS);
   };
 }

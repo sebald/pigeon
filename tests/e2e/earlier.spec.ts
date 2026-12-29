@@ -286,3 +286,27 @@ test("Space pressed twice on the way back opens nothing, but a question that jus
   await page.keyboard.press("Space");
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("the second press of a double click on the way back moves nothing", async ({ page }) => {
+  await open(page, "earlier");
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("Meta+ArrowDown");
+  for (const way of [back(page), rounds(page).last().getByRole("button")]) {
+    await field(page).fill("half");
+    await button(page).click();
+    await way.dblclick();
+    await expect(field(page)).toBeFocused();
+    await page.waitForTimeout(TOO_SOON_MS + 100);
+    await page.keyboard.type(" more");
+    await expect(field(page)).toHaveValue("half more");
+  }
+
+  // In one column the list lies there.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "many");
+  await button(page).click();
+  await still(page);
+  await back(page).dblclick();
+  await still(page);
+  await expect(page.locator("[data-row]:focus")).toHaveCount(0);
+});
