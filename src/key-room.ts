@@ -85,10 +85,10 @@ const GAP = 12;
 
 /** Below a picture or a text, or the only button of its line. */
 function alone(place: HTMLElement) {
+  const bar = place.closest<HTMLElement>("[data-full-bar]");
+  if (bar) return inFull(bar, place);
   const room = roomOf(place);
   const around = place.parentElement!;
-  const bar = place.closest<HTMLElement>("[data-full-bar]");
-  if (bar) return inFull(bar, place.closest<HTMLElement>("[data-full-answers]") ?? place.parentElement!);
   const beside = place.previousElementSibling;
   if (place.classList.contains("keyed-right")) {
     return give(place, room, beside instanceof HTMLElement ? fitsIn(place.offsetLeft - endOf(beside) - GAP, [room]) : "always");
@@ -98,17 +98,49 @@ function alone(place: HTMLElement) {
   give(place, room, fitsIn(end - place.offsetLeft - place.offsetWidth, [room]));
 }
 
-/** Nobody types in full size, so there "+ note" is part of the layout. But only if everything stays in its line with it, or the picture would move. */
-function inFull(bar: HTMLElement, answers: HTMLElement) {
-  const places = [...answers.querySelectorAll<HTMLElement>(".keyed")];
-  const rooms = places.map(roomOf);
-  const parts = [bar, ...bar.querySelectorAll<HTMLElement>("[role=group]"), ...places];
-  const lines = (fits: Fits) => {
-    places.forEach((place, i) => give(place, rooms[i]!, fits));
-    return parts.map((part) => `${part === bar ? 0 : part.offsetTop} ${part.offsetHeight}`).join();
+/** The first of every line, if these stand side by side as long as there is room. */
+function starts(widths: number[], gap: number, room: number): string {
+  let end = NaN;
+  return widths.map((width) => {
+    const goesOn = end + gap + width <= room;
+    end = goesOn ? end + gap + width : width;
+    return goesOn ? "" : "|";
+  }).join("-");
+}
+
+const widthOf = (element: Element) => px(getComputedStyle(element).width) || 0;
+
+/**
+ * Nobody types in full size, so there "+ note" is part of the layout. But only if
+ * everything stays in its line with it, or the picture would move. That is calculated:
+ * tried on, the picture could be measured in between.
+ */
+function inFull(bar: HTMLElement, place: HTMLElement) {
+  const answers = place.closest<HTMLElement>("[data-full-answers]");
+  const box = getComputedStyle(answers ? bar : place.parentElement!);
+  const room = px(box.width) - px(box.paddingLeft) - px(box.paddingRight);
+  const rooms = new Map((answers ? [...answers.querySelectorAll<HTMLElement>(".keyed")] : [place]).map((one) => [one, roomOf(one)]));
+  const items = !answers ? [place] : [...answers.children].flatMap((one) => (getComputedStyle(one).display === "contents" ? [...one.children] : [one]));
+  // The title takes what is left, so it needs nothing.
+  const groups = answers ? [...bar.querySelectorAll(":scope > [role=group]")].map(widthOf).filter(Boolean) : [];
+
+  const widths = (more: boolean) => items.map((item) => {
+    // Several in one item lie on top of each other, see FullSizeAnswers.
+    const inside = [...rooms].filter(([one]) => item.contains(one)).map(([one, { note }]) => {
+      const has = one.dataset.noted && one.dataset.fits !== "never" ? note : 0;
+      return widthOf(one) - has + (more ? note : 0);
+    });
+    return inside.length ? Math.max(...inside) : widthOf(item);
+  }).filter(Boolean);
+  const lines = (more: boolean) => {
+    // When in doubt there is no room.
+    const [all, end] = [widths(more), more ? room - 0.5 : room + 0.5];
+    const gap = answers ? px(getComputedStyle(answers).columnGap) : 0;
+    const sum = all.reduce((sum, width) => sum + gap + width, -gap);
+    return `${starts(all, gap, end)} ${starts([...groups, Math.min(sum, room)], px(box.columnGap) || 0, end)}`;
   };
-  const without = lines("never");
-  if (lines("always") !== without) lines("never");
+  const fits = widths(true).every((width) => width < room - 0.5) && lines(true) === lines(false) ? "always" : "never";
+  for (const [one, its] of rooms) give(one, its, fits);
 }
 
 /** What those before it in its line give away, it moves to the left, and to the right what they need. */
@@ -180,7 +212,11 @@ export function useFocused() {
 /**
  * A click takes the focus out of the note field when the button goes down. If the
  * answers grew right then, another one could be under the pointer when it comes up.
- * So nothing moves while it is down.
+ * So nothing moves while it is down, also not for "+ note".
+ *
+ * Not every press ends with a pointerup: WebKit says nothing after a drag, and it can
+ * get lost outside the window. So whatever shows that it is over ends it, and a key
+ * always does, before it is answered: what one sees has to be what is sent.
  */
 export function stayWhilePressed(signal: AbortSignal) {
   const root = document.documentElement;
@@ -198,10 +234,11 @@ export function stayWhilePressed(signal: AbortSignal) {
     for (const apply of waiting) apply();
     waiting.clear();
   };
+  const over = () => down && up();
   window.addEventListener("pointerdown", () => {
     up();
     down = true;
-    held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && animation.transitionProperty === "--typing");
+    held = document.getAnimations().filter((animation) => animation instanceof CSSTransition && ["--typing", "--noted"].includes(animation.transitionProperty));
     for (const animation of held) {
       const now = animation.currentTime;
       animation.pause();
@@ -214,7 +251,9 @@ export function stayWhilePressed(signal: AbortSignal) {
   window.addEventListener("click", go, options);
   // Let go somewhere else there is no click. If there is one, it comes first.
   window.addEventListener("pointerup", () => setTimeout(up), options);
-  for (const lost of ["pointercancel", "contextmenu"]) window.addEventListener(lost, up, options);
+  for (const lost of ["pointercancel", "contextmenu", "dragstart", "keydown"]) window.addEventListener(lost, over, options);
+  window.addEventListener("pointermove", ({ buttons }) => buttons === 0 && over(), options);
+  document.addEventListener("visibilitychange", over, options);
   window.addEventListener("blur", up, { signal });
   signal.addEventListener("abort", up);
 }

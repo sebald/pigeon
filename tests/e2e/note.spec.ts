@@ -236,6 +236,80 @@ for (const [scene, at, widths, option] of [
   });
 }
 
+/** After a picture is dragged, WebKit says neither pointerup nor pointercancel. */
+const withoutEnd = (page: Page) => page.addInitScript(() => {
+  for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, (event) => event.stopImmediatePropagation(), true);
+});
+const pressed = (page: Page) => page.locator(":root[data-still-typing]");
+
+for (const words of ["", "hm"]) {
+  test(`a press that never ends: the key of Cmd + Return is on the answer that is sent${words && ", with a note"}`, async ({ page }) => {
+    await withoutEnd(page);
+    await goTo(page, "inbox");
+    if (words) await write(page, words);
+    await page.locator("main [data-shot]").nth(1).hover();
+    await page.mouse.down();
+    await page.locator("main [data-shot]").nth(1).focus();
+    await page.keyboard.press("ArrowLeft");
+    const now = answer(page, words ? "Keep today's, with your note" : "Keep today's");
+    await expect(page.locator("main [data-option=today] [data-shot]")).toBeFocused();
+    await expect.poll(() => capsOf(now)).toEqual(["⌘↵"]);
+    await page.keyboard.press("Meta+Enter");
+    await expect.poll(() => sent(page)).toMatchObject([{ option: "today" }]);
+  });
+}
+
+test("a press is over with a drag, and at the latest when the pointer moves without a button", async ({ page }) => {
+  await withoutEnd(page);
+  await goTo(page, "inbox");
+  const press = async () => {
+    await write(page, "hm");
+    await page.locator("main [data-shot]").nth(1).hover();
+    await page.mouse.down();
+    await expect(pressed(page)).toBeAttached();
+  };
+  await press();
+  await page.locator("main [data-shot]").nth(1).dispatchEvent("dragstart");
+  await expect(pressed(page)).not.toBeAttached();
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  if (await page.locator(".full").isVisible()) await page.keyboard.press("Escape");
+  await expect(page.locator(".full")).not.toBeAttached();
+
+  await press();
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointermove", { buttons: 1 })));
+  await expect(pressed(page)).toBeAttached();
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointermove", { buttons: 0 })));
+  await expect(pressed(page)).not.toBeAttached();
+});
+
+for (const [what, key] of [["the first letter", "h"], ["the last one was deleted", "Backspace"]] as const) {
+  test(`an answer stays under the pointer right after ${what}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    for (const wait of [20, 60, 110]) {
+      await goTo(page, "pull-request");
+      if (key === "Backspace") await write(page, "h");
+      else await page.locator("#note").focus();
+      await still(page);
+      const button = page.locator("main [data-option=no] .keyed > button");
+      const middle = () => button.evaluate((one) => {
+        const { left, right } = one.getBoundingClientRect();
+        return (left + right) / 2;
+      });
+      const { y, height } = (await button.boundingBox())!;
+      await page.keyboard.press(key);
+      await page.waitForTimeout(wait);
+      await page.mouse.move(await middle(), y + height / 2);
+      await page.mouse.down();
+      const before = await middle();
+      await page.waitForTimeout(250);
+      expect(Math.abs((await middle()) - before), `${wait} ms`).toBeLessThan(1);
+      await page.mouse.up();
+      await expect.poll(() => sent(page)).toMatchObject([{ option: "no" }]);
+    }
+  });
+}
+
 test("nothing is recommended: Cmd + Return twice only goes to the first answer, a later one takes it", async ({ page }) => {
   await goTo(page, "kinds", 4);
   await write(page, "Safari asks for a code");
@@ -276,6 +350,96 @@ for (const [scene, at, width, form] of [
     for (const more of ["", "&accept=return"]) expect(await look("NN", more), more).toEqual(await look("", more));
   });
 }
+
+test("full size never tries the words on: the picture could be measured in between", async ({ page }) => {
+  await page.setViewportSize({ width: 840, height: 800 });
+  await open(page, "media");
+  await page.keyboard.press("Meta+3");
+  await write(page, "NN");
+  await page.keyboard.press("Meta+y");
+  await expect(page.locator(".full .keyed[data-fits=always]").first()).toBeAttached();
+  await still(page);
+  const tried = await page.evaluate(async () => {
+    const all: (string | null)[] = [];
+    const observer = new MutationObserver((changes) => all.push(...changes.map(({ oldValue }) => oldValue)));
+    observer.observe(document.querySelector(".full")!, { subtree: true, attributeFilter: ["data-fits"], attributeOldValue: true });
+    // The title gets another size, so everything is looked at again.
+    document.querySelector<HTMLElement>("[data-full-title]")!.style.height = "30px";
+    await new Promise((done) => setTimeout(done, 300));
+    return all;
+  });
+  expect(tried).not.toContain("never");
+});
+
+test("full size keeps the picture where it belongs, also if the bar was lower for a moment", async ({ page }) => {
+  // As in WebKit: something else in the same round of sizes changes the bar, and it is back before anyone hears of it.
+  await page.addInitScript(() => {
+    const Real = window.ResizeObserver;
+    window.ResizeObserver = class extends Real {
+      constructor(tell: ResizeObserverCallback) {
+        super((entries, observer) => {
+          const bar = document.querySelector<HTMLElement>("[data-full-bar]");
+          const area = document.querySelector(".full .touch-none");
+          const now = bar && entries.some(({ target }) => target === area);
+          if (now) bar.style.height = "58px";
+          tell(entries, observer);
+          if (now) bar.style.height = "";
+        });
+      }
+    };
+  });
+  await page.setViewportSize({ width: 840, height: 800 });
+  await open(page, "media");
+  await page.keyboard.press("Meta+3");
+  await write(page, "NN");
+  await page.keyboard.press("Meta+y");
+  await expect(page.locator(".full .touch-none:not([data-flying])")).toBeVisible();
+  await page.waitForTimeout(400);
+  const off = await page.locator(".full").evaluate((full) => {
+    const [area, video] = [".touch-none", "video"].map((what) => full.querySelector(what)!.getBoundingClientRect());
+    return Math.abs(area!.top + area!.bottom - video!.top - video!.bottom);
+  });
+  expect(off).toBeLessThan(3);
+});
+
+test("full size makes room for another group of buttons, and for another key on the answers", async ({ page }) => {
+  // One line that is just wide enough with the words: every other thing in it needs their room.
+  await open(page, "loose");
+  await page.keyboard.press("Meta+3");
+  await write(page, "NN");
+  await page.keyboard.press("Meta+y");
+  const all = ".full [data-full-answers] .keyed";
+  for (const [where, from] of [["[data-full-bar]", 1440], ["[data-full-answers]", 800]] as const) { // From 800 on the answers have a line of their own.
+    let width: number = from;
+    for (await page.setViewportSize({ width, height: 800 }); width > 400; width -= 10) {
+      await page.setViewportSize({ width: width - 10, height: 800 });
+      await page.waitForTimeout(60);
+      if ((await looks(page, all)).includes("sign")) break;
+    }
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => looks(page, all)).toEqual(["words", "words", "words"]);
+    const add = (there: boolean) => page.evaluate(([where, there]) => {
+      document.querySelector("#more")?.remove();
+      if (!there) return;
+      const more = Object.assign(document.createElement("div"), { id: "more", role: "group" });
+      more.style.cssText = "width: 40px; height: 36px; flex: none";
+      document.querySelector(where as string)!.prepend(more);
+    }, [where, there] as const);
+    await add(true);
+    await expect.poll(() => looks(page, all), where).toEqual(["sign", "sign", "sign"]);
+    await add(false);
+    await expect.poll(() => looks(page, all), where).toEqual(["words", "words", "words"]);
+  }
+});
+
+test("full size shows the key that works there, also with a note", async ({ page }) => {
+  await open(page, "loose", "&accept=return");
+  await page.keyboard.press("Meta+3");
+  await write(page, "NN");
+  await page.keyboard.press("Meta+y");
+  const button = page.locator(".full").getByRole("button", { name: "Yes, publish it, with your note" });
+  await expect.poll(() => capsOf(button)).toEqual(["↵"]);
+});
 
 test("a row without room for the words shows the sign", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });

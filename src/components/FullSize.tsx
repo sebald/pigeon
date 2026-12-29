@@ -83,9 +83,12 @@ function Stage({ ref, thread, view, open }: { ref: Ref<FullSizeHandle>; thread: 
 
   useLayoutEffect(() => {
     if (!area) return;
-    const measure = () => setStage({ width: area.clientWidth, height: area.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
+    setStage({ width: area.clientWidth, height: area.clientHeight });
+    // The size it tells, not the one of right now: that can be another one for a moment, and nobody would tell when it is back.
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setStage({ width: Math.round(width), height: Math.round(height) });
+    });
     observer.observe(area);
     return () => observer.disconnect();
   }, [area]);

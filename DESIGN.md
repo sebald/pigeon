@@ -138,7 +138,7 @@ Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px 
 - Nothing else moves for it: every answer keeps the place it needs with its key, and is only drawn smaller in it, or larger with "+ note" (`src/key-room.ts`). The answers of one line close up, but none goes to another line, and the note field and the pictures stay where they are.
 - Below pictures the edge they share stays: the left one, or the right one if the answers stand beside the words.
 - Rows over the whole width stay as wide as they are.
-- As long as the pointer is down nothing grows, shrinks or moves, and the ⌘ Return key only goes to the pressed answer afterwards. So a click always takes the answer it began on.
+- As long as the pointer is down nothing grows, shrinks or moves, and the ⌘ Return key only goes to the pressed answer afterwards. So a click always takes the answer it began on. A drag, or the next key, ends the press too: the answer that shows ⌘ Return is always the one that is sent.
 
 ## Icons
 

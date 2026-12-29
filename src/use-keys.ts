@@ -383,6 +383,8 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
     // Before the dialogs' own handling, so that every key is decided in one place.
     const stop = new AbortController();
     const options = { capture: true, signal: stop.signal };
+    // First, so that no key meets an answer that still waits for the end of a press.
+    stayWhilePressed(stop.signal);
     window.addEventListener("keydown", onKeyDown, options);
     window.addEventListener("keyup", (event) => {
       rise();
@@ -391,7 +393,6 @@ export function useKeys(pigeon: Pigeon, fullSize: RefObject<FullSizeHandle | nul
     window.addEventListener("pointerdown", onPointer, options);
     window.addEventListener("pointermove", onPointer, options);
     window.addEventListener("contextmenu", onLost, options);
-    stayWhilePressed(stop.signal);
     // Not capture: a blur inside the page isn't the window's.
     window.addEventListener("blur", onLost, { signal: stop.signal });
     document.addEventListener("visibilitychange", onLost, options);

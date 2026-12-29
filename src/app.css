@@ -254,7 +254,10 @@
 .keyed > button {
   margin-right: calc(var(--hides) * var(--room, 0px) - var(--says) * var(--note, 0px) - var(--noted) * var(--wider));
 }
-/* Nobody types in full size, so there it takes the room it needs. */
+/* Nobody types in full size, so there it takes the room it needs, and at once: WebKit would let it grow when it opens. */
+.full .keyed {
+  transition: none;
+}
 .full .keyed > button {
   margin-right: 0;
 }
