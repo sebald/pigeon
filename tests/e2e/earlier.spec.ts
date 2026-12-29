@@ -3,7 +3,7 @@ import { TOO_SOON_MS } from "../../src/state";
 import { field, open, row, sent, still, title, update } from "./helpers";
 
 const button = (page: Page) => page.getByRole("button", { name: /^\d+ earlier answers?$/ });
-const back = (page: Page) => page.getByRole("button", { name: /^Close earlier answers?$/ });
+const back = (page: Page) => page.getByRole("button", { name: "Close history" });
 const rounds = (page: Page) => page.getByRole("list", { name: "All answers, the latest first" }).locator(":scope > li");
 const answers = (page: Page) => page.getByRole("button", { name: /^(Use|Keep) / });
 
@@ -101,10 +101,16 @@ test("“Now” and the button go back too", async ({ page }) => {
   await expect(answers(page)).toHaveCount(3);
 });
 
-for (const width of [1200, 360]) {
-  test(`${width} px: one button opens and closes, in the same place, and says which of the two it does`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 740 });
+// Two are so narrow that the button only just fits beside the sender, and one so low that "Now" is close to the edge.
+for (const { width, height, sender } of [
+  { width: 1200, height: 740 }, { width: 360, height: 740 },
+  { width: 740, height: 740, sender: "Checkout form · Tulip Design System" }, { width: 480, height: 600 }, { width: 460, height: 740, sender: "Checkout form · Tulip Design" },
+]) {
+  test(`${width} × ${height}: one button opens and closes, in the same place, and says which of the two it does`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await open(page, "thread");
+    if (sender) await page.locator(".sender span").first().evaluate((span, text) => { span.textContent = text; }, sender);
+    await button(page).scrollIntoViewIfNeeded();
     const before = (await button(page).boundingBox())!;
     await button(page).click();
     await expect(button(page)).toHaveCount(0);
@@ -118,12 +124,18 @@ for (const width of [1200, 360]) {
   });
 }
 
-test("a double click on the button opens the earlier answers and leaves them open", async ({ page }) => {
-  await open(page, "thread");
-  await button(page).dblclick();
-  await still(page);
-  await expect(rounds(page)).toHaveCount(5);
-});
+for (const [width, height] of [[1200, 740], [480, 640], [480, 480], [320, 640]] as const) {
+  test(`${width} × ${height}: a double click on the button opens the earlier answers, leaves them open, and the keyboard is there`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "thread");
+    await button(page).dblclick();
+    await still(page);
+    await expect(rounds(page)).toHaveCount(5);
+    await expect(rounds(page).nth(1).getByRole("button")).toHaveAttribute("aria-expanded", "true");
+    await expect(title(page)).toBeFocused();
+    expect(await sent(page)).toEqual([]);
+  });
+}
 
 test("if the question changes meanwhile, it comes back", async ({ page }) => {
   await open(page, "thread");
@@ -218,6 +230,7 @@ test("in one column the way back stays, and never lies on what has the focus", a
   await line.evaluate((element) => scrollBy({ top: element.getBoundingClientRect().top - 20, behavior: "instant" }));
   await line.focus();
   await still(page);
+  await expect(back(page)).toBeInViewport({ ratio: 1 });
   const [bar, box] = [(await back(page).boundingBox())!, (await line.boundingBox())!];
   expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
 });

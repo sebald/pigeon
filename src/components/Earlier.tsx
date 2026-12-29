@@ -17,24 +17,31 @@ import { EarlierVideo } from "./Video";
 /** px. As far apart two clicks may be and still be one double click. */
 const SAME_PLACE = 12;
 
-/** Back to the question. The second of two clicks would land on whatever lies there now: an answer, a picture, the list. It goes nowhere. */
+/** The second of two clicks would land on whatever lies there now: an answer, a picture, the list, "Now". It goes nowhere. With `onlyDouble` two clicks one after the other still count, as when somebody opens and closes at once. */
+function swallowSecond({ detail, clientX, clientY }: MouseEvent, onlyDouble = false) {
+  // A click with the keyboard has no count and no place.
+  if (detail === 0) return;
+  const stop = new AbortController();
+  const swallow = (event: globalThis.MouseEvent) => {
+    // Its pointerdown has no count.
+    if (onlyDouble && event.detail < 2) return;
+    if (Math.hypot(event.clientX - clientX, event.clientY - clientY) >= SAME_PLACE) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  // The press too: it is what moves the focus. Only a click with the keyboard has no count.
+  addEventListener("pointerdown", swallow, { capture: true, signal: stop.signal });
+  addEventListener("mousedown", swallow, { capture: true, signal: stop.signal });
+  addEventListener("click", (event) => event.detail > 0 && swallow(event), { capture: true, signal: stop.signal });
+  setTimeout(() => stop.abort(), TOO_SOON_MS);
+}
+
+/** Back to the question. */
 function useBack() {
   const { pigeon } = usePigeon();
-  return ({ detail, clientX, clientY }: MouseEvent) => {
+  return (event: MouseEvent) => {
     pigeon.dispatch({ type: "lookBack", on: false, pressedAt: Date.now() });
-    // A click with the keyboard has no count and no place.
-    if (detail === 0) return;
-    const stop = new AbortController();
-    const swallow = (event: globalThis.MouseEvent) => {
-      if (Math.hypot(event.clientX - clientX, event.clientY - clientY) >= SAME_PLACE) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    // The press too: it is what moves the focus. Only a click with the keyboard has no count.
-    addEventListener("pointerdown", swallow, { capture: true, signal: stop.signal });
-    addEventListener("mousedown", swallow, { capture: true, signal: stop.signal });
-    addEventListener("click", (event) => event.detail > 0 && swallow(event), { capture: true, signal: stop.signal });
-    setTimeout(() => stop.abort(), TOO_SOON_MS);
+    swallowSecond(event);
   };
 }
 
@@ -51,20 +58,20 @@ export function EarlierButton({ thread }: { thread: Thread }) {
       type="button"
       // Its words say what it does, so it is never "expanded" as well.
       aria-keyshortcuts={on ? ariaKeys("close", state.settings) : undefined}
+      // Open it is a bit wider. It counts as less, or it would go into the next line, away from where it was clicked.
       // As high as it can be without making the line higher. What can be pressed goes a bit further.
-      className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground data-on:bg-secondary data-on:text-foreground"
+      className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground data-on:-mr-4 data-on:bg-secondary data-on:text-foreground"
       data-on={on || undefined}
       onClick={(event) => {
+        if (on) return back(event);
         // A click with the keyboard has no count.
-        if (!on) pigeon.dispatch({ type: "lookBack", on: true, byKey: event.detail === 0 });
-        // The second of two clicks that opened it doesn't close it again.
-        else if (event.detail < 2) back(event);
+        pigeon.dispatch({ type: "lookBack", on: true, byKey: event.detail === 0 });
+        swallowSecond(event, true);
       }}
     >
       {on ? <CloseIcon className="size-3.5" /> : <HistoryIcon />}
-      {on ? "Close" : count} earlier {count === 1 ? "answer" : "answers"}
-      {/* In one column it would push the button into the next line, away from where it was clicked. */}
-      {on && <Key caps={caps("close", state.settings)} className="-mr-1 narrow:hidden" />}
+      {on ? "Close history" : `${count} earlier ${count === 1 ? "answer" : "answers"}`}
+      {on && <Key caps={caps("close", state.settings)} className="-mr-1" />}
     </button>
   );
 }
@@ -78,9 +85,9 @@ export function EarlierPage({ thread, waiting }: { thread: Thread; waiting: bool
   const [open, setOpen] = useState<readonly number[]>(() => rounds.slice(0, 1).map((round) => round.answer.revision));
   const list = useRef<HTMLOListElement>(null);
 
-  // In one column the list of questions lies above. No further than needed: the button stays where it was clicked.
+  // In one column the list of questions lies above. Only if the word "Now" is outside of it, also not to keep it clear of the fade: the button stays where it was clicked.
   useLayoutEffect(() => {
-    list.current!.querySelector("button")!.scrollIntoView({ block: "nearest" });
+    list.current!.querySelector("span")!.scrollIntoView({ block: "nearest" });
   }, []);
 
   return (
@@ -91,7 +98,7 @@ export function EarlierPage({ thread, waiting }: { thread: Thread; waiting: bool
     >
       <Edge side="top" className="narrow:hidden!" />
       {/* Gets the focus. The whole page would pull the window along in one column. */}
-      <h1 id={TITLE} tabIndex={-1} className="sr-only">Earlier answers to “{thread.question.title}”</h1>
+      <h1 id={TITLE} tabIndex={-1} className="sr-only narrow:-scroll-mb-24">Earlier answers to “{thread.question.title}”</h1>
       <ol ref={list} aria-label="All answers, the latest first" className="max-w-[56rem] pt-1">
         <Step when={waiting ? "Now" : day(thread.answer?.at ?? thread.askedAt, now)} now>
           <button type="button" className={LINE} onClick={back}>
@@ -140,7 +147,7 @@ const Step = ({ when, at, open = false, now = false, last = false, children }: S
   <li
     className={`relative grid grid-cols-[4.5rem_0.625rem_minmax(0,1fr)] gap-x-4 @max-[34rem]:grid-cols-[0.625rem_minmax(0,1fr)] ${last ? "" : "pb-2"}`}
   >
-    <span className={`pt-2 text-right text-small @max-[34rem]:col-start-2 @max-[34rem]:text-left ${now ? "font-semibold" : "text-muted-foreground"}`}>
+    <span className={`pt-2 text-right text-small @max-[34rem]:col-start-2 @max-[34rem]:text-left ${now ? "font-semibold narrow:-scroll-mb-24" : "text-muted-foreground"}`}>
       {when}
       {open && at && <span className="block @max-[34rem]:inline"><span className="hidden @max-[34rem]:inline">, </span>{clock(at)}</span>}
     </span>
