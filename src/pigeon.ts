@@ -63,9 +63,10 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
         const inbox = await bridge.inbox();
         if (before === deeds) dispatch({ type: "loaded", inbox, now: Date.now() });
       } catch (error) {
-        dispatch({ type: "tell", tone: "problem", text: `Can't read the questions: ${words(error)}`, now: Date.now() });
+        dispatch({ type: "loadFailed", problem: words(error), now: Date.now() });
       }
     });
+    return queue;
   }
 
   function send(option: string | null) {
@@ -139,6 +140,7 @@ export function createPigeon(bridge: Bridge, settings: Settings, stage: Stage, l
       return () => void listeners.delete(run);
     },
     dispatch,
+    retryLoad: load,
     send,
 
     /** Takes an option. One with a confirmation opens that first. */
