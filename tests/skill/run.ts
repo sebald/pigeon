@@ -28,7 +28,7 @@ const { values: options, positionals: only } = parseArgs({
   options: { runs: { type: "string", default: "1" }, without: { type: "boolean", default: false }, model: { type: "string", default: "opus" } },
 });
 
-type Event = { type: string; result?: string; total_cost_usd?: number; permission_denials?: { tool_input: Record<string, unknown> }[]; message?: { content: { type: string; name?: string; input?: Record<string, unknown> }[] | string } };
+type Event = { type: string; result?: string; total_cost_usd?: number; permission_denials?: { tool_input: Record<string, unknown> }[]; message?: { id?: string; content: { type: string; name?: string; input?: Record<string, unknown> }[] | string } };
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const environment = (home: string) => {
@@ -73,6 +73,13 @@ function session(folder: string, home: string, more: string[]) {
 
 const uses = (events: Event[]) =>
   events.flatMap(({ type, message }) => (type === "assistant" && Array.isArray(message?.content) ? message.content : [])).flatMap(({ type, name, input }) => (type === "tool_use" ? [{ name: name!, input: input ?? {} }] : []));
+
+/** What was sent together: each step reads the whole conversation again. */
+function stepsOf(events: Event[]) {
+  const steps = new Map<string, Event[]>();
+  for (const event of events) if (event.type === "assistant") steps.set(event.message!.id!, [...(steps.get(event.message!.id!) ?? []), event]);
+  return [...steps.values()].map(uses);
+}
 
 /** Commands for Pigeon that Claude Code wouldn't run without asking. The user isn't there to say yes. */
 function stopped(events: Event[]) {
@@ -165,6 +172,7 @@ async function runCase(one: Case, round: number) {
     chat: claude.events.flatMap(({ type, result }) => (type === "result" ? [result ?? ""] : [])),
     tools: uses(claude.events),
     turns: turnsOf(claude.events).map(uses),
+    steps: stepsOf(claude.events),
     stopped: stopped(claude.events),
     read: (file) => (existsSync(join(folder, file)) ? readFileSync(join(folder, file), "utf8") : ""),
     files: readdirSync(folder, { recursive: true, encoding: "utf8" }),

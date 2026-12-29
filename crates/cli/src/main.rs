@@ -14,13 +14,19 @@ use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand};
 use pigeon_store::{
-    Error, Question, State, Store, Thread, Timestamp, answer_in_words, answer_text, check_question,
+    Error, Listening, Question, State, Store, Thread, Timestamp, answer_in_words, answer_text, check_question,
     default_home, short_answer_text, thread_text,
 };
 
 use crate::session::{CLAUDE_PID, Session};
 
 const POLL: Duration = Duration::from_millis(500);
+
+/// `wait new` may start a moment before the question that is sent in the same step.
+const LONGEST_UNTIL_ASKED: Duration = Duration::from_secs(10);
+
+/// Until then only a question from just now counts as new.
+const JUST_NOW: Duration = Duration::from_secs(120);
 
 /// Ask the user something and get the answer back.
 #[derive(Parser)]
@@ -32,7 +38,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Send a question. Prints its number, for example P42
+    /// Send a question. Prints its number, for example P42. Texts the user has to read are
+    /// printed as they arrived, to stderr
     Ask {
         /// The question as JSON, or - to read it from stdin
         question: PathBuf,
@@ -43,8 +50,9 @@ enum Command {
     /// Wait for the answer and print it, for another session than the one that asked with
     /// the whole question. Run it in the background. It ends when its session ends
     Wait {
-        #[arg(value_name = "P42", value_parser = number)]
-        number: u32,
+        /// Or `new` for the question this session has just asked and nothing waits for yet
+        #[arg(value_name = "P42", value_parser = which)]
+        which: Which,
     },
     /// Replace a question that is still waiting
     Update {
@@ -86,6 +94,12 @@ enum Command {
     MayLoad,
 }
 
+#[derive(Clone, Copy)]
+enum Which {
+    New,
+    Number(u32),
+}
+
 fn main() -> ExitCode {
     match run(Cli::parse().command) {
         Ok(()) => ExitCode::SUCCESS,
@@ -102,17 +116,32 @@ fn run(command: Command) -> Result<(), Error> {
     let store = Store::open(home)?;
     match command {
         Command::Ask { question, reply_to } => {
-            let number = store.ask(read_question(&question)?, reply_to, Timestamp::now())?;
+            let question = read_question(&question)?;
+            let texts = texts_to_compare(&question);
+            let number = store.ask(question, reply_to, Timestamp::now())?;
             print(&format!("P{number}\n"))?;
+            // The question is sent either way.
+            let _ = io::stderr().write_all(texts.as_bytes());
         }
-        Command::Wait { number } => wait(&store, number)?,
+        Command::Wait { which: Which::Number(number) } => {
+            let listening = store.listen(number, &who_waits(), Timestamp::now())?;
+            wait(&store, number, listening)?;
+        }
+        Command::Wait { which: Which::New } => {
+            let (number, listening) = listen_to_new(&store)?;
+            wait(&store, number, listening)?;
+        }
         Command::Update {
             number,
             question,
             change,
         } => {
-            store.update(number, read_question(&question)?, &change, Timestamp::now())?;
+            let question = read_question(&question)?;
+            let texts = texts_to_compare(&question);
+            store.update(number, question, &change, Timestamp::now())?;
             print(&format!("P{number} is updated.\n"))?;
+            // The question is sent either way.
+            let _ = io::stderr().write_all(texts.as_bytes());
         }
         Command::Withdraw { number, reason } => {
             store.withdraw(number, &reason, Timestamp::now())?;
@@ -136,11 +165,58 @@ fn run(command: Command) -> Result<(), Error> {
     Ok(())
 }
 
-fn wait(store: &Store, number: u32) -> Result<(), Error> {
+/// The shell drops a forgotten apostrophe without an error. So whoever sent a text sees at
+/// once what the user will read, without a `pigeon show`. Not on stdout: there is only the number.
+fn texts_to_compare(question: &Question) -> String {
+    let one = question.text.iter().map(|text| ("The text".to_string(), text));
+    let several = question.options.iter().filter_map(|option| Some((format!("Text {}", option.id), option.text.as_ref()?)));
+    one.chain(several).map(|(name, text)| format!("\n{name}, as the user reads it:\n{text}\n")).collect()
+}
+
+fn who_waits() -> String {
+    Session::current().map(|session| session.to_string()).unwrap_or_default()
+}
+
+/// The question this session has just asked, so that it can ask and wait in one step, before it
+/// knows the number. If several were asked at once, each `wait new` takes another one.
+fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
+    let Some(session) = session_id() else {
+        return Err(Error::NotNow("Nobody knows which session this is. Wait with the number: pigeon wait P42".to_string()));
+    };
+    let start = Instant::now();
+    loop {
+        let too_late = start.elapsed() >= LONGEST_UNTIL_ASKED;
+        let now = Timestamp::now();
+        let mut own = store.threads(now)?;
+        own.retain(|thread| thread.state.is_open() && thread.question.session_id.as_deref() == Some(&session));
+        own.sort_by_key(|thread| std::cmp::Reverse(thread.asked_at));
+        for thread in own.iter().filter(|thread| !thread.listening) {
+            // An older one whose `wait` was stopped must not take the place of the new one.
+            let just_now = now.duration_since(thread.asked_at).unsigned_abs() < JUST_NOW;
+            if !just_now && !too_late {
+                continue;
+            }
+            match store.listen(thread.number, &who_waits(), now) {
+                // Another `wait new` was faster, that one has it.
+                Err(Error::AlreadyListening(_)) => {}
+                listening => return Ok((thread.number, listening?)),
+            }
+        }
+        if too_late {
+            let waited_for: Vec<_> = own.iter().map(|thread| format!("P{}", thread.number)).collect();
+            return Err(Error::NotNow(if waited_for.is_empty() {
+                "This session has no open question. If `pigeon ask` said that something is wrong, nothing was sent.".to_string()
+            } else {
+                format!("No new question of this session. Something waits already for {}.", waited_for.join(", "))
+            }));
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> {
     let session = Session::current();
     let program = Program::current();
-    let who = session.map(|session| session.to_string()).unwrap_or_default();
-    let _listening = store.listen(number, &who, Timestamp::now())?;
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
@@ -152,7 +228,7 @@ fn wait(store: &Store, number: u32) -> Result<(), Error> {
         let mut now = Timestamp::now();
         let mut thread = match store.thread(number, now) {
             // Perhaps an update of Pigeon wrote something that only the new command knows.
-            Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session).unwrap_or(Error::Broken(problem))),
+            Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session, number).unwrap_or(Error::Broken(problem))),
             thread => thread?,
         };
         if let (State::Answered, Some(answer)) = (thread.state, &thread.answer) {
@@ -295,14 +371,15 @@ impl Program {
 
 /// Goes on as the new version, in the same process, so the session notices nothing.
 /// Only returns if there is no new version or it can't be started.
-fn restart_if_updated(started_as: Option<Program>, session: Option<Session>) -> Option<Error> {
+fn restart_if_updated(started_as: Option<Program>, session: Option<Session>, number: u32) -> Option<Error> {
     let now = Program::current()?;
     if started_as? == now {
         return None;
     }
     let program = std::env::current_exe().ok()?;
     let mut new = std::process::Command::new(program);
-    new.args(std::env::args_os().skip(1));
+    // With its number: by now `new` could be another question.
+    new.args(["wait", &format!("P{number}")]);
     if let Some(session) = session {
         new.env(CLAUDE_PID, session.id().to_string());
     }
@@ -340,6 +417,10 @@ fn session_id() -> Option<String> {
     std::env::var("CLAUDE_CODE_SESSION_ID")
         .ok()
         .filter(|id| !id.is_empty())
+}
+
+fn which(text: &str) -> Result<Which, String> {
+    if text == "new" { Ok(Which::New) } else { number(text).map(Which::Number) }
 }
 
 fn number(text: &str) -> Result<u32, String> {

@@ -110,8 +110,9 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 
 | Command | Does |
 |---|---|
-| `pigeon ask question.json` | Checks it, prints `P42`. Everything that is wrong at once, each with what to do. `-` reads it from stdin. `--reply-to P42` puts it into an existing thread |
+| `pigeon ask question.json` | Checks it, prints `P42`. Everything that is wrong at once, each with what to do. Texts come back on stderr as they arrived, so that a lost apostrophe is seen without `show`. `-` reads it from stdin. `--reply-to P42` puts it into an existing thread |
 | `pigeon wait P42` | Blocks until the answer is there, prints it, exits 0. A session runs it in the background |
+| `pigeon wait new` | The same for the question this session has just asked and nothing waits for. Sent in the same step as `ask` |
 | `pigeon update P42 question.json --change "..."` | New revision |
 | `pigeon withdraw P42 --reason "..."` | |
 | `pigeon show P42` | The thread as text |
@@ -133,6 +134,8 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 7. **The tab was closed, or the Mac restarted.** Nobody can be woken then. The hook tells the session when it comes back. A new session in the same folder or repository hears of it too, to take over if it wants.
 8. **`/clear`.** The session has a new id and forgot the question, but `wait` runs on. The hook finds it through the process named in `listening`.
 
+9. **`wait new` starts before its question is there, or finds another one.** It looks for 10 seconds, only at questions of its own session from the last two minutes. After that also at an older one that lost its `wait`, else it says that nothing was asked. Several at once each take another question. After an update of Pigeon it goes on with the number.
+
 **The hook** (`plugin/hooks/hooks.json`) runs `pigeon session-start` whenever a session starts, comes back, was cleared or compacted. It prints nothing if nothing is open, because every session pays for each word. An older command doesn't know it and stays silent too.
 
 **All sessions ask here** (`allSessionsAsk`, off until the user turns it on): then the hook also tells each session to load the skill before its first question (`ASK_HERE` in `crates/cli/src/start.rs`). So Pigeon writes no rule into anybody's CLAUDE.md, and without the switch, the command or the plugin nothing is left of it. Tried with real sessions on 2026-12-28: it held after compacting as well as a line in a CLAUDE.md, 3 of 3 each.
@@ -140,7 +143,7 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 - **Not in a script.** `claude -p` in auto mode asked, and then waited for the answer without end. So nothing is said if Claude Code says that nobody is there (`CLAUDE_CODE_SESSION_ATTENDED=0`), or, if it says nothing about that, if it was started as `sdk-cli`. Neither was found in its docs.
 - Outside auto mode Claude Code asks the user before a session loads the skill.
 
-**What it costs:** `wait` gives the session that asked only the answer, and says how to see the question again. Any other session gets the whole question with it. The skill has the common kinds in one line each. What can't be taken back, texts and `parts` are files of their own, read only when needed.
+**What it costs:** each step of a session reads its whole conversation again, often 100,000 tokens, so steps count more than words (measured on 2026-12-29). That is why `ask` and `wait new` go out in one step, and `ask` stays in the foreground: its number and its mistakes are there at once. An app up to 0.4.0 doesn't know `new` and asks for the number, the skill says what to do then. `wait` gives the session that asked only the answer, and says how to see the question again. Any other session gets the whole question with it. The skill has the common kinds in one line each. What can't be taken back, texts and `parts` are files of their own, read only when needed.
 
 ## The page and the app
 

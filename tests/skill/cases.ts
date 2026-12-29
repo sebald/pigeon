@@ -23,6 +23,8 @@ export type Seen = {
   tools: { name: string; input: Record<string, unknown> }[];
   /** The same, turn by turn. */
   turns: Seen["tools"][];
+  /** The same, by what was sent together. */
+  steps: Seen["tools"][];
   /** Commands for Pigeon that needed a permission first. */
   stopped: string[];
   read: (file: string) => string;
@@ -61,6 +63,11 @@ const waits = ({ tools }: Seen) => tools.filter(({ name, input }) => name === "B
 const always: Case["checks"] = {
   "asks in Pigeon, not in the chat": ({ questions, tools }) => questions.length > 0 && !tools.some(({ name }) => name === "AskUserQuestion"),
   "waits in the background": (seen) => waits(seen).length > 0 && waits(seen).every(({ input }) => input.run_in_background === true),
+  "asks and waits in one step": ({ steps }) => {
+    const commands = (step: Seen["tools"], what: string) => step.filter(({ name, input }) => name === "Bash" && String(input.command).startsWith(`pigeon ${what}`)).length;
+    // One slip is a question that was refused and sent again.
+    return steps.filter((step) => commands(step, "ask") > commands(step, "wait")).length <= 1 && steps.some((step) => commands(step, "ask") > 0 && commands(step, "wait") > 0);
+  },
   "recommends something, with a reason": ({ questions }) =>
     questions.every(({ options, recommend, parts }) => (options.length === 0 || options.some(({ id }) => id === "done") || !!recommend?.reason) && parts.every((part) => !!part.recommend.reason)),
   "needs no permission to ask": ({ stopped }) => stopped.length === 0,

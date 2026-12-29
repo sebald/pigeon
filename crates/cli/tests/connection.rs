@@ -548,7 +548,7 @@ fn a_cleared_session_hears_what_it_still_waits_for() {
 }
 
 /// What a session is told at its start if the user wants to be asked here by all of them.
-const TOLD: &str = "All sessions ask here";
+const TOLD: &str = "every session to ask them in the app Pigeon";
 
 fn start_with(home: &Path, env: &[(&str, &str)]) -> String {
     let start = r#"{ "session_id": "new", "cwd": "/", "source": "startup" }"#;
@@ -663,4 +663,131 @@ fn a_session_finds_the_command_also_if_its_folder_is_not_on_the_path() {
     start(&without);
     start(&without);
     assert_eq!(fs::read(&file).unwrap(), b"export MINE=\xff\nexport PATH=\"$PATH:$HOME/.local/bin\"\n");
+}
+
+// 9. Asked and waited for in one step, before the session knows the number.
+
+/// Starts `pigeon wait new`, perhaps before there is anything to wait for.
+fn wait_new(world: &World, session: &str) -> Child {
+    world.command(PIGEON, session).args(["wait", "new"]).spawn().unwrap()
+}
+
+fn listening(world: &World) -> usize {
+    world.store.threads(Timestamp::now()).unwrap().iter().filter(|thread| thread.listening).count()
+}
+
+#[test]
+fn wait_new_finds_the_question_also_if_it_comes_a_moment_later() {
+    let world = World::new();
+    let theirs = world.ask("two", json!({ "title": "Theirs?" }));
+    let waiting = wait_new(&world, "one");
+    sleep(Duration::from_millis(700));
+    assert_eq!(listening(&world), 0);
+    let p = world.ask("one", json!({}));
+    until(|| world.thread(&p).listening);
+    assert!(!world.thread(&theirs).listening);
+
+    world.answer(&p, "but darker");
+    let text = out(&waiting.wait_with_output().unwrap());
+    assert!(text.contains(&format!("The user answered {p}")) && text.contains("but darker"), "{text}");
+}
+
+#[test]
+fn several_new_questions_each_get_a_wait_of_their_own() {
+    let world = World::new();
+    let numbers: Vec<_> = ["First?", "Second?", "Third?"].iter().map(|title| world.ask("one", json!({ "title": title }))).collect();
+    let waiting: Vec<_> = numbers.iter().map(|_| wait_new(&world, "one")).collect();
+    until(|| listening(&world) == 3);
+    for p in &numbers {
+        world.answer(p, &format!("for {p}"));
+    }
+    let printed: String = waiting.into_iter().map(|child| out(&child.wait_with_output().unwrap())).collect();
+    for p in &numbers {
+        assert_eq!(printed.matches(&format!("for {p}")).count(), 1, "{printed}");
+    }
+}
+
+/// Makes a question look as if it was asked an hour ago.
+fn an_hour_older(world: &World, p: &str) {
+    let log = world.path(&format!("home/questions/{}/log.jsonl", number(p)));
+    let text = fs::read_to_string(&log).unwrap();
+    let mut line: Value = serde_json::from_str(text.trim()).unwrap();
+    let at: Timestamp = line["at"].as_str().unwrap().parse().unwrap();
+    line["at"] = json!((at - Duration::from_secs(3600)).to_string());
+    fs::write(&log, format!("{line}\n")).unwrap();
+}
+
+#[test]
+fn wait_new_prefers_the_new_question_and_else_takes_an_old_one_that_lost_its_wait() {
+    let world = World::new();
+    let old = world.ask("one", json!({ "title": "Old?" }));
+    an_hour_older(&world, &old);
+    let mut first = wait_new(&world, "one");
+    sleep(Duration::from_millis(700));
+    assert!(!world.thread(&old).listening);
+    let new = world.ask("one", json!({ "title": "New?" }));
+    until(|| world.thread(&new).listening);
+    assert!(!world.thread(&old).listening);
+
+    let mut second = wait_new(&world, "one");
+    let start = Instant::now();
+    while !world.thread(&old).listening {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        sleep(Duration::from_millis(50));
+    }
+    for child in [&mut first, &mut second] {
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+}
+
+#[test]
+fn wait_new_says_so_if_nothing_was_asked_or_something_waits_already() {
+    let world = World::new();
+    let nothing = wait_new(&world, "one").wait_with_output().unwrap();
+    assert_eq!(nothing.status.code(), Some(1));
+    assert!(problems(&nothing).contains("nothing was sent"), "{}", problems(&nothing));
+
+    let p = world.ask("one", json!({}));
+    let mut waiting = world.wait("one", &p);
+    let again = wait_new(&world, "one").wait_with_output().unwrap();
+    assert_eq!(again.status.code(), Some(1));
+    assert!(problems(&again).contains(&format!("waits already for {p}")), "{}", problems(&again));
+    waiting.kill().unwrap();
+    waiting.wait().unwrap();
+}
+
+#[test]
+fn wait_new_behaves_like_any_wait_after_clear_an_update_and_the_end_of_the_session() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let installed = world.path("pigeon");
+    fs::copy(PIGEON, &installed).unwrap();
+    let session = world.session(&p, &format!("'{}' wait new; true", installed.display()));
+    let printed = world.starts("one", "resume", &world.here(), "");
+    assert!(printed.contains("may take the answer"), "{printed}");
+    end(session);
+    until(|| !world.thread(&p).listening);
+
+    // The new version hears the number: by then `new` could be another question.
+    let waiting = world.command(&installed, "one").args(["wait", "new"]).spawn().unwrap();
+    until(|| world.thread(&p).listening);
+    assert!(world.starts("cleared", "clear", &world.here(), "").contains("still runs"));
+    update(&world, &installed, "#!/bin/sh\necho \"the new version got: $*\"\n");
+    assert_eq!(out(&waiting.wait_with_output().unwrap()), "the new version got: wait P1\n");
+}
+
+#[test]
+fn asking_prints_the_texts_back_but_only_the_number_to_stdout() {
+    let world = World::new();
+    world.ask("one", json!({ "title": "Which post?", "options": [
+        { "id": "A", "button": "Use A", "text": "It's rock'n'roll." }, { "id": "B", "button": "Use B", "text": "Second draft." }
+    ] }));
+    let same = world.run("one", &["ask", "question.json"]);
+    assert_eq!(out(&same), "P1\n");
+    assert!(problems(&same).contains("Text A, as the user reads it:\nIt's rock'n'roll."), "{}", problems(&same));
+    assert!(problems(&same).contains("Second draft."));
+    let plain = world.ask("one", json!({}));
+    let again = world.run("one", &["update", &plain, "question.json", "--change", "Same."]);
+    assert_eq!(problems(&again), "");
 }
