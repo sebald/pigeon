@@ -9,7 +9,8 @@ test("Cmd + Return takes the recommendation, the next question is there, Cmd + Z
   await expect(title(page)).toHaveText("Merge the date picker fix?");
   await expect(title(page)).toBeFocused();
   await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
-  await expect(toasts(page)).toHaveText(/^Sent "Use B" to Pip's hatUndoZ$/);
+  // Only what one sees: an unseen Undo keeps the room for this one.
+  await expect(toasts(page)).toHaveText(/^Sent "Use B"\s*to Pip's hat\s*Undo\s*Z$/, { useInnerText: true });
   expect(await sent(page)).toEqual([{ number: 42, revision: 1, option: "B", options: null, parts: [], note: null }]);
 
   await page.keyboard.press("Meta+z");
