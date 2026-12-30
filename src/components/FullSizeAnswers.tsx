@@ -1,6 +1,17 @@
-import { useLayoutEffect, useRef, type FocusEvent } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+} from 'react';
 
 import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 
 import { usePigeon } from '../context';
 import { optionAt, showUnseen, watchSeen } from '../focus';
@@ -53,151 +64,164 @@ export function FullSizeAnswers({ thread, view }: Props) {
     onBlur: () => setFocused(null),
   };
 
+  const host = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  // Opened by a key, the list itself gets the focus, so that the next key counts and Tab goes on into it.
+  const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null);
+  const assignPanel = useCallback((node: HTMLDivElement | null) => {
+    panel.current = node;
+    setPanelEl(node);
+  }, []);
+
+  // Tracks which options have scrolled into view while the list is open.
   useLayoutEffect(() => {
-    if (!open) return;
-    const before = document.activeElement;
-    if (before !== toggle.current)
-      panel.current?.focus({ preventScroll: true });
-    const stop = watchSeen(panel.current!);
+    if (!open || !panelEl) return;
+    const stop = watchSeen(panelEl);
     return () => {
       stop();
       setFocused(null);
-      if (
-        before instanceof HTMLElement &&
-        before.isConnected &&
-        (document.activeElement === document.body ||
-          panel.current?.contains(document.activeElement))
-      )
-        before.focus();
     };
-  }, [open]);
+  }, [open, panelEl, setFocused]);
 
   return (
-    <div className="contents" {...following}>
-      <div
-        role="group"
-        aria-label="Answers"
-        data-full-answers
-        className="fades ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2"
-      >
-        {back && (
-          <Button
-            size="tight"
-            onClick={() =>
-              pigeon.dispatch({ type: 'focus', place: 'question' })
-            }
-            keys={caps('take', settings)}
-            aria-keyshortcuts={ariaKeys('take', settings)}
-          >
-            {options.length === 0 && question.parts.length === 0
-              ? 'Write an answer'
-              : 'Answer in the question'}
-          </Button>
-        )}
+    <Popover
+      open={open}
+      onOpenChange={(next, details) => {
+        // Esc is handled by keys.ts, and Picker/Zoom clicks keep the list open.
+        if (details.reason === 'trigger-press') {
+          pigeon.dispatch({
+            type: 'show',
+            view: { ...view, answers: next },
+          });
+        }
+      }}
+    >
+      <div ref={host} className="contents" {...following}>
         <div
-          className={
-            list
-              ? 'grid max-w-full justify-items-end *:[grid-area:1/1] empty:hidden'
-              : 'contents'
-          }
+          role="group"
+          aria-label="Answers"
+          data-full-answers
+          className="fades ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2"
         >
-          {all.map(option => (
-            <div key={option.id} aria-hidden className="invisible max-w-full">
-              <AnswerButton full option={option} recommended={false} meant />
-            </div>
-          ))}
-          {near.map(option => (
-            // The same button for every picture, so it keeps the focus.
-            <div
-              key={list ? 'shown' : option.id}
-              data-option={option.id}
-              className="max-w-full"
+          {back && (
+            <Button
+              size="tight"
+              onClick={() =>
+                pigeon.dispatch({ type: 'focus', place: 'question' })
+              }
+              keys={caps('take', settings)}
+              aria-keyshortcuts={ariaKeys('take', settings)}
             >
-              <AnswerButton
-                full
-                option={option}
-                recommended={option.id === recommended}
-                meant={option.id === now}
-              />
-            </div>
-          ))}
+              {options.length === 0 && question.parts.length === 0
+                ? 'Write an answer'
+                : 'Answer in the question'}
+            </Button>
+          )}
+          <div
+            className={
+              list
+                ? 'grid max-w-full justify-items-end *:[grid-area:1/1] empty:hidden'
+                : 'contents'
+            }
+          >
+            {all.map(option => (
+              <div key={option.id} aria-hidden className="invisible max-w-full">
+                <AnswerButton full option={option} recommended={false} meant />
+              </div>
+            ))}
+            {near.map(option => (
+              // The same button for every picture, so it keeps the focus.
+              <div
+                key={list ? 'shown' : option.id}
+                data-option={option.id}
+                className="max-w-full"
+              >
+                <AnswerButton
+                  full
+                  option={option}
+                  recommended={option.id === recommended}
+                  meant={option.id === now}
+                />
+              </div>
+            ))}
+          </div>
+          {list && (
+            <PopoverTrigger
+              ref={toggle}
+              nativeButton
+              render={
+                <Button
+                  size="tight"
+                  after={
+                    <MoreIcon
+                      className={`size-4 ${open ? 'rotate-90' : '-rotate-90'}`}
+                    />
+                  }
+                  aria-keyshortcuts={
+                    !meant && !open ? ariaKeys('take', settings) : undefined
+                  }
+                  keys={meant || open ? [] : caps('take', settings)}
+                />
+              }
+            >
+              All answers
+            </PopoverTrigger>
+          )}
         </div>
         {list && (
-          <Button
-            ref={toggle}
-            size="tight"
-            after={
-              <MoreIcon
-                className={`size-4 ${open ? 'rotate-90' : '-rotate-90'}`}
-              />
+          <PopoverContent
+            ref={assignPanel}
+            id={LIST}
+            container={host}
+            side="top"
+            align="end"
+            sideOffset={8}
+            role="group"
+            aria-label="All answers"
+            data-all-answers
+            initialFocus={() =>
+              document.activeElement === toggle.current ? false : panel.current
             }
-            aria-expanded={open}
-            aria-controls={open ? LIST : undefined}
-            aria-keyshortcuts={
-              !meant && !open ? ariaKeys('take', settings) : undefined
-            }
-            keys={meant || open ? [] : caps('take', settings)}
-            onClick={() =>
-              pigeon.dispatch({
-                type: 'show',
-                view: { ...view, answers: !open },
-              })
-            }
+            className="glides scrolls max-h-(--room) w-[min(26rem,calc(100vw-2rem))] overflow-y-auto px-4 pt-4 pb-0 [--edge:var(--muted)]"
           >
-            All answers
-          </Button>
+            <Edge side="top" />
+            <p className="font-bold">{question.title}</p>
+            {recommend && (
+              <p>
+                <b className="font-bold text-recommend">{recommend.short}</b>{' '}
+                {recommend.reason}
+              </p>
+            )}
+            <Rows
+              label="All answers"
+              // Under the pictures the captions say what an answer is, here they do as well.
+              options={options.map(option => ({
+                ...option,
+                explanation: option.explanation ?? option.caption,
+              }))}
+              recommended={recommended}
+              meant={now}
+              ticked={several ? ticked : undefined}
+              onCard
+            />
+            {several && (
+              <KeyedButton
+                data-send
+                variant="default"
+                size="tight"
+                className="mb-4 w-max"
+                words={sendWords(question, ticked.length)}
+                keys={caps('take', settings)}
+                where={whereOf('take')}
+                works="always"
+                aria-keyshortcuts={ariaKeys('take', settings)}
+                onClick={() => showUnseen() && pigeon.send(null)}
+              />
+            )}
+            <Edge side="bottom" />
+          </PopoverContent>
         )}
       </div>
-      {open && (
-        <div
-          ref={panel}
-          id={LIST}
-          role="group"
-          aria-label="All answers"
-          tabIndex={-1}
-          data-all-answers
-          className="glides scrolls absolute right-4 bottom-full z-10 max-h-(--room) w-[min(26rem,calc(100%-2rem))] overflow-y-auto rounded-dialog bg-muted px-4 pt-4 [box-shadow:var(--shadow-toast)] outline-none [--edge:var(--muted)]"
-        >
-          <Edge side="top" />
-          <p className="font-bold">{question.title}</p>
-          {recommend && (
-            <p>
-              <b className="font-bold text-recommend">{recommend.short}</b>{' '}
-              {recommend.reason}
-            </p>
-          )}
-          <Rows
-            label="All answers"
-            // Under the pictures the captions say what an answer is, here they do as well.
-            options={options.map(option => ({
-              ...option,
-              explanation: option.explanation ?? option.caption,
-            }))}
-            recommended={recommended}
-            meant={now}
-            ticked={several ? ticked : undefined}
-            onCard
-          />
-          {several && (
-            <KeyedButton
-              data-send
-              variant="default"
-              size="tight"
-              className="mb-4 w-max"
-              words={sendWords(question, ticked.length)}
-              keys={caps('take', settings)}
-              where={whereOf('take')}
-              works="always"
-              aria-keyshortcuts={ariaKeys('take', settings)}
-              onClick={() => showUnseen() && pigeon.send(null)}
-            />
-          )}
-          <Edge side="bottom" />
-        </div>
-      )}
-    </div>
+    </Popover>
   );
 }
