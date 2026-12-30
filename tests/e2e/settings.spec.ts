@@ -586,6 +586,12 @@ test.describe('Claude sessions', () => {
       'Adds a link in ~/.local/bin and one in ~/.claude/skills',
     );
     await expect(group(page)).toContainText('Turns on when you connect Claude');
+    // Without a control the row doesn't look like one could click it.
+    await expect(
+      group(page)
+        .getByText('Turns on when you connect Claude')
+        .locator('xpath=../..'),
+    ).toHaveCSS('cursor', 'auto');
     // Beside the words, like every other button here.
     const [words, button] = await Promise.all([
       connection(page).getByText('Connection to Claude').boundingBox(),
