@@ -98,6 +98,7 @@
   ],
   "ignorePatterns": [
     "src/types.gen.ts",
+    "src/app-types.gen.ts",
     "dist/**",
     "target/**",
     "src-tauri/gen/**",

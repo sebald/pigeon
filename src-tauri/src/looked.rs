@@ -1,10 +1,11 @@
 //! Which questions the user has looked at, for the dot in the list. It is nobody's business but theirs: it isn't in the store, so no session and no `pigeon` command comes across it.
 use std::collections::BTreeMap;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::{App, Manager, State};
+use tempfile::NamedTempFile;
 
 /// Per question the revision that was looked at. The rules are in `src/looked.ts`.
 pub type Looked = BTreeMap<u32, u32>;
@@ -34,14 +35,13 @@ impl LookedAt {
     fn write(&self, looked: &Looked) -> Result<(), String> {
         let file = self.0.lock().unwrap_or_else(|broken| broken.into_inner());
         let json = serde_json::to_vec(looked).map_err(|e| e.to_string())?;
-        let next = file.with_extension("json.new");
-        if let Some(folder) = file.parent() {
-            std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-        }
-        // In one step, so there is never half a file.
-        std::fs::write(&next, json)
-            .and_then(|()| std::fs::rename(&next, &*file))
-            .map_err(|e| e.to_string())
+        let folder = file.parent().ok_or("looked-at.json has no folder")?;
+        std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+        // In one step, so there is never half a file. Under a name of its own, because a second copy of the app may write too.
+        let mut next = NamedTempFile::new_in(folder).map_err(|e| e.to_string())?;
+        next.write_all(&json).map_err(|e| e.to_string())?;
+        next.persist(&*file).map_err(|e| e.to_string())?;
+        Ok(())
     }
 }
 
@@ -84,5 +84,22 @@ mod tests {
         assert!(file.read().is_err());
         file.write(&Looked::from([(42, 1)])).unwrap();
         assert_eq!(file.read().unwrap(), Looked::from([(42, 1)]));
+    }
+
+    #[test]
+    fn two_copies_of_the_app_can_write_at_once() {
+        let home = tempfile::tempdir().unwrap();
+        std::thread::scope(|scope| {
+            for copy in 0..4 {
+                let file = LookedAt(Mutex::new(home.path().join("looked-at.json")));
+                scope.spawn(move || {
+                    for revision in 0..50 {
+                        file.write(&Looked::from([(copy, revision)])).unwrap();
+                        file.read().unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(std::fs::read_dir(home.path()).unwrap().count(), 1, "nothing is left behind");
     }
 }

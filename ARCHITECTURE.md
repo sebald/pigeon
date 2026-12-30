@@ -230,7 +230,7 @@ It can't pass an argument, but the Mac names the reason in the event that opens 
 
 The number of the question is the name of the notification. A click keeps it in `Clicked` until the page asks for it (`clicked`), so it also works if the click starts Pigeon. macOS asks for permission with the first notification and remembers the answer. If the user says no, nothing else changes.
 
-Types are written once in Rust and generated for TypeScript into `src/types.gen.ts`. Never edit that file.
+Types are written once in Rust and generated for TypeScript: those of the store into `src/types.gen.ts`, those of the app into `src/app-types.gen.ts`. Never edit these files, a failing test says how to write them again.
 
 ## First version
 
