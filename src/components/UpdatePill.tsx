@@ -14,7 +14,7 @@ export function UpdatePill() {
       data-plain
       aria-label="Restart to update"
       title={`Pigeon ${state.update.next} is ready`}
-      className="glides"
+      className="glides px-3"
       onClick={() => pigeon.restart()}
     >
       {/* The button for the list is beside it, in a small window there isn't room for both. */}
