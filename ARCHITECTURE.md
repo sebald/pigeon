@@ -20,6 +20,11 @@
 
 Why this and not a server inside the app: a session can ask while the app is closed, nothing is lost in a crash, nothing listens on a port. A lock on a file ends with its process, so a dead session is noticed without any heartbeat.
 
+**Intentional trade-offs and boundaries of this storage design:**
+
+- **Local POSIX filesystem required:** `~/.pigeon` (or `PIGEON_HOME`) must reside on a local POSIX filesystem that supports advisory `flock` and atomic renames (such as APFS). Do not place it on NFS, SMB, or cloud-synced folders (iCloud Drive, Dropbox), where `flock` semantics and cross-process renames are unreliable.
+- **When to revisit SQLite (WAL):** Per-question JSONL files are intentionally kept over SQLite or an MCP/HTTP daemon while the inbox stays small (finished threads are pruned after `deleteAfterDays`, default 14 days). Revisit adding a SQLite WAL read index only if retained thread counts routinely exceed ~1,000+ or full-text search across history is added. An MCP server remains out of scope for agent transport because tool schemas consume context in every session and MCP cannot asynchronously wake a sleeping background turn.
+
 One Rust crate (`crates/store`) reads and writes this. The command and the app both use it. **Nobody else touches the files**.
 
 Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2026-12-26: 1.4 GB in 25 ms, no space used, still there after the original was deleted. Only files on another disk are really copied.
@@ -119,7 +124,9 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 | `pigeon answers --work pip-hat` | Answers nobody has picked up, with the whole question. Then, one line each, the last 5 that were |
 | `pigeon session-start` | Only for the hook of the plugin, see below |
 
-`pigeon wait` marks the answer as picked up only after it was printed completely.
+`pigeon wait` marks the answer as picked up only after it was printed and flushed completely (holding `handover` until `PickedUp` is appended).
+
+- **At-least-once delivery trade-off:** If `pigeon wait` is killed in the narrow window *after* flushing the answer to stdout and *before* appending `PickedUp` to `log.jsonl`, the thread remains `delivered` and a subsequent `pigeon wait` or `pigeon answers` can deliver the same answer again. This is intentional: preferring duplicate visibility over silent answer loss is strictly safer, while the inverse crash (appended `PickedUp` before the session persisted the tool output) is handled by `session-start` scanning the session transcript for `answer_title` and by `pigeon answers` listing recently picked-up answers.
 
 ## How an answer finds its session
 
