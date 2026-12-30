@@ -422,6 +422,80 @@ describe('a slow store', () => {
     expect(waiting(pigeon)).toEqual([3]);
   });
 
+  test.each(['undo', 'answer'])(
+    'a clicked notification still opens its question if an %s follows before the last answer is saved',
+    async next => {
+      let click = (_number: number) => {};
+      const numbers = [1, 2, 3];
+      const { bridge, calls } = store(numbers, {
+        onOpenQuestion: run => void (click = run),
+      });
+      const answer = bridge.answer;
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>(done => (releaseFirst = done));
+      bridge.answer = async input => {
+        if (input.number === 1) await firstGate;
+        return answer(input);
+      };
+      const pigeon = createPigeon(bridge, settings, stage);
+      await settle();
+
+      pigeon.send('A');
+      await Promise.resolve();
+      numbers.push(9);
+      click(9);
+      if (next === 'undo') pigeon.undo();
+      else pigeon.send('A');
+
+      releaseFirst();
+      await expect.poll(() => pigeon.get().selected).toBe(9);
+      expect(calls).toEqual([
+        'answer 1 A',
+        next === 'undo' ? 'undo 1' : 'answer 2 A',
+      ]);
+      // It came late, so a click meant for the question before doesn't answer it.
+      pigeon.send('A');
+      await settle();
+      expect(calls).toHaveLength(2);
+      expect(waiting(pigeon)).toContain(9);
+    },
+  );
+
+  test.each(['another notification', 'the list'])(
+    'a clicked notification that has to wait gives way to a question opened from %s',
+    async from => {
+      let click = (_number: number) => {};
+      const numbers = [1, 2, 3, 4];
+      const { bridge, calls } = store(numbers, {
+        onOpenQuestion: run => void (click = run),
+      });
+      const answer = bridge.answer;
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>(done => (releaseFirst = done));
+      bridge.answer = async input => {
+        if (input.number === 1) await firstGate;
+        return answer(input);
+      };
+      const pigeon = createPigeon(bridge, settings, stage);
+      await settle();
+
+      pigeon.send('A');
+      await Promise.resolve();
+      numbers.push(9);
+      click(9);
+      pigeon.send('A');
+      if (from === 'the list')
+        pigeon.dispatch({ type: 'select', number: 4, place: 'question' });
+      else click(4);
+
+      releaseFirst();
+      await expect.poll(() => calls).toEqual(['answer 1 A', 'answer 2 A']);
+      await settle();
+      expect(waiting(pigeon)).toEqual([3, 4, 9]);
+      expect(pigeon.get().selected).toBe(4);
+    },
+  );
+
   test('coalesces bursts of change events and avoids a duplicate boot read', async () => {
     let fireChanged = () => {};
     const { bridge } = store([1, 2], {
