@@ -1,27 +1,36 @@
 import type { ComponentProps } from 'react';
 
-import { cn, cva, type VariantProps } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
-const kbdVariants = cva({
-  base: 'inline-grid h-[1.171875rem] min-w-[1.171875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-0.5 rounded-key border border-transparent bg-current/12 px-[3px] font-mono text-key font-medium whitespace-nowrap text-key-ink',
-});
+// From shadcn/ui (base-nova), with the look of a key from DESIGN.md, "How a key looks".
+const KEY =
+  'h-[1.171875rem] min-w-[1.171875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-0.5 rounded-key border border-transparent bg-current/12 px-[3px] font-mono text-key font-medium whitespace-nowrap text-key-ink';
 
-type KbdProps = ComponentProps<'kbd'> & VariantProps<typeof kbdVariants>;
-
-function Kbd({ className, ...props }: KbdProps) {
+/** One key. Inside a group it is only what is printed, the group is the key. */
+function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
   return (
-    <kbd data-slot="kbd" className={kbdVariants({ className })} {...props} />
-  );
-}
-
-function KbdGroup({ className, ...props }: ComponentProps<'span'>) {
-  return (
-    <span
-      data-slot="kbd-group"
-      className={cn('inline-flex items-center gap-1.5', className)}
+    <kbd
+      data-slot="kbd"
+      className={cn(
+        'inline-grid',
+        KEY,
+        'in-data-[slot=kbd-group]:contents',
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export { Kbd, KbdGroup, kbdVariants };
+/** Keys that are pressed together. They look like one key, not like several. */
+function KbdGroup({ className, ...props }: ComponentProps<'kbd'>) {
+  return (
+    <kbd
+      data-slot="kbd-group"
+      className={cn('inline-grid', KEY, className)}
+      {...props}
+    />
+  );
+}
+
+export { Kbd, KbdGroup };
