@@ -2,7 +2,6 @@ import { usePigeon } from '../context';
 import { isPixelArt, type Layout, type Shot } from '../pictures';
 import type { Question } from '../types.gen';
 import { AnswerButton } from './AnswerButton';
-import { useNoted } from './Noted';
 import { Video } from './Video';
 
 type Props = {
@@ -18,8 +17,7 @@ type Props = {
 };
 
 export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
-  const { pigeon, state, picture } = usePigeon();
-  const noted = useNoted();
+  const { pigeon, picture } = usePigeon();
 
   return (
     <ul
@@ -126,9 +124,6 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
                       option={option}
                       recommended={recommended}
                       meant={option.id === meant}
-                      settings={state.settings}
-                      noted={noted}
-                      onChoose={id => pigeon.choose(id)}
                       className={`justify-self-start ${plan?.beside ? 'keyed-right ml-(--note)' : 'mt-2'}`}
                     />
                   )}

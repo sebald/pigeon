@@ -1,6 +1,6 @@
 import preview from '../../.storybook/preview';
 import { FieldHints, Hints } from '../../src/components/Hints';
-import { SETTINGS } from '../../src/state';
+import { Alone } from '../Playground';
 
 const meta = preview.meta({
   title: 'Components/Content/Hints',
@@ -11,9 +11,11 @@ const meta = preview.meta({
 export const All = meta.story({
   name: 'Hints',
   render: () => (
-    <div className="grid gap-4 p-8">
-      <Hints settings={SETTINGS} />
-      <FieldHints empty />
-    </div>
+    <Alone scene="inbox">
+      <div className="grid gap-4 p-8">
+        <Hints />
+        <FieldHints empty />
+      </div>
+    </Alone>
   ),
 });

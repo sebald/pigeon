@@ -1,8 +1,7 @@
 import preview from '../../.storybook/preview';
 import { AnswerButton } from '../../src/components/AnswerButton';
 import { NoteField } from '../../src/components/NoteField';
-import { written } from '../../src/state';
-import { Alone, usePigeon, useThread } from '../Playground';
+import { Alone, useThread } from '../Playground';
 
 const meta = preview.meta({
   title: 'Components/Actions/Answer buttons',
@@ -10,7 +9,6 @@ const meta = preview.meta({
 });
 
 function Play() {
-  const { pigeon, state } = usePigeon();
   const thread = useThread(41);
   return (
     <div className="flex min-h-dvh flex-wrap items-center justify-center gap-2 p-8">
@@ -21,9 +19,6 @@ function Play() {
               option={option}
               recommended={i === 0}
               meant={i === 0}
-              settings={state.settings}
-              noted={written(state, thread)}
-              onChoose={id => pigeon.choose(id)}
             />
           ))
         : 'Sent.'}
@@ -41,10 +36,8 @@ export const All = meta.story({
 });
 
 function PlayTyping() {
-  const { pigeon, state } = usePigeon();
   const thread = useThread(41);
   if (!thread) return 'Sent.';
-  const noted = written(state, thread);
   return (
     <div className="p-8">
       <NoteField thread={thread} hints={false} />
@@ -55,9 +48,6 @@ function PlayTyping() {
             option={option}
             recommended={i === 0}
             meant={i === 0}
-            settings={state.settings}
-            noted={noted}
-            onChoose={id => pigeon.choose(id)}
           />
         ))}
       </div>

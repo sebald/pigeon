@@ -297,7 +297,7 @@ function Row({
             </span>
             {answer ? (
               <span className="flex gap-1 text-small text-muted-foreground">
-                <Pickup thread={thread} size="sm" />
+                <Pickup thread={thread} small />
                 <span className="line-clamp-2 whitespace-pre-line">
                   You: {answerLine(question, answer)}
                 </span>

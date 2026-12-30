@@ -18,7 +18,7 @@ export function usePigeon(): Shared {
   return shared;
 }
 
-/** Current timestamp, updated on a coarse interval without re-rendering unrelated PigeonContext consumers. */
+/** The time, for what says how long ago something was. It moves on every 20 seconds, see App.tsx. */
 export function useClock(): number {
   const now = use(ClockContext);
   if (now === null) throw new Error('useClock needs a ClockContext around it');

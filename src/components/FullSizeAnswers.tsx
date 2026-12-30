@@ -8,7 +8,7 @@ import { answersFor } from '../full-size';
 import { useFocused } from '../key-room';
 import { ariaKeys, caps, whereOf } from '../keys';
 import { largeOnes } from '../pictures';
-import { draftOf, written, type View } from '../state';
+import { draftOf, type View } from '../state';
 import { sendWords } from '../text';
 import type { Thread } from '../types.gen';
 import { AnswerButton } from './AnswerButton';
@@ -31,7 +31,6 @@ export function FullSizeAnswers({ thread, view }: Props) {
   const open = list && view.answers === true;
   const recommended = several ? null : (recommend?.option ?? null);
   const { ticked } = draftOf(state, thread);
-  const noted = written(state, thread);
 
   // The button changes with the picture. As wide as the widest of them, so nothing moves while one goes through.
   const all = list
@@ -107,15 +106,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
         >
           {all.map(option => (
             <div key={option.id} aria-hidden className="invisible max-w-full">
-              <AnswerButton
-                full
-                option={option}
-                recommended={false}
-                meant
-                settings={settings}
-                noted={noted}
-                onChoose={() => {}}
-              />
+              <AnswerButton full option={option} recommended={false} meant />
             </div>
           ))}
           {near.map(option => (
@@ -130,9 +121,6 @@ export function FullSizeAnswers({ thread, view }: Props) {
                 option={option}
                 recommended={option.id === recommended}
                 meant={option.id === now}
-                settings={settings}
-                noted={noted}
-                onChoose={id => pigeon.choose(id)}
               />
             </div>
           ))}
@@ -202,7 +190,6 @@ export function FullSizeAnswers({ thread, view }: Props) {
               words={sendWords(question, ticked.length)}
               keys={caps('take', settings)}
               where={whereOf('take')}
-              noted={noted}
               works="always"
               aria-keyshortcuts={ariaKeys('take', settings)}
               onClick={() => showUnseen() && pigeon.send(null)}

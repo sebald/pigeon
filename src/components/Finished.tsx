@@ -74,16 +74,7 @@ export function Finished({ thread }: { thread: Thread }) {
             </Button>
           </>
         )}
-        <Opener
-          question={question}
-          settings={state.settings}
-          onOpen={(shot, from) =>
-            pigeon.dispatch({
-              type: 'show',
-              view: { kind: 'full', shot, from },
-            })
-          }
-        />
+        <Opener question={question} />
       </div>
       {pictures.length > 0 && (
         <Pictures

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 import { useKeyRoom } from '../key-room';
-import { NoteSign, PlusNote, spoken } from './Noted';
+import { NoteSign, PlusNote, useNoted, spoken } from './Noted';
 
 type Props = Omit<
   ComponentProps<typeof Button>,
@@ -12,8 +12,6 @@ type Props = Omit<
 > & {
   words: string;
   keys: string[];
-  /** Something is written in the note field and goes along with this answer. */
-  noted?: boolean;
   /** Its key also works in the note field: once something is written, or always. */
   works?: 'noted' | 'always';
   /** With something written it is ⌘ ↵ instead of ↵ alone. */
@@ -27,13 +25,13 @@ type Props = Omit<
 export function KeyedButton({
   words,
   keys,
-  noted = false,
   works,
   wider,
   className,
   button,
   ...props
 }: Props) {
+  const noted = useNoted();
   const place = useKeyRoom(keys, noted);
   return (
     <div

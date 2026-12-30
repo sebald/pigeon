@@ -5,7 +5,6 @@ import { textsOf, type TextOption } from '../texts';
 import type { Question } from '../types.gen';
 import type { TextPlan } from '../use-text-plan';
 import { AnswerButton } from './AnswerButton';
-import { useNoted } from './Noted';
 
 type Props = {
   question: Question;
@@ -19,8 +18,7 @@ type Props = {
 
 /** Answers that are texts, side by side like pictures: the text, what the session says about it, its button. All level across a row. */
 export function Texts({ question, plan, meant, taken, ref }: Props) {
-  const { pigeon, state } = usePigeon();
-  const noted = useNoted();
+  const { pigeon } = usePigeon();
   return (
     <ul
       ref={ul => void (ref.current = ul)}
@@ -92,9 +90,6 @@ export function Texts({ question, plan, meant, taken, ref }: Props) {
                   option={option}
                   recommended={recommended}
                   meant={option.id === meant}
-                  settings={state.settings}
-                  noted={noted}
-                  onChoose={id => pigeon.choose(id)}
                 />
               )}
             </div>

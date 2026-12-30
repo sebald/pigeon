@@ -5,7 +5,7 @@ import { CONTEXT, optionAt } from '../focus';
 import { useFocused } from '../key-room';
 import { ariaKeys, caps, whereOf } from '../keys';
 import { shots } from '../pictures';
-import { choices, draftOf, inPart, shownText, written } from '../state';
+import { choices, draftOf, inPart, shownText } from '../state';
 import { sendWords } from '../text';
 import { textsOf } from '../texts';
 import type { Thread } from '../types.gen';
@@ -33,7 +33,6 @@ export function QuestionView({ thread }: { thread: Thread }) {
   const { pigeon, state } = usePigeon();
   const now = useClock();
   const { settings } = state;
-  const noted = written(state, thread);
   const { question } = thread;
   const pictures = shots(question);
   const texts = textsOf(question);
@@ -89,16 +88,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
             recent={changedNow}
             notes={previous}
           />
-          <Opener
-            question={question}
-            settings={settings}
-            onOpen={(shot, from) =>
-              pigeon.dispatch({
-                type: 'show',
-                view: { kind: 'full', shot, from },
-              })
-            }
-          />
+          <Opener question={question} />
         </div>
         {pictures.length > 0 && (
           <Pictures
@@ -171,7 +161,6 @@ export function QuestionView({ thread }: { thread: Thread }) {
               words={sendWords(question, ticked.length)}
               keys={caps('take', settings)}
               where={[...whereOf('take'), 'note']}
-              noted={noted}
               works="always"
               aria-keyshortcuts={ariaKeys('take', settings)}
               onClick={() => pigeon.send(null)}
@@ -189,9 +178,6 @@ export function QuestionView({ thread }: { thread: Thread }) {
                     option={option}
                     recommended={option.id === recommended}
                     meant={option.id === meant}
-                    settings={settings}
-                    noted={noted}
-                    onChoose={id => pigeon.choose(id)}
                   />
                 </div>
               ))}
@@ -199,7 +185,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
           ) : ownWords ? (
             <FieldHints empty={!state.notes[thread.number]} />
           ) : (
-            <Hints settings={settings} className="@max-[44rem]:hidden" />
+            <Hints className="@max-[44rem]:hidden" />
           )}
         </div>
       </div>

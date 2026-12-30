@@ -124,7 +124,7 @@ export function NoteField({ thread, hints, big = false }: Props) {
               aria-hidden
               className="invisible shrink-0 text-small text-muted-foreground group-focus-within:visible @max-[30rem]:hidden"
             >
-              <Hint of="leave" does="to the answers" settings={settings} />
+              <Hint of="leave" does="to the answers" />
             </span>
           )}
           {big && (
@@ -139,9 +139,7 @@ export function NoteField({ thread, hints, big = false }: Props) {
               {send}
             </Button>
           )}
-          {hints && !sendable && (
-            <Hints settings={settings} className="@max-[46rem]:hidden" />
-          )}
+          {hints && !sendable && <Hints className="@max-[46rem]:hidden" />}
         </Grow>
         <Grow side="width" className="shrink-0">
           {!big && sendable && <SendBeside>{send}</SendBeside>}

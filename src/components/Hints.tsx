@@ -1,27 +1,16 @@
-import { cn } from '@/lib/utils';
-
+import { usePigeon } from '../context';
 import { caps, printedWhere, type Command } from '../keys';
-import type { Settings } from '../types.gen';
 import { Key } from './Key';
 
 /** The keys one needs most right now, for the eye only: screen readers get them from the buttons. */
-export function Hints({
-  settings,
-  className,
-}: {
-  settings: Settings;
-  className?: string;
-}) {
+export function Hints({ className = '' }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={cn(
-        'flex shrink-0 gap-4 text-small text-muted-foreground',
-        className,
-      )}
+      className={`flex shrink-0 gap-4 text-small text-muted-foreground ${className}`}
     >
-      <Hint of="note" does="note" settings={settings} />
-      <Hint of="next" does="next question" settings={settings} />
+      <Hint of="note" does="note" />
+      <Hint of="next" does="next question" />
     </span>
   );
 }
@@ -39,15 +28,8 @@ export function FieldHints({ empty }: { empty: boolean }) {
   );
 }
 
-export function Hint({
-  of,
-  does,
-  settings,
-}: {
-  of: Command;
-  does: string;
-  settings: Settings;
-}) {
+export function Hint({ of, does }: { of: Command; does: string }) {
+  const { settings } = usePigeon().state;
   const keys = caps(of, settings);
   if (keys.length === 0) return null;
   return (

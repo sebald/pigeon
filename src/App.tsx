@@ -1,7 +1,6 @@
 import {
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -40,10 +39,7 @@ type Props = {
 
 export function App({ pigeon, picture, onSwipe }: Props) {
   const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
-  const shared = useMemo(
-    () => ({ pigeon, state, picture }),
-    [pigeon, state, picture],
-  );
+  const shared = { pigeon, state, picture };
   const [retrying, setRetrying] = useState(false);
   const fullSize = useRef<FullSizeHandle>(null);
 
@@ -166,7 +162,7 @@ function Announcer({ said }: { said: { text: string; count: number } }) {
   );
 }
 
-/** Waiting times move on without re-rendering App or non-time consumers. */
+/** Waiting times move on without anything else happening. Only what calls useClock is drawn again. */
 function ClockProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

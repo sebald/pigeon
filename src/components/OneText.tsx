@@ -1,7 +1,6 @@
 import type { RefObject } from 'react';
 
 import { usePigeon } from '../context';
-import { written } from '../state';
 import { textsOf } from '../texts';
 import type { Thread } from '../types.gen';
 import { AnswerButton } from './AnswerButton';
@@ -24,9 +23,8 @@ const READING =
 
 /** Answers that are texts, one at a time: their names, and beside them one whole text with its button. */
 export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
-  const { pigeon, state } = usePigeon();
+  const { pigeon } = usePigeon();
   const { number, question } = thread;
-  const noted = written(state, thread);
   const texts = textsOf(question);
   const option = texts.find(({ id }) => id === shown)!;
   const best = taken === undefined ? question.recommend?.option : undefined;
@@ -124,9 +122,6 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
                 option={option}
                 recommended={shown === best}
                 meant={shown === meant}
-                settings={state.settings}
-                noted={noted}
-                onChoose={id => pigeon.choose(id)}
               />
             </div>
           )}
