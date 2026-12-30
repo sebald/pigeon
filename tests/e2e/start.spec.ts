@@ -49,6 +49,16 @@ test('a new user can select Claude and connect from the keyboard', async ({
   expect(await asks(page)).toBe(true);
 });
 
+test('Return ticks an assistant, and takes the tick back', async ({ page }) => {
+  await open(page, 'empty', '&claude');
+  const claude = main(page).getByRole('checkbox', { name: 'Claude' });
+  await claude.focus();
+  await page.keyboard.press('Enter');
+  await expect(claude).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(claude).not.toBeChecked();
+});
+
 test('whoever has one of the two gets only the other', async ({ page }) => {
   await open(page, 'empty', '&claude');
   await changeMac(page, { command: 'linked' });

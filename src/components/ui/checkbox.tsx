@@ -1,7 +1,7 @@
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 
-import { cn, cva, type VariantProps } from '@/lib/utils';
+import { cva, type VariantProps } from '@/lib/utils';
 
 import { CheckIcon } from '../Icons';
 
@@ -73,34 +73,27 @@ function Checkbox({ checked, onChange, className, ...props }: CheckboxProps) {
 }
 
 type CheckboxCardProps = Omit<
-  CheckboxPrimitive.Root.Props,
-  'checked' | 'onCheckedChange' | 'onChange' | 'render' | 'children'
+  ComponentProps<'button'>,
+  'type' | 'role' | 'aria-checked' | 'onClick' | 'onChange'
 > & {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  children: ReactNode;
 };
 
-/** Full-row clickable checkbox backed by Base UI Checkbox with native button semantics. */
-function CheckboxCard({
-  checked,
-  onChange,
-  className,
-  children,
-  ...props
-}: CheckboxCardProps) {
+/**
+ * A whole row one can tick. Not Base UI's Checkbox: that one swallows Return, and its
+ * tabindex lets a click give the row the focus in WebKit, where Space then unticks it.
+ */
+function CheckboxCard({ checked, onChange, ...props }: CheckboxCardProps) {
   return (
-    <CheckboxPrimitive.Root
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
       data-slot="checkbox-card"
-      render={<button type="button" />}
-      nativeButton
-      checked={checked}
-      onCheckedChange={onChange}
-      className={cn(className)}
+      onClick={() => onChange(!checked)}
       {...props}
-    >
-      {children}
-    </CheckboxPrimitive.Root>
+    />
   );
 }
 

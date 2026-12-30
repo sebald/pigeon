@@ -30,7 +30,7 @@ function Play() {
           <QuestionnaireItem>
             <QuestionnaireTitle>Choose one or more</QuestionnaireTitle>
             <QuestionnaireDescription>
-              Built on shadcn Questionnaire + Base UI Checkbox.
+              Built on shadcn Questionnaire.
             </QuestionnaireDescription>
             <QuestionnaireChoices>
               <li>
@@ -57,7 +57,7 @@ function Play() {
                       Multi-select choice
                     </QuestionnaireChoiceLabel>
                     <QuestionnaireChoiceDescription>
-                      Backed by @base-ui/react Checkbox.
+                      The whole row is the checkbox.
                     </QuestionnaireChoiceDescription>
                   </span>
                 </CheckboxCard>

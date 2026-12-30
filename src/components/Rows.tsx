@@ -29,7 +29,7 @@ type ChoiceRowsProps = {
   meant: string | null;
   label: string;
   className?: string;
-  /** Card-hosted rows sit on a grey card, so they use the light surface. */
+  /** `card`: they lie on a grey card, so they are light. */
   surface?: 'muted' | 'card';
   /** Was taken. While its card is put away the others step back. */
   given?: string | null;
@@ -127,7 +127,7 @@ type ChecklistRowsProps = {
   surface?: 'muted' | 'card';
 };
 
-/** Multi-select options backed by Base UI Checkbox: any number can be ticked before sending together. */
+/** Any number of them: every row is a checkbox. */
 export function ChecklistRows({
   options,
   ticked,
@@ -138,6 +138,7 @@ export function ChecklistRows({
   const { pigeon, state } = usePigeon();
   const { settings } = state;
 
+  // A tick doesn't send anything, so nothing goes along with it: no "+ note" here.
   return (
     <QuestionnaireChoices aria-label={label} className={className}>
       {options.map(({ id, button, explanation }) => {
