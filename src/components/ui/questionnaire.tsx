@@ -6,13 +6,14 @@ const questionnaireChoiceVariants = cva({
   base: 'group/option pressable relative flex w-full items-start gap-3 rounded-field px-4 py-3 text-left',
   variants: {
     surface: {
-      muted:
-        'bg-muted hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover',
-      card: 'bg-background hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover',
+      muted: 'bg-muted',
+      card: 'bg-background',
     },
     highlighted: {
       true: 'bg-recommend-tint hover:bg-recommend-tint-hover',
-      false: '',
+      // Only here: a highlighted row keeps its tint while pressed.
+      false:
+        'hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover',
     },
   },
   defaultVariants: {
@@ -108,6 +109,7 @@ function QuestionnaireChoiceDescription({
   className,
   ...props
 }: ComponentProps<'span'>) {
+  // Pressed, the row is too dark for grey words.
   return (
     <span
       data-slot="questionnaire-choice-description"

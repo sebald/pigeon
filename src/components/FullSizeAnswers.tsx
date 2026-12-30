@@ -41,6 +41,12 @@ export function FullSizeAnswers({ thread, view }: Props) {
       ]
     : [];
 
+  // Under the pictures the captions say what an answer is, in the list they do as well.
+  const described = options.map(option => ({
+    ...option,
+    explanation: option.explanation ?? option.caption,
+  }));
+
   // The one with the focus is the one meant, as in the question. use-keys.ts does the same.
   const [focused, setFocused] = useFocused();
   const now = focused ?? meant;
@@ -172,22 +178,14 @@ export function FullSizeAnswers({ thread, view }: Props) {
           {several ? (
             <ChecklistRows
               label="All answers"
-              // Under the pictures the captions say what an answer is, here they do as well.
-              options={options.map(option => ({
-                ...option,
-                explanation: option.explanation ?? option.caption,
-              }))}
+              options={described}
               ticked={ticked}
               surface="card"
             />
           ) : (
             <ChoiceRows
               label="All answers"
-              // Under the pictures the captions say what an answer is, here they do as well.
-              options={options.map(option => ({
-                ...option,
-                explanation: option.explanation ?? option.caption,
-              }))}
+              options={described}
               recommended={recommended}
               meant={now}
               surface="card"

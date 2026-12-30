@@ -14,7 +14,7 @@ function Play() {
     <div className="flex items-center gap-4 p-8">
       <Checkbox
         checked={checked}
-        onChange={setChecked}
+        onCheckedChange={setChecked}
         aria-label="Toggle option"
       />
       <CheckboxBox checked={false} />

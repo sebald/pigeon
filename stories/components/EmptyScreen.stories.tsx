@@ -1,24 +1,24 @@
 import preview from '../../.storybook/preview';
 import { TrayIcon } from '../../src/components/Tray';
 import {
+  Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
-  EmptyState,
   EmptyTitle,
 } from '../../src/components/ui/empty';
 
 const meta = preview.meta({
-  title: 'Components/Containers/EmptyState',
-  component: EmptyState,
+  title: 'Components/Containers/Empty',
+  component: Empty,
 });
 
 export const Default = meta.story({
-  name: 'EmptyState',
+  name: 'Empty',
   render: () => (
     <div className="p-8">
-      <EmptyState>
+      <Empty>
         <EmptyHeader>
           <EmptyMedia>
             <TrayIcon className="size-8 text-muted-foreground" />
@@ -26,8 +26,10 @@ export const Default = meta.story({
           <EmptyTitle>No open questions</EmptyTitle>
           <EmptyDescription>You&apos;re all caught up.</EmptyDescription>
         </EmptyHeader>
-        <EmptyContent />
-      </EmptyState>
+        <EmptyContent>
+          <p className="mt-3 text-small">What one can do, goes here.</p>
+        </EmptyContent>
+      </Empty>
     </div>
   ),
 });

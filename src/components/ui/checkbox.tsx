@@ -1,5 +1,5 @@
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 
 import { cn, cva, type VariantProps } from '@/lib/utils';
 
@@ -40,31 +40,24 @@ function CheckboxBox({
   );
 }
 
-type CheckboxProps = Omit<
-  CheckboxPrimitive.Root.Props,
-  'checked' | 'onCheckedChange' | 'onChange'
-> & {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-};
-
-/** Standalone Base UI checkbox with Pigeon's single-stroke tick animation. */
-function Checkbox({ checked, onChange, className, ...props }: CheckboxProps) {
+/** The Checkbox from shadcn, with Pigeon's look and its tick, which is drawn in one stroke. */
+function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
-      checked={checked}
-      onCheckedChange={onChange}
-      data-on={checked || undefined}
-      className={checkboxBoxVariants({
-        checked,
-        className: ['pressable', className],
-      })}
+      className={cn(
+        checkboxBoxVariants(),
+        // What can be clicked is bigger than what one sees, as in shadcn.
+        'peer pressable relative after:absolute after:-inset-x-3 after:-inset-y-2 data-checked:border-answered data-checked:bg-answered data-disabled:cursor-not-allowed data-disabled:opacity-50',
+        className,
+      )}
       {...props}
     >
       <CheckboxPrimitive.Indicator
+        data-slot="checkbox-indicator"
+        // Always there, so that the tick can also be taken away in one stroke.
         keepMounted
-        className="grid place-items-center"
+        className="grid place-content-center text-current"
       >
         <CheckIcon className="draws size-3.5" />
       </CheckboxPrimitive.Indicator>
@@ -73,34 +66,27 @@ function Checkbox({ checked, onChange, className, ...props }: CheckboxProps) {
 }
 
 type CheckboxCardProps = Omit<
-  CheckboxPrimitive.Root.Props,
-  'checked' | 'onCheckedChange' | 'onChange' | 'render' | 'children'
+  ComponentProps<'button'>,
+  'type' | 'role' | 'aria-checked' | 'onClick' | 'onChange'
 > & {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  children: ReactNode;
 };
 
-/** Full-row clickable checkbox backed by Base UI Checkbox with native button semantics. */
-function CheckboxCard({
-  checked,
-  onChange,
-  className,
-  children,
-  ...props
-}: CheckboxCardProps) {
+/**
+ * A whole row one can tick. Not Base UI's Checkbox: that one swallows Return, and its
+ * tabindex lets a click give the row the focus in WebKit, where Space then unticks it.
+ */
+function CheckboxCard({ checked, onChange, ...props }: CheckboxCardProps) {
   return (
-    <CheckboxPrimitive.Root
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
       data-slot="checkbox-card"
-      render={<button type="button" />}
-      nativeButton
-      checked={checked}
-      onCheckedChange={onChange}
-      className={cn(className)}
+      onClick={() => onChange(!checked)}
       {...props}
-    >
-      {children}
-    </CheckboxPrimitive.Root>
+    />
   );
 }
 
