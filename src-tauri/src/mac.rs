@@ -12,8 +12,9 @@ use tauri::AppHandle;
 
 use crate::{claude, command_link, notify, skill_link};
 
-/// The same as `Mac` in src/bridge.ts.
+/// What only the Mac knows, because the user can change it there.
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Mac {
     open_at_login: bool,
@@ -25,11 +26,12 @@ pub struct Mac {
     skill_link: skill_link::SkillLink,
     codex_link: skill_link::SkillLink,
     codex_ask: bool,
-    /// Which of the two links Pigeon can take back.
     ours: Ours,
 }
 
+/// Which of the links Pigeon can take back, however they are now.
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Ours {
     command: bool,
     skill: bool,
@@ -74,7 +76,7 @@ fn words(error: &NSError) -> String {
     format!("Your Mac didn't allow that: {}", error.localizedDescription())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_mac_settings(app: AppHandle, page: Page) -> Result<(), String> {
     match page {
         Page::Login => unsafe { SMAppService::openSystemSettingsLoginItems() },
@@ -88,6 +90,8 @@ pub fn open_mac_settings(app: AppHandle, page: Page) -> Result<(), String> {
 }
 
 #[derive(serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "MacSettingsPage"))]
 #[serde(rename_all = "camelCase")]
 pub enum Page {
     Login,

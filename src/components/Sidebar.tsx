@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
+import { Badge } from '@/components/ui/badge';
+
 import { codexReady, connectionOf } from '../connection';
 import { useClock, usePigeon } from '../context';
 import { focusQuestion, LIST, tabOf } from '../focus';
@@ -305,13 +307,11 @@ function Row({
             ) : (
               (question.blocked || thread.change !== null) && (
                 <span className="mt-[5px] flex flex-wrap gap-1">
-                  {question.blocked && (
-                    <Tag className="bg-blocked text-on-blocked">Blocked</Tag>
-                  )}
+                  {question.blocked && <Badge variant="blocked">Blocked</Badge>}
                   {thread.change !== null && (
-                    <Tag className={open ? 'bg-background' : 'bg-secondary'}>
+                    <Badge variant={open ? 'surface' : 'neutral'}>
                       Updated
-                    </Tag>
+                    </Badge>
                   )}
                 </span>
               )
@@ -320,16 +320,6 @@ function Row({
         </button>
       </div>
     </li>
-  );
-}
-
-function Tag({ className, children }: { className: string; children: string }) {
-  return (
-    <span
-      className={`rounded-full px-[9px] py-px text-tag font-bold ${className}`}
-    >
-      {children}
-    </span>
   );
 }
 
