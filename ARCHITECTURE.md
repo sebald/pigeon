@@ -151,7 +151,7 @@ A question whose log can't be understood never hides the others. `inbox()` names
 
 The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), what updates and notifications need (below), and the events `changed`, `open-settings` (from the Mac menu) and `swipe` (from `src-tauri/src/swipe.rs`, because only macOS knows when the fingers touch and lift). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
 
-Controls are built on `src/components/ui`, which comes from shadcn/ui (`base-nova`) and Base UI. A new look is a variant there and not classes where it is used, so it is changed once.
+New controls are built on `src/components/ui`, which comes from shadcn/ui (`base-nova`) and Base UI. A new look of such a part is a variant there, so it is changed once. Some rows, small buttons and fields are still plain elements with their own look.
 
 A command of the app that reads files, starts something or waits is `#[tauri::command(async)]`. Without that it runs on the main thread, and the window stands still until it is done.
 

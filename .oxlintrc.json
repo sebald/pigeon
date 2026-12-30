@@ -69,7 +69,7 @@
           {
             "name": "react",
             "importNames": ["forwardRef", "useContext"],
-            "message": "React 19: pass ref as a prop and use use() instead of forwardRef/useContext."
+            "message": "React 19: pass ref as a prop and use use() instead of forwardRef/useContext. Import from react by name, also types."
           }
         ],
         "patterns": [
@@ -84,7 +84,16 @@
   "overrides": [
     {
       "files": ["src/bridge.ts"],
-      "rules": { "no-restricted-imports": "off" }
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "importNames": ["forwardRef", "useContext"] }
+            ]
+          }
+        ]
+      }
     }
   ],
   "ignorePatterns": [
