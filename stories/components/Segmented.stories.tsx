@@ -9,7 +9,7 @@ const meta = preview.meta({
   component: Segmented,
 });
 
-function Play({ keys = false }) {
+function Play({ keys = false, disabled = false }) {
   const [value, setValue] = useState('a');
   const choices = keys
     ? [
@@ -33,6 +33,7 @@ function Play({ keys = false }) {
       <Segmented
         value={value}
         onChange={setValue}
+        disabled={disabled}
         choices={choices}
         aria-labelledby="name"
         aria-describedby="name"
@@ -43,3 +44,4 @@ function Play({ keys = false }) {
 /** All choices side by side. The arrows change it. */
 export const Words = meta.story({ render: () => <Play /> });
 export const Keys = meta.story({ render: () => <Play keys /> });
+export const Disabled = meta.story({ render: () => <Play disabled /> });
