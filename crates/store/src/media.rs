@@ -1,9 +1,12 @@
 //! Finds out what a file really is and how big its picture is. Only the
 //! content counts, never the name.
 
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
+
+use sha2::{Digest, Sha256};
 
 use crate::types::MediaKind;
 
@@ -213,6 +216,26 @@ fn read_number(file: &mut File, (from, to): Span) -> io::Result<u32> {
     file.seek(SeekFrom::Start(from))?;
     // A damaged file can say that it ends before it starts.
     read_bytes(file, to.saturating_sub(from).min(4) as usize).map(|value| value as u32)
+}
+
+/// Lowercase hex SHA-256 of a file, streamed in fixed-size chunks.
+pub(crate) fn sha256(path: &Path) -> io::Result<String> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 1 << 16];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        let _ = write!(hex, "{byte:02x}");
+    }
+    Ok(hex)
 }
 
 /// Up to 8 bytes as one number, the biggest part first.

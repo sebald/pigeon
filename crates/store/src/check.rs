@@ -497,6 +497,7 @@ impl Check<'_> {
                 kind: found.kind,
                 width: found.width,
                 height: found.height,
+                sha256: None,
             }),
             Err(problem) => {
                 self.problem(format!("`{place}path`: \"{given}\" {problem}"));

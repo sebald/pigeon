@@ -123,13 +123,27 @@ impl Store {
     }
 
     /// The same question from the same session, if its answer wasn't picked up yet.
+    /// Pre-filters raw logs by JSON-encoded `session_id` to avoid parsing unrelated threads under the lock.
     fn sent_before(&self, question: &Question, now: Timestamp) -> Result<Option<u32>, Error> {
-        if question.session_id.is_none() {
+        let Some(session_id) = question.session_id.as_deref() else {
             return Ok(None);
+        };
+        let needle = serde_json::to_string(session_id).map_err(io::Error::from)?;
+        for number in self.numbers()? {
+            let Ok(raw) = fs::read(self.log(number)) else {
+                continue;
+            };
+            if !contains_bytes(&raw, needle.as_bytes()) {
+                continue;
+            }
+            if let Ok(thread) = self.load(number, now)
+                && thread.state.is_open()
+                && same_question(&thread.question, question)
+            {
+                return Ok(Some(thread.number));
+            }
         }
-        let threads = self.threads(now)?;
-        let same = |thread: &&Thread| thread.state.is_open() && same_question(&thread.question, question);
-        Ok(threads.iter().find(same).map(|thread| thread.number))
+        Ok(None)
     }
 
     pub fn update(
@@ -487,6 +501,7 @@ impl Store {
             let copy = folder.join(format!("new-{}-{count}", std::process::id()));
             copies.0.push(copy.clone());
             fs::copy(&media.path, &copy)?;
+            media.sha256 = Some(media::sha256(&copy)?);
             media.path = copy.to_string_lossy().into_owned();
         }
         Ok(copies)
@@ -652,14 +667,29 @@ impl Store {
 fn same_question(sent: &Question, new: &Question) -> bool {
     let without_files = |question: &Question| {
         let mut question = question.clone();
-        all_media_mut(&mut question).for_each(|media| media.path.clear());
+        all_media_mut(&mut question).for_each(|media| {
+            media.path.clear();
+            media.sha256 = None;
+        });
         question.cwd = None;
         question
     };
     new.session_id.is_some()
         && sent.session_id == new.session_id
         && without_files(sent) == without_files(new)
-        && sent.all_media().zip(new.all_media()).all(|(a, b)| same_file(&a.path, &b.path).unwrap_or(false))
+        && sent.all_media().zip(new.all_media()).all(|(a, b)| same_media(a, b))
+}
+
+fn same_media(sent: &Media, new: &Media) -> bool {
+    match (&sent.sha256, &new.sha256) {
+        (Some(left), Some(right)) => left == right,
+        (Some(left), None) => media::sha256(Path::new(&new.path)).is_ok_and(|right| left == &right),
+        (None, _) => same_file(&sent.path, &new.path).unwrap_or(false),
+    }
+}
+
+fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty() && haystack.windows(needle.len()).any(|window| window == needle)
 }
 
 fn same_file(a: &str, b: &str) -> io::Result<bool> {

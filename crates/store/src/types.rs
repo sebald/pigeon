@@ -23,6 +23,10 @@ pub struct Media {
     pub kind: MediaKind,
     pub width: u32,
     pub height: u32,
+    /// Content digest computed outside the global lock for O(1) retry deduplication.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(skip))]
+    pub sha256: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

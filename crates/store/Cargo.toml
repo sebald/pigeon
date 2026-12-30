@@ -10,6 +10,7 @@ imagesize = { version = "0.15", default-features = false, features = ["png", "jp
 jiff = { version = "1", default-features = false, features = ["std", "serde"] }
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.11"
 
 [dev-dependencies]
 tempfile.workspace = true

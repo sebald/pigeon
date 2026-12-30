@@ -22,6 +22,9 @@ use crate::session::{CLAUDE_PID, Session, stdout_is_closed};
 
 const POLL: Duration = Duration::from_millis(500);
 
+/// Maximum question JSON input accepted from stdin or a file.
+const MAX_QUESTION_BYTES: usize = 512 * 1024;
+
 /// `wait new` may start a moment before the question that is sent in the same step.
 const LONGEST_UNTIL_ASKED: Duration = Duration::from_secs(10);
 
@@ -415,21 +418,36 @@ fn print(text: &str) -> io::Result<()> {
 fn read_question(path: &Path) -> Result<Question, Error> {
     let here = std::env::current_dir()?;
     let (json, folder) = if path == Path::new("-") {
-        let mut json = String::new();
-        io::stdin().read_to_string(&mut json)?;
+        let json = read_bounded(io::stdin().lock())?;
         (json, here.clone())
     } else {
-        let json = std::fs::read_to_string(path).map_err(|error| {
+        let file = std::fs::File::open(path).map_err(|error| {
             let text = format!("{} can't be read ({error}). Check the path", path.display());
             Error::Question(vec![text])
         })?;
-        let file = std::path::absolute(path)?;
-        (json, file.parent().unwrap_or(&here).to_path_buf())
+        let json = read_bounded(file)?;
+        let abs = std::path::absolute(path)?;
+        (json, abs.parent().unwrap_or(&here).to_path_buf())
     };
     let mut question = check_question(&json, &folder).map_err(Error::Question)?;
     question.session_id = session_id();
     question.cwd = Some(here.to_string_lossy().into_owned());
     Ok(question)
+}
+
+fn read_bounded(reader: impl Read) -> Result<String, Error> {
+    let mut bytes = Vec::new();
+    reader
+        .take((MAX_QUESTION_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > MAX_QUESTION_BYTES {
+        return Err(Error::Question(vec![format!(
+            "The question JSON is larger than {} KB. Shorten `details` or link a file instead",
+            MAX_QUESTION_BYTES / 1024
+        )]));
+    }
+    String::from_utf8(bytes)
+        .map_err(|error| Error::Question(vec![format!("The question isn't valid UTF-8: {error}")]))
 }
 
 fn session_id() -> Option<String> {

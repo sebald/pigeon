@@ -309,3 +309,31 @@ fn an_answer_goes_out_the_same_if_pigeon_restarts_meanwhile() {
     assert_eq!(sent.state, State::Delivered);
     assert_eq!(sent.answer.unwrap().option.as_deref(), Some("A"));
 }
+
+#[test]
+fn media_sha256_is_stored_and_deduplicates_retries_without_re_reading_stored_media() {
+    let world = World::new();
+    world.file("a.png", &png(2, 2));
+    let ask_with = |file: &str| {
+        let media = serde_json::json!([{ "path": file, "alt": "A" }]);
+        let mut q = world.check(&with(question(), "media", media)).unwrap();
+        q.session_id = Some("sess-1".into());
+        q
+    };
+    let first = world.store.ask(ask_with("a.png"), None, at(0)).unwrap();
+    let stored = world.store.thread(first, at(1)).unwrap();
+    let digest = stored.question.media[0].sha256.as_deref().expect("sha256 recorded");
+    assert_eq!(digest.len(), 64);
+
+    // Same session + same media bytes -> deduplicates to the same question number.
+    assert_eq!(world.store.ask(ask_with("a.png"), None, at(2)).unwrap(), first);
+
+    // Even if the stored media file is removed/unreadable, digest match still deduplicates without disk read.
+    std::fs::remove_file(&stored.question.media[0].path).unwrap();
+    assert_eq!(world.store.ask(ask_with("a.png"), None, at(3)).unwrap(), first);
+
+    // Different media bytes -> allocates a new question number.
+    world.file("b.png", &png(3, 3));
+    let second = world.store.ask(ask_with("b.png"), None, at(4)).unwrap();
+    assert_ne!(second, first);
+}
