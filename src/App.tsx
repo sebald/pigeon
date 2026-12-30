@@ -162,7 +162,7 @@ function Announcer({ said }: { said: { text: string; count: number } }) {
   );
 }
 
-/** Waiting times move on without anything else happening. Only what calls useClock is drawn again. */
+/** Waiting times move on without anything else happening. Only what calls useClock is drawn again, with everything inside it. */
 function ClockProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
