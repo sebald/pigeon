@@ -78,6 +78,23 @@ test('the recommended picture is marked in the names, shown or not, also for scr
   await expect(button(page, /^B$/)).not.toHaveCSS('color', violet);
 });
 
+test('a click on a name shows its picture, on the shown one it changes nothing', async ({
+  page,
+}) => {
+  await look(page, 'wide');
+  const b = button(page, /^B$/);
+  await expect(b).toHaveAttribute('aria-pressed', 'false');
+  for (let i = 0; i < 2; i++) {
+    await b.click();
+    await expect(b).toHaveAttribute('aria-pressed', 'true');
+    await expect(button(page, 'A Recommended')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(button(page, 'Use B')).toBeVisible();
+  }
+});
+
 test('a letter only answers what one sees: another one opens the list first', async ({
   page,
 }) => {

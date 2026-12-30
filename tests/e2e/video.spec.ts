@@ -167,6 +167,30 @@ test('a playing video stops as soon as the full-size view closes', async ({
   await expect(player(page)).toHaveCount(1);
 });
 
+test('Sound turns the sound on and off again', async ({ page }) => {
+  // The example has no sound, and this is how Chrome says that a video has some.
+  await page.addInitScript(() =>
+    Object.defineProperty(
+      HTMLMediaElement.prototype,
+      'webkitAudioDecodedByteCount',
+      { get: () => 1 },
+    ),
+  );
+  await open(page, 'video');
+  await ready(page);
+  await opener(page).click();
+  const sound = full(page).getByRole('button', { name: 'Sound' });
+  const muted = () => player(page).evaluate((v: HTMLVideoElement) => v.muted);
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  expect(await muted()).toBe(true);
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  expect(await muted()).toBe(false);
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  expect(await muted()).toBe(true);
+});
+
 for (const key of ['Space', 'Enter']) {
   test(`${key} on a video opens it, and closing gives the focus back to it`, async ({
     page,

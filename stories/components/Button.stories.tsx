@@ -72,7 +72,8 @@ export const Sizes = meta.story({
       <Button variant="default" keys={['⌘', '↵']}>
         {LONG}
       </Button>
-      <Button size="compact">Restart to update</Button>
+      <Button size="compact">Open in full size</Button>
+      <Button size="xs">Show in Answered</Button>
       <Button size="compact" before={<ExpandIcon />} keys={['Space']}>
         Open picture
       </Button>
