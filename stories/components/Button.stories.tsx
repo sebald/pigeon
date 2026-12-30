@@ -3,8 +3,9 @@ import { useState, type ReactNode } from 'react';
 import preview from '../../.storybook/preview';
 import { CloseIcon, ExpandIcon, MoreIcon } from '../../src/components/Icons';
 import { Rows } from '../../src/components/Rows';
-import { Button } from '../../src/components/ui/button';
+import { Button, buttonVariants } from '../../src/components/ui/button';
 import { PigeonContext } from '../../src/context';
+import { getSchema } from '../../src/lib/utils';
 import { Actions, Alone, Do, usePigeon, useThread } from '../Playground';
 
 const meta = preview.meta({
@@ -14,7 +15,7 @@ const meta = preview.meta({
   argTypes: {
     variant: {
       control: 'inline-radio',
-      options: ['default', 'secondary', 'ghost'],
+      options: [...getSchema(buttonVariants).variant.values],
     },
   },
   decorators: [

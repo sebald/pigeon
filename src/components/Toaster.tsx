@@ -202,7 +202,8 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
             </Button>
             <Button
               data-toast-undo
-              className={`justify-self-end bg-toast-button ${undoable ? '' : 'invisible'}`}
+              variant="toast"
+              className={`justify-self-end ${undoable ? '' : 'invisible'}`}
               keys={newest ? caps('undo', settings) : []}
               where={whereOf('undo')}
               aria-describedby={text}
@@ -222,15 +223,16 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
         )}
       </div>
       {/* Where the picture is, so that nothing has to make room for it. */}
-      <button
-        type="button"
+      <Button
+        variant="toast"
+        size="icon-sm"
         aria-label="Close"
         aria-describedby={text}
-        className="toast-close pressable"
+        className="toast-close"
         onClick={() => pigeon.dispatch({ type: 'closeToast', id: toast.id })}
       >
         <CloseIcon />
-      </button>
+      </Button>
     </li>
   );
 }
