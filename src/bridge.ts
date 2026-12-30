@@ -62,6 +62,7 @@ export type Bridge = {
   /** The address of a picture, from the path in a question. */
   picture(path: string): string;
   copy(text: string): Promise<void>;
+  /** Calls `run` once listening, and again whenever the store changes. */
   onChanged(run: () => void): void;
   /** Two fingers sideways on the trackpad, from the first movement on. */
   onSwipe(run: (swipe: Swipe) => void): void;
