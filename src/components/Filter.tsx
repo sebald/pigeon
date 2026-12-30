@@ -53,6 +53,11 @@ export function Filter() {
         aria-label="Show"
         activateOnFocus
         loopFocus
+        // Home and End are the list's: its first and last question, see keys.ts.
+        onKeyDown={event => {
+          if (event.key === 'Home' || event.key === 'End')
+            event.preventBaseUIHandler();
+        }}
         style={{ '--at': FILTERS.indexOf(filter) } as CSSProperties}
       >
         <span
@@ -69,6 +74,13 @@ export function Filter() {
               key={name}
               id={tabOf(name)}
               value={name}
+              // Focus from a press doesn't switch yet, only the click does: one can still drag away.
+              onFocus={event => {
+                if (event.currentTarget.matches(':active'))
+                  event.preventBaseUIHandler();
+              }}
+              // Tab leads to the shown list, also after a press that switched nothing.
+              tabIndex={name === filter ? 0 : -1}
               data-filter={name}
               aria-controls={PANEL}
               aria-label={`${FILTER_NAMES[name]}, ${count}`}

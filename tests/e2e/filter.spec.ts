@@ -557,3 +557,50 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
   }
 }
+
+test('a filter switches on the click: a press that is dragged away, or for the context menu, changes nothing', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  const chosen = () =>
+    expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+  await tab(page, 'Answered').hover();
+  await page.mouse.down();
+  await chosen();
+  await page.mouse.move(700, 300, { steps: 5 });
+  await page.mouse.up();
+  await chosen();
+  await tab(page, 'Unclaimed').click({ button: 'right' });
+  await chosen();
+  await tab(page, 'Unclaimed').click({ modifiers: ['Control'] });
+  await chosen();
+  // Tab still leads to the list one sees.
+  await expect(tab(page, 'Inbox')).toHaveAttribute('tabindex', '0');
+  await expect(tab(page, 'Unclaimed')).toHaveAttribute('tabindex', '-1');
+  await row(page, 'Which hat').focus();
+  await page.keyboard.press('Tab');
+  await expect(tab(page, 'Inbox')).toBeFocused();
+
+  await tab(page, 'Answered').click();
+  await expect(tab(page, 'Answered')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'Answered')).toBeFocused();
+});
+
+test('Home and End on a filter go to the first and last question, the list stays', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  for (const [key, question] of [
+    ['End', rows(page).last()],
+    ['Home', rows(page).first()],
+  ] as const) {
+    await tab(page, 'Inbox').focus();
+    await page.keyboard.press(key);
+    await expect(question.getByRole('button')).toBeFocused();
+    await expect(question.getByRole('button')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+  }
+});
