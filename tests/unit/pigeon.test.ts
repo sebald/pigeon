@@ -35,12 +35,11 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     onChanged: run => {
       changed = run;
       run();
-      return () => {};
     },
     onSwipe: () => () => {},
-    onOpenSettings: () => () => {},
-    onOpenQuestion: () => () => {},
-    onUpdate: () => () => {},
+    onOpenSettings() {},
+    onOpenQuestion() {},
+    onUpdate() {},
     mac: async () => ({
       openAtLogin: false,
       loginBlocked: false,
@@ -61,7 +60,7 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
     linkSkill: async () => {},
     unlinkSkill: async () => {},
     giveFeedback: async () => {},
-    onInFront: () => () => {},
+    onInFront() {},
     lookForUpdate: async () => {},
     restartToUpdate: async () => {},
     first: null,
@@ -199,12 +198,7 @@ describe('what was looked at', () => {
 
 describe('a click on the notification', () => {
   test('opens that question, also when Pigeon has only just started', async () => {
-    const { bridge } = store([1, 2, 3], {
-      onOpenQuestion: run => {
-        run(3);
-        return () => {};
-      },
-    });
+    const { bridge } = store([1, 2, 3], { onOpenQuestion: run => run(3) });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
     expect(pigeon.get()).toMatchObject({ selected: 3, filter: 'waiting' });
@@ -213,10 +207,7 @@ describe('a click on the notification', () => {
   test('goes back to the inbox from the other lists', async () => {
     let click: (number: number) => void = () => {};
     const { bridge } = store([1, 2], {
-      onOpenQuestion: run => {
-        click = run;
-        return () => {};
-      },
+      onOpenQuestion: run => void (click = run),
     });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
@@ -227,12 +218,7 @@ describe('a click on the notification', () => {
   });
 
   test('changes nothing if the question is gone', async () => {
-    const { bridge } = store([1, 2], {
-      onOpenQuestion: run => {
-        run(9);
-        return () => {};
-      },
-    });
+    const { bridge } = store([1, 2], { onOpenQuestion: run => run(9) });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
     expect(pigeon.get().selected).toBe(1);
@@ -255,10 +241,7 @@ describe('open at login', () => {
     let front = () => {};
     const { bridge } = store([1], {
       mac: async () => ({ ...mac }),
-      onInFront: run => {
-        front = run;
-        return () => {};
-      },
+      onInFront: run => void (front = run),
     });
     const pigeon = createPigeon(bridge, settings, stage);
     await settle();
@@ -293,10 +276,7 @@ describe('restart to update', () => {
 
   test('only after the last answer is written down, and nothing is sent after that', async () => {
     const { bridge, calls } = store([1, 2], {
-      onUpdate: run => {
-        run(ready);
-        return () => {};
-      },
+      onUpdate: run => run(ready),
       restartToUpdate: async () => void calls.push('restart'),
     });
     const answer = bridge.answer;
@@ -442,6 +422,80 @@ describe('a slow store', () => {
     expect(waiting(pigeon)).toEqual([3]);
   });
 
+  test.each(['undo', 'answer'])(
+    'a clicked notification still opens its question if an %s follows before the last answer is saved',
+    async next => {
+      let click = (_number: number) => {};
+      const numbers = [1, 2, 3];
+      const { bridge, calls } = store(numbers, {
+        onOpenQuestion: run => void (click = run),
+      });
+      const answer = bridge.answer;
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>(done => (releaseFirst = done));
+      bridge.answer = async input => {
+        if (input.number === 1) await firstGate;
+        return answer(input);
+      };
+      const pigeon = createPigeon(bridge, settings, stage);
+      await settle();
+
+      pigeon.send('A');
+      await Promise.resolve();
+      numbers.push(9);
+      click(9);
+      if (next === 'undo') pigeon.undo();
+      else pigeon.send('A');
+
+      releaseFirst();
+      await expect.poll(() => pigeon.get().selected).toBe(9);
+      expect(calls).toEqual([
+        'answer 1 A',
+        next === 'undo' ? 'undo 1' : 'answer 2 A',
+      ]);
+      // It came late, so a click meant for the question before doesn't answer it.
+      pigeon.send('A');
+      await settle();
+      expect(calls).toHaveLength(2);
+      expect(waiting(pigeon)).toContain(9);
+    },
+  );
+
+  test.each(['another notification', 'the list'])(
+    'a clicked notification that has to wait gives way to a question opened from %s',
+    async from => {
+      let click = (_number: number) => {};
+      const numbers = [1, 2, 3, 4];
+      const { bridge, calls } = store(numbers, {
+        onOpenQuestion: run => void (click = run),
+      });
+      const answer = bridge.answer;
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>(done => (releaseFirst = done));
+      bridge.answer = async input => {
+        if (input.number === 1) await firstGate;
+        return answer(input);
+      };
+      const pigeon = createPigeon(bridge, settings, stage);
+      await settle();
+
+      pigeon.send('A');
+      await Promise.resolve();
+      numbers.push(9);
+      click(9);
+      pigeon.send('A');
+      if (from === 'the list')
+        pigeon.dispatch({ type: 'select', number: 4, place: 'question' });
+      else click(4);
+
+      releaseFirst();
+      await expect.poll(() => calls).toEqual(['answer 1 A', 'answer 2 A']);
+      await settle();
+      expect(waiting(pigeon)).toEqual([3, 4, 9]);
+      expect(pigeon.get().selected).toBe(4);
+    },
+  );
+
   test('coalesces bursts of change events and avoids a duplicate boot read', async () => {
     let fireChanged = () => {};
     const { bridge } = store([1, 2], {
@@ -449,7 +503,6 @@ describe('a slow store', () => {
         fireChanged = run;
         // Mirrors Tauri bridge.ts calling run() once listen() resolves.
         void Promise.resolve().then(run);
-        return () => {};
       },
     });
     const read = bridge.inbox;
@@ -497,10 +550,7 @@ describe('concurrent mac checks', () => {
     let front = () => {};
     const resolvers: ((mac: Mac) => void)[] = [];
     const { bridge } = store([1], {
-      onInFront: run => {
-        front = run;
-        return () => {};
-      },
+      onInFront: run => void (front = run),
       mac: () => new Promise<Mac>(resolve => resolvers.push(resolve)),
     });
     const pigeon = createPigeon(bridge, settings, stage);
@@ -527,10 +577,7 @@ describe('concurrent mac checks', () => {
     let front = () => {};
     const resolvers: ((mac: Mac) => void)[] = [];
     const { bridge } = store([1], {
-      onInFront: run => {
-        front = run;
-        return () => {};
-      },
+      onInFront: run => void (front = run),
       openAtLogin: () => Promise.reject('Not allowed.'),
       mac: () => new Promise<Mac>(resolve => resolvers.push(resolve)),
     });
@@ -577,7 +624,6 @@ describe('concurrent mac checks', () => {
       }),
       onChanged: run => {
         startListening = run;
-        return () => {};
       },
     });
     const pigeon = createPigeon(
@@ -598,25 +644,6 @@ describe('concurrent mac checks', () => {
         text: "Claude isn't connected any more. Connect it again in the settings",
       },
     ]);
-  });
-
-  test('dispose unsubscribes all bridge listeners idempotently', async () => {
-    const stops = Array.from({ length: 5 }, () => vi.fn());
-    const { bridge } = store([1], {
-      onChanged: run => {
-        run();
-        return stops[0]!;
-      },
-      onOpenSettings: () => stops[1]!,
-      onOpenQuestion: () => stops[2]!,
-      onUpdate: () => stops[3]!,
-      onInFront: () => stops[4]!,
-    });
-    const pigeon = createPigeon(bridge, settings, stage);
-    await settle();
-    pigeon.dispose();
-    pigeon.dispose();
-    for (const stop of stops) expect(stop).toHaveBeenCalledTimes(1);
   });
 });
 

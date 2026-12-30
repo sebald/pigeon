@@ -1,105 +1,81 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 
 type Handler = (event: { payload: unknown }) => void;
+type Listening = { handler: Handler; ready(): void };
 
-const tauri = vi.hoisted(() => {
-  const active = new Map<string, Set<Handler>>();
-  const pending: {
-    event: string;
-    handler: Handler;
-    unlisten: ReturnType<typeof vi.fn>;
-    resolve: () => void;
-  }[] = [];
-  return {
-    active,
-    pending,
-    reset() {
-      active.clear();
-      pending.length = 0;
-    },
-    emit(event: string, payload?: unknown) {
-      for (const handler of active.get(event) ?? []) handler({ payload });
-    },
-  };
-});
-
+/** As in Tauri: a handler gets events at once, but how to stop it is only known later. */
+const tauri = vi.hoisted(() => ({
+  listening: [] as Listening[],
+  unlistened: 0,
+}));
 vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => true,
   invoke: vi.fn(),
   convertFileSrc: (path: string) => path,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
-  listen: (event: string, handler: Handler) =>
+  listen: (_event: string, handler: Handler) =>
     new Promise<() => void>(done => {
-      const unlisten = vi.fn(() => {
-        tauri.active.get(event)?.delete(handler);
-      });
-      tauri.pending.push({
-        event,
+      const one: Listening = {
         handler,
-        unlisten,
-        resolve: () => {
-          const set = tauri.active.get(event) ?? new Set<Handler>();
-          set.add(handler);
-          tauri.active.set(event, set);
-          done(unlisten);
-        },
-      });
+        ready: () =>
+          done(() => {
+            tauri.unlistened++;
+            tauri.listening = tauri.listening.filter(other => other !== one);
+          }),
+      };
+      tauri.listening.push(one);
     }),
 }));
+const swipe = (x: number) => {
+  for (const { handler } of tauri.listening)
+    handler({ payload: { kind: 'move', x } });
+};
 
-beforeEach(() => tauri.reset());
+beforeEach(() => {
+  tauri.listening = [];
+  tauri.unlistened = 0;
+});
 
 test('what changed while the page only began to listen is read too', async () => {
   const { connect } = await import('../../src/bridge');
   const run = vi.fn();
-  const stop = (await connect()).onChanged(run);
+  (await connect()).onChanged(run);
   expect(run).not.toHaveBeenCalled();
-  tauri.pending[0]!.resolve();
+  tauri.listening[0]!.ready();
   await Promise.resolve();
   expect(run).toHaveBeenCalledTimes(1);
-  stop();
-  expect(tauri.pending[0]!.unlisten).toHaveBeenCalledTimes(1);
 });
 
-test('unsubscribing before listen resolves cleans up immediately and leaves only one active listener', async () => {
+test('stopped before Tauri listens: no swipe arrives, and only the next listener stays', async () => {
   const { connect } = await import('../../src/bridge');
   const bridge = await connect();
-
-  // Simulates React StrictMode mount -> immediate unmount -> remount before listen() resolves.
-  const first = vi.fn();
-  const stopFirst = bridge.onSwipe(first);
-  stopFirst();
-  const second = vi.fn();
-  const stopSecond = bridge.onSwipe(second);
-
-  expect(tauri.pending).toHaveLength(2);
-  tauri.pending[0]!.resolve();
-  tauri.pending[1]!.resolve();
-  await Promise.resolve();
-
-  expect(tauri.pending[0]!.unlisten).toHaveBeenCalledTimes(1);
-  expect(tauri.pending[1]!.unlisten).not.toHaveBeenCalled();
-  expect(tauri.active.get('swipe')?.size).toBe(1);
-
-  tauri.emit('swipe', { kind: 'move', x: 12 });
+  const [first, second] = [vi.fn(), vi.fn()];
+  // React's StrictMode does it like this in development.
+  bridge.onSwipe(first)();
+  bridge.onSwipe(second);
+  swipe(1);
   expect(first).not.toHaveBeenCalled();
-  expect(second).toHaveBeenCalledWith({ kind: 'move', x: 12 });
+  expect(second).toHaveBeenCalledWith({ kind: 'move', x: 1 });
 
-  // Cleanup is idempotent.
-  stopSecond();
-  stopSecond();
-  expect(tauri.pending[1]!.unlisten).toHaveBeenCalledTimes(1);
-  expect(tauri.active.get('swipe')?.size).toBe(0);
+  for (const { ready } of tauri.listening) ready();
+  await Promise.resolve();
+  expect(tauri.listening).toHaveLength(1);
+  swipe(2);
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledTimes(2);
 });
 
-test('unsubscribing onChanged before listen resolves skips the initial callback', async () => {
+test('stopped later: it stops at once, and only once', async () => {
   const { connect } = await import('../../src/bridge');
   const run = vi.fn();
-  const stop = (await connect()).onChanged(run);
-  stop();
-  tauri.pending[0]!.resolve();
+  const stop = (await connect()).onSwipe(run);
+  tauri.listening[0]!.ready();
   await Promise.resolve();
-  expect(run).not.toHaveBeenCalled();
-  expect(tauri.pending[0]!.unlisten).toHaveBeenCalledTimes(1);
+  swipe(1);
+  stop();
+  stop();
+  swipe(2);
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(tauri.unlistened).toBe(1);
 });

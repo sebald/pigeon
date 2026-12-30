@@ -68,6 +68,8 @@ export function createPigeon(
   const refused = new Set<number>();
   // From then on an answer might not be written down any more.
   let restarting = false;
+  // The question of the last clicked notification, until the user opens another one.
+  let clicked: number | null = null;
   // Two clicks at once are one.
   let connecting = false;
   // Guards concurrent mac() calls so stale responses never overwrite newer state or error flags.
@@ -97,6 +99,7 @@ export function createPigeon(
       justBack(state, Date.now())
     )
       return;
+    if (action.type === 'select' || action.type === 'step') clicked = null;
     const before = state.looked;
     state = reduce(state, action);
     if (isDeed(action))
@@ -229,22 +232,35 @@ export function createPigeon(
     });
   }
 
-  const unsubscribers = [
-    bridge.onChanged(load),
-    bridge.onOpenSettings(() =>
-      dispatch({ type: 'show', view: { kind: 'settings' } }),
-    ),
-    bridge.onOpenQuestion(number => {
-      load();
-      void enqueue(() => {
-        if (!isWaiting(state, number)) return;
-        dispatch({ type: 'filter', to: 'waiting' });
-        dispatch({ type: 'select', number, place: 'question' });
+  bridge.onChanged(load);
+  bridge.onOpenSettings(() =>
+    dispatch({ type: 'show', view: { kind: 'settings' } }),
+  );
+  function openClicked(number: number, again = false) {
+    load();
+    void enqueue(() => {
+      if (again && clicked !== number) return;
+      if (!isWaiting(state, number)) {
+        // The read may have been skipped for a later answer or undo. Look again after that.
+        if (pendingWrites > 0) openClicked(number, true);
+        return;
+      }
+      dispatch({ type: 'filter', to: 'waiting' });
+      dispatch({
+        type: 'select',
+        number,
+        place: 'question',
+        // The user has gone on since, so the next click may be meant for another question.
+        ...(again && { late: Date.now() }),
       });
-    }),
-    bridge.onInFront(() => void askMac()),
-    bridge.onUpdate(update => dispatch({ type: 'update', update })),
-  ];
+    });
+  }
+  bridge.onOpenQuestion(number => {
+    clicked = number;
+    openClicked(number);
+  });
+  bridge.onInFront(() => void askMac());
+  bridge.onUpdate(update => dispatch({ type: 'update', update }));
   void askMac()
     .then(() => firstInbox)
     .then(() => queue)
@@ -268,10 +284,6 @@ export function createPigeon(
     subscribe(run: () => void) {
       listeners.add(run);
       return () => void listeners.delete(run);
-    },
-    dispose() {
-      for (const stop of unsubscribers.splice(0)) stop();
-      listeners.clear();
     },
     dispatch,
     retryLoad: load,
