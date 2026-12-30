@@ -1,6 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
+import {
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyState,
+} from '@/components/ui/empty';
 
 import type { Mac, SkillLink } from '../bridge';
 import { codexReady, connectionOf } from '../connection';
@@ -270,36 +276,40 @@ function Page({
 }) {
   return (
     // The pigeon goes on below the ground. Cut off, not only hidden, otherwise one could scroll there.
-    <div className="@container/setup flex flex-1 flex-col overflow-clip text-center">
+    <EmptyState className="@container/setup flex-1 overflow-clip">
       <div className={long ? 'min-h-6 flex-1' : 'flex-2'} />
       <div
         className={`relative z-10 mx-auto w-full px-6 pb-6 ${long ? '' : 'max-w-[31rem]'}`}
       >
-        {success && (
-          <span
-            aria-hidden
-            className="setup-success mx-auto mb-3 grid size-11 place-items-center rounded-full bg-answered text-background"
+        <EmptyHeader>
+          {success && (
+            <EmptyMedia>
+              <span
+                aria-hidden
+                className="setup-success grid size-11 place-items-center rounded-full bg-answered text-background"
+              >
+                <CheckIcon className="draws size-6" />
+              </span>
+            </EmptyMedia>
+          )}
+          <Title>{title}</Title>
+          <p
+            id="setup-about"
+            role="status"
+            className="text-balance text-muted-foreground"
           >
-            <CheckIcon className="draws size-6" />
-          </span>
-        )}
-        <Title>{title}</Title>
-        <p
-          id="setup-about"
-          role="status"
-          className="text-balance text-muted-foreground"
-        >
-          {about}
-        </p>
-        {children}
+            {about}
+          </p>
+        </EmptyHeader>
+        {children && <EmptyContent>{children}</EmptyContent>}
       </div>
       {/* As large as the room below the text allows. */}
       <div
-        className={`pointer-events-none relative ${long ? 'min-h-32 flex-2' : 'flex-3'}`}
+        className={`pointer-events-none relative w-full ${long ? 'min-h-32 flex-2' : 'flex-3'}`}
       >
         <Neck />
       </div>
-    </div>
+    </EmptyState>
   );
 }
 

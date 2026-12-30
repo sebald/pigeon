@@ -1,0 +1,72 @@
+import type { ComponentProps } from 'react';
+
+import { cn } from '@/lib/utils';
+
+function EmptyState({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="empty"
+      className={cn('flex flex-col items-center text-center', className)}
+      {...props}
+    />
+  );
+}
+
+function EmptyHeader({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="empty-header"
+      className={cn('flex flex-col items-center text-balance', className)}
+      {...props}
+    />
+  );
+}
+
+function EmptyMedia({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="empty-media"
+      className={cn('mb-3 flex items-center justify-center', className)}
+      {...props}
+    />
+  );
+}
+
+function EmptyTitle({ className, ...props }: ComponentProps<'p'>) {
+  return (
+    <p
+      data-slot="empty-title"
+      className={cn('font-semibold', className)}
+      {...props}
+    />
+  );
+}
+
+function EmptyDescription({ className, ...props }: ComponentProps<'p'>) {
+  return (
+    <p
+      data-slot="empty-description"
+      className={cn('mt-0.5 text-small text-muted-foreground', className)}
+      {...props}
+    />
+  );
+}
+
+function EmptyContent({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="empty-content"
+      className={cn('w-full', className)}
+      {...props}
+    />
+  );
+}
+
+export {
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyState,
+  EmptyTitle,
+};
