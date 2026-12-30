@@ -13,12 +13,12 @@ export function UpdatePill({ update, onRestart }: Props) {
   return (
     <Button
       variant="default"
-      size="xs"
+      size="compact"
       // Space and Return press it, see use-keys.ts.
       data-plain
       aria-label="Restart to update"
       title={`Pigeon ${update.next} is ready`}
-      className="glides px-3"
+      className="glides min-h-7"
       onClick={onRestart}
     >
       {/* The button for the list is beside it, in a small window there isn't room for both. */}
