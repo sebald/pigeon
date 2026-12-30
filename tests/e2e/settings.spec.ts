@@ -113,7 +113,7 @@ test('only with the keyboard: every setting applies at once, Esc goes back to wh
   ).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(
-    dialog(page).getByRole('button', { name: 'Disconnect' }),
+    dialog(page).getByRole('button', { name: 'Disconnect Claude' }),
   ).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(
@@ -553,7 +553,9 @@ test.describe('Claude sessions', () => {
     // Beside the button nothing happens.
     await group(page).getByText('Connection to Claude').click();
     await expect(group(page).getByRole('switch')).toBeChecked();
-    await group(page).getByRole('button', { name: 'Disconnect' }).click();
+    await group(page)
+      .getByRole('button', { name: 'Disconnect Claude' })
+      .click();
     await expect(connection(page)).toContainText(
       'Disconnected. Sessions that wait for an answer still get it',
     );
@@ -587,7 +589,7 @@ test.describe('Claude sessions', () => {
     await expect(connection(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(
-      group(page).getByRole('button', { name: 'Disconnect' }),
+      group(page).getByRole('button', { name: 'Disconnect Claude' }),
     ).toBeVisible();
     expect(await saved(page)).toMatchObject({ allSessionsAsk: true });
   });
@@ -625,7 +627,9 @@ test.describe('Claude sessions', () => {
         name: 'Send questions to Pigeon automatically',
       }),
     ).toBeChecked();
-    await group(page).getByRole('button', { name: 'Disconnect' }).dblclick();
+    await group(page)
+      .getByRole('button', { name: 'Disconnect Claude' })
+      .dblclick();
     await expect(connection(page)).toContainText('Disconnected.');
     await expect(group(page).getByRole('switch')).toHaveCount(0);
   });
@@ -636,7 +640,9 @@ test.describe('Claude sessions', () => {
     await open(page, 'empty', '&all&link=linked');
     await page.keyboard.press('Meta+,');
     await changeMac(page, { refuses: "it isn't Pigeon's" });
-    await group(page).getByRole('button', { name: 'Disconnect' }).click();
+    await group(page)
+      .getByRole('button', { name: 'Disconnect Claude' })
+      .click();
     await expect(connection(page)).toContainText(
       "That didn't work: it isn't Pigeon's",
     );
@@ -666,12 +672,14 @@ test.describe('Claude sessions', () => {
           exact: true,
         }),
       ).toBeVisible();
-      await group(page).getByRole('button', { name: 'Disconnect' }).click();
+      await group(page)
+        .getByRole('button', { name: 'Disconnect Claude' })
+        .click();
       await expect(connection(page)).toContainText(
         change.skillLink === 'other' ? 'is still there' : 'Disconnected.',
       );
       await expect(
-        group(page).getByRole('button', { name: 'Disconnect' }),
+        group(page).getByRole('button', { name: 'Disconnect Claude' }),
       ).toHaveCount(0);
     }
   });
@@ -681,7 +689,9 @@ test.describe('Claude sessions', () => {
   }) => {
     await open(page, 'inbox', '&all&link=linked');
     await page.keyboard.press('Meta+,');
-    await group(page).getByRole('button', { name: 'Disconnect' }).click();
+    await group(page)
+      .getByRole('button', { name: 'Disconnect Claude' })
+      .click();
     await expect(connection(page)).toContainText('Disconnected.');
     await changeMac(page, { command: 'linked' });
     await page.keyboard.press('Escape');
@@ -690,7 +700,7 @@ test.describe('Claude sessions', () => {
       'The skill in ~/.claude/skills is missing',
     );
     await expect(
-      group(page).getByRole('button', { name: 'Disconnect' }),
+      group(page).getByRole('button', { name: 'Disconnect Claude' }),
     ).toBeVisible();
   });
 
@@ -700,7 +710,9 @@ test.describe('Claude sessions', () => {
     await open(page, 'inbox', '&all&link=linked');
     await page.keyboard.press('Meta+,');
     await changeMac(page, { ours: { command: true, skill: false } });
-    await group(page).getByRole('button', { name: 'Disconnect' }).click();
+    await group(page)
+      .getByRole('button', { name: 'Disconnect Claude' })
+      .click();
     await expect(connection(page)).toContainText(
       "~/.claude/skills/pigeon is still there. Pigeon can't tell that it made it. If you don't need it, delete it by hand",
     );
@@ -713,7 +725,9 @@ test.describe('Claude sessions', () => {
     await open(page, 'inbox', '&all&link=linked');
     await page.keyboard.press('Meta+,');
     await changeMac(page, { saves: false });
-    await group(page).getByRole('button', { name: 'Disconnect' }).click();
+    await group(page)
+      .getByRole('button', { name: 'Disconnect Claude' })
+      .click();
     await expect(connection(page)).toContainText(
       "That didn't work: the disk is full",
     );

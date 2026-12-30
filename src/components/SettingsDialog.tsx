@@ -480,7 +480,7 @@ function connectionWords(mac: Mac, problem: string | null): string {
   }
 }
 
-/** After "Disconnect". What Pigeon can't tell to be its own stays, and then not everything is gone. */
+/** After "Disconnect Claude". What Pigeon can't tell to be its own stays, and then not everything is gone. */
 const leftWords = ({ skillLink }: Mac) =>
   skillLink === 'linked' || skillLink === 'other'
     ? "~/.claude/skills/pigeon is still there. Pigeon can't tell that it made it. If you don't need it, delete it by hand"
@@ -501,7 +501,7 @@ function ConnectionRow({ mac }: { mac: Mac }) {
     state.askProblem ?? state.commandProblem ?? state.skillProblem;
   const added = mac.ours.skill || (mac.ours.command && !usesCommand(mac, true));
   const missing = now === 'none' || now === 'half';
-  // "Try again" is what was tried: after a "Disconnect" it must not connect.
+  // "Try again" is what was tried: after a "Disconnect Claude" it must not connect.
   const again = problem !== null && left && added;
   const buttons = [
     missing &&
@@ -514,7 +514,7 @@ function ConnectionRow({ mac }: { mac: Mac }) {
         run: pigeon.connect,
       },
     added && {
-      words: again ? 'Try again' : 'Disconnect',
+      words: again ? 'Try again' : 'Disconnect Claude',
       run: pigeon.disconnect,
     },
   ].filter(button => button !== false);

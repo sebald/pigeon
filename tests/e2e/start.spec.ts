@@ -184,12 +184,12 @@ test('Codex and Claude share the command and disconnect independently', async ({
   const button = (name: string) =>
     page.getByRole('dialog').getByRole('button', { name, exact: true });
   await button('Add what is missing').click();
-  await button('Disconnect').click();
+  await button('Disconnect Claude').click();
   await expect(button('Disconnect Codex')).toBeVisible();
   await expect(button('Add what is missing')).toBeVisible();
   await button('Add what is missing').click();
   await button('Disconnect Codex').click();
-  await expect(button('Disconnect')).toBeVisible();
+  await expect(button('Disconnect Claude')).toBeVisible();
   await expect(button('Add what is missing')).toHaveCount(0);
   expect(await asks(page)).toBe(true);
 });
