@@ -9,12 +9,12 @@ export function UpdatePill() {
   return (
     <Button
       variant="default"
-      size="xs"
+      size="compact"
       // Space and Return press it, see use-keys.ts.
       data-plain
       aria-label="Restart to update"
       title={`Pigeon ${state.update.next} is ready`}
-      className="glides px-3"
+      className="glides min-h-7"
       onClick={() => pigeon.restart()}
     >
       {/* The button for the list is beside it, in a small window there isn't room for both. */}
