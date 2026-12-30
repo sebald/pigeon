@@ -137,12 +137,15 @@ fn run(command: Command) -> Result<(), Error> {
             let _ = io::stderr().write_all(texts.as_bytes());
         }
         Command::Wait { which: Which::Number(number) } => {
-            let listening = store.listen(number, &who_waits(), Timestamp::now())?;
-            wait(&store, number, listening)?;
+            // Only once, and before it listens: looked for later, a session that was just killed isn't found.
+            let session = Session::current();
+            let listening = store.listen(number, &named(session), Timestamp::now())?;
+            wait(&store, number, session, listening)?;
         }
         Command::Wait { which: Which::New } => {
-            let (number, listening) = listen_to_new(&store)?;
-            wait(&store, number, listening)?;
+            let session = Session::current();
+            let (number, listening) = listen_to_new(&store, session)?;
+            wait(&store, number, session, listening)?;
         }
         Command::Update {
             number,
@@ -187,13 +190,13 @@ fn texts_to_compare(question: &Question) -> String {
     one.chain(several).map(|(name, text)| format!("\n{name}, as the user reads it:\n{text}\n")).collect()
 }
 
-fn who_waits() -> String {
-    Session::current().map(|session| session.to_string()).unwrap_or_default()
+fn named(session: Option<Session>) -> String {
+    session.map(|session| session.to_string()).unwrap_or_default()
 }
 
 /// The question this session has just asked, so that it can ask and wait in one step, before it
 /// knows the number. If several were asked at once, each `wait new` takes another one.
-fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
+fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listening), Error> {
     let Some(session) = session_id() else {
         return Err(Error::NotNow("Nobody knows which session this is. Wait with the number: pigeon wait P42".to_string()));
     };
@@ -210,7 +213,7 @@ fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
             if !just_now && !too_late {
                 continue;
             }
-            match store.listen(thread.number, &who_waits(), now) {
+            match store.listen(thread.number, &named(waits), now) {
                 // Another `wait new` was faster, that one has it.
                 Err(Error::AlreadyListening(_)) => {}
                 listening => return Ok((thread.number, listening?)),
@@ -228,12 +231,15 @@ fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
     }
 }
 
-fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> {
-    let session = Session::current();
+fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listening) -> Result<(), Error> {
     let program = Program::current();
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
+        let mut now = Timestamp::now();
+        // Read first, then look who is still there. The other way round it would take an answer
+        // that came after the session was killed.
+        let read = store.thread(number, now);
         if session.is_some_and(|session| session.is_over()) {
             return Err(Error::NotNow(format!(
                 "The session that waited for P{number} is gone. The answer is kept."
@@ -244,8 +250,7 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
                 "Nobody is reading the answer to P{number} any more. The answer is kept."
             )));
         }
-        let mut now = Timestamp::now();
-        let mut thread = match store.thread(number, now) {
+        let mut thread = match read {
             // Perhaps an update of Pigeon wrote something that only the new command knows.
             Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session, number).unwrap_or(Error::Broken(problem))),
             thread => thread?,
