@@ -27,8 +27,12 @@ function fromNpm() {
     .flatMap(([license, packages]) =>
       packages.map(found => ({ ...found, license })),
     )
-    // Only types, nothing of them is in the app.
-    .filter(({ name }) => !name.startsWith('@types/') && name !== 'csstype')
+    // Only types, or what checks them (cva asks for TypeScript). Nothing of them is in the app.
+    .filter(
+      ({ name }) =>
+        !/^@(types|typescript)\//.test(name) &&
+        !['csstype', 'typescript'].includes(name),
+    )
     .map(({ name, versions, license, homepage, paths }) => ({
       name,
       version: versions.join(', '),
