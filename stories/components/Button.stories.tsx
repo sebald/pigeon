@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 import preview from '../../.storybook/preview';
 import { CloseIcon, ExpandIcon, MoreIcon } from '../../src/components/Icons';
-import { Rows } from '../../src/components/Rows';
+import { ChoiceRows } from '../../src/components/Rows';
 import { Button } from '../../src/components/ui/button';
 import { PigeonContext } from '../../src/context';
 import { Actions, Alone, Do, usePigeon, useThread } from '../Playground';
@@ -140,7 +140,7 @@ function Options() {
   const thread = useThread(71);
   return (
     thread && (
-      <Rows
+      <ChoiceRows
         label={thread.question.title}
         options={thread.question.options}
         recommended="A"

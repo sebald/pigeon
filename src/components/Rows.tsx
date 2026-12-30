@@ -1,106 +1,93 @@
 import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { CheckboxBox, CheckboxCard } from '@/components/ui/checkbox';
+import {
+  QuestionnaireChoice,
+  QuestionnaireChoiceDescription,
+  QuestionnaireChoiceLabel,
+  QuestionnaireChoices,
+  questionnaireChoiceVariants,
+} from '@/components/ui/questionnaire';
 
 import { usePigeon } from '../context';
 import { useRowRoom } from '../key-room';
 import { optionAriaKeys, optionCaps, optionLetter, optionWhere } from '../keys';
-import { CheckIcon } from './Icons';
 import { Key } from './Key';
 import { NoteSign, PlusNote, useNoted } from './Noted';
 
-type Props = {
-  options: {
-    id: string;
-    button: ReactNode;
-    explanation?: ReactNode;
-    /** Local choices use their own action instead of answering an inbox question. */
-    onSelect?: () => void;
-    disabled?: boolean;
-    below?: ReactNode;
-  }[];
+type RowOption = {
+  id: string;
+  button: ReactNode;
+  explanation?: ReactNode;
+};
+
+type ChoiceRowsProps = {
+  options: RowOption[];
   recommended: string | null;
   /** Cmd + Return would take it. */
   meant: string | null;
-  /** Any number of them: every row is a checkbox. */
-  ticked?: string[];
   label: string;
   className?: string;
-  /** They lie on a grey card, so they are light. */
-  onCard?: boolean;
+  /** Card-hosted rows sit on a grey card, so they use the light surface. */
+  surface?: 'muted' | 'card';
   /** Was taken. While its card is put away the others step back. */
   given?: string | null;
   /** Belong to another part than the open one: what is written isn't for them. */
   waits?: boolean;
 };
 
-/** Options made of words, one below the other, with room to say what each one means. */
-export function Rows({
+/** Single-choice options made of words, one below the other, with room to say what each one means. */
+export function ChoiceRows({
   options,
   recommended,
   meant,
-  ticked,
   label,
   className,
-  onCard,
+  surface = 'muted',
   given,
   waits,
-}: Props) {
+}: ChoiceRowsProps) {
   const { pigeon, state } = usePigeon();
   const { settings } = state;
-  // A tick doesn't send anything, so nothing goes along with it.
-  const noted = useNoted() && !ticked && !waits;
+  const noted = useNoted() && !waits;
   const list = useRowRoom(noted);
+
   return (
-    <ul
-      ref={list}
-      aria-label={label}
-      className={cn('my-4 grid max-w-[47.5rem] gap-2.5', className)}
-    >
-      {options.map(({ id, button, explanation, onSelect, disabled, below }) => {
-        const best = !ticked && id === recommended;
-        const on = ticked?.includes(id);
+    <QuestionnaireChoices ref={list} aria-label={label} className={className}>
+      {options.map(({ id, button, explanation }) => {
+        const best = id === recommended;
         const tinted = best && settings.recommendedStandsOut;
-        const letter = !onSelect && settings.letterKeys && (
-          <Key caps={[optionLetter(id)]} className="mt-px" />
-        );
         return (
           <li
             key={id}
-            data-option={onSelect ? undefined : id}
+            data-option={id}
             data-left={(given && given !== id) || undefined}
           >
-            <button
-              type="button"
-              {...(ticked && { role: 'checkbox', 'aria-checked': on })}
-              disabled={disabled}
-              data-stop={onSelect ? undefined : id}
-              aria-label={onSelect ? id : undefined}
-              aria-describedby={
-                onSelect && explanation ? id + '-about' : undefined
-              }
-              aria-keyshortcuts={
-                onSelect
-                  ? undefined
-                  : optionAriaKeys(id, !ticked && id === meant, settings, noted)
-              }
+            <QuestionnaireChoice
+              surface={surface}
+              highlighted={tinted}
+              data-stop={id}
               data-heavy
               data-noted={noted || undefined}
-              className={`group/option pressable relative flex w-full items-start gap-3 rounded-field px-4 py-3 text-left ${tinted ? 'bg-recommend-tint hover:bg-recommend-tint-hover' : `${onCard ? 'bg-background' : 'bg-muted'} hover:bg-secondary active:bg-secondary-hover data-down:bg-secondary-hover`}`}
-              onClick={onSelect ?? (() => pigeon.choose(id))}
+              aria-keyshortcuts={optionAriaKeys(
+                id,
+                id === meant,
+                settings,
+                noted,
+              )}
+              onClick={() => pigeon.choose(id)}
             >
-              {ticked ? <Box on={on ?? false} /> : letter}
+              {settings.letterKeys && (
+                <Key caps={[optionLetter(id)]} className="mt-px" />
+              )}
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-3">
-                  <b
-                    data-words
-                    className="flex-[1_0_min(100%,6rem)] font-semibold"
-                  >
+                  <QuestionnaireChoiceLabel data-words>
                     {button}
-                    {!ticked && <PlusNote />}
+                    <PlusNote />
                     {noted && <span className="sr-only">, with your note</span>}
-                  </b>
+                  </QuestionnaireChoiceLabel>
                   {best && (
                     <Badge
                       variant={tinted ? 'recommend-solid' : 'recommend'}
@@ -109,42 +96,82 @@ export function Rows({
                       Recommended
                     </Badge>
                   )}
-                  {!ticked && id === meant && (
+                  {id === meant && (
                     <Key
                       caps={optionCaps(id, true, settings, noted)}
                       where={optionWhere(true, settings, noted)}
                     />
                   )}
                 </span>
-                {/* Pressed, the row is too dark for grey words. */}
                 {explanation && (
-                  <span
-                    id={onSelect ? id + '-about' : undefined}
-                    className="block text-pretty text-muted-foreground group-active/option:text-foreground group-data-down/option:text-foreground"
-                  >
+                  <QuestionnaireChoiceDescription>
                     {explanation}
-                  </span>
+                  </QuestionnaireChoiceDescription>
                 )}
               </span>
-              {ticked && letter}
-              {!ticked && <NoteSign />}
-            </button>
-            {below}
+              <NoteSign />
+            </QuestionnaireChoice>
           </li>
         );
       })}
-    </ul>
+    </QuestionnaireChoices>
   );
 }
 
-function Box({ on }: { on: boolean }) {
+type ChecklistRowsProps = {
+  options: RowOption[];
+  /** Currently ticked option IDs. */
+  ticked: string[];
+  label: string;
+  className?: string;
+  surface?: 'muted' | 'card';
+};
+
+/** Multi-select options backed by Base UI Checkbox: any number can be ticked before sending together. */
+export function ChecklistRows({
+  options,
+  ticked,
+  label,
+  className,
+  surface = 'muted',
+}: ChecklistRowsProps) {
+  const { pigeon, state } = usePigeon();
+  const { settings } = state;
+
   return (
-    <span
-      aria-hidden
-      data-on={on || undefined}
-      className={`tick-box mt-px grid size-[1.1875rem] shrink-0 place-items-center rounded-[7px] border-[1.5px] text-background ${on ? 'border-answered bg-answered' : 'border-muted-foreground'}`}
-    >
-      <CheckIcon className="draws size-3.5" />
-    </span>
+    <QuestionnaireChoices aria-label={label} className={className}>
+      {options.map(({ id, button, explanation }) => {
+        const checked = ticked.includes(id);
+        return (
+          <li key={id} data-option={id}>
+            <CheckboxCard
+              checked={checked}
+              onChange={() => pigeon.choose(id)}
+              data-stop={id}
+              data-heavy
+              aria-keyshortcuts={optionAriaKeys(id, false, settings, false)}
+              className={questionnaireChoiceVariants({ surface })}
+            >
+              <CheckboxBox checked={checked} />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-3">
+                  <QuestionnaireChoiceLabel data-words>
+                    {button}
+                  </QuestionnaireChoiceLabel>
+                </span>
+                {explanation && (
+                  <QuestionnaireChoiceDescription>
+                    {explanation}
+                  </QuestionnaireChoiceDescription>
+                )}
+              </span>
+              {settings.letterKeys && (
+                <Key caps={[optionLetter(id)]} className="mt-px" />
+              )}
+            </CheckboxCard>
+          </li>
+        );
+      })}
+    </QuestionnaireChoices>
   );
 }

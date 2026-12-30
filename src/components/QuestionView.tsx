@@ -22,7 +22,7 @@ import { Opener } from './Opener';
 import { Parts } from './Parts';
 import { Pictures } from './Pictures';
 import { QuestionUpdate } from './QuestionUpdate';
-import { Rows } from './Rows';
+import { ChecklistRows, ChoiceRows } from './Rows';
 import { Texts } from './Texts';
 import { Title } from './Title';
 
@@ -117,15 +117,21 @@ export function QuestionView({ thread }: { thread: Thread }) {
         )}
         <div ref={below} className="flow-root">
           {question.text && <Draft text={question.text} />}
-          {asRows && (
-            <Rows
-              label="Answers"
-              options={withoutPicture}
-              recommended={recommended}
-              meant={meant}
-              ticked={question.several ? ticked : undefined}
-            />
-          )}
+          {asRows &&
+            (question.several ? (
+              <ChecklistRows
+                label="Answers"
+                options={withoutPicture}
+                ticked={ticked}
+              />
+            ) : (
+              <ChoiceRows
+                label="Answers"
+                options={withoutPicture}
+                recommended={recommended}
+                meant={meant}
+              />
+            ))}
           {hasParts && <Parts thread={thread} meant={meant} />}
           {ownWords && <NoteField thread={thread} hints={false} big />}
           {question.facts.length > 0 && <Facts facts={question.facts} />}

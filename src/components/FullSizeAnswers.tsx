@@ -15,7 +15,7 @@ import { AnswerButton } from './AnswerButton';
 import { Edge } from './Edge';
 import { MoreIcon } from './Icons';
 import { KeyedButton } from './KeyedButton';
-import { Rows } from './Rows';
+import { ChecklistRows, ChoiceRows } from './Rows';
 
 const LIST = 'full-size-answers';
 
@@ -169,18 +169,30 @@ export function FullSizeAnswers({ thread, view }: Props) {
               {recommend.reason}
             </p>
           )}
-          <Rows
-            label="All answers"
-            // Under the pictures the captions say what an answer is, here they do as well.
-            options={options.map(option => ({
-              ...option,
-              explanation: option.explanation ?? option.caption,
-            }))}
-            recommended={recommended}
-            meant={now}
-            ticked={several ? ticked : undefined}
-            onCard
-          />
+          {several ? (
+            <ChecklistRows
+              label="All answers"
+              // Under the pictures the captions say what an answer is, here they do as well.
+              options={options.map(option => ({
+                ...option,
+                explanation: option.explanation ?? option.caption,
+              }))}
+              ticked={ticked}
+              surface="card"
+            />
+          ) : (
+            <ChoiceRows
+              label="All answers"
+              // Under the pictures the captions say what an answer is, here they do as well.
+              options={options.map(option => ({
+                ...option,
+                explanation: option.explanation ?? option.caption,
+              }))}
+              recommended={recommended}
+              meant={now}
+              surface="card"
+            />
+          )}
           {several && (
             <KeyedButton
               data-send

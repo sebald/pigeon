@@ -6,7 +6,7 @@ import { createSteps } from '../steps';
 import { partWords } from '../text';
 import type { Thread } from '../types.gen';
 import { CheckIcon } from './Icons';
-import { Rows } from './Rows';
+import { ChoiceRows } from './Rows';
 
 /**
  * A few questions that belong together, one at a time. The open one is a card:
@@ -122,14 +122,14 @@ export function Parts({
               <div id={`part-${i}`} data-panel inert={!now}>
                 <div className="flow-root px-4 pb-4">
                   {part.context && <p className="-mt-1 pl-8">{part.context}</p>}
-                  <Rows
+                  <ChoiceRows
                     label={part.title}
                     options={part.options}
                     recommended={part.recommend.option}
                     meant={now ? meant : null}
                     given={answer?.option}
                     waits={!now}
-                    onCard
+                    surface="card"
                   />
                   <p className="pl-8">
                     <b className="font-bold text-recommend">
