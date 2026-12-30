@@ -6,19 +6,22 @@ const Popover = PopoverPrimitive.Root;
 const PopoverTrigger = PopoverPrimitive.Trigger;
 const PopoverClose = PopoverPrimitive.Close;
 
-type PopoverContentProps = PopoverPrimitive.Popup.Props & {
-  side?: PopoverPrimitive.Positioner.Props['side'];
-  align?: PopoverPrimitive.Positioner.Props['align'];
-  sideOffset?: PopoverPrimitive.Positioner.Props['sideOffset'];
-  /** Optional portal target (e.g., to stay inside a Dialog subtree). */
-  container?: PopoverPrimitive.Portal.Props['container'];
-};
+type PopoverContentProps = PopoverPrimitive.Popup.Props &
+  Pick<
+    PopoverPrimitive.Positioner.Props,
+    'align' | 'anchor' | 'collisionAvoidance' | 'side' | 'sideOffset'
+  > & {
+    /** Optional portal target (e.g., to stay inside a Dialog subtree). */
+    container?: PopoverPrimitive.Portal.Props['container'];
+  };
 
 function PopoverContent({
   className,
   side = 'top',
   align = 'end',
   sideOffset = 8,
+  anchor,
+  collisionAvoidance,
   container,
   ...props
 }: PopoverContentProps) {
@@ -28,6 +31,8 @@ function PopoverContent({
         side={side}
         align={align}
         sideOffset={sideOffset}
+        anchor={anchor}
+        collisionAvoidance={collisionAvoidance}
         className="z-50 outline-none"
       >
         <PopoverPrimitive.Popup

@@ -177,6 +177,85 @@ test('opened with its button, the arrows go into the list', async ({
   ).toBeFocused();
 });
 
+test('Tab goes out of the list and on through full size, the list stays', async ({
+  page,
+}) => {
+  await look(page, 'wide');
+  await page.keyboard.press('c');
+  await expect(answers(page)).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  const last = answers(page).getByRole('button', { name: /^Use C/ });
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Close')).toBeFocused();
+  await expect(answers(page)).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  await expect(last).toBeFocused();
+});
+
+for (const from of ['the whole', 'Zoom in']) {
+  test(`Esc closes the list, the focus goes back to ${from}, and Return stays in full size`, async ({
+    page,
+  }) => {
+    await look(page, 'wide');
+    const back =
+      from === 'Zoom in' ? button(page, 'Zoom in') : page.locator('.full');
+    await back.focus();
+    await page.keyboard.press('c');
+    await expect(answers(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(answers(page)).toHaveCount(0);
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(full(page)).toBeVisible();
+  });
+}
+
+test('after an answer out of the list the focus is on the next question', async ({
+  page,
+}) => {
+  await look(page, 'wide');
+  await page.keyboard.press('c');
+  await expect(answers(page)).toBeFocused();
+  await page.keyboard.press('a');
+  await expect(full(page)).toBeHidden();
+  await expect(title(page)).toBeFocused();
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [640, 500],
+]) {
+  test(`${width} by ${height}: the list stands on the bar, and no button moves`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: width!, height: height! });
+    await look(page, 'wide');
+    await still(page);
+    const before = await all(page).boundingBox();
+    await all(page).click();
+    await still(page);
+    expect(await all(page).boundingBox()).toEqual(before);
+    const [list, bar] = [
+      (await answers(page).boundingBox())!,
+      (await full(page).locator('[data-full-bar]').boundingBox())!,
+    ];
+    expect(Math.round(list.y + list.height)).toBe(Math.round(bar.y));
+    expect(Math.round(bar.x + bar.width - list.x - list.width)).toBe(16);
+  });
+}
+
+test('opened with its button, the key follows the first Tab into the list', async ({
+  page,
+}) => {
+  await look(page, 'wide');
+  await all(page).click();
+  await page.keyboard.press('Tab');
+  const first = answers(page).getByRole('button', { name: /Keep today/ });
+  await expect(first).toBeFocused();
+  await expect.poll(() => capsOf(first)).toContain('⌘↵');
+});
+
 test('an answer further down in the list is shown before it can be sent', async ({
   page,
 }) => {

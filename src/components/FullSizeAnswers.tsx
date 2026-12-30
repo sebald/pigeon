@@ -1,17 +1,7 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type FocusEvent,
-} from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Popover, PopoverContent } from '@/components/ui/popover';
 
 import { usePigeon } from '../context';
 import { optionAt, showUnseen, watchSeen } from '../focus';
@@ -57,46 +47,45 @@ export function FullSizeAnswers({ thread, view }: Props) {
   const now = focused ?? meant;
   const following = {
     // The button of the picture is another answer with the next picture, and stays the one meant.
-    onFocus: ({ target }: FocusEvent) =>
-      setFocused(
-        !list || panel.current?.contains(target) ? optionAt(target) : null,
-      ),
+    // Not the event's target: the popover passes the focus on from guards of its own, whose event arrives last.
+    onFocus: () => {
+      const on = document.activeElement;
+      setFocused(!list || panel?.contains(on) ? optionAt(on) : null);
+    },
     onBlur: () => setFocused(null),
   };
 
-  const host = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null);
-  const assignPanel = useCallback((node: HTMLDivElement | null) => {
-    panel.current = node;
-    setPanelEl(node);
-  }, []);
-
-  // Tracks which options have scrolled into view while the list is open.
+  // In state: the popover puts it into the page a moment after it is opened.
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  // Where the list stands: on the upper edge of the bar, so it never covers a button there.
+  const spot = useRef<HTMLDivElement>(null);
+  // Opened by a key, the list itself gets the focus, so that the next key counts and Tab goes on into it.
   useLayoutEffect(() => {
-    if (!open || !panelEl) return;
-    const stop = watchSeen(panelEl);
+    if (!open || !panel) return;
+    const before = document.activeElement;
+    if (before !== toggle.current) panel.focus({ preventScroll: true });
+    const stop = watchSeen(panel);
     return () => {
       stop();
       setFocused(null);
+      // Not right away: React would put the focus back into the list, which leaves the page a moment later.
+      queueMicrotask(() => {
+        if (
+          before instanceof HTMLElement &&
+          before.isConnected &&
+          (document.activeElement === document.body ||
+            panel.contains(document.activeElement))
+        )
+          before.focus();
+      });
     };
-  }, [open, panelEl, setFocused]);
+  }, [open, panel, setFocused]);
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next, details) => {
-        // Esc is handled by keys.ts, and Picker/Zoom clicks keep the list open.
-        if (details.reason === 'trigger-press') {
-          pigeon.dispatch({
-            type: 'show',
-            view: { ...view, answers: next },
-          });
-        }
-      }}
-    >
-      <div ref={host} className="contents" {...following}>
+    // Only the button, keys.ts and a click on the picture open and close it, so nothing the popover asks for is followed.
+    <Popover open={open}>
+      <div className="contents" {...following}>
         <div
           role="group"
           aria-label="Answers"
@@ -146,43 +135,50 @@ export function FullSizeAnswers({ thread, view }: Props) {
             ))}
           </div>
           {list && (
-            <PopoverTrigger
+            // Not a PopoverTrigger: that brings its own order for Tab, which only leaves the list by closing it.
+            <Button
               ref={toggle}
-              nativeButton
-              render={
-                <Button
-                  size="tight"
-                  after={
-                    <MoreIcon
-                      className={`size-4 ${open ? 'rotate-90' : '-rotate-90'}`}
-                    />
-                  }
-                  aria-keyshortcuts={
-                    !meant && !open ? ariaKeys('take', settings) : undefined
-                  }
-                  keys={meant || open ? [] : caps('take', settings)}
+              size="tight"
+              after={
+                <MoreIcon
+                  className={`size-4 ${open ? 'rotate-90' : '-rotate-90'}`}
                 />
+              }
+              aria-expanded={open}
+              aria-controls={open ? LIST : undefined}
+              aria-keyshortcuts={
+                !meant && !open ? ariaKeys('take', settings) : undefined
+              }
+              keys={meant || open ? [] : caps('take', settings)}
+              onClick={() =>
+                pigeon.dispatch({
+                  type: 'show',
+                  view: { ...view, answers: !open },
+                })
               }
             >
               All answers
-            </PopoverTrigger>
+            </Button>
           )}
         </div>
+        {/* Out of the flow, or what the popover adds would be one more item of the bar. */}
+        <div ref={spot} className="absolute inset-x-4 top-0" />
         {list && (
           <PopoverContent
-            ref={assignPanel}
+            ref={setPanel}
             id={LIST}
-            container={host}
-            side="top"
-            align="end"
-            sideOffset={8}
+            container={spot}
+            anchor={spot}
+            sideOffset={0}
+            // It is as high as there is room, so it never has to move elsewhere.
+            collisionAvoidance={{ side: 'none', align: 'none' }}
             role="group"
             aria-label="All answers"
             data-all-answers
-            initialFocus={() =>
-              document.activeElement === toggle.current ? false : panel.current
-            }
-            className="glides scrolls max-h-(--room) w-[min(26rem,calc(100vw-2rem))] overflow-y-auto px-4 pt-4 pb-0 [--edge:var(--muted)]"
+            // The focus is ours, see the effect above: the popover can't give it back to the dialog itself.
+            initialFocus={false}
+            finalFocus={false}
+            className="glides scrolls max-h-(--room) w-[min(26rem,var(--anchor-width))] overflow-y-auto px-4 pt-4 pb-0 [--edge:var(--muted)]"
           >
             <Edge side="top" />
             <p className="font-bold">{question.title}</p>
