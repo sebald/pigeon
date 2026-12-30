@@ -211,6 +211,47 @@ for (const from of ['the whole', 'Zoom in']) {
   });
 }
 
+test("the open list adds no buttons without a name in the Mac's web view, and Tab still goes through", async ({
+  page,
+}) => {
+  // Chrome passes for it: there the popover's helpers for Tab are buttons that a screen reader finds.
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...rule: [string, string?]) =>
+      rule[0] === '-webkit-backdrop-filter:none' ||
+      supports(...(rule as [string, string]));
+    Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
+    Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+  });
+  await look(page, 'wide');
+  await page.keyboard.press('c');
+  await expect(answers(page)).toBeFocused();
+  // They are there, so the test sees what it is about.
+  const helpers = full(page).locator('[data-base-ui-focus-guard][role=button]');
+  await expect(helpers).toHaveCount(4);
+  await expect(button(page, /^$/)).toHaveCount(0);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  await expect(button(page, 'Close')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(
+    answers(page).getByRole('button', { name: /^Use C/ }),
+  ).toBeFocused();
+});
+
+test('the list glides in', async ({ page }) => {
+  await look(page, 'wide');
+  await still(page);
+  await page.addStyleTag({
+    content: '.glides { transition-duration: 5s !important }',
+  });
+  await page.keyboard.press('c');
+  await expect(answers(page)).toBeFocused();
+  // Without its first frame it would be there at once.
+  expect(
+    Number(await answers(page).evaluate(e => getComputedStyle(e).opacity)),
+  ).toBeLessThan(0.9);
+});
+
 test('after an answer out of the list the focus is on the next question', async ({
   page,
 }) => {

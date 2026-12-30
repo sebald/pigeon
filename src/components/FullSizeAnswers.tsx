@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent } from '@/components/ui/popover';
@@ -82,10 +82,32 @@ export function FullSizeAnswers({ thread, view }: Props) {
     };
   }, [open, panel, setFocused]);
 
+  // The popover puts helpers for Tab around the list. In Safari and the Mac's web view they are buttons
+  // without a name, elsewhere it hides them itself. CSS can't: Tab still needs them.
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || !panel) return;
+    const hide = () => {
+      for (const helper of host.current!.querySelectorAll(
+        '[data-base-ui-focus-guard]:not([aria-hidden])',
+      ))
+        helper.setAttribute('aria-hidden', 'true');
+    };
+    hide();
+    // Some come a moment later, and the popover shows each of them again right after it has added it.
+    const later = new MutationObserver(hide);
+    later.observe(host.current!, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['aria-hidden'],
+    });
+    return () => later.disconnect();
+  }, [open, panel]);
+
   return (
     // Only the button, keys.ts and a click on the picture open and close it, so nothing the popover asks for is followed.
     <Popover open={open}>
-      <div className="contents" {...following}>
+      <div ref={host} className="contents" {...following}>
         <div
           role="group"
           aria-label="Answers"
@@ -169,9 +191,9 @@ export function FullSizeAnswers({ thread, view }: Props) {
             id={LIST}
             container={spot}
             anchor={spot}
+            side="top"
+            align="end"
             sideOffset={0}
-            // It is as high as there is room, so it never has to move elsewhere.
-            collisionAvoidance={{ side: 'none', align: 'none' }}
             role="group"
             aria-label="All answers"
             data-all-answers

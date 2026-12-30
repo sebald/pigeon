@@ -19,7 +19,7 @@ export const Default = meta.story({
         <PopoverTrigger render={<Button size="tight" />} nativeButton>
           All answers
         </PopoverTrigger>
-        <PopoverContent className="w-72">
+        <PopoverContent side="top" className="w-72">
           <p className="font-bold">Popover title</p>
           <p className="mt-1 text-small text-muted-foreground">
             Anchored floating panel backed by @base-ui/react Popover.

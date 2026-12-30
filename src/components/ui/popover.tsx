@@ -3,13 +3,15 @@ import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { cn } from '@/lib/utils';
 
 const Popover = PopoverPrimitive.Root;
-const PopoverTrigger = PopoverPrimitive.Trigger;
-const PopoverClose = PopoverPrimitive.Close;
+
+function PopoverTrigger(props: PopoverPrimitive.Trigger.Props) {
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+}
 
 type PopoverContentProps = PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    'align' | 'anchor' | 'collisionAvoidance' | 'side' | 'sideOffset'
+    'align' | 'alignOffset' | 'anchor' | 'side' | 'sideOffset'
   > & {
     /** Optional portal target (e.g., to stay inside a Dialog subtree). */
     container?: PopoverPrimitive.Portal.Props['container'];
@@ -17,22 +19,22 @@ type PopoverContentProps = PopoverPrimitive.Popup.Props &
 
 function PopoverContent({
   className,
-  side = 'top',
-  align = 'end',
-  sideOffset = 8,
+  align = 'center',
+  alignOffset = 0,
+  side = 'bottom',
+  sideOffset = 4,
   anchor,
-  collisionAvoidance,
   container,
   ...props
 }: PopoverContentProps) {
   return (
     <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Positioner
-        side={side}
         align={align}
+        alignOffset={alignOffset}
+        side={side}
         sideOffset={sideOffset}
         anchor={anchor}
-        collisionAvoidance={collisionAvoidance}
         className="z-50 outline-none"
       >
         <PopoverPrimitive.Popup
@@ -48,4 +50,4 @@ function PopoverContent({
   );
 }
 
-export { Popover, PopoverClose, PopoverContent, PopoverTrigger };
+export { Popover, PopoverContent, PopoverTrigger };
