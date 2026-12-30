@@ -80,8 +80,14 @@ impl Store {
     /// again, because it never saw the number, gets the number it already has.
     pub fn ask(&self, mut question: Question, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
         if let Some(number) = reply_to {
+            // Comparing a big video can take long, so do it before the lock, where nobody waits for it.
+            let before = self.load(number, now)?;
+            if before.state.is_open() && same_question(&before.question, &question) {
+                return Ok(number);
+            }
             let _copies = self.copy_pictures(number, &mut question, now)?;
             let _lock = self.lock()?;
+            // The first try may have finished meanwhile.
             let before = self.load(number, now)?;
             if before.state.is_open() && same_question(&before.question, &question) {
                 return Ok(number);
