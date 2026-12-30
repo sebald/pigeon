@@ -1,6 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { Badge } from '@/components/ui/badge';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
 
 import { codexReady, connectionOf } from '../connection';
 import { useClock, usePigeon } from '../context';
@@ -90,11 +97,15 @@ function EmptyList({ of }: { of: Filter }) {
     ],
   }[of];
   return (
-    <div className="glides m-auto px-1 py-6 text-center text-balance">
-      <Icon className="mx-auto mb-3 size-8 text-muted-foreground" />
-      <p className="font-semibold">{title}</p>
-      <p className="mt-0.5 text-small text-muted-foreground">{about}</p>
-    </div>
+    <Empty className="glides m-auto px-1 py-6 text-balance">
+      <EmptyHeader>
+        <EmptyMedia>
+          <Icon className="size-8 text-muted-foreground" />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{about}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
