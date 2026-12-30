@@ -16,11 +16,11 @@ Ask only for decisions that need the user's judgment. Keep progress updates in c
 ~/.local/bin/pigeon wait P42
 ```
 
-
-- Run `~/.local/bin/pigeon` for every command, even when it isn't on PATH. Use a shell that supports here strings, such as zsh.
-- Send each question first. Read its actual number from the output, then run `~/.local/bin/pigeon wait P42` with that number. Never use `wait new`, since multiple conversations may share a process.
-- Tell the user which number is waiting. Continue independent work. Keep the turn open and resume the running wait command until it returns. If interrupted, wait again by number. Do not send a duplicate question or assume an answer.
-
+- Run `~/.local/bin/pigeon` for every command, even when it isn't on PATH. Use a shell that supports here strings, such as zsh. If Codex inherited Claude’s environment, prefix each command with `env -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID` so replies belong to this Codex thread.
+- Send each question once. Read its number, then run `~/.local/bin/pigeon wait P42` with that number. Never use `wait new`, since multiple conversations may share a process.
+- Announce the number in a progress update and continue independent work. **Do not send a final response while a needed answer is pending.** In Codex a background command can finish without starting another turn.
+- A `session_id` means the command is still running. Keep it with the question number. Resume that same command with `write_stdin` and empty `chars` until it exits. Use long waits when idle. If the enclosing tool yields a cell, resume the cell first. Collect each reply as it arrives, even out of order. Continue the task in this turn.
+- After an interruption, collect any surviving wait first. If its result is lost, check `~/.local/bin/pigeon show P42`. If another wait is listening or the answer can still be undone, keep the turn open and recheck after a delay. For an outstanding question without a listener, wait again by number. If already picked up, recover the reply from `show` and check what was done before acting. Never act on a withdrawal or a timeout.
 - Write apostrophes in JSON strings as `\u0027`. Fix any validation errors before waiting.
 - If the user answers in chat, withdraw the pending question. If the task changes, update the question. Use the whole JSON object for updates and follow-ups.
 

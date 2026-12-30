@@ -475,5 +475,60 @@ fn codex_start_requires_the_switch_and_skips_unattended_runs() {
     assert!(run("Other", false).is_empty());
     let json: Value = serde_json::from_str(&run("SessionStart", false)).unwrap();
     assert_eq!(json["hookSpecificOutput"]["hookEventName"], "SessionStart");
-    assert!(json["hookSpecificOutput"]["additionalContext"].as_str().unwrap().contains("$pigeon off"));
+    let context = json["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
+    assert!(context.contains("$pigeon off"));
+    assert!(context.contains("keep the turn open"), "{context}");
+}
+
+#[test]
+fn codex_skill_distinguishes_a_running_command_from_an_answer() {
+    let skill = include_str!("../../../codex/SKILL.md");
+    for instruction in ["session_id", "write_stdin", "Do not send a final response", "show P42"] {
+        assert!(skill.contains(instruction), "Missing Codex wait guidance: {instruction}");
+    }
+}
+
+#[test]
+fn codex_resumes_numbered_waits_after_interruption_and_out_of_order_answers() {
+    let world = World::new();
+    let codex = |args: &[&str]| {
+        let mut cmd = world.pigeon(args);
+        cmd.env_remove("CLAUDE_CODE_SESSION_ID").env("CODEX_THREAD_ID", "callouts");
+        cmd
+    };
+    world.write("question.json", &question());
+    let ask = || out(&codex(&["ask", "question.json"]).output().unwrap()).trim().to_owned();
+    let first = ask();
+    let mut other = question();
+    other["title"] = json!("Which scarf should Pip get?");
+    world.write("question.json", &other);
+    let second = ask();
+    assert_ne!(first, second);
+    let wait = |id: &str| {
+        let child = codex(&["wait", id]).spawn().unwrap();
+        until(|| world.thread(id).listening);
+        child
+    };
+    let mut interrupted = wait(&first);
+    let later = wait(&second);
+    world.answer(&second, "second reply", 0);
+    until(|| world.thread(&second).state == State::Done);
+    assert!(out(&later.wait_with_output().unwrap()).contains("second reply"));
+    assert_eq!(world.thread(&first).state, State::Waiting);
+
+    world.answer(&first, "first reply", 1);
+    assert!(interrupted.try_wait().unwrap().is_none());
+    interrupted.kill().unwrap();
+    interrupted.wait().unwrap();
+    let provisional = out(&codex(&["show", &first]).output().unwrap());
+    assert!(provisional.contains("the user can still undo it"));
+    until(|| world.thread(&first).state == State::Delivered);
+    let mut resumed = codex(&["wait", &first]).spawn().unwrap();
+    until(|| world.thread(&first).state == State::Done);
+    // If Codex lost the tool output after pickup, show recovers it without asking again.
+    assert!(resumed.wait().unwrap().success());
+    let recovered = out(&codex(&["show", &first]).output().unwrap());
+    assert!(recovered.contains("answered and picked up") && recovered.contains("first reply"));
+    assert!(!recovered.contains("second reply"));
+    assert_eq!(world.thread(&first).picked_up.unwrap().session_id.as_deref(), Some("codex:callouts"));
 }
