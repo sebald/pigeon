@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a release and makes the draft on GitHub. Nobody gets it before the draft is published by hand.
 #
-#   .github/release.sh v0.3.0    on your own Mac, for a tag that is already pushed. Asks for the password of the key
+#   .github/release.sh preview v0.7.0 notes.md    see README for approval and recovery
 #
 # release.yml runs the same steps one by one on GitHub's Mac: build, verify, draft.
 set -euo pipefail
@@ -48,47 +48,31 @@ draft() {
     "$bundle"/dmg/*.dmg "$bundle/macos/Pigeon.app.tar.gz" "$bundle/macos/Pigeon.app.tar.gz.sig" latest.json
 }
 
-on_this_mac() {
-  # Not local: cleaning up at the very end still needs them.
-  here= folder=
-  local tag=$1 commit TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+# Run only in the isolated checkout made by ship.mjs.
+local_build() {
+  local tag=$1 previous_key=$2
   export GITHUB_REPOSITORY=sebald/pigeon
   export PATH="$HOME/.cargo/bin:$PATH"
-  here=$(git rev-parse --show-toplevel)
-
-  commit=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
-  if [ -z "$commit" ] || [ "$commit" != "$(git rev-parse -q --verify "refs/tags/$tag" || true)" ]; then
-    echo "$tag isn't pushed, or it is another one here than on GitHub." >&2
-    exit 1
-  fi
-  if gh release view "$tag" >/dev/null 2>&1; then
-    echo "There is already a release or draft for $tag." >&2
-    exit 1
-  fi
-
-  export TAURI_SIGNING_PRIVATE_KEY=${PIGEON_KEY:-$HOME/.tauri/pigeon.key} # Tauri takes the path
-  [ -f "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "No key at $TAURI_SIGNING_PRIVATE_KEY." >&2; exit 1; }
+  unset TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+  local TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+  export TAURI_SIGNING_PRIVATE_KEY=${PIGEON_KEY:-$HOME/.tauri/pigeon.key}
+  [ -f "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "Missing signing key." >&2; exit 1; }
+  node .github/release.mjs check "$tag"
   read -rsp "Password of the key: " TAURI_SIGNING_PRIVATE_KEY_PASSWORD
   echo
-
-  # A fresh copy of the tag: nothing that only lies on this Mac gets into the app.
-  folder=$(mktemp -d)/pigeon
-  trap 'git -C "$here" worktree remove --force "$folder" 2>/dev/null || true; rmdir "$(dirname "$folder")" 2>/dev/null || true' EXIT
-  git worktree add -q --detach "$folder" "$commit"
-  cd "$folder"
-
-  node .github/release.mjs check "$tag"
   pnpm install --frozen-lockfile
   (export TAURI_SIGNING_PRIVATE_KEY_PASSWORD; build)
+  unset TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PRIVATE_KEY
   verify "$tag"
-  draft "$tag"
-  echo "Now try the .dmg from the draft, then publish it."
+  node .github/verify.mjs "$tag" "$bundle" "$previous_key"
+  node .github/release.mjs latest "$tag" "$bundle/macos/Pigeon.app.tar.gz"
 }
 
 case ${1:-} in
+  preview|prepare|resume|download|check) exec node .github/ship.mjs "$@" ;;
+  local-build) local_build "$2" "$3" ;;
   build) build ;;
   verify) verify "$2" ;;
   draft) draft "$2" ;;
-  v*) on_this_mac "$1" ;;
-  *) echo "Which tag? For example: .github/release.sh v0.3.0" >&2; exit 1 ;;
+  *) echo "Start with .github/release.sh preview vX.Y.Z notes.md" >&2; exit 1 ;;
 esac
