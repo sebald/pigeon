@@ -57,8 +57,13 @@ test('cva merges through Pigeon twMerge and supports composes and getSchema', ()
     'default',
     'secondary',
     'strong',
+    'muted',
+    'toast',
     'ghost',
+    'ghost-recommend',
   ]);
   expect(schema.size.defaultValue).toBe('default');
   expect(schema.size.values).toContain('compact');
+  expect(schema.size.values).toContain('xs');
+  expect(schema.size.values).toContain('icon-sm');
 });

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 import { usePigeon } from '../context';
@@ -101,11 +102,12 @@ export function Rows({
                     {noted && <span className="sr-only">, with your note</span>}
                   </b>
                   {best && (
-                    <span
-                      className={`rounded-full px-2.5 font-bold ${tinted ? 'bg-primary text-primary-foreground' : 'bg-recommend-soft text-recommend'}`}
+                    <Badge
+                      variant={tinted ? 'recommend-solid' : 'recommend'}
+                      size="md"
                     >
                       Recommended
-                    </span>
+                    </Badge>
                   )}
                   {!ticked && id === meant && (
                     <Key
