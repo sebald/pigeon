@@ -63,7 +63,7 @@ export const Problem = meta.story({
 });
 
 function ToastPlay({ delivered = false }) {
-  const { state, pigeon, picture, now } = usePigeon();
+  const { state, pigeon, picture } = usePigeon();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const id = useRef(0);
   const all = state.inbox!.waiting;
@@ -152,7 +152,6 @@ function ToastPlay({ delivered = false }) {
           },
           state: { ...state, toasts: shown },
           picture,
-          now,
         }}
       >
         <Toaster />
