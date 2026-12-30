@@ -20,6 +20,8 @@
 
 Why this and not a server inside the app: a session can ask while the app is closed, nothing is lost in a crash, nothing listens on a port. A lock on a file ends with its process, so a dead session is noticed without any heartbeat.
 
+`~/.pigeon` has to be on a disk of this Mac. Not on a network drive, where locks may not work, and not in iCloud Drive or Dropbox, which can replace or remove files while Pigeon writes them.
+
 One Rust crate (`crates/store`) reads and writes this. The command and the app both use it. **Nobody else touches the files**.
 
 Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2026-12-26: 1.4 GB in 25 ms, no space used, still there after the original was deleted. Only files on another disk are really copied.
@@ -119,7 +121,7 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 | `pigeon answers --work pip-hat` | Answers nobody has picked up, with the whole question. Then, one line each, the last 5 that were |
 | `pigeon session-start` | Only for the hook of the plugin, see below |
 
-`pigeon wait` marks the answer as picked up only after it was printed completely.
+`pigeon wait` marks the answer as picked up only after it was printed completely. If it is killed in between, the answer is printed a second time: better twice than lost.
 
 ## How an answer finds its session
 
