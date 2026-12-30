@@ -675,7 +675,7 @@ test.describe('Claude sessions', () => {
       {
         command: 'missing',
         skillLink: 'moved',
-        ours: { command: true, skill: true },
+        ours: { command: true, skill: true, codex: false },
       },
     ] as const) {
       await changeMac(page, change);
@@ -722,7 +722,9 @@ test.describe('Claude sessions', () => {
   }) => {
     await open(page, 'inbox', '&all&link=linked');
     await page.keyboard.press('Meta+,');
-    await changeMac(page, { ours: { command: true, skill: false } });
+    await changeMac(page, {
+      ours: { command: true, skill: false, codex: false },
+    });
     await group(page)
       .getByRole('button', { name: 'Disconnect Claude' })
       .click();
