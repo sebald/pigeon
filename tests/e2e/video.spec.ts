@@ -154,6 +154,41 @@ test('a click opens a video in full size, where it plays by itself; closing stop
   ).toBeCloseTo(moment, 1);
 });
 
+test('a click on the timeline goes to that moment, and the video plays on or stays paused', async ({
+  page,
+}) => {
+  await open(page, 'video');
+  await ready(page);
+  await opener(page).click();
+  await plays(page);
+  await still(page);
+  // Counts, because a moment later it could be playing again.
+  await player(page).evaluate((v: HTMLVideoElement) => {
+    v.addEventListener('pause', () => (v.dataset.paused = 'yes'));
+    v.addEventListener('play', () => (v.dataset.played = 'yes'));
+  });
+  const line = full(page).getByRole('slider', { name: 'Time' });
+  const click = async (part: number) => {
+    const box = (await line.boundingBox())!;
+    await page.mouse.click(box.x + box.width * part, box.y + box.height / 2);
+  };
+  await click(0.5);
+  await page.waitForTimeout(200);
+  await expect(player(page)).not.toHaveAttribute('data-paused');
+  await page.keyboard.press('p');
+  await paused(page);
+  await click(0.2);
+  const length = await player(page).evaluate(
+    (v: HTMLVideoElement) => v.duration,
+  );
+  await expect.poll(() => at(page)).toBeCloseTo(length * 0.2, 0);
+  await page.waitForTimeout(200);
+  await expect(player(page)).not.toHaveAttribute('data-played');
+  // On the picture itself a click still plays it.
+  await player(page).click();
+  await plays(page);
+});
+
 test('a playing video stops as soon as the full-size view closes', async ({
   page,
 }) => {
