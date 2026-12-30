@@ -210,11 +210,11 @@ for (const [scene, numbers] of [
         .map(all => [...all].map(parseFloat))
         .map(all => Math.max(...all) - Math.min(...all)),
     );
-    // Its letters are rounded a bit differently once the font is there.
+    // Its letters are a bit wider or narrower once the font is there, up to 0.125 px on Linux. A glide is more than 10.
     expect(
       Math.max(...first),
       `at the start: ${(await most()).join(' | ')}`,
-    ).toBeLessThan(0.1);
+    ).toBeLessThan(0.5);
     let all = 0;
     for (const from of ['title', 'note']) {
       for (const number of numbers) {
