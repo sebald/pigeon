@@ -81,7 +81,7 @@ pub fn may_load(store: &Store, tool: &Tool) -> &'static str {
     }
 }
 
-/// What Claude Code writes to the hook, as far as it matters here.
+/// What Claude Code and Codex write to their hook, as far as it matters here.
 #[derive(Deserialize)]
 pub struct Start {
     session_id: String,
@@ -242,7 +242,7 @@ fn codex_questions(store: &Store, start: &Start, now: Timestamp) -> Result<Strin
         let (p, about) = (format!("P{}", thread.number), about(thread));
         if thread.question.session_id.as_deref() == Some(&this_chat) {
             own.push(if thread.listening {
-                format!("{about}: a `pigeon wait` already runs for it and gets the answer. Look with: ~/.local/bin/pigeon show {p}")
+                format!("{about}: a `pigeon wait` runs for it. Collect its result before your final response. If it isn't yours, it may take the answer, then look with: ~/.local/bin/pigeon show {p}")
             } else {
                 format!("{about}: nothing waits for the answer any more. Run and keep the turn open: ~/.local/bin/pigeon wait {p}")
             });

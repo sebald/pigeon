@@ -540,11 +540,11 @@ fn a_codex_chat_that_comes_back_hears_of_its_open_questions() {
     let elsewhere = tempfile::tempdir().unwrap();
     assert_eq!(codex_hears(&world, &start("fox", elsewhere.path())), nothing_open);
 
-    // While something waits, nobody has to do anything.
+    // While something waits, there is no second `wait` to start.
     let mut waiting = codex(&["wait", &p]).stdout(Stdio::piped()).spawn().unwrap();
     until(|| world.thread(&p).listening);
     let waited_for = codex_hears(&world, &start("pip", here));
-    assert!(waited_for.contains("already runs for it") && !waited_for.contains("pigeon wait P"), "{waited_for}");
+    assert!(waited_for.contains("a `pigeon wait` runs for it") && !waited_for.contains("pigeon wait P"), "{waited_for}");
     assert_eq!(codex_hears(&world, &start("fox", here)), nothing_open);
     waiting.kill().unwrap();
     waiting.wait().unwrap();
@@ -562,6 +562,12 @@ fn a_codex_chat_hears_how_to_ask_also_if_its_questions_cant_be_read() {
     fs::write(world.temp.path().join("home/codex-hook.json"), "{}").unwrap();
     let without_an_id = codex_hears(&world, &json!({"hook_event_name": "SessionStart"}));
     assert!(without_an_id.contains("$pigeon off"), "{without_an_id}");
+
+    let questions = world.temp.path().join("home/questions");
+    fs::remove_dir_all(&questions).unwrap();
+    fs::write(&questions, "").unwrap();
+    let start = json!({"hook_event_name": "SessionStart", "source": "startup", "session_id": "pip", "cwd": world.desk(), "transcript_path": null});
+    assert_eq!(codex_hears(&world, &start), without_an_id);
 }
 
 #[test]
