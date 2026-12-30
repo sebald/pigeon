@@ -39,6 +39,8 @@ Check **Codex** in the empty inbox and press **Connect Codex**. To set up both a
 
 Start a new local Codex chat and type `$pigeon` with your request. Use `$pigeon off` to return to chat for that conversation. Codex may ask for permission to run the command. Approvals stay in Codex.
 
+While Pigeon is waiting, Codex keeps the turn open. After the undo window it reads your reply and continues without a chat message. If the turn was stopped, ask Codex to resume with the question number. The startup hook cannot restart a finished turn.
+
 Pigeon links the skill at `~/.agents/skills/pigeon` and shares `~/.local/bin/pigeon` with Claude. **Disconnect Codex** removes Pigeon's skill link and keeps the command if Claude uses it. Connecting leaves Codex configuration and AGENTS.md untouched. The Claude “Send questions to Pigeon automatically” switch only controls Claude. This integration needs local shell access on the Mac running Pigeon.
 
 For automatic questions, turn on **Send questions to Pigeon automatically** under **Codex sessions**. Review and trust Pigeon's SessionStart hook in Codex under **Settings → Hooks** or type `/hooks` in the CLI. Then start a new chat. The switch shows whether Pigeon configured the hook. Codex controls whether it is trusted and allowed to run.
