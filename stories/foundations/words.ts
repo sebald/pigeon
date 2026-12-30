@@ -3,6 +3,16 @@ export const PURPOSE: Record<string, string> = {
   'on-recommend': 'Words and signs on the recommendation',
   'on-recommend-shown':
     'Full size: the letter of the recommended picture while it is shown',
+  note: 'A neutral note',
+  'on-note': 'Heading and icon of a note',
+  info: 'Information about a change',
+  'on-info': 'Heading and icon of an informational callout',
+  warning: 'A warning before a choice',
+  'on-warning': 'Heading and icon of a warning',
+  success: 'Confirmation that something worked',
+  'on-success': 'Heading and icon of a confirmation',
+  error: 'An error message',
+  'on-error': 'Heading and icon of an error',
   'on-blocked': 'Words and signs on blocked',
   'recommend-tint-hover': 'The same row, under the pointer',
   toast: 'A toast',
@@ -312,6 +322,18 @@ export const TEXT: { title: string; pairs: Pair[] }[] = [
         where: 'Its explanation',
       },
     ],
+  },
+  {
+    title: 'Callouts',
+    pairs: ['note', 'info', 'warning', 'success', 'error']
+      .flatMap(back => [
+        { front: `on-${back}`, back, where: 'Heading and icon' },
+        { front: 'ink', back, where: 'Message' },
+      ])
+      .concat([
+        { front: 'ink-soft', back: 'info', where: 'View my note' },
+        { front: 'ink-soft', back: 'note', where: 'View my note' },
+      ]),
   },
   {
     title: 'Blocked and answered',

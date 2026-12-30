@@ -7,6 +7,7 @@ import ArrowRight from '@hugeicons/core-free-icons/ArrowRight02Icon';
 import ArrowUp from '@hugeicons/core-free-icons/ArrowUp02Icon';
 import Shift from '@hugeicons/core-free-icons/ArrowUpBigIcon';
 import Cancel from '@hugeicons/core-free-icons/Cancel01Icon';
+import CancelCircle from '@hugeicons/core-free-icons/CancelCircleIcon';
 import ChatGpt from '@hugeicons/core-free-icons/ChatGptIcon';
 import CheckCheck from '@hugeicons/core-free-icons/CheckCheckIcon';
 import CheckList from '@hugeicons/core-free-icons/CheckListIcon';
@@ -22,6 +23,7 @@ import Page from '@hugeicons/core-free-icons/File02Icon';
 import PullRequest from '@hugeicons/core-free-icons/GitPullRequestIcon';
 import Hand from '@hugeicons/core-free-icons/HandIcon';
 import History from '@hugeicons/core-free-icons/HistoryIcon';
+import Information from '@hugeicons/core-free-icons/InformationCircleIcon';
 import Layers from '@hugeicons/core-free-icons/Layers01Icon';
 import Message from '@hugeicons/core-free-icons/MessageQuestionIcon';
 import Answering from '@hugeicons/core-free-icons/MessageSquareReplyIcon';
@@ -57,6 +59,10 @@ const make = (icon: IconSvgElement, strokeWidth: number, turned = '') =>
     );
   };
 
+export const InformationIcon = make(Information, 2);
+export const WarningIcon = make(Alert, 2);
+export const ErrorIcon = make(CancelCircle, 2);
+export const CheckCircleIcon = make(CheckCircle, 2);
 export const AppearanceIcon = make(Appearance, 2);
 export const AnsweringIcon = make(Answering, 2);
 export const CleanupIcon = make(Cleanup, 2);

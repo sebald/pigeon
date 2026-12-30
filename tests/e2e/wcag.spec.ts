@@ -60,7 +60,10 @@ const looks: {
   {
     name: 'updated',
     scene: 'updated',
-    act: page => page.getByText('Changed just now:').waitFor(),
+    act: page =>
+      page
+        .getByRole('heading', { name: 'Changed just now', exact: true })
+        .waitFor(),
   },
   { name: 'not-picked-up', scene: 'not-picked-up' },
   { name: 'answered', scene: 'answered' },

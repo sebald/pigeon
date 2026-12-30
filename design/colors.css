@@ -69,6 +69,16 @@
   --on-blocked: var(--orange-700);
   --answered: var(--teal-600); /* what the user answered, and the dot of a new question */
   --answered-soft: color-mix(in oklab, var(--teal-500) 38%, var(--gray-100)); /* its row, for a moment */
+  --note: var(--surface-side);
+  --on-note: var(--gray-700);
+  --info: #e8f0fa;
+  --on-info: #294f77;
+  --warning: #faf0d9;
+  --on-warning: #674310;
+  --success: #e1f2ed;
+  --on-success: var(--teal-800);
+  --error: #fbe9ec;
+  --on-error: #7a3046;
   --focus: #474498a6; /* violet-700, 65 %: the glow around what has the focus */
   --dim: #0f0f1266; /* behind a dialog */
   --scrim: #0f0f1224; /* over the next question, while the answered one leaves */
@@ -99,6 +109,16 @@
   --on-blocked: var(--orange-700);
   --answered: var(--teal-300);
   --answered-soft: color-mix(in oklab, var(--teal-600) 55%, var(--gray-800));
+  --note: var(--surface-side);
+  --on-note: var(--gray-200);
+  --info: #243448;
+  --on-info: #b8d7fa;
+  --warning: #3c3221;
+  --on-warning: #f6d697;
+  --success: #203936;
+  --on-success: #abe2d5;
+  --error: #422931;
+  --on-error: #ffc3d1;
   --focus: #adb1ec99; /* violet-300, 60 % */
   --scrim: #0f0f1273;
   /* On dark a shadow alone is hardly seen: the toast is lighter than the page, and its upper edge catches the light. */
