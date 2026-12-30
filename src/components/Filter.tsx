@@ -52,7 +52,6 @@ export function Filter() {
       <TabsList
         aria-label="Show"
         activateOnFocus
-        loopFocus
         // Home and End are the list's: its first and last question, see keys.ts.
         onKeyDown={event => {
           if (event.key === 'Home' || event.key === 'End')

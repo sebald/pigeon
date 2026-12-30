@@ -2,8 +2,9 @@ import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
 
 import { cn } from '@/lib/utils';
 
-const Tabs = TabsPrimitive.Root;
-const TabsIndicator = TabsPrimitive.Indicator;
+function Tabs(props: TabsPrimitive.Root.Props) {
+  return <TabsPrimitive.Root data-slot="tabs" {...props} />;
+}
 
 function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
   return (
@@ -38,4 +39,4 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
   );
 }
 
-export { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger };
+export { Tabs, TabsContent, TabsList, TabsTrigger };
