@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 
 type Handler = (event: { payload: unknown }) => void;
-type Listening = { handler: Handler; ready(): void };
+type Listening = { event: string; handler: Handler; ready(): void };
 
 /** As in Tauri: a handler gets events at once, but how to stop it is only known later. */
 const tauri = vi.hoisted(() => ({
@@ -14,9 +14,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   convertFileSrc: (path: string) => path,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
-  listen: (_event: string, handler: Handler) =>
+  listen: (event: string, handler: Handler) =>
     new Promise<() => void>(done => {
       const one: Listening = {
+        event,
         handler,
         ready: () =>
           done(() => {
@@ -28,8 +29,8 @@ vi.mock('@tauri-apps/api/event', () => ({
     }),
 }));
 const swipe = (x: number) => {
-  for (const { handler } of tauri.listening)
-    handler({ payload: { kind: 'move', x } });
+  for (const { event, handler } of tauri.listening)
+    if (event === 'swipe') handler({ payload: { kind: 'move', x } });
 };
 
 beforeEach(() => {
