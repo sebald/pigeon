@@ -97,9 +97,13 @@ test('the recommended picture says so below it, only that one', async ({
   await open(page, 'wide');
   const says = page.locator('main').getByText('Recommended', { exact: true });
   await expect(says).toHaveCount(1);
-  await expect(
-    page
-      .locator('main li[data-option]:has(figure)')
-      .filter({ hasText: 'Recommended' }),
-  ).toHaveCount(1);
+  const recommended = page.locator('main li[data-option=A]');
+  await expect(recommended.locator('figcaption p').first()).toHaveText(
+    'ARecommended',
+  );
+  const picture = (await recommended.locator('img').first().boundingBox())!;
+  const word = (await recommended
+    .getByText('Recommended', { exact: true })
+    .boundingBox())!;
+  expect(word.y).toBeGreaterThanOrEqual(picture.y + picture.height);
 });

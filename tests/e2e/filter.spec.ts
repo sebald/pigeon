@@ -128,7 +128,7 @@ test('late pickup by a different session leaves a neutral receipt', async ({
   );
 });
 
-test('a word longer than the window breaks in the answers of an old question', async ({
+test('a word longer than the window breaks in the answers of an answered question', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 480, height: 800 });

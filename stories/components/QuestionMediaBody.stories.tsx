@@ -95,7 +95,7 @@ export const OneTextAtATime = meta.story({
     </Alone>
   ),
 });
-/** What was chosen is marked, and there are no buttons. */
+/** What was chosen is marked, and nothing can be answered. */
 export const AnsweredPictures = meta.story({
   name: 'Answered, pictures',
   render: () => (
