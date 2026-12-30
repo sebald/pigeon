@@ -29,8 +29,8 @@ export function QuestionUpdate({ change, recent, notes }: Props) {
         <>
           <p className={change ? 'mt-1' : ''}>
             {one
-              ? 'We kept your earlier note. It won’t be sent with your new answer.'
-              : 'We kept your earlier notes. They won’t be sent with your new answer.'}
+              ? "We kept your earlier note. It won't be sent with your new answer."
+              : "We kept your earlier notes. They won't be sent with your new answer."}
           </p>
           <Folded title={one ? 'View my note' : 'View my notes'}>
             <dl className="max-w-[76ch] select-text">

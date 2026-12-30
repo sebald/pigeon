@@ -42,7 +42,7 @@ test('the three lists: the inbox first, answered ones by day, and the ones nobod
     /today|yesterday/i,
   );
   await expect(row(page, 'Which scarf')).toContainText(
-    'You: Use A, "but a bit shorter"',
+    'You: Use A, “but a bit shorter”',
   );
   // Only looked around.
   await expect(title(page)).toHaveText('Which hat should Pip get?');

@@ -25,10 +25,10 @@ test('Cmd + Return takes the recommendation, the next question is there, Cmd + Z
   await page.keyboard.press('Meta+Enter');
   await expect(title(page)).toHaveText('Merge the date picker fix?');
   await expect(title(page)).toBeFocused();
-  await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
+  await expect(status(page)).toHaveText(`Sent “Use B” to Pip's hat.`);
   // Only what one sees: an unseen Undo keeps the room for this one.
   await expect(toasts(page)).toHaveText(
-    /^Sent "Use B"\s*to Pip's hat\s*Undo\s*Z$/,
+    /^Sent “Use B”\s*to Pip's hat\s*Undo\s*Z$/,
     { useInnerText: true },
   );
   expect(await sent(page)).toEqual([
@@ -773,7 +773,7 @@ test('Delivered names nobody if another session took the answer, and is never sa
   await open(page, 'inbox', '&taker=other');
   await page.keyboard.press('b');
   await page.clock.runFor(11_000);
-  await expect(toasts(page)).toHaveText('Delivered Sent "Use B"');
+  await expect(toasts(page)).toHaveText('Delivered Sent “Use B”');
 
   await open(page, 'inbox', '&taker=nobody');
   await page.keyboard.press('b');
@@ -784,7 +784,7 @@ test('Delivered names nobody if another session took the answer, and is never sa
   await expect(toasts(page).getByRole('button', { name: 'Undo' })).toHaveCount(
     0,
   );
-  await expect(toasts(page)).toContainText('Sent "Use B"');
+  await expect(toasts(page)).toContainText('Sent “Use B”');
   await expect(title(page)).toBeFocused();
   await page.clock.runFor(6000);
   await expect(
@@ -793,7 +793,7 @@ test('Delivered names nobody if another session took the answer, and is never sa
   await toasts(page).hover();
   await toasts(page).getByRole('button', { name: 'Close' }).click();
   await expect(toasts(page)).toHaveCount(0);
-  await expect(status(page)).toHaveText(`Sent "Use B" to Pip's hat.`);
+  await expect(status(page)).toHaveText(`Sent “Use B” to Pip's hat.`);
 });
 
 test('a toast never covers what has the focus', async ({ page }) => {

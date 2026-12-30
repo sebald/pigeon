@@ -84,7 +84,7 @@ function EmptyList({ of }: { of: Filter }) {
     ],
     notPickedUp: [
       'No unclaimed answers',
-      'Answers appear here if a session hasn’t picked them up after a few seconds.',
+      "Answers appear here if a session hasn't picked them up after a few seconds.",
     ],
   }[of];
   return (
@@ -296,7 +296,7 @@ function Row({
             {answer ? (
               <span className="flex gap-1 text-small text-muted-foreground">
                 <Pickup thread={thread} small />
-                <span className="line-clamp-2">
+                <span className="line-clamp-2 whitespace-pre-line">
                   You: {answerLine(question, answer)}
                 </span>
               </span>

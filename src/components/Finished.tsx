@@ -64,15 +64,12 @@ export function Finished({ thread }: { thread: Thread }) {
         )}
         {stuck && (
           <>
-            <p className="mt-3.5 max-w-[76ch]">
+            <p className="mt-4 max-w-[76ch]">
               {listening
                 ? 'The session is still connected. You can copy your answer if you need it now.'
-                : 'The session isn’t listening. Your answer is saved here until a session picks it up.'}
+                : "The session isn't listening. Your answer is saved here until a session picks it up."}
             </p>
-            <Button
-              className="mt-2.5 mb-1"
-              onClick={() => void pigeon.copyAnswer()}
-            >
+            <Button className="mt-3" onClick={() => void pigeon.copyAnswer()}>
               Copy answer
             </Button>
           </>

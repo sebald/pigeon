@@ -6,9 +6,11 @@ import type { Mac, SkillLink } from '../bridge';
 import { codexReady, connectionOf } from '../connection';
 import { usePigeon } from '../context';
 import { TITLE } from '../focus';
+import { caps } from '../keys';
 import { Folded } from './Folded';
 import { Grow } from './Grow';
 import { CheckIcon, ClaudeIcon, CodexIcon } from './Icons';
+import { Key } from './Key';
 import { Neck } from './Neck';
 import { Rows } from './Rows';
 import { Title } from './Title';
@@ -174,7 +176,7 @@ export function Empty() {
         <SharedCommand mac={mac} />
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Button
-            variant="default"
+            variant="strong"
             disabled={!pending.length}
             aria-disabled={busy}
             onClick={() => void connect()}
@@ -198,7 +200,9 @@ export function Empty() {
           )}
         </div>
         <p className="mt-3 text-small text-balance text-muted-foreground">
-          You can change connections in Settings (⌘ ,).
+          You can change connections in Settings{' '}
+          <Key caps={caps('settings', settings)} />
+          <span className="sr-only">(Command Comma)</span>
         </p>
       </Page>
     );
@@ -237,7 +241,7 @@ export function Empty() {
       {success && (
         <Button
           className="mt-4"
-          variant="default"
+          variant="strong"
           onClick={() => {
             setConnected([]);
             document.getElementById(TITLE)?.focus();
@@ -315,7 +319,7 @@ function SharedCommand({ mac }: { mac: Mac }) {
         {problem
           ? "Didn't work: " + problem
           : mac.command === 'linked'
-            ? 'Shared command in ~/.local/bin · Already there'
+            ? 'The shared command is already in ~/.local/bin.'
             : 'Pigeon links one shared command in ~/.local/bin.'}
         {mac.command === 'other' &&
           ' Your own one of that name is kept as pigeon-before, and “Disconnect” brings it back.'}

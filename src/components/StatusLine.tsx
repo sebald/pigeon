@@ -37,15 +37,15 @@ export function StatusLine({
             data-tauri-drag-region
             className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5"
           >
-            <span data-tauri-drag-region>
-              {sender(thread.question)}
-              {!waiting &&
-                thread.answer &&
-                ` · ${answeredAgo(thread.answer.at, now)}`}
-            </span>
+            <span data-tauri-drag-region>{sender(thread.question)}</span>
             <span data-tauri-drag-region className="text-small">
               P{thread.number}
             </span>
+            {!waiting && thread.answer && (
+              <span data-tauri-drag-region className="text-small">
+                {answeredAgo(thread.answer.at, now)}
+              </span>
+            )}
             {waiting && thread.question.parts.length > 0 && (
               <span data-tauri-drag-region className="text-small font-semibold">
                 {draftOf(state, thread).parts.filter(Boolean).length} of{' '}

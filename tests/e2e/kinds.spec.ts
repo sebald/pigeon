@@ -25,7 +25,7 @@ const kinds: Kind[] = [
     title: 'Which hat should Pip get?',
     keys: ['a'],
     sends: { option: 'A' },
-    says: `Sent "Use A" to Pip's hat`,
+    says: `Sent “Use A” to Pip's hat`,
   },
   {
     name: 'words with an explanation',
@@ -33,7 +33,7 @@ const kinds: Kind[] = [
     title: 'Where should the label',
     keys: ['b'],
     sends: { option: 'B', options: null },
-    says: `Sent "Beside the field" to Forms`,
+    says: `Sent “Beside the field” to Forms`,
   },
   {
     name: 'several at once',
@@ -51,7 +51,7 @@ const kinds: Kind[] = [
     title: 'Keep the fog',
     keys: ['Meta+Enter'],
     sends: { option: 'no' },
-    says: `Sent "No, remove it" to Shell`,
+    says: `Sent “No, remove it” to Shell`,
   },
   {
     name: 'may I do this',
@@ -59,7 +59,7 @@ const kinds: Kind[] = [
     title: 'Merge the date picker fix?',
     keys: ['y', 'Meta+Shift+Enter'],
     sends: { option: 'yes' },
-    says: `Sent "Yes, merge it" to Date picker`,
+    says: `Sent “Yes, merge it” to Date picker`,
   },
   {
     name: 'is this text okay',
@@ -68,7 +68,7 @@ const kinds: Kind[] = [
     title: 'May I send this reply',
     keys: ['Meta+Enter'],
     sends: { option: 'yes' },
-    says: `Sent "Yes, send it" to Reply`,
+    says: `Sent “Yes, send it” to Reply`,
   },
   {
     name: 'texts to choose from',
@@ -76,7 +76,7 @@ const kinds: Kind[] = [
     title: 'Which post about Harbor',
     keys: ['b'],
     sends: { option: 'B' },
-    says: `Sent "Go on with B" to Harbor post`,
+    says: `Sent “Go on with B” to Harbor post`,
   },
   {
     name: 'your own words',
@@ -94,7 +94,7 @@ const kinds: Kind[] = [
     title: 'Please sign in',
     keys: ['d'],
     sends: { option: 'done' },
-    says: `Sent "Done, I'm signed in" to Pictures`,
+    says: `Sent “Done, I'm signed in” to Pictures`,
   },
   {
     name: 'a few that belong together',

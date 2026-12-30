@@ -18,6 +18,9 @@ const buttonVariants = cva(
           'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-press data-down:bg-primary-press',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-press data-down:bg-secondary-press',
+        /** The main one where nothing is recommended. Violet would say so. */
+        strong:
+          'bg-foreground text-background hover:bg-foreground/85 active:bg-foreground/75 data-down:bg-foreground/75',
         /** Goes with the sizes `bar` and `key`. */
         ghost:
           'not-aria-pressed:hover:bg-secondary-hover not-aria-pressed:active:bg-secondary-press aria-pressed:bg-background',

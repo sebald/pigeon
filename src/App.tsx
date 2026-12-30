@@ -85,7 +85,7 @@ export function App({ pigeon, picture, onSwipe }: Props) {
           <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-5 py-12 text-center">
             <div role="alert" className="max-w-[65ch]">
               <h1 className="font-heading text-dialog font-bold">
-                Can’t read your questions
+                {"Can't read your questions"}
               </h1>
               <p className="mt-1 text-muted-foreground select-text">
                 {state.loadProblem}

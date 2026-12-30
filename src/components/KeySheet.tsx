@@ -59,7 +59,11 @@ function KeyLists() {
   return (
     <div className="columns-2 gap-x-9 small:columns-1">
       {sheet(settings).map(({ title, rows }) => (
-        <section key={title} aria-label={title} className="mb-4">
+        <section
+          key={title}
+          aria-label={title}
+          className="mb-4 break-inside-avoid"
+        >
           <h3 className="text-small font-bold text-muted-foreground">
             {title}
           </h3>

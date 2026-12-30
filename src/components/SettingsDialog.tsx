@@ -297,8 +297,8 @@ export function SettingsDialog() {
                   live
                   about={
                     settings.allSessionsAsk
-                      ? 'In new chats, Claude asks you in Pigeon instead of in chat.'
-                      : 'Claude asks in chat unless you type /pigeon. Turn on for new chats.'
+                      ? 'In new chats, Claude asks you in Pigeon instead of in chat'
+                      : 'Claude asks in chat unless you type /pigeon. Turn on for new chats'
                   }
                   checked={settings.allSessionsAsk}
                   onChange={allSessionsAsk => change({ allSessionsAsk })}
@@ -325,8 +325,8 @@ export function SettingsDialog() {
                   live
                   about={
                     mac.codexAsk
-                      ? 'Trust Pigeon in Codex Settings → Hooks, then start a new chat.'
-                      : 'Codex asks in chat unless you type $pigeon. Turn on for new chats.'
+                      ? 'Trust Pigeon in Codex Settings → Hooks, then start a new chat'
+                      : 'Codex asks in chat unless you type $pigeon. Turn on for new chats'
                   }
                   checked={mac.codexAsk}
                   onChange={on => void pigeon.setCodexAsk(on)}
@@ -610,7 +610,7 @@ function Group({
 }) {
   return (
     <section aria-label={title} className="mt-6 first:mt-4">
-      <h3 className="flex items-center gap-1.5 pl-0.5 text-small font-bold text-muted-foreground">
+      <h3 className="flex items-center gap-1.5 text-small font-bold text-muted-foreground">
         <Icon className="size-[1.15em]" />
         {title}
       </h3>

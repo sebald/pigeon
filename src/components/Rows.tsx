@@ -55,7 +55,7 @@ export function Rows({
     <ul
       ref={list}
       aria-label={label}
-      className={cn('my-[18px] grid max-w-[47.5rem] gap-2.5', className)}
+      className={cn('my-4 grid max-w-[47.5rem] gap-2.5', className)}
     >
       {options.map(({ id, button, explanation, onSelect, disabled, below }) => {
         const best = !ticked && id === recommended;

@@ -13,7 +13,7 @@ export const Draft = ({ text }: { text: string }) => (
 );
 
 export const Facts = ({ facts }: { facts: Question['facts'] }) => (
-  <dl className="mt-[15px] mb-[13px] grid max-w-[47.5rem] grid-cols-[10rem_minmax(0,1fr)] rounded-field bg-muted px-4 py-2 narrow:grid-cols-[minmax(0,1fr)]">
+  <dl className="my-4 grid max-w-[47.5rem] grid-cols-[10rem_minmax(0,1fr)] rounded-field bg-muted px-4 py-2 narrow:grid-cols-[minmax(0,1fr)]">
     {facts.map(([name, value], i) => (
       <div key={i} className="contents">
         <dt className="py-1.5 pr-3 text-muted-foreground narrow:pb-0">

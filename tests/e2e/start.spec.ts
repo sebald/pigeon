@@ -54,7 +54,7 @@ test('whoever has one of the two gets only the other', async ({ page }) => {
   await changeMac(page, { command: 'linked' });
   await main(page).getByRole('checkbox', { name: 'Claude' }).check();
   await expect(
-    main(page).getByText(/~\/.local\/bin .*Already there/),
+    main(page).getByText(/command is already in ~\/.local\/bin/),
   ).toBeVisible();
   await main(page).getByRole('button', { name: 'Connect Claude' }).click();
   await expect(title(page)).toHaveText('Claude is connected');
@@ -71,7 +71,7 @@ test('what is in the way is left alone, and nothing is turned on', async ({
   ).toBeVisible();
   await main(page).getByRole('button', { name: 'Connect Claude' }).click();
   await expect(
-    main(page).getByText(/~\/.local\/bin .*Already there/),
+    main(page).getByText(/command is already in ~\/.local\/bin/),
   ).toBeVisible();
   await expect(
     main(page).getByRole('button', { name: 'Try again' }),

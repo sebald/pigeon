@@ -97,7 +97,7 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
                   className={`row-span-2 grid gap-x-3 pt-3 ${plan?.beside ? 'grid-cols-[minmax(0,1fr)_fit-content(65%)] items-start' : 'grid-rows-subgrid'}`}
                 >
                   <div
-                    className={`min-w-0 pl-0.5 wrap-break-word small:pl-1.5 ${plan?.beside ? 'pt-[0.46875rem]' : ''}`}
+                    className={`min-w-0 wrap-break-word ${plan?.beside ? 'pt-[0.46875rem]' : ''}`}
                   >
                     <p className="flex flex-wrap gap-x-[9px]">
                       <b className="font-bold">{label}</b>

@@ -63,7 +63,7 @@ export function Texts({ question, plan, meant, taken, ref }: Props) {
               data-caption
               className="flex flex-col items-start justify-between gap-2 self-stretch pt-3"
             >
-              <div className="min-w-0 pl-0.5 wrap-break-word small:pl-1.5">
+              <div className="min-w-0 wrap-break-word">
                 <p className="flex flex-wrap gap-x-[9px]">
                   <b className="font-bold">
                     {option.id === 'today' ? 'Today' : option.id}

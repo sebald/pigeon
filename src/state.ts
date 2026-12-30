@@ -443,11 +443,11 @@ function sentText({ question }: Thread, input: AnswerInput): string {
   const what = input.options
     ? input.options.length > 0
       ? `${input.options.length} of ${question.options.length}`
-      : '"None of them"'
+      : '“None of them”'
     : input.parts.length > 0
       ? `${input.parts.length} answers`
       : button
-        ? `"${button}"`
+        ? `“${button}”`
         : 'your answer';
   return `Sent ${what}`;
 }

@@ -60,14 +60,17 @@ export const sendWords = ({ parts, options }: Question, ticked: number) =>
 
 const buttonOf = (options: Option[], id: string) =>
   options.find(o => o.id === id)?.button ?? id;
-const withNote = (button: string | null, note: string | null) =>
-  button && note ? `${button}, "${note}"` : (button ?? note ?? '');
+/** What was chosen and written: `The problem, “but shorter”` */
+export const said = (chosen: string | null, note: string | null): string =>
+  chosen && note
+    ? `${chosen}${/[.!?]$/.test(chosen) ? '' : ','} “${note}”`
+    : (chosen ?? (note === null ? '' : `“${note}”`));
 
-/** The answer to one of several parts: `The problem, "but shorter"` */
+/** The answer to one of several parts: `The problem, “but shorter”` */
 export const partWords = (part: Part, { option, note }: PartAnswer): string =>
-  withNote(option && buttonOf(part.options, option), note);
+  said(option && buttonOf(part.options, option), note);
 
-/** What the user answered: `Use A, "but smaller"`. One line for each part, if there are some. */
+/** What the user answered: `Use A, “but smaller”`. One line for each part, if there are some. */
 export function answerLine(
   question: Question,
   {
@@ -81,25 +84,16 @@ export function answerLine(
     const lines = question.parts.flatMap((part, i) =>
       parts[i] ? [`${part.title} ${partWords(part, parts[i])}`] : [],
     );
-    return [...lines, ...(note ? [`"${note}"`] : [])].join('\n');
+    return [...lines, ...(note ? [`“${note}”`] : [])].join('\n');
   }
   if (options)
-    return withNote(
+    return said(
       options.map(id => buttonOf(question.options, id)).join(', ') ||
         'None of them',
       note,
     );
-  return withNote(option && buttonOf(question.options, option), note);
+  return said(option && buttonOf(question.options, option), note);
 }
-
-/** What was chosen and written, where it is read again: `The problem, “but shorter”` */
-export const said = (chosen: string | null, note: string | null): string =>
-  chosen && note
-    ? `${chosen}${/[.!?]$/.test(chosen) ? '' : ','} “${note}”`
-    : (chosen ?? (note === null ? '' : `“${note}”`));
-
-export const partSaid = (part: Part, { option, note }: PartAnswer): string =>
-  said(option && buttonOf(part.options, option), note);
 
 /**
  * What the user chose, in words that still say something later: "A: Tall top hat" instead of "Use A".
@@ -112,7 +106,7 @@ export function chosenWords(
   if (parts.length > 0)
     return parts
       .flatMap((part, i) =>
-        answer.parts[i] ? [partSaid(part, answer.parts[i])] : [],
+        answer.parts[i] ? [partWords(part, answer.parts[i])] : [],
       )
       .join(' · ');
   if (answer.options)

@@ -53,7 +53,7 @@ describe('answering', () => {
     expect(state.inbox?.waiting.map(t => t.number)).toEqual([1, 3]);
     expect(state.selected).toBe(3);
     expect(state.toasts).toMatchObject([
-      { kind: 'sent', text: 'Sent "Use A"' },
+      { kind: 'sent', text: 'Sent “Use A”' },
     ]);
 
     const undone = reduce(state, { type: 'undo', number: 2 });
@@ -194,7 +194,7 @@ describe('several answers in a row', () => {
       now: NOW,
     });
     expect(state.toasts.map(t => t.text)).toEqual([
-      'Sent "Use A"',
+      'Sent “Use A”',
       'Copied again',
     ]);
     expect(new Set(state.toasts.map(t => t.id)).size).toBe(2);
@@ -727,7 +727,7 @@ describe('more than one choice', () => {
       { type: 'toggle', option: 'B' },
       { type: 'answer', option: null, now: NOW },
     );
-    expect(state.toasts).toMatchObject([{ text: 'Sent "None of them"' }]);
+    expect(state.toasts).toMatchObject([{ text: 'Sent “None of them”' }]);
   });
 
   test('parts go out only when all have an answer, each with an option or own words', () => {

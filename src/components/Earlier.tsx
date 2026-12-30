@@ -5,7 +5,7 @@ import { EARLIER, TITLE } from '../focus';
 import { ariaKeys, caps } from '../keys';
 import { isPixelArt, shots, type Shot } from '../pictures';
 import { looksBack, TOO_SOON_MS } from '../state';
-import { chosenWords, clock, day, partSaid, said } from '../text';
+import { chosenWords, clock, day, partWords, said } from '../text';
 import { textsOf, type TextOption } from '../texts';
 import type {
   Answer,
@@ -243,7 +243,7 @@ const Step = ({
     <span
       className={`pt-2 text-right text-small @max-[34rem]:col-start-2 @max-[34rem]:text-left ${now ? 'font-semibold narrow:-scroll-mb-24' : 'text-muted-foreground'}`}
     >
-      {when}
+      <span className="inline-block first-letter:uppercase">{when}</span>
       {open && at && (
         <span className="block @max-[34rem]:inline">
           <span className="hidden @max-[34rem]:inline">, </span>
@@ -361,7 +361,7 @@ function Whole({ round: { question, answer } }: { round: Round }) {
             <div key={i} className="py-1.5">
               <dt className="text-muted-foreground">{part.title}</dt>
               <dd className="font-semibold">
-                {answer.parts[i] && partSaid(part, answer.parts[i])}
+                {answer.parts[i] && partWords(part, answer.parts[i])}
               </dd>
             </div>
           ))}
@@ -416,7 +416,7 @@ function Texts({
             <div className="rounded-picture bg-muted outline-3 outline-offset-3 outline-answered">
               <p className={READING}>{text}</p>
             </div>
-            <figcaption className="pt-3.5 pl-0.5">
+            <figcaption className="pt-3.5">
               <b className="font-semibold">{name(id)}</b>
               <span className="ml-2 font-semibold text-answered">
                 You chose this
@@ -493,7 +493,7 @@ function Then({
       </div>
       {option && (
         <figcaption
-          className={`pt-2.5 pl-0.5 wrap-break-word ${yours ? 'pt-3.5' : ''}`}
+          className={`pt-2.5 wrap-break-word ${yours ? 'pt-3.5' : ''}`}
           style={{ maxWidth: Math.max(160, widthOf(media, HIGH[size])) }}
         >
           <b className="font-semibold">
