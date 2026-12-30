@@ -4,7 +4,7 @@ use tauri::AppHandle;
 
 const NEW: &str = "https://github.com/sebald/pigeon/issues/new";
 
-/// Exported to `src/app-types.gen.ts` via `ts-rs`. Each has its form in .github/ISSUE_TEMPLATE.
+/// Each has its form in .github/ISSUE_TEMPLATE.
 #[derive(Clone, Copy, serde::Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

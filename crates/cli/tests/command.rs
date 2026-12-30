@@ -532,3 +532,36 @@ fn codex_resumes_numbered_waits_after_interruption_and_out_of_order_answers() {
     assert!(!recovered.contains("second reply"));
     assert_eq!(world.thread(&first).picked_up.unwrap().session_id.as_deref(), Some("codex:callouts"));
 }
+
+#[test]
+fn oversized_question_json_is_refused_from_stdin_and_file() {
+    let world = World::new();
+    let mut big = question();
+    big["details"] = json!("x".repeat(600 * 1024));
+    let body = big.to_string();
+    world.write("big.json", &big);
+
+    let from_file = world.pigeon(&["ask", "big.json"]).output().unwrap();
+    assert_eq!(from_file.status.code(), Some(1));
+    assert!(problems(&from_file).contains("larger than 512 KB"), "{}", problems(&from_file));
+
+    let mut child = world
+        .pigeon(&["ask", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let _ = child.stdin.take().unwrap().write_all(body.as_bytes());
+    let from_stdin = child.wait_with_output().unwrap();
+    assert_eq!(from_stdin.status.code(), Some(1));
+    assert!(problems(&from_stdin).contains("larger than 512 KB"), "{}", problems(&from_stdin));
+}
+
+#[test]
+fn a_folder_instead_of_the_question_is_named() {
+    let world = World::new();
+    let output = world.pigeon(&["ask", "."]).output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(problems(&output).contains(". can't be read (Is a directory"), "{}", problems(&output));
+}

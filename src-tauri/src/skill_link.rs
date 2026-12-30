@@ -19,25 +19,18 @@ use tauri::AppHandle;
 
 use crate::claude::{self, Installed, lock, reachable};
 
-/// Exported to `src/app-types.gen.ts` via `ts-rs`.
+/// Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `installed`: Claude Code has the plugin itself, no link is needed. `turnedOff`: it has it, but turned off, and then it would not load the link either. `homeless`: the app lies where it won't stay. `off`: this copy was built without the plugin, or runs with a `PIGEON_HOME` only, or Claude Code has its folder somewhere else (`CLAUDE_CONFIG_DIR`).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SkillLink {
-    /// This copy of the app was built without the plugin, or runs with a `PIGEON_HOME` only,
-    /// or Claude Code has its folder somewhere else (`CLAUDE_CONFIG_DIR`).
     Off,
-    /// The app lies where it won't stay.
     Homeless,
     Missing,
-    /// Pigeon's own link, but to another copy of the app, mostly where it was before.
     Moved,
-    /// Something of that name is there, and Pigeon didn't make it.
     Other,
     Linked,
-    /// Not needed: Claude Code has the plugin itself.
     Installed,
-    /// It has it, but turned off. Then it would not load the link either.
     TurnedOff,
 }
 

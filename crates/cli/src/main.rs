@@ -18,9 +18,12 @@ use pigeon_store::{
     default_home, short_answer_text, thread_text,
 };
 
-use crate::session::{CLAUDE_PID, Session};
+use crate::session::{CLAUDE_PID, Session, stdout_is_closed};
 
 const POLL: Duration = Duration::from_millis(500);
+
+/// Far more than a question needs, so that a wrong file isn't read whole.
+const LARGEST_QUESTION: usize = 512 * 1024;
 
 /// `wait new` may start a moment before the question that is sent in the same step.
 const LONGEST_UNTIL_ASKED: Duration = Duration::from_secs(10);
@@ -137,12 +140,15 @@ fn run(command: Command) -> Result<(), Error> {
             let _ = io::stderr().write_all(texts.as_bytes());
         }
         Command::Wait { which: Which::Number(number) } => {
-            let listening = store.listen(number, &who_waits(), Timestamp::now())?;
-            wait(&store, number, listening)?;
+            // Only once, and before it listens: looked for later, a session that was just killed isn't found.
+            let session = Session::current();
+            let listening = store.listen(number, &named(session), Timestamp::now())?;
+            wait(&store, number, session, listening)?;
         }
         Command::Wait { which: Which::New } => {
-            let (number, listening) = listen_to_new(&store)?;
-            wait(&store, number, listening)?;
+            let session = Session::current();
+            let (number, listening) = listen_to_new(&store, session)?;
+            wait(&store, number, session, listening)?;
         }
         Command::Update {
             number,
@@ -187,13 +193,13 @@ fn texts_to_compare(question: &Question) -> String {
     one.chain(several).map(|(name, text)| format!("\n{name}, as the user reads it:\n{text}\n")).collect()
 }
 
-fn who_waits() -> String {
-    Session::current().map(|session| session.to_string()).unwrap_or_default()
+fn named(session: Option<Session>) -> String {
+    session.map(|session| session.to_string()).unwrap_or_default()
 }
 
 /// The question this session has just asked, so that it can ask and wait in one step, before it
 /// knows the number. If several were asked at once, each `wait new` takes another one.
-fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
+fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listening), Error> {
     let Some(session) = session_id() else {
         return Err(Error::NotNow("Nobody knows which session this is. Wait with the number: pigeon wait P42".to_string()));
     };
@@ -210,7 +216,7 @@ fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
             if !just_now && !too_late {
                 continue;
             }
-            match store.listen(thread.number, &who_waits(), now) {
+            match store.listen(thread.number, &named(waits), now) {
                 // Another `wait new` was faster, that one has it.
                 Err(Error::AlreadyListening(_)) => {}
                 listening => return Ok((thread.number, listening?)),
@@ -228,19 +234,26 @@ fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
     }
 }
 
-fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> {
-    let session = Session::current();
+fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listening) -> Result<(), Error> {
     let program = Program::current();
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
+        let mut now = Timestamp::now();
+        // Read first, then look who is still there. The other way round it would take an answer
+        // that came after the session was killed.
+        let read = store.thread(number, now);
         if session.is_some_and(|session| session.is_over()) {
             return Err(Error::NotNow(format!(
                 "The session that waited for P{number} is gone. The answer is kept."
             )));
         }
-        let mut now = Timestamp::now();
-        let mut thread = match store.thread(number, now) {
+        if stdout_is_closed() {
+            return Err(Error::NotNow(format!(
+                "Nobody is reading the answer to P{number} any more. The answer is kept."
+            )));
+        }
+        let mut thread = match read {
             // Perhaps an update of Pigeon wrote something that only the new command knows.
             Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session, number).unwrap_or(Error::Broken(problem))),
             thread => thread?,
@@ -410,14 +423,14 @@ fn print(text: &str) -> io::Result<()> {
 fn read_question(path: &Path) -> Result<Question, Error> {
     let here = std::env::current_dir()?;
     let (json, folder) = if path == Path::new("-") {
-        let mut json = String::new();
-        io::stdin().read_to_string(&mut json)?;
+        let json = read_json(io::stdin().lock())
+            .map_err(|problem| Error::Question(vec![format!("The question {problem}")]))?;
         (json, here.clone())
     } else {
-        let json = std::fs::read_to_string(path).map_err(|error| {
-            let text = format!("{} can't be read ({error}). Check the path", path.display());
-            Error::Question(vec![text])
-        })?;
+        let json = std::fs::File::open(path)
+            .map_err(unreadable)
+            .and_then(read_json)
+            .map_err(|problem| Error::Question(vec![format!("{} {problem}", path.display())]))?;
         let file = std::path::absolute(path)?;
         (json, file.parent().unwrap_or(&here).to_path_buf())
     };
@@ -425,6 +438,20 @@ fn read_question(path: &Path) -> Result<Question, Error> {
     question.session_id = session_id();
     question.cwd = Some(here.to_string_lossy().into_owned());
     Ok(question)
+}
+
+/// Says what is wrong with it, to go on after its name.
+fn read_json(from: impl Read) -> Result<String, String> {
+    let mut json = Vec::new();
+    from.take(LARGEST_QUESTION as u64 + 1).read_to_end(&mut json).map_err(unreadable)?;
+    if json.len() > LARGEST_QUESTION {
+        return Err(format!("is larger than {} KB. Shorten its texts, for example `details`", LARGEST_QUESTION / 1024));
+    }
+    String::from_utf8(json).map_err(|error| format!("is not valid UTF-8 ({error})"))
+}
+
+fn unreadable(error: io::Error) -> String {
+    format!("can't be read ({error}). Check the path")
 }
 
 fn session_id() -> Option<String> {

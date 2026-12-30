@@ -17,7 +17,7 @@ pub enum Fingers {
     Up,
 }
 
-/// `x`: px since the fingers touched, to the right is positive.
+/// `x`: px since the fingers touched, to the right is positive. `speed`: px per ms.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]

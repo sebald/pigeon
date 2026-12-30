@@ -12,13 +12,12 @@ use tauri::{AppHandle, Manager};
 /// The skills that belong to this version of the app.
 const OURS: &str = include_str!("../../plugin/.claude-plugin/plugin.json");
 
-/// Exported to `src/app-types.gen.ts` via `ts-rs`.
+/// The skills, as Claude Code has them installed. `unknown`: its list is there, but it can't be read.
 #[derive(Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", tag = "state")]
 pub enum Skills {
     Missing,
-    /// Claude Code's list is there, but it can't be read.
     Unknown,
     Latest { version: String },
     Old { version: String, next: String, id: String },

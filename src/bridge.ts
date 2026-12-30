@@ -27,8 +27,6 @@ export type {
   Update,
 };
 
-export type Unsubscribe = () => void;
-
 export type Bridge = {
   inbox(): Promise<Inbox>;
   /** Rejects with an AnswerError. */
@@ -43,15 +41,15 @@ export type Bridge = {
   picture(path: string): string;
   copy(text: string): Promise<void>;
   /** Calls `run` once listening, and again whenever the store changes. */
-  onChanged(run: () => void): Unsubscribe;
-  /** Two fingers sideways on the trackpad, from the first movement on. */
-  onSwipe(run: (swipe: Swipe) => void): Unsubscribe;
+  onChanged(run: () => void): void;
+  /** Two fingers sideways on the trackpad, from the first movement on. Returns how to stop listening. */
+  onSwipe(run: (swipe: Swipe) => void): () => void;
   /** "Settings…" in the Mac's menu. */
-  onOpenSettings(run: () => void): Unsubscribe;
+  onOpenSettings(run: () => void): void;
   /** A click on the notification about that question, also if it started Pigeon. */
-  onOpenQuestion(run: (number: number) => void): Unsubscribe;
+  onOpenQuestion(run: (number: number) => void): void;
   /** Tells how it is now, and again whenever that changes. */
-  onUpdate(run: (update: Update) => void): Unsubscribe;
+  onUpdate(run: (update: Update) => void): void;
   mac(): Promise<Mac>;
   /** Rejects with the reason, if the Mac doesn't want to. */
   openAtLogin(on: boolean): Promise<unknown>;
@@ -69,7 +67,7 @@ export type Bridge = {
   setCodexAsk(on: boolean): Promise<unknown>;
   showSkillLink(codex?: boolean): Promise<unknown>;
   /** The window has the keyboard again. */
-  onInFront(run: () => void): Unsubscribe;
+  onInFront(run: () => void): void;
   lookForUpdate(): Promise<unknown>;
   /** Puts the new version in place and starts it. Rejects if that didn't work. */
   restartToUpdate(): Promise<unknown>;
@@ -77,22 +75,15 @@ export type Bridge = {
   first: number | null;
 };
 
-/** Subscribes to a Tauri event with cancellation-safe cleanup even if unsubscribed before `listen()` resolves. */
-function subscribe<T>(
-  event: string,
-  run: (payload: T) => void,
-  onReady?: () => void,
-): Unsubscribe {
+/** Returns how to stop listening. That also works before Tauri has said that it listens. */
+function subscribe<T>(event: string, run: (payload: T) => void): () => void {
   let active = true;
   let stop: (() => void) | null = null;
   void listen<T>(event, ({ payload }) => {
     if (active) run(payload);
   }).then(unlisten => {
-    if (!active) unlisten();
-    else {
-      stop = unlisten;
-      onReady?.();
-    }
+    if (active) stop = unlisten;
+    else unlisten();
   });
   return () => {
     active = false;
@@ -112,30 +103,19 @@ const app: Bridge = {
   picture: path => convertFileSrc(path),
   copy: text => navigator.clipboard.writeText(text),
   // Once more as soon as it listens: nobody tells what changed before.
-  onChanged: run => subscribe('changed', () => run(), run),
-  onSwipe: run => subscribe<Swipe>('swipe', run),
-  onOpenSettings: run => subscribe('open-settings', () => run()),
+  onChanged: run => void listen('changed', run).then(() => run()),
+  onSwipe: run => subscribe('swipe', run),
+  onOpenSettings: run => void listen('open-settings', run),
   onOpenQuestion(run) {
-    let alive = true;
     const ask = () =>
       void invoke<number | null>('clicked').then(
-        number => alive && number !== null && run(number),
+        number => number !== null && run(number),
       );
-    const stop = subscribe('notification-clicked', ask, ask);
-    return () => {
-      alive = false;
-      stop();
-    };
+    void listen('notification-clicked', ask).then(ask);
   },
   onUpdate(run) {
-    let alive = true;
-    const ask = () =>
-      void invoke<Update>('update').then(update => alive && run(update));
-    const stop = subscribe('update', ask, ask);
-    return () => {
-      alive = false;
-      stop();
-    };
+    const ask = () => void invoke<Update>('update').then(run);
+    void listen('update', ask).then(ask);
   },
   mac: () => invoke<Mac>('mac'),
   openAtLogin: on => invoke('open_at_login', { on }),
@@ -147,7 +127,7 @@ const app: Bridge = {
   unlinkSkill: (codex = false) => invoke('unlink_skill', { codex }),
   setCodexAsk: on => invoke('set_codex_ask', { on }),
   showSkillLink: (codex = false) => invoke('show_skill_link', { codex }),
-  onInFront: run => subscribe('in-front', () => run()),
+  onInFront: run => void listen('in-front', run),
   lookForUpdate: () => invoke('look_for_update'),
   restartToUpdate: () => invoke('restart_to_update'),
   first: null,

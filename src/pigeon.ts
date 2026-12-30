@@ -61,16 +61,17 @@ export function createPigeon(
   let deeds = 0;
   let loadId = 0;
   let loadAtTail = 0;
-  let loadReloadsSettings = false;
   let pendingWrites = 0;
+  // Settings the user has changed here that aren't written down yet.
   let pendingSettings = 0;
-  let hasChangedOnce = false;
   let booted!: () => void;
   const firstInbox = new Promise<void>(done => (booted = done));
   // Answers the store didn't take. There is nothing to undo then.
   const refused = new Set<number>();
   // From then on an answer might not be written down any more.
   let restarting = false;
+  // The question of the last clicked notification, until the user opens another one.
+  let clicked: number | null = null;
   // Two clicks at once are one.
   let connecting = false;
   // Guards concurrent mac() calls so stale responses never overwrite newer state or error flags.
@@ -100,6 +101,7 @@ export function createPigeon(
       justBack(state, Date.now())
     )
       return;
+    if (action.type === 'select' || action.type === 'step') clicked = null;
     const before = state.looked;
     state = reduce(state, action);
     if (isDeed(action))
@@ -143,32 +145,26 @@ export function createPigeon(
       dispatch({ type: 'mac', mac: state.mac, ...freshProblems });
     }
   }
-  function load(reloadSettings = false) {
-    if (reloadSettings) loadReloadsSettings = true;
+  function load() {
     if (loadAtTail !== 0) return queue;
     const id = ++loadId;
     loadAtTail = id;
     queue = queue.then(async () => {
-      const shouldReloadSettings = loadReloadsSettings;
-      if (loadAtTail === id) {
-        loadAtTail = 0;
-        loadReloadsSettings = false;
-      }
+      if (loadAtTail === id) loadAtTail = 0;
       if (pendingWrites > 0) return;
       const before = deeds;
       try {
-        const [inbox, latestSettings] = await Promise.all([
+        const [inbox, settings] = await Promise.all([
           bridge.inbox(),
-          shouldReloadSettings && pendingSettings === 0
-            ? bridge.settings().catch(() => null)
-            : Promise.resolve(null),
+          // Someone else may have changed the file. If it can't be read, they stay as they are.
+          bridge.settings().catch(() => null),
         ]);
         if (
-          latestSettings &&
+          settings &&
           pendingSettings === 0 &&
-          !sameSettings(state.settings, latestSettings)
+          !same(settings, state.settings)
         )
-          dispatch({ type: 'settings', settings: latestSettings });
+          dispatch({ type: 'settings', settings });
         if (before === deeds && pendingWrites === 0)
           dispatch({ type: 'loaded', inbox, now: Date.now() });
       } catch (error) {
@@ -251,26 +247,35 @@ export function createPigeon(
     });
   }
 
-  const unsubscribers = [
-    bridge.onChanged(() => {
-      const reloadSettings = hasChangedOnce;
-      hasChangedOnce = true;
-      void load(reloadSettings);
-    }),
-    bridge.onOpenSettings(() =>
-      dispatch({ type: 'show', view: { kind: 'settings' } }),
-    ),
-    bridge.onOpenQuestion(number => {
-      load();
-      void enqueue(() => {
-        if (!isWaiting(state, number)) return;
-        dispatch({ type: 'filter', to: 'waiting' });
-        dispatch({ type: 'select', number, place: 'question' });
+  bridge.onChanged(load);
+  bridge.onOpenSettings(() =>
+    dispatch({ type: 'show', view: { kind: 'settings' } }),
+  );
+  function openClicked(number: number, again = false) {
+    load();
+    void enqueue(() => {
+      if (again && clicked !== number) return;
+      if (!isWaiting(state, number)) {
+        // The read may have been skipped for a later answer or undo. Look again after that.
+        if (pendingWrites > 0) openClicked(number, true);
+        return;
+      }
+      dispatch({ type: 'filter', to: 'waiting' });
+      dispatch({
+        type: 'select',
+        number,
+        place: 'question',
+        // The user has gone on since, so the next click may be meant for another question.
+        ...(again && { late: Date.now() }),
       });
-    }),
-    bridge.onInFront(() => void askMac()),
-    bridge.onUpdate(update => dispatch({ type: 'update', update })),
-  ];
+    });
+  }
+  bridge.onOpenQuestion(number => {
+    clicked = number;
+    openClicked(number);
+  });
+  bridge.onInFront(() => void askMac());
+  bridge.onUpdate(update => dispatch({ type: 'update', update }));
   void askMac()
     .then(() => firstInbox)
     .then(() => queue)
@@ -294,10 +299,6 @@ export function createPigeon(
     subscribe(run: () => void) {
       listeners.add(run);
       return () => void listeners.delete(run);
-    },
-    dispose() {
-      for (const stop of unsubscribers.splice(0)) stop();
-      listeners.clear();
     },
     dispatch,
     retryLoad: load,
@@ -534,9 +535,8 @@ export function createPigeon(
 const words = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-function sameSettings(a: Settings, b: Settings): boolean {
-  return (Object.keys(a) as (keyof Settings)[]).every(key => a[key] === b[key]);
-}
+const same = (a: Settings, b: Settings) =>
+  (Object.keys(a) as (keyof Settings)[]).every(key => a[key] === b[key]);
 
 function asAnswerError(error: unknown): AnswerError {
   if (typeof error === 'object' && error !== null && 'kind' in error)

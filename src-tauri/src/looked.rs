@@ -1,8 +1,7 @@
 //! Which questions the user has looked at, for the dot in the list. It is nobody's business but theirs: it isn't in the store, so no session and no `pigeon` command comes across it.
 use std::collections::BTreeMap;
-use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::{App, Manager, State};
@@ -11,7 +10,7 @@ use tempfile::NamedTempFile;
 /// Per question the revision that was looked at. The rules are in `src/looked.ts`.
 pub type Looked = BTreeMap<u32, u32>;
 
-/// The file, serialized across threads (`Mutex`) and across app instances (`looked-at.lock`).
+/// The file, one write at a time.
 pub struct LookedAt(Mutex<PathBuf>);
 
 /// In the app's own folder. With `PIGEON_HOME` the numbers are other ones, then it lies there.
@@ -23,34 +22,9 @@ pub fn open(app: &App) -> tauri::Result<LookedAt> {
     Ok(LookedAt(Mutex::new(folder.join("looked-at.json"))))
 }
 
-fn lock_file(file: &Path, exclusive: bool) -> Result<Option<File>, String> {
-    let Some(folder) = file.parent() else {
-        return Ok(None);
-    };
-    if exclusive {
-        std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-    } else if !folder.exists() {
-        return Ok(None);
-    }
-    let lock_path = folder.join("looked-at.lock");
-    let lock = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&lock_path)
-        .map_err(|e| e.to_string())?;
-    if exclusive {
-        lock.lock().map_err(|e| e.to_string())?;
-    } else {
-        lock.lock_shared().map_err(|e| e.to_string())?;
-    }
-    Ok(Some(lock))
-}
-
 impl LookedAt {
     pub fn read(&self) -> Result<Looked, String> {
         let file = self.0.lock().unwrap_or_else(|broken| broken.into_inner());
-        let _lock = lock_file(&file, false)?;
         match std::fs::read(&*file) {
             Ok(json) => serde_json::from_slice(&json).map_err(|e| e.to_string()),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(Looked::new()),
@@ -60,15 +34,13 @@ impl LookedAt {
 
     fn write(&self, looked: &Looked) -> Result<(), String> {
         let file = self.0.lock().unwrap_or_else(|broken| broken.into_inner());
-        let _lock = lock_file(&file, true)?;
         let json = serde_json::to_vec(looked).map_err(|e| e.to_string())?;
-        let folder = file.parent().ok_or("Missing parent folder for looked-at.json")?;
+        let folder = file.parent().ok_or("looked-at.json has no folder")?;
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-        // Unique temp file beside destination + sync + atomic persist prevents cross-process temp races.
-        let mut temp = NamedTempFile::new_in(folder).map_err(|e| e.to_string())?;
-        temp.write_all(&json).map_err(|e| e.to_string())?;
-        temp.as_file().sync_data().map_err(|e| e.to_string())?;
-        temp.persist(&*file).map_err(|e| e.error.to_string())?;
+        // In one step, so there is never half a file. Under a name of its own, because a second copy of the app may write too.
+        let mut next = NamedTempFile::new_in(folder).map_err(|e| e.to_string())?;
+        next.write_all(&json).map_err(|e| e.to_string())?;
+        next.persist(&*file).map_err(|e| e.to_string())?;
         Ok(())
     }
 }
@@ -99,12 +71,8 @@ mod tests {
 
         let restarted = LookedAt(Mutex::new(path.clone()));
         assert_eq!(restarted.read().unwrap(), Looked::from([(7, 1), (42, 2)]));
-        let names: Vec<_> = std::fs::read_dir(path.parent().unwrap())
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        assert!(names.contains(&"looked-at.json".to_string()));
-        assert!(names.iter().all(|name| name == "looked-at.json" || name == "looked-at.lock"), "{names:?}");
+        let there = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
+        assert_eq!(there, 1, "nothing is left behind");
     }
 
     #[test]
@@ -119,28 +87,19 @@ mod tests {
     }
 
     #[test]
-    fn concurrent_writers_never_leave_corrupt_json_or_temp_files() {
+    fn two_copies_of_the_app_can_write_at_once() {
         let home = tempfile::tempdir().unwrap();
-        let path = home.path().join("looked-at.json");
         std::thread::scope(|scope| {
-            for worker in 0..4u32 {
-                let path = path.clone();
+            for copy in 0..4 {
+                let file = LookedAt(Mutex::new(home.path().join("looked-at.json")));
                 scope.spawn(move || {
-                    let instance = LookedAt(Mutex::new(path));
-                    for round in 0..25u32 {
-                        instance.write(&Looked::from([(worker, round)])).unwrap();
-                        let _ = instance.read().unwrap();
+                    for revision in 0..50 {
+                        file.write(&Looked::from([(copy, revision)])).unwrap();
+                        file.read().unwrap();
                     }
                 });
             }
         });
-        let final_read = LookedAt(Mutex::new(path.clone())).read().unwrap();
-        assert_eq!(final_read.len(), 1);
-        let leftovers: Vec<_> = std::fs::read_dir(home.path())
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| name != "looked-at.json" && name != "looked-at.lock")
-            .collect();
-        assert!(leftovers.is_empty(), "leftover temp files: {leftovers:?}");
+        assert_eq!(std::fs::read_dir(home.path()).unwrap().count(), 1, "nothing is left behind");
     }
 }

@@ -12,7 +12,7 @@ use tauri::AppHandle;
 
 use crate::{claude, command_link, notify, skill_link};
 
-/// Exported to `src/app-types.gen.ts` via `ts-rs`.
+/// What only the Mac knows, because the user can change it there.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -26,10 +26,10 @@ pub struct Mac {
     skill_link: skill_link::SkillLink,
     codex_link: skill_link::SkillLink,
     codex_ask: bool,
-    /// Which of the two links Pigeon can take back.
     ours: Ours,
 }
 
+/// Which of the links Pigeon can take back, however they are now.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Ours {
@@ -76,7 +76,7 @@ fn words(error: &NSError) -> String {
     format!("Your Mac didn't allow that: {}", error.localizedDescription())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_mac_settings(app: AppHandle, page: Page) -> Result<(), String> {
     match page {
         Page::Login => unsafe { SMAppService::openSystemSettingsLoginItems() },

@@ -1357,21 +1357,16 @@ export function demo(query: URLSearchParams): Bridge {
     onChanged(run) {
       changed = run;
       run();
-      const timer =
-        scene === 'updated'
-          ? setTimeout(
-              () =>
-                hooks.update(
-                  42,
-                  'B is a bit shorter, because it covered his cup when he drinks.',
-                ),
-              60,
-            )
-          : null;
-      return () => {
-        if (timer !== null) clearTimeout(timer);
-        if (changed === run) changed = () => {};
-      };
+      if (scene === 'updated') {
+        setTimeout(
+          () =>
+            hooks.update(
+              42,
+              'B is a bit shorter, because it covered his cup when he drinks.',
+            ),
+          60,
+        );
+      }
     },
     onSwipe(run) {
       swiped = run;
@@ -1381,25 +1376,15 @@ export function demo(query: URLSearchParams): Bridge {
     },
     onOpenSettings(run) {
       openSettings = run;
-      return () => {
-        if (openSettings === run) openSettings = () => {};
-      };
     },
     onOpenQuestion(run) {
       openQuestion = run;
-      return () => {
-        if (openQuestion === run) openQuestion = () => {};
-      };
     },
     onUpdate(run) {
-      const listener = (update: Update) => run((version = update));
-      updated = listener;
+      updated = update => run((version = update));
       updated(
         query.has('update') ? next : { version: '0.1.0', state: 'quiet' },
       );
-      return () => {
-        if (updated === listener) updated = () => {};
-      };
     },
     mac: async () => ({
       ...mac,
@@ -1455,9 +1440,6 @@ export function demo(query: URLSearchParams): Bridge {
     showSkillLink: async () => {},
     onInFront(run) {
       inFront = run;
-      return () => {
-        if (inFront === run) inFront = () => {};
-      };
     },
     async lookForUpdate() {
       // The same as in src-tauri/src/update.rs.

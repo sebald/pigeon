@@ -41,8 +41,11 @@ fn undo(app: AppHandle, store: State<Store>, number: u32) -> Result<Thread, Stri
 }
 
 #[tauri::command(async)]
-fn settings(store: State<Store>) -> Result<Settings, String> {
-    store.settings().map_err(|e| e.to_string())
+fn settings(app: AppHandle, store: State<Store>) -> Result<Settings, String> {
+    let settings = store.settings().map_err(|e| e.to_string())?;
+    // The page also asks after someone else has changed the file.
+    apply_theme(&app, settings.theme);
+    Ok(settings)
 }
 
 #[tauri::command(async)]
