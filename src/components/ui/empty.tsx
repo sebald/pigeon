@@ -1,8 +1,9 @@
 import type { ComponentProps } from 'react';
 
-import { cn } from '@/lib/utils';
+import { cn, cva, type VariantProps } from '@/lib/utils';
 
-// From shadcn/ui (base-nova), with Pigeon's sizes. Whoever uses it says where lines break: `text-balance` here would also change the title of the setup page.
+// From shadcn/ui (base-nova), with Pigeon's sizes. Its widths, gaps and `text-balance` are left to whoever uses it:
+// the empty list and the setup page need others. Title and description stay paragraphs for screen readers.
 
 function Empty({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -24,11 +25,29 @@ function EmptyHeader({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-function EmptyMedia({ className, ...props }: ComponentProps<'div'>) {
+const emptyMediaVariants = cva({
+  base: 'mb-3 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  variants: {
+    variant: {
+      default: 'bg-transparent',
+      icon: 'size-9 rounded-button bg-muted text-foreground',
+    },
+  },
+  defaultVariants: {
+    variant: 'default',
+  },
+});
+
+function EmptyMedia({
+  className,
+  variant = 'default',
+  ...props
+}: ComponentProps<'div'> & VariantProps<typeof emptyMediaVariants>) {
   return (
     <div
-      data-slot="empty-media"
-      className={cn('mb-3 flex items-center justify-center', className)}
+      data-slot="empty-icon"
+      data-variant={variant}
+      className={emptyMediaVariants({ variant, className })}
       {...props}
     />
   );
@@ -48,7 +67,10 @@ function EmptyDescription({ className, ...props }: ComponentProps<'p'>) {
   return (
     <p
       data-slot="empty-description"
-      className={cn('mt-0.5 text-small text-muted-foreground', className)}
+      className={cn(
+        'mt-0.5 text-small text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-foreground',
+        className,
+      )}
       {...props}
     />
   );
