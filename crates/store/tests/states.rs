@@ -339,6 +339,39 @@ fn nobody_waits_while_a_question_that_comes_back_twice_is_compared() {
     assert_eq!(world.store.thread(p, at(4)).unwrap().revision, 2);
 }
 
+/// Both see that it isn't there yet, then one of them is first.
+#[test]
+fn a_question_that_comes_back_twice_at_once_is_asked_once() {
+    let world = World::new();
+    let p = world.ask(&question(), at(0));
+    world.store.answer(pick(p, 1, "A"), at(0), 0).unwrap();
+    picked_up(&world, p, at(1)).unwrap();
+    world.file("pip.png", &png(1, 1));
+    let media = serde_json::json!([{ "path": "pip.png", "alt": "Pip" }]);
+    let mut next = world.check(&with(question(), "media", media)).unwrap();
+    next.session_id = Some("one".into());
+
+    let lock = std::fs::File::open(world.temp.path().join("home/lock")).unwrap();
+    lock.lock().unwrap();
+    let both = [next.clone(), next].map(|next| {
+        let store = world.store.clone();
+        std::thread::spawn(move || store.ask(next, Some(p), at(2)))
+    });
+    // They copy the picture after the first look and before they wait for the lock.
+    let folder = world.temp.path().join(format!("home/questions/{p}/media"));
+    let copies = || std::fs::read_dir(&folder).map_or(0, |files| files.count());
+    for _ in 0..500 {
+        if copies() < 2 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    let copied = copies();
+    lock.unlock().unwrap();
+    assert_eq!(both.map(|ask| ask.join().unwrap().unwrap()), [p, p]);
+    assert_eq!(copied, 2, "one of them was already done");
+    assert_eq!(world.store.thread(p, at(3)).unwrap().revision, 2);
+}
+
 #[test]
 fn another_picture_of_the_same_size_makes_another_question() {
     let world = World::new();

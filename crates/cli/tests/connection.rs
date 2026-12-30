@@ -121,6 +121,24 @@ fn end(mut session: Child) {
     session.wait().unwrap();
 }
 
+/// Whoever reads the log next stops in the middle of it, until the test writes into the pipe.
+fn hold_the_log(world: &World) {
+    let pipe = world.path("pipe");
+    assert!(Command::new("/usr/bin/mkfifo").arg(&pipe).status().unwrap().success());
+    fs::rename(pipe, world.path(LOG)).unwrap();
+}
+
+/// Kills the session while `wait` reads the log, and only then lets it read this.
+fn end_while_it_reads(world: &World, session: Child, log: &[u8]) {
+    // Opens once somebody reads.
+    let mut pipe = fs::OpenOptions::new().write(true).open(world.path(LOG)).unwrap();
+    end(session);
+    let file = world.path("file");
+    fs::write(&file, log).unwrap();
+    fs::rename(file, world.path(LOG)).unwrap();
+    pipe.write_all(log).unwrap();
+}
+
 /// An update: another command in the same place, and a log that only the new one can read.
 fn update(world: &World, installed: &Path, script: &str) {
     let new = world.path("new");
@@ -201,6 +219,36 @@ fn an_answer_that_comes_right_after_the_session_was_killed_is_not_taken() {
         assert_eq!(world.thread(&p).state, State::Delivered);
         out(&world.run("two", &["answers", "--work", "login"]));
     }
+}
+
+#[test]
+fn an_answer_that_comes_while_wait_reads_is_not_taken_for_a_killed_session() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let session = world.wait_in_a_session(&p);
+    // The same question elsewhere, so that the answer isn't there before the session is killed.
+    let twin = World::new();
+    twin.answer(&twin.ask("one", json!({})), "just missed");
+    let answered = fs::read(twin.path(LOG)).unwrap();
+
+    hold_the_log(&world);
+    end_while_it_reads(&world, session, &answered);
+    until(|| !world.thread(&p).listening);
+    assert_eq!(world.thread(&p).state, State::Delivered);
+}
+
+#[test]
+fn wait_ends_also_if_its_session_is_killed_before_it_listens() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let log = fs::read(world.path(LOG)).unwrap();
+    hold_the_log(&world);
+    let said = world.path("said");
+    let line = format!("'{PIGEON}' wait {p} 2> '{}'; true", said.display());
+    let script = "$ENV{CLAUDE_PID} = $$; system('/bin/zsh', '-c', $ARGV[0]); sleep 60";
+    let session = world.command("/usr/bin/perl", "one").args(["-e", script, &line]).spawn().unwrap();
+    end_while_it_reads(&world, session, &log);
+    until(|| fs::read_to_string(&said).unwrap().contains("is gone"));
 }
 
 #[test]
