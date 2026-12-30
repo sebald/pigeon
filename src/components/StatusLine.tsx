@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+
 import { usePigeon } from '../context';
 import { draftOf, FILTER_NAMES, FILTERS, looksBack } from '../state';
 import { answeredAgo, sender } from '../text';
@@ -53,9 +55,10 @@ export function StatusLine({
               </span>
             )}
             {source && source !== state.filter && (
-              <button
-                type="button"
-                className="pressable -my-1 min-h-7 rounded-full bg-muted px-2.5 text-small font-medium hover:bg-secondary hover:text-foreground"
+              <Button
+                variant="muted"
+                size="xs"
+                className="-my-1"
                 onClick={() =>
                   pigeon.dispatch({
                     type: 'filter',
@@ -65,7 +68,7 @@ export function StatusLine({
                 }
               >
                 Show in {FILTER_NAMES[source]}
-              </button>
+              </Button>
             )}
             <EarlierButton thread={thread} />
           </div>
