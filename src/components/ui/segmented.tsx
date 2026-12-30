@@ -38,7 +38,7 @@ export function Segmented<Value>({
     <RadioGroup
       data-slot="segmented"
       value={value}
-      onValueChange={next => onChange(next as Value)}
+      onValueChange={onChange}
       className={cn(
         'relative flex max-w-full flex-wrap rounded-button bg-secondary p-[3px] data-disabled:opacity-45',
         className,
