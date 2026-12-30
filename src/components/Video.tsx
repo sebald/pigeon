@@ -16,6 +16,7 @@ import { ariaKeys, caps } from '../keys';
 import { lessMotion } from '../motion';
 import { PlayIcon, SoundIcon } from './Icons';
 import { Button } from './ui/button';
+import { Slider } from './ui/slider';
 import { Toggle } from './ui/toggle';
 
 const asleep = () => document.visibilityState === 'hidden';
@@ -213,9 +214,6 @@ type WithSound = HTMLVideoElement & {
 const makesSound = (video: WithSound) =>
   (video.audioTracks?.length ?? video.webkitAudioDecodedByteCount ?? 0) > 0;
 
-const spoken = (video: HTMLVideoElement) =>
-  `${video.currentTime.toFixed(1)} of ${video.duration.toFixed(1)} seconds`;
-
 /** In full size it plays by itself, without sound, and goes on where it was the last time. */
 export function Player({
   src,
@@ -232,9 +230,9 @@ export function Player({
   const button = useRef<HTMLButtonElement>(null);
   const { video, again, broken, load, attributes } = useVideo(src, button);
   const still = useRef<HTMLCanvasElement>(null);
-  const line = useRef<HTMLInputElement>(null);
   const [paused, setPaused] = useState(lessMotion);
   const [length, setLength] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
   const [hasSound, setHasSound] = useState(false);
   const [sound, setSound] = useState(false);
 
@@ -270,17 +268,11 @@ export function Player({
     };
   }, [open, shot, video]);
 
-  function follow() {
-    if (!video.current || !line.current) return;
-    line.current.value = String(video.current.currentTime);
-    line.current.setAttribute('aria-valuetext', spoken(video.current));
-  }
   // The browser itself tells the time only four times a second.
   useEffect(() => {
     if (paused || !open) return;
     let frame = requestAnimationFrame(function next() {
-      if (video.current && line.current)
-        line.current.value = String(video.current.currentTime);
+      if (video.current) setCurrentTime(video.current.currentTime);
       frame = requestAnimationFrame(next);
     });
     return () => cancelAnimationFrame(frame);
@@ -303,7 +295,9 @@ export function Player({
           muted={!sound}
           className="absolute size-full"
           onLoadedMetadata={({ currentTarget }) => {
-            currentTarget.currentTime = inQuestion(shot)?.currentTime ?? 0;
+            const start = inQuestion(shot)?.currentTime ?? 0;
+            currentTarget.currentTime = start;
+            setCurrentTime(start);
             // Some recordings don't know how long they are.
             setLength(
               Number.isFinite(currentTarget.duration)
@@ -318,7 +312,7 @@ export function Player({
           onPause={() => open && setPaused(true)}
           onTimeUpdate={({ currentTarget }) => {
             setHasSound(makesSound(currentTarget));
-            follow();
+            setCurrentTime(currentTarget.currentTime);
           }}
         />
       </div>
@@ -338,19 +332,21 @@ export function Player({
               {paused ? 'Play' : 'Pause'}
             </Button>
             {length > 0 && (
-              <input
-                ref={line}
-                type="range"
-                aria-label="Time"
-                className="timeline"
+              <Slider
+                label="Time"
                 min={0}
                 max={length}
-                step="any"
-                defaultValue={video.current?.currentTime}
-                onChange={({ currentTarget }) => {
+                step={Math.max(0.01, length / 100)}
+                largeStep={Math.max(0.1, length / 10)}
+                value={currentTime}
+                getAriaValueText={value =>
+                  `${value.toFixed(1)} of ${length.toFixed(1)} seconds`
+                }
+                onValueChange={next => {
+                  setCurrentTime(next);
                   if (video.current)
                     // oxlint-disable-next-line react/immutability -- jumping in a video means setting this
-                    video.current.currentTime = Number(currentTarget.value);
+                    video.current.currentTime = next;
                 }}
               />
             )}

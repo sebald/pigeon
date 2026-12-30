@@ -989,29 +989,6 @@ button:not([data-noted][data-short]) > .note-sign {
   opacity: 1;
 }
 
-/* Where a video is, and to go somewhere else in it. */
-.timeline {
-  appearance: none;
-  width: 9rem;
-  height: 30px;
-  margin-inline: 0.5rem;
-  background: none;
-  border-radius: 99px;
-}
-.timeline::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--muted-foreground);
-}
-.timeline::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: var(--foreground);
-}
-
 /* Only its parts fade, the picture moves on its own (use-flight.ts). The popup itself has to last as long as they do. */
 .full {
   transition: visibility var(--time-shrink);
