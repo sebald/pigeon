@@ -61,7 +61,10 @@ export function createPigeon(
   let deeds = 0;
   let loadId = 0;
   let loadAtTail = 0;
+  let loadReloadsSettings = false;
   let pendingWrites = 0;
+  let pendingSettings = 0;
+  let hasChangedOnce = false;
   let booted!: () => void;
   const firstInbox = new Promise<void>(done => (booted = done));
   // Answers the store didn't take. There is nothing to undo then.
@@ -140,16 +143,32 @@ export function createPigeon(
       dispatch({ type: 'mac', mac: state.mac, ...freshProblems });
     }
   }
-  function load() {
+  function load(reloadSettings = false) {
+    if (reloadSettings) loadReloadsSettings = true;
     if (loadAtTail !== 0) return queue;
     const id = ++loadId;
     loadAtTail = id;
     queue = queue.then(async () => {
-      if (loadAtTail === id) loadAtTail = 0;
+      const shouldReloadSettings = loadReloadsSettings;
+      if (loadAtTail === id) {
+        loadAtTail = 0;
+        loadReloadsSettings = false;
+      }
       if (pendingWrites > 0) return;
       const before = deeds;
       try {
-        const inbox = await bridge.inbox();
+        const [inbox, latestSettings] = await Promise.all([
+          bridge.inbox(),
+          shouldReloadSettings && pendingSettings === 0
+            ? bridge.settings().catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        if (
+          latestSettings &&
+          pendingSettings === 0 &&
+          !sameSettings(state.settings, latestSettings)
+        )
+          dispatch({ type: 'settings', settings: latestSettings });
         if (before === deeds && pendingWrites === 0)
           dispatch({ type: 'loaded', inbox, now: Date.now() });
       } catch (error) {
@@ -206,6 +225,7 @@ export function createPigeon(
     const before = state.settings.allSessionsAsk;
     const next = { ...state.settings, ...change };
     dispatch({ type: 'settings', settings: next });
+    pendingSettings++;
     // In the queue, so that the next answer already waits as long as was chosen.
     return enqueue(async () => {
       try {
@@ -225,12 +245,18 @@ export function createPigeon(
             settings: { ...state.settings, allSessionsAsk: before },
           });
         return words(error);
+      } finally {
+        pendingSettings--;
       }
     });
   }
 
   const unsubscribers = [
-    bridge.onChanged(load),
+    bridge.onChanged(() => {
+      const reloadSettings = hasChangedOnce;
+      hasChangedOnce = true;
+      void load(reloadSettings);
+    }),
     bridge.onOpenSettings(() =>
       dispatch({ type: 'show', view: { kind: 'settings' } }),
     ),
@@ -507,6 +533,10 @@ export function createPigeon(
 
 const words = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+function sameSettings(a: Settings, b: Settings): boolean {
+  return (Object.keys(a) as (keyof Settings)[]).every(key => a[key] === b[key]);
+}
 
 function asAnswerError(error: unknown): AnswerError {
   if (typeof error === 'object' && error !== null && 'kind' in error)

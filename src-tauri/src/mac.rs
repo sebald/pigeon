@@ -12,8 +12,9 @@ use tauri::AppHandle;
 
 use crate::{claude, command_link, notify, skill_link};
 
-/// The same as `Mac` in src/bridge.ts.
+/// Exported to `src/app-types.gen.ts` via `ts-rs`.
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Mac {
     open_at_login: bool,
@@ -30,6 +31,7 @@ pub struct Mac {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Ours {
     command: bool,
     skill: bool,
@@ -88,6 +90,8 @@ pub fn open_mac_settings(app: AppHandle, page: Page) -> Result<(), String> {
 }
 
 #[derive(serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "MacSettingsPage"))]
 #[serde(rename_all = "camelCase")]
 pub enum Page {
     Login,

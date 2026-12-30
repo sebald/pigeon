@@ -19,6 +19,7 @@ pub enum Fingers {
 
 /// `x`: px since the fingers touched, to the right is positive.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Swipe {
     Move { x: f64 },

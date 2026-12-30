@@ -4,7 +4,12 @@ import type { Bridge, Mac } from '../../src/bridge';
 import type { Stage } from '../../src/departure';
 import { createPigeon, openPigeon } from '../../src/pigeon';
 import { reduce, SETTINGS, type Action } from '../../src/state';
-import type { AnswerInput, Inbox, Question } from '../../src/types.gen';
+import type {
+  AnswerInput,
+  Inbox,
+  Question,
+  Settings,
+} from '../../src/types.gen';
 import { inbox, NOW, opened, option, settings, thread } from './fixtures';
 
 const stage: Stage = { away: () => () => {}, back() {}, covered: () => false };
@@ -50,7 +55,7 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
       skillLink: 'missing',
       codexLink: 'missing',
       codexAsk: false,
-      ours: { command: true, skill: false },
+      ours: { command: true, skill: false, codex: false },
     }),
     openAtLogin: async () => {},
     openMacSettings: async () => {},
@@ -250,7 +255,7 @@ describe('open at login', () => {
       skillLink: 'missing',
       codexLink: 'missing',
       codexAsk: false,
-      ours: { command: true, skill: false },
+      ours: { command: true, skill: false, codex: false },
     };
     let front = () => {};
     const { bridge } = store([1], {
@@ -490,7 +495,7 @@ describe('concurrent mac checks', () => {
     skillLink: 'missing',
     codexLink: 'missing',
     codexAsk: false,
-    ours: { command: true, skill: false },
+    ours: { command: true, skill: false, codex: false },
   });
 
   test('a slower earlier mac() response does not overwrite a newer one', async () => {
@@ -618,6 +623,39 @@ describe('concurrent mac checks', () => {
     pigeon.dispose();
     for (const stop of stops) expect(stop).toHaveBeenCalledTimes(1);
   });
+
+  test('external settings edits reload on changed and are preserved across sidebar toggles', async () => {
+    let disk = { ...settings };
+    const saved: Settings[] = [];
+    const { bridge, change } = store([1], {
+      settings: async () => ({ ...disk }),
+      saveSettings: async next => {
+        disk = { ...next };
+        saved.push({ ...next });
+      },
+    });
+    const pigeon = await openPigeon(bridge, stage);
+    await settle();
+    expect(pigeon.get().settings.undoSeconds).toBe(10);
+
+    // Another process edits settings.json on disk and the watcher emits "changed".
+    disk = { ...disk, undoSeconds: 30, theme: 'dark' };
+    change();
+    await settle();
+    expect(pigeon.get().settings).toMatchObject({
+      undoSeconds: 30,
+      theme: 'dark',
+    });
+
+    // Toggling the sidebar writes the updated settings without clobbering the external edit.
+    pigeon.setSidebar(false);
+    await settle();
+    expect(saved.at(-1)).toMatchObject({
+      sidebarOpen: false,
+      undoSeconds: 30,
+      theme: 'dark',
+    });
+  });
 });
 
 test('an answer the store refuses comes back, and the next ones still go out', async () => {
@@ -667,7 +705,7 @@ describe('connecting Claude', () => {
     skillLink: 'missing',
     codexLink: 'missing',
     codexAsk: false,
-    ours: { command: false, skill: false },
+    ours: { command: false, skill: false, codex: false },
     ...change,
   });
 
@@ -837,7 +875,7 @@ describe('connecting Claude', () => {
           needs({
             command: 'linked',
             skillLink: 'linked',
-            ours: { command: true, skill: true },
+            ours: { command: true, skill: true, codex: false },
           }),
         saveSettings: () => Promise.reject('the disk is full'),
         unlinkCommand: async () => void did.push('command'),
@@ -864,7 +902,10 @@ describe('connecting Claude', () => {
       const pigeon = createPigeon(
         store([], {
           mac: async () =>
-            needs({ ...change, ours: { command: true, skill: true } }),
+            needs({
+              ...change,
+              ours: { command: true, skill: true, codex: false },
+            }),
           unlinkCommand: async () => void did.push('command'),
           unlinkSkill: async () => void did.push('skill'),
         }).bridge,
@@ -885,7 +926,7 @@ describe('connecting Claude', () => {
           needs({
             command: 'linked',
             skillLink: 'installed',
-            ours: { command: true, skill: false },
+            ours: { command: true, skill: false, codex: false },
           }),
         unlinkCommand: async () => void did.push('command'),
         unlinkSkill: async () => void did.push('skill'),

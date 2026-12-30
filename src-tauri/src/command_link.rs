@@ -15,8 +15,9 @@ use tauri::AppHandle;
 
 use crate::claude::{self, NO_HOME, lock, passing, reachable};
 
-/// The same as `Command` in src/bridge.ts.
+/// Exported to `src/app-types.gen.ts` via `ts-rs`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Command {
     /// This copy of the app was built without it.

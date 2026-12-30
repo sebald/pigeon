@@ -12,8 +12,9 @@ use tauri::{AppHandle, Manager};
 /// The skills that belong to this version of the app.
 const OURS: &str = include_str!("../../plugin/.claude-plugin/plugin.json");
 
-/// The same as `Skills` in src/bridge.ts.
+/// Exported to `src/app-types.gen.ts` via `ts-rs`.
 #[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", tag = "state")]
 pub enum Skills {
     Missing,

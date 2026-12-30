@@ -19,8 +19,9 @@ use tauri::AppHandle;
 
 use crate::claude::{self, Installed, lock, reachable};
 
-/// The same as `SkillLink` in src/bridge.ts.
+/// Exported to `src/app-types.gen.ts` via `ts-rs`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SkillLink {
     /// This copy of the app was built without the plugin, or runs with a `PIGEON_HOME` only,

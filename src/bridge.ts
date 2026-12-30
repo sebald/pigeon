@@ -2,51 +2,29 @@
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+import type {
+  Command,
+  Feedback,
+  Mac,
+  MacSettingsPage,
+  Ours,
+  SkillLink,
+  Skills,
+  Swipe,
+  Update,
+} from './app-types.gen';
 import type { Looked } from './looked';
-import type { Swipe } from './swipe';
 import type { AnswerInput, Inbox, Settings } from './types.gen';
 
-/** How far a new version is. `off`: this copy can't update itself. `quiet`: nothing to say. The same as in src-tauri/src/update.rs. */
-export type Update = { version: string } & (
-  | { state: 'off' | 'quiet' | 'looking' | 'latest' }
-  | { state: 'ready'; next: string }
-  | { state: 'failed'; problem: string }
-);
-
-/** The command `pigeon` for sessions. `linked`: it is the one inside the app. `other`: something else has that name, it is the user's. `homeless`: the app lies where it won't stay. `off`: this copy doesn't have one. The same as in src-tauri/src/command_link.rs. */
-export type Command = 'off' | 'homeless' | 'missing' | 'other' | 'linked';
-
-/** The skills, as Claude Code has them installed. The same as in src-tauri/src/claude.rs. */
-export type Skills =
-  | { state: 'missing' | 'unknown' }
-  | { state: 'latest'; version: string }
-  | { state: 'old'; version: string; next: string; id: string };
-
-/** Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `installed`: Claude Code has the plugin itself, no link is needed. `turnedOff`: it has it, but turned off. `off`, `homeless`: as for the command, `off` also with a `PIGEON_HOME` only, or if Claude Code has its folder somewhere else. The same as in src-tauri/src/skill_link.rs. */
-export type SkillLink =
-  | 'off'
-  | 'homeless'
-  | 'missing'
-  | 'moved'
-  | 'other'
-  | 'linked'
-  | 'installed'
-  | 'turnedOff';
-
-/** Which of the two links Pigeon can take back, however they are now. */
-export type Ours = { command: boolean; skill: boolean; codex?: boolean };
-
-/** What only the Mac knows, because the user can change it there. The same as in src-tauri/src/mac.rs. */
-export type Mac = {
-  openAtLogin: boolean;
-  loginBlocked: boolean;
-  notificationsBlocked: boolean;
-  command: Command;
-  skills: Skills;
-  skillLink: SkillLink;
-  codexLink: SkillLink;
-  codexAsk: boolean;
-  ours: Ours;
+export type {
+  Command,
+  Feedback,
+  Mac,
+  MacSettingsPage,
+  Ours,
+  SkillLink,
+  Skills,
+  Update,
 };
 
 export type Unsubscribe = () => void;
@@ -77,9 +55,9 @@ export type Bridge = {
   mac(): Promise<Mac>;
   /** Rejects with the reason, if the Mac doesn't want to. */
   openAtLogin(on: boolean): Promise<unknown>;
-  openMacSettings(page: 'login' | 'notifications'): Promise<unknown>;
+  openMacSettings(page: MacSettingsPage): Promise<unknown>;
   /** Opens the form for an issue on GitHub in the browser. */
-  giveFeedback(what: 'bug' | 'idea'): Promise<unknown>;
+  giveFeedback(what: Feedback): Promise<unknown>;
   /** Makes the command in the app the one that sessions use. Rejects with the reason. */
   linkCommand(): Promise<unknown>;
   /** Takes it back, and what was there before comes back. */
