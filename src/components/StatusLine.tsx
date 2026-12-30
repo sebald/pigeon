@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 
-import { usePigeon } from '../context';
+import { useClock, usePigeon } from '../context';
 import { draftOf, FILTER_NAMES, FILTERS, looksBack } from '../state';
 import { answeredAgo, sender } from '../text';
 import type { Thread } from '../types.gen';
@@ -14,7 +14,8 @@ export function StatusLine({
   thread: Thread | null;
   waiting: boolean;
 }) {
-  const { pigeon, state, now } = usePigeon();
+  const { pigeon, state } = usePigeon();
+  const now = useClock();
   const { sidebarOpen } = state.settings;
   const source =
     sidebarOpen && thread && !looksBack(state)

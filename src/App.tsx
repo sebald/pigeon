@@ -1,9 +1,11 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react';
 
 import type { Bridge } from './bridge';
@@ -21,7 +23,7 @@ import { Sidebar, SidebarButton } from './components/Sidebar';
 import { StatusLine } from './components/StatusLine';
 import { Toaster } from './components/Toaster';
 import { Button } from './components/ui/button';
-import { PigeonContext } from './context';
+import { ClockContext, PigeonContext } from './context';
 import { focusQuestion, useFocusWhereItBelongs } from './focus';
 import { glide } from './glide';
 import type { Pigeon } from './pigeon';
@@ -38,7 +40,10 @@ type Props = {
 
 export function App({ pigeon, picture, onSwipe }: Props) {
   const state = useSyncExternalStore(pigeon.subscribe, pigeon.get);
-  const now = useNow();
+  const shared = useMemo(
+    () => ({ pigeon, state, picture }),
+    [pigeon, state, picture],
+  );
   const [retrying, setRetrying] = useState(false);
   const fullSize = useRef<FullSizeHandle>(null);
 
@@ -80,72 +85,76 @@ export function App({ pigeon, picture, onSwipe }: Props) {
   if (!state.inbox) {
     // Usually for a moment. If the questions can't be read, this says why.
     return (
-      <PigeonContext value={{ pigeon, state, picture, now }}>
-        {state.loadProblem !== null && (
-          <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-5 py-12 text-center">
-            <div role="alert" className="max-w-[65ch]">
-              <h1 className="font-heading text-dialog font-bold">
-                {"Can't read your questions"}
-              </h1>
-              <p className="mt-1 text-muted-foreground select-text">
-                {state.loadProblem}
-              </p>
-            </div>
-            <Button
-              disabled={retrying}
-              onClick={async () => {
-                setRetrying(true);
-                await pigeon.retryLoad();
-                setRetrying(false);
-              }}
-            >
-              {retrying ? 'Trying again…' : 'Try again'}
-            </Button>
-          </main>
-        )}
-        <Toaster />
-        <Announcer said={state.said} />
-      </PigeonContext>
+      <ClockProvider>
+        <PigeonContext value={shared}>
+          {state.loadProblem !== null && (
+            <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-5 py-12 text-center">
+              <div role="alert" className="max-w-[65ch]">
+                <h1 className="font-heading text-dialog font-bold">
+                  {"Can't read your questions"}
+                </h1>
+                <p className="mt-1 text-muted-foreground select-text">
+                  {state.loadProblem}
+                </p>
+              </div>
+              <Button
+                disabled={retrying}
+                onClick={async () => {
+                  setRetrying(true);
+                  await pigeon.retryLoad();
+                  setRetrying(false);
+                }}
+              >
+                {retrying ? 'Trying again…' : 'Try again'}
+              </Button>
+            </main>
+          )}
+          <Toaster />
+          <Announcer said={state.said} />
+        </PigeonContext>
+      </ClockProvider>
     );
   }
 
   return (
-    <PigeonContext value={{ pigeon, state, picture, now }}>
-      <div data-tauri-drag-region className="fixed inset-x-0 top-0 h-5" />
-      <div className="relative h-dvh overflow-clip bg-background narrow:flex narrow:h-auto narrow:min-h-dvh narrow:flex-col narrow:overflow-visible">
-        <SidebarButton />
-        <Sidebar />
-        <main
-          data-list-open={sidebarOpen || undefined}
-          // In one column a question gets the whole window below the list, the empty inbox only what is left.
-          className={`question scrolls relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-background narrow:overflow-visible wide:h-full ${thread ? 'narrow:min-h-dvh' : 'narrow:flex-1'}`}
-        >
-          <Edge side="top" />
-          <StatusLine thread={thread} waiting={waiting} />
-          {thread === null ? (
-            <Empty />
-          ) : looking ? (
-            <EarlierPage
-              key={thread.number}
-              thread={thread}
-              waiting={waiting}
-            />
-          ) : waiting ? (
-            <QuestionView key={thread.number} thread={thread} />
-          ) : (
-            <Finished key={thread.number} thread={thread} />
-          )}
-          <Edge side="bottom" />
-        </main>
-      </div>
-      <Toaster />
-      <FullSize ref={fullSize} />
-      <ConfirmDialog />
-      <KeySheet />
-      <SettingsDialog />
-      <RestartDialog />
-      <Announcer said={state.said} />
-    </PigeonContext>
+    <ClockProvider>
+      <PigeonContext value={shared}>
+        <div data-tauri-drag-region className="fixed inset-x-0 top-0 h-5" />
+        <div className="relative h-dvh overflow-clip bg-background narrow:flex narrow:h-auto narrow:min-h-dvh narrow:flex-col narrow:overflow-visible">
+          <SidebarButton />
+          <Sidebar />
+          <main
+            data-list-open={sidebarOpen || undefined}
+            // In one column a question gets the whole window below the list, the empty inbox only what is left.
+            className={`question scrolls relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-background narrow:overflow-visible wide:h-full ${thread ? 'narrow:min-h-dvh' : 'narrow:flex-1'}`}
+          >
+            <Edge side="top" />
+            <StatusLine thread={thread} waiting={waiting} />
+            {thread === null ? (
+              <Empty />
+            ) : looking ? (
+              <EarlierPage
+                key={thread.number}
+                thread={thread}
+                waiting={waiting}
+              />
+            ) : waiting ? (
+              <QuestionView key={thread.number} thread={thread} />
+            ) : (
+              <Finished key={thread.number} thread={thread} />
+            )}
+            <Edge side="bottom" />
+          </main>
+        </div>
+        <Toaster />
+        <FullSize ref={fullSize} />
+        <ConfirmDialog />
+        <KeySheet />
+        <SettingsDialog />
+        <RestartDialog />
+        <Announcer said={state.said} />
+      </PigeonContext>
+    </ClockProvider>
   );
 }
 
@@ -157,12 +166,12 @@ function Announcer({ said }: { said: { text: string; count: number } }) {
   );
 }
 
-/** Waiting times move on without anything else happening. */
-function useNow() {
+/** Waiting times move on without re-rendering App or non-time consumers. */
+function ClockProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 20_000);
     return () => clearInterval(timer);
   }, []);
-  return now;
+  return <ClockContext value={now}>{children}</ClockContext>;
 }

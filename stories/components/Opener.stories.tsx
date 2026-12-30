@@ -1,5 +1,6 @@
 import preview from '../../.storybook/preview';
 import { Opener } from '../../src/components/Opener';
+import { SETTINGS } from '../../src/state';
 import { Alone, useThread } from '../Playground';
 
 const meta = preview.meta({
@@ -10,7 +11,11 @@ const meta = preview.meta({
 function One({ of }: { of: number }) {
   const question = useThread(of)?.question;
   return (
-    <div className="p-8">{question && <Opener question={question} />}</div>
+    <div className="p-8">
+      {question && (
+        <Opener question={question} settings={SETTINGS} onOpen={() => {}} />
+      )}
+    </div>
   );
 }
 

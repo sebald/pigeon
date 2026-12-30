@@ -1,13 +1,17 @@
-import { usePigeon } from '../context';
 import { ariaKeys, caps } from '../keys';
 import { firstShot, shots as shotsOf } from '../pictures';
-import type { Question } from '../types.gen';
+import type { Question, Settings } from '../types.gen';
 import { ExpandIcon } from './Icons';
 import { Button } from './ui/button';
 
+type Props = {
+  question: Question;
+  settings: Settings;
+  onOpen: (shot: number, from: 'opener' | 'question') => void;
+};
+
 /** Opens the pictures of a question in full size, on a line of its own right above them. Without any there is no button. */
-export function Opener({ question }: { question: Question }) {
-  const { pigeon, state } = usePigeon();
+export function Opener({ question, settings, onOpen }: Props) {
   const shots = shotsOf(question);
   if (shots.length === 0) return null;
   const videos = shots.filter(({ media }) => media.kind === 'video').length;
@@ -26,25 +30,21 @@ export function Opener({ question }: { question: Question }) {
         before={<ExpandIcon />}
         size="compact"
         // Where Space would press something else or write, the one that works everywhere. In a very narrow column the words need the room.
-        keys={caps('full', state.settings)}
-        otherwise={caps('look', state.settings)}
+        keys={caps('full', settings)}
+        otherwise={caps('look', settings)}
         className="@max-[11.5rem]:[&_kbd]:hidden"
         aria-keyshortcuts={[
-          ariaKeys('full', state.settings),
-          ariaKeys('look', state.settings),
+          ariaKeys('full', settings),
+          ariaKeys('look', settings),
         ]
           .filter(Boolean)
           .join(' ')}
         onClick={event =>
           // A click with the keyboard has no count.
-          pigeon.dispatch({
-            type: 'show',
-            view: {
-              kind: 'full',
-              shot: firstShot(question),
-              from: event.detail === 0 ? 'opener' : 'question',
-            },
-          })
+          onOpen(
+            firstShot(question),
+            event.detail === 0 ? 'opener' : 'question',
+          )
         }
       >
         {words}

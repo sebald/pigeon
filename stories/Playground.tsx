@@ -10,7 +10,7 @@ import {
 
 import { App } from '../src/App';
 import type { FullSizeHandle } from '../src/components/FullSize';
-import { PigeonContext, usePigeon } from '../src/context';
+import { ClockContext, PigeonContext, usePigeon } from '../src/context';
 import { demo, type Demo, type Scene } from '../src/demo';
 import { createStage } from '../src/departure';
 import { useFocusWhereItBelongs } from '../src/focus';
@@ -164,12 +164,12 @@ function Shared({
   if (!ready && state.selected === open) setReady(true);
   if (!state.inbox || !ready) return null;
   return (
-    <PigeonContext
-      // oxlint-disable-next-line react/purity -- a story, the time may be the one of the last render
-      value={{ pigeon, state, picture: bridge.picture, now: Date.now() }}
-    >
-      <main className="contents">{children}</main>
-    </PigeonContext>
+    // oxlint-disable-next-line react/purity -- a story, the time may be the one of the last render
+    <ClockContext value={Date.now()}>
+      <PigeonContext value={{ pigeon, state, picture: bridge.picture }}>
+        <main className="contents">{children}</main>
+      </PigeonContext>
+    </ClockContext>
   );
 }
 

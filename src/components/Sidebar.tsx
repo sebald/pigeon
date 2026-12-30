@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { codexReady, connectionOf } from '../connection';
-import { usePigeon } from '../context';
+import { useClock, usePigeon } from '../context';
 import { focusQuestion, LIST, tabOf } from '../focus';
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from '../keys';
 import { kindOf } from '../kinds';
@@ -97,7 +97,7 @@ function EmptyList({ of }: { of: Filter }) {
 }
 
 export function Sidebar() {
-  const { state } = usePigeon();
+  const { pigeon, state } = usePigeon();
   const open = state.settings.sidebarOpen;
   const nav = useRef<HTMLElement>(null);
 
@@ -118,7 +118,7 @@ export function Sidebar() {
         data-tauri-drag-region
         className="flex h-[2.4375rem] shrink-0 items-start justify-end"
       >
-        <UpdatePill />
+        <UpdatePill update={state.update} onRestart={() => pigeon.restart()} />
       </div>
       <Rows key={state.filter} />
       <FilterBar />
@@ -128,7 +128,8 @@ export function Sidebar() {
 
 /** One of the three lists. Each starts at its top. */
 function Rows() {
-  const { state, now } = usePigeon();
+  const { state } = usePigeon();
+  const now = useClock();
   const { filter } = state;
   const [rows, onGone] = usePresence(state.inbox![filter], numberOf);
   const days =
@@ -186,7 +187,8 @@ function Row({
   shown: Shown<Thread>;
   onGone: (key: number) => void;
 }) {
-  const { pigeon, state, now } = usePigeon();
+  const { pigeon, state } = usePigeon();
+  const now = useClock();
   const { item: thread, leaving, arrived } = shown;
   const { question, answer } = thread;
   const position = leaving ? 0 : numbersOf(state).indexOf(thread.number) + 1;
@@ -295,7 +297,7 @@ function Row({
             </span>
             {answer ? (
               <span className="flex gap-1 text-small text-muted-foreground">
-                <Pickup thread={thread} small />
+                <Pickup thread={thread} size="sm" />
                 <span className="line-clamp-2 whitespace-pre-line">
                   You: {answerLine(question, answer)}
                 </span>

@@ -2,7 +2,8 @@ import preview from '../../.storybook/preview';
 import { KeyedButton } from '../../src/components/KeyedButton';
 import { NoteSign } from '../../src/components/Noted';
 import { NoteField } from '../../src/components/NoteField';
-import { Alone, useThread } from '../Playground';
+import { written } from '../../src/state';
+import { Alone, usePigeon, useThread } from '../Playground';
 
 const meta = preview.meta({
   title: 'Components/Actions/The note goes along',
@@ -10,8 +11,10 @@ const meta = preview.meta({
 });
 
 function Play({ narrow }: { narrow?: boolean }) {
+  const { state } = usePigeon();
   const thread = useThread(72);
   if (!thread) return 'Sent.';
+  const noted = written(state, thread);
   return (
     <div className="p-8">
       <NoteField thread={thread} hints={false} />
@@ -24,12 +27,14 @@ function Play({ narrow }: { narrow?: boolean }) {
           words="Send 2 of 4"
           keys={['⌘', '↵']}
           where={['question', 'list', 'full', 'note']}
+          noted={noted}
           works="always"
         />
         <KeyedButton
           words="Not yet"
           keys={['X']}
           where={['question', 'list', 'full']}
+          noted={noted}
         />
       </div>
     </div>

@@ -21,7 +21,7 @@ function Examples() {
         Picked up by the asker
       </span>
       <span className="flex gap-1 text-small">
-        <Pickup small thread={{ ...thread, state: 'done' }} />
+        <Pickup size="sm" thread={{ ...thread, state: 'done' }} />
         Answer picked up
       </span>
     </div>
