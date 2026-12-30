@@ -1,19 +1,22 @@
 import {
+  createContext,
+  use,
+  useCallback,
   useEffect,
-  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
   type CSSProperties,
+  type ReactNode,
   type Ref,
   type RefObject,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { usePigeon } from '../context';
 import { ariaKeys, caps } from '../keys';
 import { lessMotion } from '../motion';
+import { Group } from './FullSizeBar';
 import { PlayIcon, SoundIcon } from './Icons';
 import { Button } from './ui/button';
 import { Slider } from './ui/slider';
@@ -26,26 +29,41 @@ const asleep = () => document.visibilityState === 'hidden';
  * So it loads only when the window can be seen, and once more if it slept in between.
  * `control` is what one uses while the video is there. "Try again" takes its place, and its focus.
  */
-function useVideo(src: string, control: RefObject<HTMLElement | null>) {
+function useVideo(
+  src: string | null,
+  control: RefObject<HTMLElement | null>,
+  sessionKey: string | null = src,
+) {
   const video = useRef<HTMLVideoElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [seen, setSeen] = useState(() => !asleep());
-  const [broken, setBroken] = useState(false);
+  const [brokenFor, setBrokenFor] = useState<string | null>(null);
+  const broken = sessionKey !== null && brokenFor === sessionKey;
   /** The window was out of sight since it last began to load. */
   const slept = useRef(false);
   /** The one that goes away has the focus. */
   const focused = useRef(false);
 
-  function load() {
+  const load = useCallback(() => {
     slept.current = asleep();
     focused.current =
       again.current !== null && document.activeElement === again.current;
     // A broken one isn't there any more. It comes back as a new one, which loads by itself.
-    setBroken(false);
+    setBrokenFor(null);
     video.current?.load();
-  }
+  }, []);
 
   useEffect(() => {
+    if (sessionKey === null) return;
+    return () => {
+      slept.current = false;
+      focused.current = false;
+      setBrokenFor(current => (current === sessionKey ? null : current));
+    };
+  }, [sessionKey]);
+
+  useEffect(() => {
+    if (src === null) return;
     function change() {
       if (asleep()) {
         slept.current = true;
@@ -56,7 +74,7 @@ function useVideo(src: string, control: RefObject<HTMLElement | null>) {
     }
     document.addEventListener('visibilitychange', change);
     return () => document.removeEventListener('visibilitychange', change);
-  }, []);
+  }, [src, load]);
 
   useLayoutEffect(() => {
     if (focused.current) (broken ? again : control).current?.focus();
@@ -69,7 +87,7 @@ function useVideo(src: string, control: RefObject<HTMLElement | null>) {
     if (slept.current) return load();
     focused.current =
       control.current !== null && document.activeElement === control.current;
-    setBroken(true);
+    setBrokenFor(sessionKey);
   }
 
   return {
@@ -79,7 +97,7 @@ function useVideo(src: string, control: RefObject<HTMLElement | null>) {
     load,
     attributes: {
       ref: video,
-      src: seen ? src : undefined,
+      src: seen && src ? src : undefined,
       preload: 'auto',
       loop: true,
       playsInline: true,
@@ -187,22 +205,6 @@ export function EarlierVideo({
   );
 }
 
-export type PlayerHandle = { playOrPause(): void };
-
-type PlayerProps = {
-  src: string;
-  alt: string;
-  shot: number;
-  open: boolean;
-  style: CSSProperties;
-  className: string;
-  /** What moves when it opens and closes. */
-  frame: Ref<HTMLDivElement>;
-  /** Where its buttons go. */
-  controls: HTMLElement | null;
-  ref: Ref<PlayerHandle>;
-};
-
 const inQuestion = (shot: number) =>
   document.querySelector<HTMLVideoElement>(`[data-shot="${shot}"] video`);
 
@@ -214,74 +216,235 @@ type WithSound = HTMLVideoElement & {
 const makesSound = (video: WithSound) =>
   (video.audioTracks?.length ?? video.webkitAudioDecodedByteCount ?? 0) > 0;
 
-/** In full size it plays by itself, without sound, and goes on where it was the last time. */
-export function Player({
+type PlaybackState = {
+  key: string | null;
+  paused: boolean;
+  length: number;
+  currentTime: number;
+  hasSound: boolean;
+  sound: boolean;
+};
+
+const initialPlayback = (key: string | null): PlaybackState => ({
+  key,
+  paused: lessMotion(),
+  length: 0,
+  currentTime: 0,
+  hasSound: false,
+  sound: false,
+});
+
+type VideoPlayerContextValue = {
+  state: {
+    active: boolean;
+    sessionKey: string | null;
+    open: boolean;
+    shot: number;
+    broken: boolean;
+    paused: boolean;
+    length: number;
+    currentTime: number;
+    hasSound: boolean;
+    sound: boolean;
+  };
+  actions: {
+    /** false when the current shot is not a video. */
+    playOrPause: () => boolean;
+    seek: (time: number) => void;
+    setSound: (on: boolean) => void;
+    retry: () => void;
+    onLoadedMetadata: (video: HTMLVideoElement) => void;
+    onLoadedData: (video: HTMLVideoElement) => void;
+    onPlay: () => void;
+    onPause: () => void;
+    onTimeUpdate: (video: HTMLVideoElement) => void;
+  };
+  meta: {
+    again: RefObject<HTMLButtonElement | null>;
+    button: RefObject<HTMLButtonElement | null>;
+    attributes: ReturnType<typeof useVideo>['attributes'];
+  };
+};
+
+const VideoPlayerContext = createContext<VideoPlayerContextValue | null>(null);
+
+export function useVideoPlayer() {
+  const value = use(VideoPlayerContext);
+  if (!value)
+    throw new Error('useVideoPlayer must be used within VideoPlayerProvider');
+  return value;
+}
+
+/** Lifts full-size video playback state so VideoStage and VideoControls share it without portals. */
+export function VideoPlayerProvider({
   src,
-  alt,
   shot,
   open,
-  style,
-  className,
-  frame,
-  controls,
-  ref,
-}: PlayerProps) {
-  const { settings } = usePigeon().state;
+  children,
+}: {
+  src: string | null;
+  shot: number;
+  open: boolean;
+  children: ReactNode;
+}) {
+  const sessionKey = src ? `${shot} ${src}` : null;
+  const active = sessionKey !== null;
   const button = useRef<HTMLButtonElement>(null);
-  const { video, again, broken, load, attributes } = useVideo(src, button);
-  const still = useRef<HTMLCanvasElement>(null);
-  const [paused, setPaused] = useState(lessMotion);
-  const [length, setLength] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [hasSound, setHasSound] = useState(false);
-  const [sound, setSound] = useState(false);
+  const { video, again, broken, load, attributes } = useVideo(
+    src,
+    button,
+    sessionKey,
+  );
+  const [raw, setRaw] = useState<PlaybackState>(() =>
+    initialPlayback(sessionKey),
+  );
+  const playback = raw.key === sessionKey ? raw : initialPlayback(sessionKey);
+
+  const update = useCallback(
+    (patch: Partial<Omit<PlaybackState, 'key'>>) =>
+      setRaw(current => ({
+        ...(current.key === sessionKey ? current : initialPlayback(sessionKey)),
+        ...patch,
+      })),
+    [sessionKey],
+  );
+
+  useEffect(() => {
+    if (sessionKey === null) return;
+    return () => {
+      setRaw(current =>
+        current.key === sessionKey ? initialPlayback(null) : current,
+      );
+    };
+  }, [sessionKey]);
 
   // The web view may refuse to play. Then it is simply paused, and "Play" is there.
   const play = (element: HTMLVideoElement) =>
-    void element.play().catch(() => setPaused(element.paused));
+    void element.play().catch(() => update({ paused: element.paused }));
 
   function playOrPause() {
+    if (!active) return false;
     const element = video.current;
-    if (!element) return;
-    setPaused(!paused);
-    if (paused) play(element);
+    if (!element) return true;
+    update({ paused: !playback.paused });
+    if (playback.paused) play(element);
     else element.pause();
+    return true;
   }
-  useImperativeHandle(ref, () => ({ playOrPause }));
 
-  // Until it has loaded one sees the picture that is in the question, so it doesn't open empty.
-  useLayoutEffect(() => {
-    const [small, canvas] = [inQuestion(shot), still.current];
-    if (!small || !canvas || small.readyState < 2) return;
-    [canvas.width, canvas.height] = [small.videoWidth, small.videoHeight];
-    canvas.getContext('2d')?.drawImage(small, 0, 0);
-  }, [shot, broken]);
+  function seek(next: number) {
+    update({ currentTime: next });
+    if (video.current)
+      // oxlint-disable-next-line react/immutability -- jumping in a video means setting this
+      video.current.currentTime = next;
+  }
 
   // Closing, and going on to the next one. The one in the question then shows the same moment.
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || !active || broken) return;
+    const element = video.current;
     return () => {
-      const [element, small] = [video.current, inQuestion(shot)];
+      const small = inQuestion(shot);
       if (!element || element.readyState === 0) return;
       element.pause();
       if (small) small.currentTime = element.currentTime;
     };
-  }, [open, shot, video]);
+  }, [open, active, broken, shot, sessionKey, video]);
 
   // The browser itself tells the time only four times a second.
   useEffect(() => {
-    if (paused || !open) return;
+    if (!active || broken || playback.paused || !open) return;
     let frame = requestAnimationFrame(function next() {
-      if (video.current) setCurrentTime(video.current.currentTime);
+      if (video.current) update({ currentTime: video.current.currentTime });
       frame = requestAnimationFrame(next);
     });
     return () => cancelAnimationFrame(frame);
-  }, [paused, open, video]);
+  }, [active, broken, playback.paused, open, update, video]);
 
-  if (broken) {
+  return (
+    <VideoPlayerContext
+      value={{
+        state: {
+          active,
+          sessionKey,
+          open,
+          shot,
+          broken,
+          paused: playback.paused,
+          length: playback.length,
+          currentTime: playback.currentTime,
+          hasSound: playback.hasSound,
+          sound: playback.sound,
+        },
+        actions: {
+          playOrPause,
+          seek,
+          setSound: sound => update({ sound }),
+          retry: load,
+          onLoadedMetadata: currentTarget => {
+            const start = inQuestion(shot)?.currentTime ?? 0;
+            currentTarget.currentTime = start;
+            update({
+              currentTime: start,
+              // Some recordings don't know how long they are.
+              length: Number.isFinite(currentTarget.duration)
+                ? currentTarget.duration
+                : 0,
+            });
+          },
+          onLoadedData: currentTarget => {
+            if (open && !playback.paused) play(currentTarget);
+          },
+          onPlay: () => update({ paused: false }),
+          onPause: () => {
+            if (open) update({ paused: true });
+          },
+          onTimeUpdate: currentTarget =>
+            update({
+              hasSound: makesSound(currentTarget),
+              currentTime: currentTarget.currentTime,
+            }),
+        },
+        meta: { again, button, attributes },
+      }}
+    >
+      {children}
+    </VideoPlayerContext>
+  );
+}
+
+type VideoStageProps = {
+  alt: string;
+  style: CSSProperties;
+  className: string;
+  /** What moves when it opens and closes. */
+  frame: Ref<HTMLDivElement>;
+};
+
+/** Full-size video canvas and playback element. Reads state from VideoPlayerProvider. */
+export function VideoStage({ alt, style, className, frame }: VideoStageProps) {
+  const { state, actions, meta } = useVideoPlayer();
+  const still = useRef<HTMLCanvasElement>(null);
+
+  // Until it has loaded one sees the picture that is in the question, so it doesn't open empty.
+  useLayoutEffect(() => {
+    if (!state.active || state.broken) return;
+    const [small, canvas] = [inQuestion(state.shot), still.current];
+    if (!small || !canvas || small.readyState < 2) return;
+    [canvas.width, canvas.height] = [small.videoWidth, small.videoHeight];
+    canvas.getContext('2d')?.drawImage(small, 0, 0);
+  }, [state.active, state.shot, state.broken]);
+
+  if (!state.active) return null;
+  if (state.broken) {
     return (
       <div className="fades absolute inset-0 grid">
-        <Broken size="tight" ref={again} alt={alt} onAgain={load} />
+        <Broken
+          size="tight"
+          ref={meta.again}
+          alt={alt}
+          onAgain={actions.retry}
+        />
       </div>
     );
   }
@@ -290,80 +453,72 @@ export function Player({
       <div ref={frame} style={style} className={`${className} overflow-hidden`}>
         <canvas ref={still} aria-hidden className="absolute size-full" />
         <video
-          {...attributes}
+          key={state.sessionKey}
+          {...meta.attributes}
           aria-label={alt}
-          muted={!sound}
+          muted={!state.sound}
           className="absolute size-full"
-          onLoadedMetadata={({ currentTarget }) => {
-            const start = inQuestion(shot)?.currentTime ?? 0;
-            currentTarget.currentTime = start;
-            setCurrentTime(start);
-            // Some recordings don't know how long they are.
-            setLength(
-              Number.isFinite(currentTarget.duration)
-                ? currentTarget.duration
-                : 0,
-            );
-          }}
-          onLoadedData={({ currentTarget }) =>
-            open && !paused && play(currentTarget)
+          onLoadedMetadata={({ currentTarget }) =>
+            actions.onLoadedMetadata(currentTarget)
           }
-          onPlay={() => setPaused(false)}
-          onPause={() => open && setPaused(true)}
-          onTimeUpdate={({ currentTarget }) => {
-            setHasSound(makesSound(currentTarget));
-            setCurrentTime(currentTarget.currentTime);
-          }}
+          onLoadedData={({ currentTarget }) =>
+            actions.onLoadedData(currentTarget)
+          }
+          onPlay={actions.onPlay}
+          onPause={actions.onPause}
+          onTimeUpdate={({ currentTarget }) =>
+            actions.onTimeUpdate(currentTarget)
+          }
         />
       </div>
-      {paused && open && <PlaySign className="fades" />}
-      {controls &&
-        createPortal(
-          <>
-            <Button
-              ref={button}
-              variant="ghost"
-              size="bar"
-              keys={caps('play', settings)}
-              className="min-w-[5.5rem]"
-              aria-keyshortcuts={ariaKeys('play', settings)}
-              onClick={playOrPause}
-            >
-              {paused ? 'Play' : 'Pause'}
-            </Button>
-            {length > 0 && (
-              <Slider
-                label="Time"
-                min={0}
-                max={length}
-                step={Math.max(0.01, length / 100)}
-                largeStep={Math.max(0.1, length / 10)}
-                value={currentTime}
-                getAriaValueText={value =>
-                  `${value.toFixed(1)} of ${length.toFixed(1)} seconds`
-                }
-                onValueChange={next => {
-                  setCurrentTime(next);
-                  if (video.current)
-                    // oxlint-disable-next-line react/immutability -- jumping in a video means setting this
-                    video.current.currentTime = next;
-                }}
-              />
-            )}
-            {hasSound && (
-              <Toggle
-                variant="ghost"
-                size="bar"
-                before={<SoundIcon />}
-                pressed={sound}
-                onPressedChange={setSound}
-              >
-                Sound
-              </Toggle>
-            )}
-          </>,
-          controls,
-        )}
+      {state.paused && state.open && <PlaySign className="fades" />}
     </>
+  );
+}
+
+/** Full-size video controls rendered directly in FullSizeBar via VideoPlayerProvider. */
+export function VideoControls() {
+  const { settings } = usePigeon().state;
+  const { state, actions, meta } = useVideoPlayer();
+  if (!state.active || state.broken) return null;
+  return (
+    <Group label="Video">
+      <Button
+        ref={meta.button}
+        variant="ghost"
+        size="bar"
+        keys={caps('play', settings)}
+        className="min-w-[5.5rem]"
+        aria-keyshortcuts={ariaKeys('play', settings)}
+        onClick={() => void actions.playOrPause()}
+      >
+        {state.paused ? 'Play' : 'Pause'}
+      </Button>
+      {state.length > 0 && (
+        <Slider
+          label="Time"
+          min={0}
+          max={state.length}
+          step={Math.max(0.01, state.length / 100)}
+          largeStep={Math.max(0.1, state.length / 10)}
+          value={state.currentTime}
+          getAriaValueText={value =>
+            `${value.toFixed(1)} of ${state.length.toFixed(1)} seconds`
+          }
+          onValueChange={actions.seek}
+        />
+      )}
+      {state.hasSound && (
+        <Toggle
+          variant="ghost"
+          size="bar"
+          before={<SoundIcon />}
+          pressed={state.sound}
+          onPressedChange={actions.setSound}
+        >
+          Sound
+        </Toggle>
+      )}
+    </Group>
   );
 }

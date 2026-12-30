@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { ButtonGroup } from '@/components/ui/button-group';
 import { CloseButton, DialogTitle } from '@/components/ui/dialog';
@@ -103,14 +103,12 @@ export function CloseFullSize() {
 export function Group({
   label,
   children,
-  ref,
 }: {
   label: string;
   children?: ReactNode;
-  ref?: Ref<HTMLDivElement>;
 }) {
   return (
-    <ButtonGroup ref={ref} aria-label={label} className="fades">
+    <ButtonGroup aria-label={label} className="fades">
       {children}
     </ButtonGroup>
   );

@@ -31,7 +31,12 @@ import {
 import { CloseFullSize, FullSizeBar, Group, Picker } from './FullSizeBar';
 import { MinusIcon, PlusIcon } from './Icons';
 import { LargeText } from './LargeText';
-import { Player, type PlayerHandle } from './Video';
+import {
+  useVideoPlayer,
+  VideoControls,
+  VideoPlayerProvider,
+  VideoStage,
+} from './Video';
 
 export type FullSizeHandle = {
   move(dx: number, dy: number): void;
@@ -88,7 +93,33 @@ function Stage({
   view: Full;
   open: boolean;
 }) {
+  const { picture } = usePigeon();
+  const shots = shotsOf(thread.question);
+  const shown = shots[view.shot];
+  const media = shown?.media;
+  const src = media ? picture(media.path) : null;
+  const film = media?.kind === 'video';
+
+  return (
+    <VideoPlayerProvider src={film ? src : null} shot={view.shot} open={open}>
+      <StageContent ref={ref} thread={thread} view={view} open={open} />
+    </VideoPlayerProvider>
+  );
+}
+
+function StageContent({
+  ref,
+  thread,
+  view,
+  open,
+}: {
+  ref: Ref<FullSizeHandle>;
+  thread: Thread;
+  view: Full;
+  open: boolean;
+}) {
   const { pigeon, picture } = usePigeon();
+  const { actions: video } = useVideoPlayer();
   const { question } = thread;
   const shots = shotsOf(question);
   const shown = shots[view.shot];
@@ -99,8 +130,6 @@ function Stage({
   const stage = measured ?? { width: innerWidth, height: innerHeight - 58 };
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const moving = useRef<HTMLElement>(null);
-  const player = useRef<PlayerHandle>(null);
-  const [controls, setControls] = useState<HTMLElement | null>(null);
   const pressed = useRef<Point>(null);
   const media = shown?.media;
   const src = media && picture(media.path);
@@ -109,10 +138,7 @@ function Stage({
 
   useImperativeHandle(ref, () => ({
     move: (dx, dy) => media && setZoom(z => move(z, dx, dy, media, stage)),
-    playOrPause() {
-      player.current?.playOrPause();
-      return player.current !== null;
-    },
+    playOrPause: () => video.playOrPause(),
   }));
 
   useLayoutEffect(() => {
@@ -171,7 +197,7 @@ function Stage({
               type: 'show',
               view: { ...view, answers: false },
             });
-          else player.current?.playOrPause();
+          else video.playOrPause();
         }}
         onPointerMove={event =>
           event.currentTarget.hasPointerCapture(event.pointerId) &&
@@ -179,15 +205,10 @@ function Stage({
         }
       >
         {film ? (
-          <Player
+          <VideoStage
             key={`${view.shot} ${src}`}
-            ref={player}
-            src={src}
             alt={media.alt}
-            shot={view.shot}
-            open={open}
             frame={moving as Ref<HTMLDivElement>}
-            controls={controls}
             {...look}
           />
         ) : (
@@ -211,7 +232,7 @@ function Stage({
           thread={thread}
           view={view}
         />
-        {film && <Group label="Video" ref={setControls} />}
+        <VideoControls />
         <Group label="Zoom">
           <Button
             variant="ghost"
