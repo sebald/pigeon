@@ -1,3 +1,4 @@
+import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 
 import type { Where } from '../keys';
@@ -16,14 +17,7 @@ type Props = {
 export function Key({ caps, where, className }: Props) {
   if (caps.length === 0) return null;
   return (
-    <kbd
-      aria-hidden
-      data-where={where?.join(' ')}
-      className={cn(
-        'inline-grid h-[1.171875rem] min-w-[1.171875rem] shrink-0 grid-flow-col place-content-center place-items-center gap-0.5 rounded-key border border-transparent bg-current/12 px-[3px] font-mono text-key font-medium whitespace-nowrap text-key-ink',
-        className,
-      )}
-    >
+    <Kbd aria-hidden data-where={where?.join(' ')} className={className}>
       {caps.map(cap => {
         const Sign = SIGNS[cap];
         return (
@@ -32,7 +26,7 @@ export function Key({ caps, where, className }: Props) {
           </span>
         );
       })}
-    </kbd>
+    </Kbd>
   );
 }
 
