@@ -21,7 +21,7 @@ const buttonVariants = cva({
         'bg-foreground text-background hover:bg-foreground/85 active:bg-foreground/75 data-down:bg-foreground/75',
       /** Quiet pill for inline status actions like history or filter jumps. */
       muted:
-        'bg-muted font-medium text-muted-foreground hover:bg-secondary hover:text-foreground active:bg-secondary-hover data-down:bg-secondary-hover data-on:bg-secondary data-on:text-foreground',
+        'bg-muted font-medium text-muted-foreground hover:bg-secondary hover:text-foreground data-on:bg-secondary data-on:text-foreground',
       /** On the toast surface, which is lighter than the page in dark mode. */
       toast:
         'bg-toast-button text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-press data-down:bg-secondary-press',
@@ -42,7 +42,7 @@ const buttonVariants = cva({
       xs: 'min-h-7 px-2.5 text-small',
       /** Only an icon. */
       icon: 'min-h-9 w-9',
-      /** Small icon-only button, such as a toast close button. */
+      /** Small icon-only button. */
       'icon-sm': 'size-8',
       /** Inside a group that already has a grey area. */
       bar: 'min-h-[30px] px-4 small:px-3 [--gap:0.5rem]',

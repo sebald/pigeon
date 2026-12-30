@@ -223,16 +223,15 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
         )}
       </div>
       {/* Where the picture is, so that nothing has to make room for it. */}
-      <Button
-        variant="toast"
-        size="icon-sm"
+      <button
+        type="button"
         aria-label="Close"
         aria-describedby={text}
-        className="toast-close"
+        className="toast-close pressable"
         onClick={() => pigeon.dispatch({ type: 'closeToast', id: toast.id })}
       >
         <CloseIcon />
-      </Button>
+      </button>
     </li>
   );
 }
