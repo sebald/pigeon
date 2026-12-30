@@ -20,8 +20,10 @@ impl fmt::Display for Session {
 }
 
 impl Session {
-    /// The nearest process above this one that is Claude Code. `None` if there is none.
+    /// The nearest process above this one that is Claude Code or Codex. `None` if there is none.
     /// Then nobody can know when it ends, and it is better to wait on than to stop early.
+    /// Codex can run its commands below a process that outlives the chat. Then only
+    /// `stdout_is_closed` tells that nobody reads any more.
     pub fn current() -> Option<Session> {
         let named = std::env::var(CLAUDE_PID).ok().and_then(|id| id.parse().ok());
         let mut id = std::os::unix::process::parent_id();
@@ -30,7 +32,7 @@ impl Session {
             let Some(process) = look_up(id).filter(|_| id > 1) else {
                 break;
             };
-            if Some(id) == named || process.name == "claude" {
+            if Some(id) == named || is_session_process(&process.name) {
                 return Some(process.session);
             }
             id = process.parent;
@@ -84,6 +86,33 @@ fn look_up(id: u32) -> Option<Process> {
 #[cfg(not(target_os = "macos"))]
 fn look_up(_: u32) -> Option<Process> {
     None
+}
+
+/// Whether stdout is a pipe or socket that nobody reads any more. Only these are asked: on
+/// macOS `poll` also reports a problem for `/dev/null`, and a file has no reader.
+pub fn stdout_is_closed() -> bool {
+    // SAFETY: `libc::stat` is a plain C struct; all zeros is valid before `fstat` populates it.
+    let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+    // SAFETY: `stat` is valid for the duration of the syscall.
+    if unsafe { libc::fstat(libc::STDOUT_FILENO, &raw mut stat) } != 0 {
+        return true;
+    }
+    let kind = stat.st_mode & libc::S_IFMT;
+    if kind != libc::S_IFIFO && kind != libc::S_IFSOCK {
+        return false;
+    }
+    let mut fd = libc::pollfd {
+        fd: libc::STDOUT_FILENO,
+        events: libc::POLLOUT,
+        revents: 0,
+    };
+    // SAFETY: `fd` is a valid stack-allocated `pollfd` for 1 descriptor with 0 ms timeout.
+    let ready = unsafe { libc::poll(&raw mut fd, 1, 0) };
+    ready > 0 && (fd.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL)) != 0
+}
+
+fn is_session_process(name: &str) -> bool {
+    matches!(name, "claude" | "codex")
 }
 
 /// Detect the non-interactive CLI even when the hook runs through a shell.

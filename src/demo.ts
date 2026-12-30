@@ -1356,6 +1356,7 @@ export function demo(query: URLSearchParams): Bridge {
     copy: text => navigator.clipboard.writeText(text),
     onChanged(run) {
       changed = run;
+      run();
       if (scene === 'updated') {
         setTimeout(
           () =>
@@ -1369,6 +1370,9 @@ export function demo(query: URLSearchParams): Bridge {
     },
     onSwipe(run) {
       swiped = run;
+      return () => {
+        if (swiped === run) swiped = () => {};
+      };
     },
     onOpenSettings(run) {
       openSettings = run;

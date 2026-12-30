@@ -67,7 +67,7 @@ export function useSwipe(pigeon: Pigeon, onSwipe: Bridge['onSwipe']) {
       for (const part of parts) part.style.removeProperty('--time-list');
     }
 
-    onSwipe(swipe => {
+    const stop = onSwipe(swipe => {
       if (stopped) return;
       if (
         !drag &&
@@ -95,6 +95,7 @@ export function useSwipe(pigeon: Pigeon, onSwipe: Bridge['onSwipe']) {
     });
     return () => {
       stopped = true;
+      stop();
     };
   }, [pigeon, onSwipe]);
 }

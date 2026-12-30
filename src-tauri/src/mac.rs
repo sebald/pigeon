@@ -74,7 +74,7 @@ fn words(error: &NSError) -> String {
     format!("Your Mac didn't allow that: {}", error.localizedDescription())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_mac_settings(app: AppHandle, page: Page) -> Result<(), String> {
     match page {
         Page::Login => unsafe { SMAppService::openSystemSettingsLoginItems() },
