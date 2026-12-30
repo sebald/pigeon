@@ -30,7 +30,7 @@ function Play() {
           <QuestionnaireItem>
             <QuestionnaireTitle>Choose one or more</QuestionnaireTitle>
             <QuestionnaireDescription>
-              Built on shadcn Questionnaire.
+              Modelled on shadcn's Questionnaire.
             </QuestionnaireDescription>
             <QuestionnaireChoices>
               <li>

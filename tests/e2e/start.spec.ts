@@ -237,6 +237,9 @@ test('one conflict leaves the other assistant connected and offers a retry', asy
     await main(page).getByRole('checkbox', { name }).check();
   await main(page).getByRole('button', { name: 'Connect both' }).click();
   await expect(main(page)).toContainText('Claude is connected.');
+  const claude = main(page).getByRole('checkbox', { name: 'Claude' });
+  await expect(claude).toBeChecked();
+  await expect(claude).toBeDisabled();
   await expect(
     main(page).getByRole('button', { name: 'Finish later' }),
   ).toBeVisible();
