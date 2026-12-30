@@ -230,7 +230,7 @@ function Timeline({ video, length, running }: TimelineProps) {
   return (
     <Slider
       label="Time"
-      className="mx-2 h-[30px] w-36"
+      className="mx-2 h-[30px] data-horizontal:w-36"
       min={0}
       max={length}
       // Fine enough for the pointer. The arrow keys take bigger steps, see below.

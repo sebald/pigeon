@@ -8,6 +8,9 @@
 @custom-variant small (@media (width < 68.75em)); /* small window */
 @custom-variant narrow (@media (width < 40em)); /* one column, the page scrolls */
 @custom-variant wide (@media (width >= 40em));
+/* From shadcn, its parts use them. Base UI only says data-orientation. */
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
 
 /* How long things take and how they move. Nothing else contains a time or a curve. */
 :root {

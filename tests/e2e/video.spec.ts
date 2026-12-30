@@ -412,6 +412,21 @@ async function fullSize(page: Page) {
   await still(page);
 }
 
+test('one sees the line of the timeline, and how much of it was played', async ({
+  page,
+}) => {
+  await fullSize(page);
+  await page.keyboard.press('p');
+  await paused(page);
+  const size = (part: string) =>
+    full(page).locator(`[data-slot=slider-${part}]`).boundingBox();
+  expect(await size('track')).toMatchObject({ width: 144, height: 4 });
+  const played = (await size('range'))!;
+  expect(played.height).toBe(4);
+  expect(played.width).toBeGreaterThan(0);
+  expect(played.width).toBeLessThan(144);
+});
+
 test('the timeline has the focus frame around all of it, only for the keyboard', async ({
   page,
 }) => {

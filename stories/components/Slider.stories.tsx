@@ -14,7 +14,7 @@ function Play() {
     <div className="flex items-center gap-4 p-8">
       <Slider
         label="Time"
-        className="h-[30px] w-36"
+        className="h-[30px] data-horizontal:w-36"
         min={0}
         max={10}
         step={0.1}
