@@ -190,6 +190,24 @@ fn an_undone_answer_does_not_wake_the_session() {
     assert!(text.contains("right") && !text.contains("wrong"));
 }
 
+/// `wait` looks every half second. The answers here become final right after a look.
+#[test]
+fn an_answer_is_handed_over_as_soon_as_it_can_not_be_undone() {
+    let late = (0..3).map(|_| {
+        let world = World::new();
+        let p = world.ask();
+        let waiting = world.wait(&p);
+        sleep(Duration::from_millis(100));
+        world.answer(&p, "", 1);
+        let deliver_at = world.thread(&p).answer.unwrap().deliver_at;
+        out(&waiting.wait_with_output().unwrap());
+        Timestamp::now().as_millisecond() - deliver_at.as_millisecond()
+    });
+    // The best of three, because a busy computer can hold up each of them.
+    let best = late.min().unwrap();
+    assert!((0..250).contains(&best), "{best} ms late");
+}
+
 #[test]
 fn a_killed_wait_leaves_the_answer_for_the_next_session() {
     let world = World::new();
