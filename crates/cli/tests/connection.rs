@@ -148,6 +148,47 @@ fn wait_ends_with_its_session_and_leaves_the_answer() {
     assert!(out(&world.run("two", &["answers", "--work", "login"])).contains("for whoever comes next"));
 }
 
+/// Codex names no process, it is only known by its name. A copy of these tests plays it.
+#[test]
+fn wait_ends_with_codex_too() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let codex = world.path("codex");
+    fs::copy(std::env::current_exe().unwrap(), &codex).unwrap();
+    let session = common::command(&codex, &world.path("home"))
+        .args(["--ignored", "--exact", "plays_codex"])
+        .env("LINE", format!("'{PIGEON}' wait {p} > '{}'; true", world.path("printed").display()))
+        .spawn()
+        .unwrap();
+    until(|| world.thread(&p).listening);
+    end(session);
+    until(|| !world.thread(&p).listening);
+
+    world.answer(&p, "for whoever comes next");
+    assert_eq!(world.thread(&p).state, State::Delivered);
+    assert_eq!(fs::read_to_string(world.path("printed")).unwrap(), "");
+}
+
+#[test]
+#[ignore = "only wait_ends_with_codex_too runs it"]
+fn plays_codex() {
+    let Ok(line) = std::env::var("LINE") else { return };
+    Command::new("/bin/zsh").args(["-c", &line]).status().unwrap();
+}
+
+#[test]
+fn wait_ends_once_nobody_reads_what_it_prints() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let mut wait = world.wait("one", &p);
+    drop(wait.stdout.take());
+    until(|| !world.thread(&p).listening);
+    assert_eq!(wait.wait().unwrap().code(), Some(1));
+
+    world.answer(&p, "for whoever comes next");
+    assert_eq!(world.thread(&p).state, State::Delivered);
+}
+
 #[test]
 fn an_answer_that_comes_right_after_the_session_was_killed_is_not_taken() {
     let world = World::new();
