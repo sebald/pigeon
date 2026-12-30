@@ -1,4 +1,4 @@
-import type { Bridge } from './bridge';
+import type { Bridge, Feedback, MacSettingsPage } from './bridge';
 import { connectionOf, isReady, usesCommand } from './connection';
 import type { Stage } from './departure';
 import type { Looked } from './looked';
@@ -62,6 +62,8 @@ export function createPigeon(
   let loadId = 0;
   let loadAtTail = 0;
   let pendingWrites = 0;
+  // Settings the user has changed here that aren't written down yet.
+  let pendingSettings = 0;
   let booted!: () => void;
   const firstInbox = new Promise<void>(done => (booted = done));
   // Answers the store didn't take. There is nothing to undo then.
@@ -152,7 +154,17 @@ export function createPigeon(
       if (pendingWrites > 0) return;
       const before = deeds;
       try {
-        const inbox = await bridge.inbox();
+        const [inbox, settings] = await Promise.all([
+          bridge.inbox(),
+          // Someone else may have changed the file. If it can't be read, they stay as they are.
+          bridge.settings().catch(() => null),
+        ]);
+        if (
+          settings &&
+          pendingSettings === 0 &&
+          !same(settings, state.settings)
+        )
+          dispatch({ type: 'settings', settings });
         if (before === deeds && pendingWrites === 0)
           dispatch({ type: 'loaded', inbox, now: Date.now() });
       } catch (error) {
@@ -209,6 +221,7 @@ export function createPigeon(
     const before = state.settings.allSessionsAsk;
     const next = { ...state.settings, ...change };
     dispatch({ type: 'settings', settings: next });
+    pendingSettings++;
     // In the queue, so that the next answer already waits as long as was chosen.
     return enqueue(async () => {
       try {
@@ -228,6 +241,8 @@ export function createPigeon(
             settings: { ...state.settings, allSessionsAsk: before },
           });
         return words(error);
+      } finally {
+        pendingSettings--;
       }
     });
   }
@@ -358,7 +373,7 @@ export function createPigeon(
         loginProblem: await bridge.openAtLogin(on).then(() => null, words),
       });
     },
-    giveFeedback: (what: 'bug' | 'idea') => void bridge.giveFeedback(what),
+    giveFeedback: (what: Feedback) => void bridge.giveFeedback(what),
     async setCodexAsk(on: boolean) {
       if (connecting || !state.mac) return;
       connecting = true;
@@ -470,7 +485,7 @@ export function createPigeon(
         () => true,
         () => false,
       ),
-    openMacSettings: (page: 'login' | 'notifications') =>
+    openMacSettings: (page: MacSettingsPage) =>
       void bridge.openMacSettings(page),
     lookForUpdate: () => void bridge.lookForUpdate(),
 
@@ -519,6 +534,9 @@ export function createPigeon(
 
 const words = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+const same = (a: Settings, b: Settings) =>
+  (Object.keys(a) as (keyof Settings)[]).every(key => a[key] === b[key]);
 
 function asAnswerError(error: unknown): AnswerError {
   if (typeof error === 'object' && error !== null && 'kind' in error)

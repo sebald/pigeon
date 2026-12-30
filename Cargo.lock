@@ -2445,6 +2445,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-updater",
  "tempfile",
+ "ts-rs",
 ]
 
 [[package]]
