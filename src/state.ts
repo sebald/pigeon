@@ -168,7 +168,8 @@ export type Action =
       askProblem?: string | null;
     }
   | { type: 'turned'; to: State['turned'] }
-  | { type: 'select'; number: number; place: Place }
+  /** `late`: when it opened, if that was too long after the click to count as the user's own doing. */
+  | { type: 'select'; number: number; place: Place; late?: number }
   | { type: 'step'; by: 1 | -1; place: Place }
   | { type: 'focus'; place: Place | 'note' }
   /** `place`: what gets the focus, if it would get lost. */
@@ -902,7 +903,10 @@ function change(state: State, action: Action): State {
             : state.resume,
         view: QUESTION,
         earlier: null,
-        brought: null,
+        brought:
+          action.late === undefined
+            ? null
+            : { number: action.number, at: action.late },
         focus: focusOn(state, action.place),
       };
 

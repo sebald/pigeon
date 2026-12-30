@@ -156,14 +156,9 @@ pub async fn look_for_update(app: AppHandle) {
 #[tauri::command(async)]
 pub fn restart_to_update(app: AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
-    let _one = updates.busy.blocking_lock();
-    let (update, bytes) = lock(&updates.ready)
-        .take()
-        .ok_or("There is no update to install.")?;
-    if let Err(error) = update.install(&bytes) {
-        *lock(&updates.ready) = Some((update, bytes));
-        return Err(words(&error));
-    }
+    let ready = lock(&updates.ready);
+    let (update, bytes) = ready.as_ref().ok_or("There is no update to install.")?;
+    update.install(bytes).map_err(|error| words(&error))?;
     updates.installed.store(true, Ordering::Relaxed);
     app.restart()
 }
