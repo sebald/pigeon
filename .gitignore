@@ -9,3 +9,5 @@ sketches/
 storybook-static/
 debug-storybook.log
 src-tauri/binaries/
+.impeccable/config.local.json
+.impeccable/hook.cache.json
