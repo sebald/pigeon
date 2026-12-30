@@ -148,6 +148,47 @@ fn wait_ends_with_its_session_and_leaves_the_answer() {
     assert!(out(&world.run("two", &["answers", "--work", "login"])).contains("for whoever comes next"));
 }
 
+/// Codex names no process, it is only known by its name. A copy of these tests plays it.
+#[test]
+fn wait_ends_with_codex_too() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let codex = world.path("codex");
+    fs::copy(std::env::current_exe().unwrap(), &codex).unwrap();
+    let session = common::command(&codex, &world.path("home"))
+        .args(["--ignored", "--exact", "plays_codex"])
+        .env("LINE", format!("'{PIGEON}' wait {p} > '{}'; true", world.path("printed").display()))
+        .spawn()
+        .unwrap();
+    until(|| world.thread(&p).listening);
+    end(session);
+    until(|| !world.thread(&p).listening);
+
+    world.answer(&p, "for whoever comes next");
+    assert_eq!(world.thread(&p).state, State::Delivered);
+    assert_eq!(fs::read_to_string(world.path("printed")).unwrap(), "");
+}
+
+#[test]
+#[ignore = "only wait_ends_with_codex_too runs it"]
+fn plays_codex() {
+    let Ok(line) = std::env::var("LINE") else { return };
+    Command::new("/bin/zsh").args(["-c", &line]).status().unwrap();
+}
+
+#[test]
+fn wait_ends_once_nobody_reads_what_it_prints() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let mut wait = world.wait("one", &p);
+    drop(wait.stdout.take());
+    until(|| !world.thread(&p).listening);
+    assert_eq!(wait.wait().unwrap().code(), Some(1));
+
+    world.answer(&p, "for whoever comes next");
+    assert_eq!(world.thread(&p).state, State::Delivered);
+}
+
 #[test]
 fn an_answer_that_comes_right_after_the_session_was_killed_is_not_taken() {
     let world = World::new();
@@ -807,43 +848,4 @@ fn asking_prints_the_texts_back_but_only_the_number_to_stdout() {
     let plain = world.ask("one", json!({}));
     let again = world.run("one", &["update", &plain, "question.json", "--change", "Same."]);
     assert_eq!(problems(&again), "");
-}
-
-#[test]
-fn wait_ends_when_stdout_pipe_closes_even_without_a_known_session() {
-    let world = World::new();
-    let p = world.ask("one", json!({}));
-    let mut cmd = common::command(PIGEON, &world.path("home"));
-    cmd.env_remove("CLAUDE_PID")
-        .env_remove("PIGEON_PARENT_PID")
-        .args(["wait", &p])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = cmd.spawn().unwrap();
-    until(|| world.thread(&p).listening);
-    // Close the reader side of stdout so nobody can ever receive the answer.
-    drop(child.stdout.take());
-    until(|| !world.thread(&p).listening);
-    let status = child.wait().unwrap();
-    assert_eq!(status.code(), Some(1));
-    world.answer(&p, "kept for later");
-    assert_eq!(world.thread(&p).state, State::Delivered);
-}
-
-#[test]
-fn wait_ends_with_a_parent_named_by_pigeon_parent_pid() {
-    let world = World::new();
-    let p = world.ask("one", json!({}));
-    let line = format!("'{PIGEON}' wait {p} > '{}'; true", world.path("printed").display());
-    let script = "$ENV{PIGEON_PARENT_PID} = $$; system('/bin/zsh', '-c', $ARGV[0]); sleep 60";
-    let mut cmd = common::command("/usr/bin/perl", &world.path("home"));
-    cmd.env_remove("CLAUDE_PID")
-        .env("CODEX_THREAD_ID", "thread-1")
-        .args(["-e", script, &line]);
-    let parent = cmd.spawn().unwrap();
-    until(|| world.thread(&p).listening);
-    end(parent);
-    until(|| !world.thread(&p).listening);
-    world.answer(&p, "for next codex turn");
-    assert_eq!(world.thread(&p).state, State::Delivered);
 }

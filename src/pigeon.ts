@@ -59,12 +59,37 @@ export function createPigeon(
   let queue: Promise<unknown> = Promise.resolve();
   // Counts what the user did. An inbox read before that is out of date and dropped.
   let deeds = 0;
+  let loadId = 0;
+  let loadAtTail = 0;
+  let pendingWrites = 0;
+  let booted!: () => void;
+  const firstInbox = new Promise<void>(done => (booted = done));
   // Answers the store didn't take. There is nothing to undo then.
   const refused = new Set<number>();
   // From then on an answer might not be written down any more.
   let restarting = false;
+  // The question of the last clicked notification, until the user opens another one.
+  let clicked: number | null = null;
   // Two clicks at once are one.
   let connecting = false;
+  // Guards concurrent mac() calls so stale responses never overwrite newer state or error flags.
+  type MacProblems = {
+    codexProblem?: string | null;
+    loginProblem?: string | null;
+    commandProblem?: string | null;
+    skillProblem?: string | null;
+    askProblem?: string | null;
+  };
+  let macRequests = 0;
+  let macApplied = 0;
+  const problemApplied: Partial<Record<keyof MacProblems, number>> = {};
+
+  function enqueue<T>(run: () => Promise<T> | T): Promise<T> {
+    loadAtTail = 0;
+    const next = queue.then(run);
+    queue = next;
+    return next;
+  }
 
   function dispatch(action: Action) {
     // Space pressed twice on the way back from the earlier answers.
@@ -74,6 +99,7 @@ export function createPigeon(
       justBack(state, Date.now())
     )
       return;
+    if (action.type === 'select' || action.type === 'step') clicked = null;
     const before = state.looked;
     state = reduce(state, action);
     if (isDeed(action))
@@ -95,34 +121,49 @@ export function createPigeon(
   }
   /** In the queue, so a restart waits for it. If it fails, a question is new once more: nothing to bother the user with. */
   function saveLooked(looked: Looked) {
-    queue = queue.then(() => bridge.saveLooked(looked)).catch(() => {});
+    void enqueue(() => bridge.saveLooked(looked).catch(() => {}));
   }
   /** Every time anew: the user may have changed it in the Mac's own settings. */
-  async function askMac(
-    problems: {
-      codexProblem?: string | null;
-      loginProblem?: string | null;
-      commandProblem?: string | null;
-      skillProblem?: string | null;
-      askProblem?: string | null;
-    } = {},
-  ) {
+  async function askMac(problems: MacProblems = {}) {
+    const request = ++macRequests;
     const mac = await bridge.mac().catch(() => null);
-    if (mac) dispatch({ type: 'mac', mac, ...problems });
+    if (!mac) return;
+    const freshProblems: MacProblems = {};
+    for (const key of Object.keys(problems) as (keyof MacProblems)[]) {
+      const value = problems[key];
+      if (value !== undefined && request > (problemApplied[key] ?? 0)) {
+        problemApplied[key] = request;
+        freshProblems[key] = value;
+      }
+    }
+    if (request > macApplied) {
+      macApplied = request;
+      dispatch({ type: 'mac', mac, ...freshProblems });
+    } else if (Object.keys(freshProblems).length > 0 && state.mac) {
+      dispatch({ type: 'mac', mac: state.mac, ...freshProblems });
+    }
   }
   function load() {
+    if (loadAtTail !== 0) return queue;
+    const id = ++loadId;
+    loadAtTail = id;
     queue = queue.then(async () => {
+      if (loadAtTail === id) loadAtTail = 0;
+      if (pendingWrites > 0) return;
       const before = deeds;
       try {
         const inbox = await bridge.inbox();
-        if (before === deeds)
+        if (before === deeds && pendingWrites === 0)
           dispatch({ type: 'loaded', inbox, now: Date.now() });
       } catch (error) {
-        dispatch({
-          type: 'loadFailed',
-          problem: words(error),
-          now: Date.now(),
-        });
+        if (before === deeds && pendingWrites === 0)
+          dispatch({
+            type: 'loadFailed',
+            problem: words(error),
+            now: Date.now(),
+          });
+      } finally {
+        booted();
       }
     });
     return queue;
@@ -140,7 +181,8 @@ export function createPigeon(
     if (!sent) return;
     const { thread, note, draft } = sent;
     deeds++;
-    queue = queue.then(async () => {
+    pendingWrites++;
+    void enqueue(async () => {
       refused.delete(thread.number);
       try {
         await bridge.answer(input);
@@ -155,6 +197,8 @@ export function createPigeon(
           error: asAnswerError(error),
           now: Date.now(),
         });
+      } finally {
+        pendingWrites--;
       }
     });
     load();
@@ -166,7 +210,7 @@ export function createPigeon(
     const next = { ...state.settings, ...change };
     dispatch({ type: 'settings', settings: next });
     // In the queue, so that the next answer already waits as long as was chosen.
-    const saved = queue.then(async () => {
+    return enqueue(async () => {
       try {
         await bridge.saveSettings(next);
         return null;
@@ -186,26 +230,39 @@ export function createPigeon(
         return words(error);
       }
     });
-    queue = saved;
-    return saved;
   }
 
   bridge.onChanged(load);
   bridge.onOpenSettings(() =>
     dispatch({ type: 'show', view: { kind: 'settings' } }),
   );
-  bridge.onOpenQuestion(number => {
+  function openClicked(number: number, again = false) {
     load();
-    queue = queue.then(() => {
-      if (!isWaiting(state, number)) return;
+    void enqueue(() => {
+      if (again && clicked !== number) return;
+      if (!isWaiting(state, number)) {
+        // The read may have been skipped for a later answer or undo. Look again after that.
+        if (pendingWrites > 0) openClicked(number, true);
+        return;
+      }
       dispatch({ type: 'filter', to: 'waiting' });
-      dispatch({ type: 'select', number, place: 'question' });
+      dispatch({
+        type: 'select',
+        number,
+        place: 'question',
+        // The user has gone on since, so the next click may be meant for another question.
+        ...(again && { late: Date.now() }),
+      });
     });
+  }
+  bridge.onOpenQuestion(number => {
+    clicked = number;
+    openClicked(number);
   });
   bridge.onInFront(() => void askMac());
   bridge.onUpdate(update => dispatch({ type: 'update', update }));
-  load();
   void askMac()
+    .then(() => firstInbox)
     .then(() => queue)
     .then(() => {
       // The empty inbox says it itself. With questions in it nobody would notice that no new ones come.
@@ -272,13 +329,18 @@ export function createPigeon(
       if (number === undefined || state === before) return;
       stage.back();
       deeds++;
-      queue = queue.then(async () => {
-        if (refused.has(number)) return;
+      pendingWrites++;
+      void enqueue(async () => {
         try {
-          await bridge.undo(number);
-        } catch {
-          deeds++;
-          dispatch({ type: 'tooLate', number, now: Date.now() });
+          if (refused.has(number)) return;
+          try {
+            await bridge.undo(number);
+          } catch {
+            deeds++;
+            dispatch({ type: 'tooLate', number, now: Date.now() });
+          }
+        } finally {
+          pendingWrites--;
         }
       });
       load();

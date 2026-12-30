@@ -557,3 +557,11 @@ fn oversized_question_json_is_refused_from_stdin_and_file() {
     assert_eq!(from_stdin.status.code(), Some(1));
     assert!(problems(&from_stdin).contains("larger than 512 KB"), "{}", problems(&from_stdin));
 }
+
+#[test]
+fn a_folder_instead_of_the_question_is_named() {
+    let world = World::new();
+    let output = world.pigeon(&["ask", "."]).output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(problems(&output).contains(". can't be read (Is a directory"), "{}", problems(&output));
+}

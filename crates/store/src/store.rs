@@ -80,8 +80,14 @@ impl Store {
     /// again, because it never saw the number, gets the number it already has.
     pub fn ask(&self, mut question: Question, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
         if let Some(number) = reply_to {
+            // Comparing a big video can take long, so do it before the lock, where nobody waits for it.
+            let before = self.load(number, now)?;
+            if before.state.is_open() && same_question(&before.question, &question) {
+                return Ok(number);
+            }
             let _copies = self.copy_pictures(number, &mut question, now)?;
             let _lock = self.lock()?;
+            // The first try may have finished meanwhile.
             let before = self.load(number, now)?;
             if before.state.is_open() && same_question(&before.question, &question) {
                 return Ok(number);
@@ -123,27 +129,13 @@ impl Store {
     }
 
     /// The same question from the same session, if its answer wasn't picked up yet.
-    /// Pre-filters raw logs by JSON-encoded `session_id` to avoid parsing unrelated threads under the lock.
     fn sent_before(&self, question: &Question, now: Timestamp) -> Result<Option<u32>, Error> {
-        let Some(session_id) = question.session_id.as_deref() else {
+        if question.session_id.is_none() {
             return Ok(None);
-        };
-        let needle = serde_json::to_string(session_id).map_err(io::Error::from)?;
-        for number in self.numbers()? {
-            let Ok(raw) = fs::read(self.log(number)) else {
-                continue;
-            };
-            if !contains_bytes(&raw, needle.as_bytes()) {
-                continue;
-            }
-            if let Ok(thread) = self.load(number, now)
-                && thread.state.is_open()
-                && same_question(&thread.question, question)
-            {
-                return Ok(Some(thread.number));
-            }
         }
-        Ok(None)
+        let threads = self.threads(now)?;
+        let same = |thread: &&Thread| thread.state.is_open() && same_question(&thread.question, question);
+        Ok(threads.iter().find(same).map(|thread| thread.number))
     }
 
     pub fn update(
@@ -501,7 +493,6 @@ impl Store {
             let copy = folder.join(format!("new-{}-{count}", std::process::id()));
             copies.0.push(copy.clone());
             fs::copy(&media.path, &copy)?;
-            media.sha256 = Some(media::sha256(&copy)?);
             media.path = copy.to_string_lossy().into_owned();
         }
         Ok(copies)
@@ -667,29 +658,14 @@ impl Store {
 fn same_question(sent: &Question, new: &Question) -> bool {
     let without_files = |question: &Question| {
         let mut question = question.clone();
-        all_media_mut(&mut question).for_each(|media| {
-            media.path.clear();
-            media.sha256 = None;
-        });
+        all_media_mut(&mut question).for_each(|media| media.path.clear());
         question.cwd = None;
         question
     };
     new.session_id.is_some()
         && sent.session_id == new.session_id
         && without_files(sent) == without_files(new)
-        && sent.all_media().zip(new.all_media()).all(|(a, b)| same_media(a, b))
-}
-
-fn same_media(sent: &Media, new: &Media) -> bool {
-    match (&sent.sha256, &new.sha256) {
-        (Some(left), Some(right)) => left == right,
-        (Some(left), None) => media::sha256(Path::new(&new.path)).is_ok_and(|right| left == &right),
-        (None, _) => same_file(&sent.path, &new.path).unwrap_or(false),
-    }
-}
-
-fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
-    !needle.is_empty() && haystack.windows(needle.len()).any(|window| window == needle)
+        && sent.all_media().zip(new.all_media()).all(|(a, b)| same_file(&a.path, &b.path).unwrap_or(false))
 }
 
 fn same_file(a: &str, b: &str) -> io::Result<bool> {
