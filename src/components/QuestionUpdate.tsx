@@ -1,4 +1,5 @@
 import type { Draft } from '../state';
+import { Callout } from './Callout';
 import { Folded } from './Folded';
 
 type Props = {
@@ -12,15 +13,22 @@ export function QuestionUpdate({ change, recent, notes }: Props) {
   if (!change && !notes) return null;
   const one = notes?.length === 1;
   return (
-    <aside
+    <Callout
       aria-label="Question updated"
-      className="mt-3 rounded-field bg-muted px-4 py-[11px]"
+      variant={change ? 'info' : 'note'}
+      title={
+        change
+          ? recent
+            ? 'Changed just now'
+            : 'Changed'
+          : one
+            ? 'Earlier note'
+            : 'Earlier notes'
+      }
+      className="mt-3"
     >
       {change && (
         <p>
-          <b className="font-bold">
-            {recent ? 'Changed just now:' : 'Changed:'}
-          </b>{' '}
           {change}
           {!notes && ' Your click counts for this version.'}
         </p>
@@ -44,6 +52,6 @@ export function QuestionUpdate({ change, recent, notes }: Props) {
           </Folded>
         </>
       )}
-    </aside>
+    </Callout>
   );
 }

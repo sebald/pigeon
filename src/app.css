@@ -94,6 +94,16 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-overlay: var(--overlay);
   --color-group: var(--group);
+  --color-note: var(--note);
+  --color-on-note: var(--on-note);
+  --color-info: var(--info);
+  --color-on-info: var(--on-info);
+  --color-warning: var(--warning);
+  --color-on-warning: var(--on-warning);
+  --color-success: var(--success);
+  --color-on-success: var(--on-success);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
   --color-focus: var(--focus);
   --color-recommend: var(--recommend);
   --color-recommend-soft: var(--recommend-soft);

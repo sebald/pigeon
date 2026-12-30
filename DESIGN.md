@@ -28,13 +28,23 @@ Binding for everything in the app. What the app does: `SPEC.md`.
 
 The values are only in `design/colors.css`. Nothing else contains a colour value: no hex codes, no Tailwind colours such as `violet-600`, no shadcn/ui defaults. shadcn/ui's own variables point to these names.
 
-Almost everything is black, white and grey. The colours are the **two inks of the printed pigeon** and **teal**, and there is no fourth one. Each has **one meaning**, only teal has a second one as a dot:
+Almost everything is black, white and grey. Outside callouts, the colours are the **two inks of the printed pigeon** and **teal**. Each has **one meaning**, only teal has a second one as a dot:
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
 | Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen". Once there is a new version: "Restart to update" (the user, 2026-12-29) | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it, the button that installs a new version | Links, the "Updated" tag, selection, decoration |
 | Orange, ink 2 | `--blocked` | "This needs you" | The "Blocked" tag and the circle of a toast that says what didn't work, light orange with dark orange words and signs on it (`--on-blocked`) | Deleting, warnings, text on white |
 | Teal | `--answered` | "This is what you answered", "it worked". As a dot in the list: "this is new" (the user, 2026-12-28) | The circle of a toast, the ring and "You chose this" in answered questions, the dot | Recommendations, "checks passed" |
+
+**Callouts** (2026-12-30). Use a 20 px rounded field with a 20 px icon next to a bold heading. The message starts below the heading in the usual ink. Only the icon and heading use the matching `--on-*` colour. Each state has its own soft background in light and dark. Keep these colours within callouts.
+
+| Variant | Colour | Example |
+|---|---|---|
+| `note` | Grey | An earlier note |
+| `info` | Dusty blue | Changed just now |
+| `warning` | Amber | A draft could be lost |
+| `success` | Muted teal | An answer was sent |
+| `error` | Dusty rose | An answer couldn't be sent |
 
 The orange tag is a light tint of the pigeon's collar, so that its text can be orange too instead of nearly black (the user, 2026-12-28): 4.7 to 1, in light and dark.
 
@@ -43,7 +53,7 @@ The orange tag is a light tint of the pigeon's collar, so that its text can be o
 | `--ink` | Text, the main button when nothing is recommended ("Reopen session") |
 | `--ink-soft` | Sender, time, hints |
 | `--surface` | The open question |
-| `--surface-side` | The list, behind pictures, the note field, notices ("Changed just now") |
+| `--surface-side` | The list, behind pictures, the note field, neutral notes |
 | `--surface-press` | The selected row, plain buttons, the count, the "Updated" tag |
 | `--dim` | Behind a dialog |
 

@@ -224,7 +224,9 @@ test('if the question changes meanwhile, it comes back', async ({ page }) => {
   await expect(rounds(page)).toHaveCount(5);
   await update(page, 42, 'B is wider.');
   await expect(title(page)).toHaveText('Which hat should Pip get?');
-  await expect(page.getByText('Changed just now:')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Changed just now', exact: true }),
+  ).toBeVisible();
 });
 
 test('with many rounds “Now” and the latest are in view, and a clicked one stays under the pointer', async ({
@@ -450,7 +452,9 @@ test('Space pressed twice on the way back opens nothing, but a question that jus
 
   await open(page, 'wide');
   await update(page, 40, 'The light is warmer.');
-  await expect(page.getByText('Changed just now:')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Changed just now', exact: true }),
+  ).toBeVisible();
   await page.keyboard.press('Space');
   await expect(page.getByRole('dialog')).toBeVisible();
 });

@@ -260,7 +260,9 @@ test("an answer to an old version isn't sent, the new one is shown", async ({
   await expect(
     page.getByText('Not sent, the question changed').first(),
   ).toBeVisible();
-  await expect(page.getByText('Changed just now:')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Changed just now', exact: true }),
+  ).toBeVisible();
   await expect(title(page)).toHaveText('Which hat should Pip get?');
   expect(await sent(page)).toEqual([]);
   await page.waitForTimeout(800);

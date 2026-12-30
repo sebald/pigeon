@@ -47,7 +47,9 @@ test("a key right after an update doesn't answer a part", async ({ page }) => {
   await open(page, 'kinds');
   await page.keyboard.press('Meta+5');
   await update(page, 75, 'Shorter.');
-  await expect(page.getByText('Changed just now:')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Changed just now', exact: true }),
+  ).toBeVisible();
   await page.keyboard.press('b');
   await expect(page.getByText('0 of 3 answered')).toBeVisible();
 });
