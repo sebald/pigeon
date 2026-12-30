@@ -30,7 +30,8 @@ function FieldLegend({
       data-slot="field-legend"
       data-variant={variant}
       className={cn(
-        'mb-1.5 font-semibold data-[variant=label]:text-body data-[variant=legend]:text-body',
+        // In shadcn `legend` is 2 px larger than `label`. Pigeon has no such size, only the space to the description differs.
+        'mb-1.5 text-body font-semibold',
         className,
       )}
       {...props}

@@ -30,14 +30,14 @@ function Play() {
         <FieldLegend>A new picture book</FieldLegend>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="title">Title</FieldLabel>
+            <FieldLabel htmlFor="book-title">Title</FieldLabel>
             <input
-              id="title"
+              id="book-title"
               className={INPUT}
-              aria-describedby="title-about"
+              aria-describedby="book-title-about"
               defaultValue="Pip and the snow"
             />
-            <FieldDescription id="title-about">
+            <FieldDescription id="book-title-about">
               It stands on the cover
             </FieldDescription>
           </Field>
