@@ -3,8 +3,12 @@
 //! list can follow them, and a short flick counts as well.
 
 use std::collections::VecDeque;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::Serialize;
+use tauri::State;
+use tauri::ipc::Channel;
 
 /// px until it is clear whether the fingers go sideways or up and down.
 const CLEAR: f64 = 6.0;
@@ -89,7 +93,28 @@ impl Tracker {
     }
 }
 
-/// Sends `swipe` to the page. The scroll events themselves go on as always.
+/// Active frontend swipe channel, keyed by a monotonic id so stale unsubscribes never clear a newer channel.
+#[derive(Default)]
+pub struct Swipes(Mutex<Option<(u64, Channel<Swipe>)>>);
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+#[tauri::command]
+pub fn subscribe_swipe(swipes: State<Swipes>, channel: Channel<Swipe>) -> u64 {
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    *swipes.0.lock().unwrap_or_else(|broken| broken.into_inner()) = Some((id, channel));
+    id
+}
+
+#[tauri::command]
+pub fn unsubscribe_swipe(swipes: State<Swipes>, id: u64) {
+    let mut slot = swipes.0.lock().unwrap_or_else(|broken| broken.into_inner());
+    if slot.as_ref().is_some_and(|(current, _)| *current == id) {
+        *slot = None;
+    }
+}
+
+/// Sends `swipe` over the active Tauri Channel. The scroll events themselves go on as always.
 #[cfg(target_os = "macos")]
 pub fn start(app: tauri::AppHandle) {
     use std::cell::RefCell;
@@ -97,7 +122,7 @@ pub fn start(app: tauri::AppHandle) {
 
     use block2::RcBlock;
     use objc2_app_kit::{NSEvent, NSEventMask, NSEventPhase};
-    use tauri::Emitter;
+    use tauri::Manager;
 
     let tracker = RefCell::new(Tracker::default());
     let watch = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
@@ -124,7 +149,16 @@ pub fn start(app: tauri::AppHandle) {
             None
         };
         if let Some(swipe) = swipe {
-            let _ = app.emit("swipe", swipe);
+            let swipes = app.state::<Swipes>();
+            let channel = swipes
+                .0
+                .lock()
+                .unwrap_or_else(|broken| broken.into_inner())
+                .as_ref()
+                .map(|(_, channel)| channel.clone());
+            if let Some(channel) = channel {
+                let _ = channel.send(swipe);
+            }
         }
         event.as_ptr()
     });

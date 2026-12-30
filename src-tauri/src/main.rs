@@ -138,6 +138,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(watch::Jumped::default());
     app.manage(watch::Seen::default());
     app.manage(notify::Clicked::default());
+    app.manage(swipe::Swipes::default());
     app.manage(update::Updates::default());
     notify::start(app.handle().clone());
     update::start(app.handle().clone());
@@ -175,6 +176,8 @@ fn main() {
             mac::open_at_login,
             mac::open_mac_settings,
             notify::clicked,
+            swipe::subscribe_swipe,
+            swipe::unsubscribe_swipe,
             update::update,
             update::look_for_update,
             update::restart_to_update

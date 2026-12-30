@@ -1,5 +1,5 @@
 /** The only file that knows Tauri. */
-import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
+import { Channel, convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 import type {
@@ -113,7 +113,28 @@ const app: Bridge = {
   copy: text => navigator.clipboard.writeText(text),
   // Once more as soon as it listens: nobody tells what changed before.
   onChanged: run => subscribe('changed', () => run(), run),
-  onSwipe: run => subscribe<Swipe>('swipe', run),
+  onSwipe(run) {
+    let active = true;
+    let subscriptionId: number | null = null;
+    const channel = new Channel<Swipe>(swipe => {
+      if (active) run(swipe);
+    });
+    void invoke<number>('subscribe_swipe', { channel })
+      .then(id => {
+        if (!active) void invoke('unsubscribe_swipe', { id }).catch(() => {});
+        else subscriptionId = id;
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      channel.onmessage = () => {};
+      if (subscriptionId !== null) {
+        const id = subscriptionId;
+        subscriptionId = null;
+        void invoke('unsubscribe_swipe', { id }).catch(() => {});
+      }
+    };
+  },
   onOpenSettings: run => subscribe('open-settings', () => run()),
   onOpenQuestion(run) {
     let alive = true;
