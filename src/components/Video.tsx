@@ -242,10 +242,10 @@ function Timeline({ video, length, running }: TimelineProps) {
       }
       onValueChange={(next, { reason, event }) => {
         // An arrow key, or a screen reader turning it up or down, goes a hundredth of the video.
-        const { key, shiftKey } = event as KeyboardEvent;
+        const { key } = event as KeyboardEvent;
         const small =
           reason === 'input-change' ||
-          (reason === 'keyboard' && key.startsWith('Arrow') && !shiftKey);
+          (reason === 'keyboard' && key.startsWith('Arrow'));
         const at = small
           ? Math.min(
               length,
@@ -258,7 +258,7 @@ function Timeline({ video, length, running }: TimelineProps) {
           video.current.currentTime = at;
       }}
       // After the pointer the focus is on the dialog, as with WebKit's own range input. On the line, Space
-      // and ← → would do something else.
+      // and ↑ ↓ would do something else.
       onPointerDownCapture={({ button, currentTarget }) => {
         if (button !== 0) return;
         back.current = currentTarget.closest<HTMLElement>('[role=dialog]');

@@ -463,7 +463,7 @@ test('the pointer goes to any moment, not only to every hundredth, also by dragg
   });
   const whole = await length(page);
   // Measured anew each time: the line moves when the button beside it says Pause instead of Play.
-  // The knob is 14 px wide and stays inside the line. 46 px is between two hundredths.
+  // The knob is 14 px wide and stays inside the line. 50 and 102 px are halfway between two hundredths.
   async function point(px: number) {
     const box = (await line(page).boundingBox())!;
     return {
@@ -475,14 +475,14 @@ test('the pointer goes to any moment, not only to every hundredth, also by dragg
   const near = (moment: number) =>
     expect
       .poll(async () => Math.abs((await at(page)) - moment))
-      .toBeLessThan(0.012);
-  const click = await point(46);
+      .toBeLessThan(0.008);
+  const click = await point(50);
   await page.mouse.click(click.x, click.y);
   await near(click.moment);
-  const from = await point(46);
+  const from = await point(50);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  const to = await point(98);
+  const to = await point(102);
   await page.mouse.move(to.x, to.y, { steps: 4 });
   await page.mouse.up();
   await near(to.moment);
