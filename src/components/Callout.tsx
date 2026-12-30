@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
 
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  type alertVariants,
+} from '@/components/ui/alert';
+import type { VariantProps } from '@/lib/utils';
+
+import {
   CheckCircleIcon,
   ErrorIcon,
   InformationIcon,
@@ -8,16 +16,18 @@ import {
   WarningIcon,
 } from './Icons';
 
-const variants = {
-  note: { Icon: NoteIcon, colors: 'bg-note text-on-note' },
-  info: { Icon: InformationIcon, colors: 'bg-info text-on-info' },
-  warning: { Icon: WarningIcon, colors: 'bg-warning text-on-warning' },
-  success: { Icon: CheckCircleIcon, colors: 'bg-success text-on-success' },
-  error: { Icon: ErrorIcon, colors: 'bg-error text-on-error' },
+type Variant = NonNullable<VariantProps<typeof alertVariants>['variant']>;
+
+const icons: Record<Variant, typeof NoteIcon> = {
+  note: NoteIcon,
+  info: InformationIcon,
+  warning: WarningIcon,
+  success: CheckCircleIcon,
+  error: ErrorIcon,
 };
 
 type Props = {
-  variant: keyof typeof variants;
+  variant: Variant;
   title: string;
   children: ReactNode;
   className?: string;
@@ -28,20 +38,17 @@ export function Callout({
   variant,
   title,
   children,
-  className = '',
+  className,
   'aria-label': label,
 }: Props) {
-  const { Icon, colors } = variants[variant];
+  const Icon = icons[variant];
   return (
-    <aside
-      aria-label={label ?? title}
-      className={`flex gap-2.5 rounded-field px-4 py-[11px] ${colors} ${className}`}
-    >
+    <Alert variant={variant} aria-label={label ?? title} className={className}>
       <Icon className="size-5" />
       <div className="min-w-0">
-        <h2 className="font-bold">{title}</h2>
-        <div className="text-foreground">{children}</div>
+        <AlertTitle>{title}</AlertTitle>
+        <AlertDescription>{children}</AlertDescription>
       </div>
-    </aside>
+    </Alert>
   );
 }
