@@ -1356,6 +1356,7 @@ export function demo(query: URLSearchParams): Bridge {
     copy: text => navigator.clipboard.writeText(text),
     onChanged(run) {
       changed = run;
+      run();
       if (scene === 'updated') {
         setTimeout(
           () =>
