@@ -2,13 +2,16 @@ import { Switch as SwitchPrimitive } from '@base-ui/react/switch';
 
 import { cn } from '@/lib/utils';
 
+import type { Named } from './named';
+
 type Props = Omit<
   SwitchPrimitive.Root.Props,
-  'checked' | 'onCheckedChange' | 'onChange'
-> & {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-};
+  'checked' | 'onCheckedChange' | 'onChange' | keyof Named
+> &
+  Named & {
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+  };
 
 export function Switch({ checked, onChange, className, ...props }: Props) {
   return (
@@ -17,7 +20,7 @@ export function Switch({ checked, onChange, className, ...props }: Props) {
       checked={checked}
       onCheckedChange={onChange}
       className={cn(
-        'inline-flex h-6 w-10 shrink-0 items-center rounded-full bg-secondary p-[3px] inset-ring-[1.5px] inset-ring-muted-foreground data-checked:bg-primary data-checked:inset-ring-0',
+        'inline-flex h-6 w-10 shrink-0 items-center rounded-full bg-secondary p-[3px] inset-ring-[1.5px] inset-ring-muted-foreground data-checked:bg-primary data-checked:inset-ring-0 data-disabled:cursor-default data-disabled:opacity-45',
         className,
       )}
       {...props}

@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 import { lessMotion } from '@/motion';
 import { run, softFor, Spring } from '@/spring';
 
+import type { Named } from './named';
+
 export type Choice<Value> = {
   value: Value;
   label: ReactNode;
@@ -15,12 +17,13 @@ export type Choice<Value> = {
 
 type Props<Value> = Omit<
   RadioGroup.Props,
-  'value' | 'onValueChange' | 'onChange' | 'children'
-> & {
-  value: Value;
-  choices: Choice<Value>[];
-  onChange: (value: Value) => void;
-};
+  'value' | 'onValueChange' | 'onChange' | 'children' | keyof Named
+> &
+  Named & {
+    value: Value;
+    choices: Choice<Value>[];
+    onChange: (value: Value) => void;
+  };
 
 /** All choices side by side. Arrows change it, Tab goes on. */
 export function Segmented<Value>({
@@ -37,7 +40,7 @@ export function Segmented<Value>({
       value={value}
       onValueChange={next => onChange(next as Value)}
       className={cn(
-        'relative flex max-w-full flex-wrap rounded-button bg-secondary p-[3px]',
+        'relative flex max-w-full flex-wrap rounded-button bg-secondary p-[3px] data-disabled:opacity-45',
         className,
       )}
       {...props}
@@ -52,7 +55,7 @@ export function Segmented<Value>({
           key={String(choice.value)}
           value={choice.value}
           aria-label={choice.spoken}
-          className="relative inline-flex min-h-7 items-center rounded-button px-3 font-semibold select-none not-data-checked:hover:bg-secondary-hover data-checked:text-primary-foreground"
+          className="relative inline-flex min-h-7 items-center rounded-button px-3 font-semibold select-none not-data-checked:not-data-disabled:hover:bg-secondary-hover data-checked:text-primary-foreground data-disabled:cursor-default"
         >
           {choice.label}
         </Radio.Root>

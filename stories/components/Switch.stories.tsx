@@ -8,7 +8,7 @@ const meta = preview.meta({
   component: Switch,
 });
 
-function Play({ on }: { on: boolean }) {
+function Play({ on, disabled }: { on: boolean; disabled?: boolean }) {
   const [checked, setChecked] = useState(on);
   return (
     <div className="grid min-h-dvh place-items-center">
@@ -18,6 +18,7 @@ function Play({ on }: { on: boolean }) {
       <Switch
         checked={checked}
         onChange={setChecked}
+        disabled={disabled}
         aria-labelledby="name"
         aria-describedby="name"
       />
@@ -26,3 +27,4 @@ function Play({ on }: { on: boolean }) {
 }
 export const On = meta.story({ render: () => <Play on /> });
 export const Off = meta.story({ render: () => <Play on={false} /> });
+export const Disabled = meta.story({ render: () => <Play on disabled /> });
