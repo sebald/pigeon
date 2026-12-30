@@ -271,8 +271,7 @@ fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listen
             State::Waiting => std::thread::sleep(POLL),
             // Not longer than it can still be undone, so the session gets it right after.
             State::Answered => {
-                let left = thread.answer.as_ref().map(|answer| answer.deliver_at.duration_since(now));
-                let left = left.and_then(|left| Duration::try_from(left).ok()).unwrap_or(POLL);
+                let left = thread.answer.as_ref().map_or(POLL, |answer| answer.deliver_at.duration_since(now).unsigned_abs());
                 std::thread::sleep(left.min(POLL));
             }
             State::Delivered => match pick_up(store, number, now, text_for_this_session) {
