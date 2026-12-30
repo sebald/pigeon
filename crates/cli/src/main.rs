@@ -22,6 +22,9 @@ use crate::session::{CLAUDE_PID, Session, stdout_is_closed};
 
 const POLL: Duration = Duration::from_millis(500);
 
+/// Far more than a question needs, so that a wrong file isn't read whole.
+const LARGEST_QUESTION: usize = 512 * 1024;
+
 /// `wait new` may start a moment before the question that is sent in the same step.
 const LONGEST_UNTIL_ASKED: Duration = Duration::from_secs(10);
 
@@ -420,14 +423,14 @@ fn print(text: &str) -> io::Result<()> {
 fn read_question(path: &Path) -> Result<Question, Error> {
     let here = std::env::current_dir()?;
     let (json, folder) = if path == Path::new("-") {
-        let mut json = String::new();
-        io::stdin().read_to_string(&mut json)?;
+        let json = read_json(io::stdin().lock())
+            .map_err(|problem| Error::Question(vec![format!("The question {problem}")]))?;
         (json, here.clone())
     } else {
-        let json = std::fs::read_to_string(path).map_err(|error| {
-            let text = format!("{} can't be read ({error}). Check the path", path.display());
-            Error::Question(vec![text])
-        })?;
+        let json = std::fs::File::open(path)
+            .map_err(unreadable)
+            .and_then(read_json)
+            .map_err(|problem| Error::Question(vec![format!("{} {problem}", path.display())]))?;
         let file = std::path::absolute(path)?;
         (json, file.parent().unwrap_or(&here).to_path_buf())
     };
@@ -435,6 +438,20 @@ fn read_question(path: &Path) -> Result<Question, Error> {
     question.session_id = session_id();
     question.cwd = Some(here.to_string_lossy().into_owned());
     Ok(question)
+}
+
+/// Says what is wrong with it, to go on after its name.
+fn read_json(from: impl Read) -> Result<String, String> {
+    let mut json = Vec::new();
+    from.take(LARGEST_QUESTION as u64 + 1).read_to_end(&mut json).map_err(unreadable)?;
+    if json.len() > LARGEST_QUESTION {
+        return Err(format!("is larger than {} KB. Shorten its texts, for example `details`", LARGEST_QUESTION / 1024));
+    }
+    String::from_utf8(json).map_err(|error| format!("is not valid UTF-8 ({error})"))
+}
+
+fn unreadable(error: io::Error) -> String {
+    format!("can't be read ({error}). Check the path")
 }
 
 fn session_id() -> Option<String> {
