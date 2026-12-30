@@ -64,8 +64,8 @@ export type Bridge = {
   copy(text: string): Promise<void>;
   /** Calls `run` once listening, and again whenever the store changes. */
   onChanged(run: () => void): void;
-  /** Two fingers sideways on the trackpad, from the first movement on. */
-  onSwipe(run: (swipe: Swipe) => void): void;
+  /** Two fingers sideways on the trackpad, from the first movement on. Returns how to stop listening. */
+  onSwipe(run: (swipe: Swipe) => void): () => void;
   /** "Settings…" in the Mac's menu. */
   onOpenSettings(run: () => void): void;
   /** A click on the notification about that question, also if it started Pigeon. */
@@ -97,6 +97,23 @@ export type Bridge = {
   first: number | null;
 };
 
+/** Returns how to stop listening. That also works before Tauri has said that it listens. */
+function subscribe<T>(event: string, run: (payload: T) => void): () => void {
+  let active = true;
+  let stop: (() => void) | null = null;
+  void listen<T>(event, ({ payload }) => {
+    if (active) run(payload);
+  }).then(unlisten => {
+    if (active) stop = unlisten;
+    else unlisten();
+  });
+  return () => {
+    active = false;
+    stop?.();
+    stop = null;
+  };
+}
+
 const app: Bridge = {
   inbox: () => invoke<Inbox>('inbox'),
   answer: input => invoke('answer', { input }),
@@ -109,7 +126,7 @@ const app: Bridge = {
   copy: text => navigator.clipboard.writeText(text),
   // Once more as soon as it listens: nobody tells what changed before.
   onChanged: run => void listen('changed', run).then(() => run()),
-  onSwipe: run => void listen<Swipe>('swipe', event => run(event.payload)),
+  onSwipe: run => subscribe('swipe', run),
   onOpenSettings: run => void listen('open-settings', run),
   onOpenQuestion(run) {
     const ask = () =>

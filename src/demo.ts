@@ -1370,6 +1370,9 @@ export function demo(query: URLSearchParams): Bridge {
     },
     onSwipe(run) {
       swiped = run;
+      return () => {
+        if (swiped === run) swiped = () => {};
+      };
     },
     onOpenSettings(run) {
       openSettings = run;

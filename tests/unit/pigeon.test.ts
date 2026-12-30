@@ -36,7 +36,7 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
       changed = run;
       run();
     },
-    onSwipe() {},
+    onSwipe: () => () => {},
     onOpenSettings() {},
     onOpenQuestion() {},
     onUpdate() {},
