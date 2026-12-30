@@ -13,7 +13,6 @@
 ## Building
 
 - Read `ARCHITECTURE.md` before changing code.
-- Follow the scoped engineering rules in `.claude/rules/ui-components.md` (shadcn/Base UI reuse hierarchy, CVA variants, Vercel composition patterns, React 19, state/IPC decoupling) and `.claude/rules/backend-ipc.md` (ts-rs IPC contracts, StrictMode listener cleanup, write-gated sync, non-blocking Rust commands, atomic persistence).
 - Built with pstack (`/pstack:poteto-mode`). Model choices: `~/.claude/rules/pstack-models.md`. The user may want to go down to Opus on medium only, so keep an eye on usage.
 - WCAG 2.2 AA is a requirement for every screen, see `DESIGN.md`.
 - The repository is public: https://github.com/sebald/pigeon. Push only with the user's okay. No real projects, people or pictures in examples; the made-up ones come from `design/examples/make.mjs`.

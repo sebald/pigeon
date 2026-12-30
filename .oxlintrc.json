@@ -75,7 +75,7 @@
         "patterns": [
           {
             "group": ["@tauri-apps/*", "@tauri-apps/**"],
-            "message": "Import @tauri-apps/* only inside src/bridge.ts to preserve the IPC boundary."
+            "message": "Only src/bridge.ts talks to the app, so that the page also runs in a browser."
           }
         ]
       }
@@ -84,20 +84,7 @@
   "overrides": [
     {
       "files": ["src/bridge.ts"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "react",
-                "importNames": ["forwardRef", "useContext"],
-                "message": "React 19: pass ref as a prop and use use() instead of forwardRef/useContext."
-              }
-            ]
-          }
-        ]
-      }
+      "rules": { "no-restricted-imports": "off" }
     }
   ],
   "ignorePatterns": [

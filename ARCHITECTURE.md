@@ -151,6 +151,10 @@ A question whose log can't be understood never hides the others. `inbox()` names
 
 The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), what updates and notifications need (below), and the events `changed`, `open-settings` (from the Mac menu) and `swipe` (from `src-tauri/src/swipe.rs`, because only macOS knows when the fingers touch and lift). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
 
+Controls are built on `src/components/ui`, which comes from shadcn/ui (`base-nova`) and Base UI. A new look is a variant there and not classes where it is used, so it is changed once.
+
+A command of the app that reads files, starts something or waits is `#[tauri::command(async)]`. Without that it runs on the main thread, and the window stands still until it is done.
+
 What is pressed in after an answer (`src/departure.ts`) is only a copy of the question. The next one is already there below it and has the keyboard, so an animation can never hold up or break anything. The toasts are React elements, but where they are is worked out in `src/toast-stack.ts`.
 
 **The order of the inbox is made in one place on the page,** `src/order.ts`: for what was read, and for an answer that is taken back. The next question, the arrows and the numbers go by that list. The setting `inboxOrder` counts only there and sorts again at once. The store always gives the longest waiting first.
