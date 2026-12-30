@@ -137,7 +137,6 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(looked::open(app)?);
     app.manage(watch::Jumped::default());
     app.manage(watch::Seen::default());
-    app.manage(watch::Watched::default());
     app.manage(notify::Clicked::default());
     app.manage(update::Updates::default());
     notify::start(app.handle().clone());

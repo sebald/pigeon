@@ -22,8 +22,8 @@ use crate::session::{CLAUDE_PID, Session, stdout_is_closed};
 
 const POLL: Duration = Duration::from_millis(500);
 
-/// Maximum question JSON input accepted from stdin or a file.
-const MAX_QUESTION_BYTES: usize = 512 * 1024;
+/// Far more than a question needs, so that a wrong file isn't read whole.
+const LARGEST_QUESTION: usize = 512 * 1024;
 
 /// `wait new` may start a moment before the question that is sent in the same step.
 const LONGEST_UNTIL_ASKED: Duration = Duration::from_secs(10);
@@ -140,12 +140,15 @@ fn run(command: Command) -> Result<(), Error> {
             let _ = io::stderr().write_all(texts.as_bytes());
         }
         Command::Wait { which: Which::Number(number) } => {
-            let listening = store.listen(number, &who_waits(), Timestamp::now())?;
-            wait(&store, number, listening)?;
+            // Only once, and before it listens: looked for later, a session that was just killed isn't found.
+            let session = Session::current();
+            let listening = store.listen(number, &named(session), Timestamp::now())?;
+            wait(&store, number, session, listening)?;
         }
         Command::Wait { which: Which::New } => {
-            let (number, listening) = listen_to_new(&store)?;
-            wait(&store, number, listening)?;
+            let session = Session::current();
+            let (number, listening) = listen_to_new(&store, session)?;
+            wait(&store, number, session, listening)?;
         }
         Command::Update {
             number,
@@ -190,13 +193,13 @@ fn texts_to_compare(question: &Question) -> String {
     one.chain(several).map(|(name, text)| format!("\n{name}, as the user reads it:\n{text}\n")).collect()
 }
 
-fn who_waits() -> String {
-    Session::current().map(|session| session.to_string()).unwrap_or_default()
+fn named(session: Option<Session>) -> String {
+    session.map(|session| session.to_string()).unwrap_or_default()
 }
 
 /// The question this session has just asked, so that it can ask and wait in one step, before it
 /// knows the number. If several were asked at once, each `wait new` takes another one.
-fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
+fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listening), Error> {
     let Some(session) = session_id() else {
         return Err(Error::NotNow("Nobody knows which session this is. Wait with the number: pigeon wait P42".to_string()));
     };
@@ -213,7 +216,7 @@ fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
             if !just_now && !too_late {
                 continue;
             }
-            match store.listen(thread.number, &who_waits(), now) {
+            match store.listen(thread.number, &named(waits), now) {
                 // Another `wait new` was faster, that one has it.
                 Err(Error::AlreadyListening(_)) => {}
                 listening => return Ok((thread.number, listening?)),
@@ -231,13 +234,15 @@ fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
     }
 }
 
-fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> {
-    let session = Session::current();
+fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listening) -> Result<(), Error> {
     let program = Program::current();
-    let log_path = store.log_path(number);
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
+        let mut now = Timestamp::now();
+        // Read first, then look who is still there. The other way round it would take an answer
+        // that came after the session was killed.
+        let read = store.thread(number, now);
         if session.is_some_and(|session| session.is_over()) {
             return Err(Error::NotNow(format!(
                 "The session that waited for P{number} is gone. The answer is kept."
@@ -248,9 +253,7 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
                 "Nobody is reading the answer to P{number} any more. The answer is kept."
             )));
         }
-        let log_len = std::fs::metadata(&log_path).map(|m| m.len()).ok();
-        let mut now = Timestamp::now();
-        let mut thread = match store.thread(number, now) {
+        let mut thread = match read {
             // Perhaps an update of Pigeon wrote something that only the new command knows.
             Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session, number).unwrap_or(Error::Broken(problem))),
             thread => thread?,
@@ -265,20 +268,16 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
             }
         }
         match thread.state {
-            State::Waiting => sleep_until_change(&log_path, log_len, POLL),
+            State::Waiting => std::thread::sleep(POLL),
+            // Not longer than it can still be undone, so the session gets it right after.
             State::Answered => {
-                let remaining = match (&thread.answer, seen) {
-                    (Some(answer), Some((_, first))) => {
-                        let total = answer.deliver_at.duration_since(answer.at).unsigned_abs();
-                        total.saturating_sub(first.elapsed()).min(POLL)
-                    }
-                    _ => POLL,
-                };
-                sleep_until_change(&log_path, log_len, remaining);
+                let left = thread.answer.as_ref().map(|answer| answer.deliver_at.duration_since(now));
+                let left = left.and_then(|left| Duration::try_from(left).ok()).unwrap_or(POLL);
+                std::thread::sleep(left.min(POLL));
             }
             State::Delivered => match pick_up(store, number, now, text_for_this_session) {
                 // Another session was faster. A later round says so.
-                Err(Error::NotNow(_)) => sleep_until_change(&log_path, log_len, POLL),
+                Err(Error::NotNow(_)) => std::thread::sleep(POLL),
                 result => return result,
             },
             State::Done => {
@@ -293,74 +292,6 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
                 )));
             }
         }
-    }
-}
-
-/// Sleeps until `path` changes on disk (via macOS `kqueue`) or `timeout` elapses.
-#[cfg(target_os = "macos")]
-fn sleep_until_change(path: &Path, seen_len: Option<u64>, timeout: Duration) {
-    use std::os::fd::AsRawFd;
-    if timeout.is_zero() {
-        return;
-    }
-    let Ok(file) = std::fs::File::open(path) else {
-        std::thread::sleep(timeout);
-        return;
-    };
-    // SAFETY: `kqueue()` takes no pointers and returns a new fd or -1.
-    let kq = unsafe { libc::kqueue() };
-    if kq < 0 {
-        std::thread::sleep(timeout);
-        return;
-    }
-    struct Fd(libc::c_int);
-    impl Drop for Fd {
-        fn drop(&mut self) {
-            // SAFETY: `self.0` is an owned file descriptor from `kqueue()`.
-            unsafe { libc::close(self.0) };
-        }
-    }
-    let _kq = Fd(kq);
-    let change = libc::kevent {
-        ident: file.as_raw_fd() as usize,
-        filter: libc::EVFILT_VNODE,
-        flags: libc::EV_ADD | libc::EV_ENABLE | libc::EV_ONESHOT,
-        fflags: libc::NOTE_WRITE | libc::NOTE_EXTEND | libc::NOTE_ATTRIB | libc::NOTE_DELETE | libc::NOTE_RENAME,
-        data: 0,
-        udata: std::ptr::null_mut(),
-    };
-    // Register first, then re-check file length so a write right before registration is never missed.
-    // SAFETY: `change` is a valid stack-allocated struct for 1 registration.
-    if unsafe { libc::kevent(kq, &raw const change, 1, std::ptr::null_mut(), 0, std::ptr::null()) } < 0 {
-        std::thread::sleep(timeout);
-        return;
-    }
-    if seen_len.is_some() && file.metadata().ok().map(|m| m.len()) != seen_len {
-        return;
-    }
-    let mut event = libc::kevent {
-        ident: 0,
-        filter: 0,
-        flags: 0,
-        fflags: 0,
-        data: 0,
-        udata: std::ptr::null_mut(),
-    };
-    let ts = libc::timespec {
-        tv_sec: timeout.as_secs() as libc::time_t,
-        tv_nsec: timeout.subsec_nanos() as libc::c_long,
-    };
-    // SAFETY: `event` and `ts` are valid stack-allocated structs for 1 event.
-    let rc = unsafe { libc::kevent(kq, std::ptr::null(), 0, &raw mut event, 1, &raw const ts) };
-    if rc < 0 {
-        std::thread::sleep(timeout);
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn sleep_until_change(_path: &Path, _seen_len: Option<u64>, timeout: Duration) {
-    if !timeout.is_zero() {
-        std::thread::sleep(timeout);
     }
 }
 
@@ -498,16 +429,16 @@ fn print(text: &str) -> io::Result<()> {
 fn read_question(path: &Path) -> Result<Question, Error> {
     let here = std::env::current_dir()?;
     let (json, folder) = if path == Path::new("-") {
-        let json = read_bounded(io::stdin().lock())?;
+        let json = read_json(io::stdin().lock())
+            .map_err(|problem| Error::Question(vec![format!("The question {problem}")]))?;
         (json, here.clone())
     } else {
-        let file = std::fs::File::open(path).map_err(|error| {
-            let text = format!("{} can't be read ({error}). Check the path", path.display());
-            Error::Question(vec![text])
-        })?;
-        let json = read_bounded(file)?;
-        let abs = std::path::absolute(path)?;
-        (json, abs.parent().unwrap_or(&here).to_path_buf())
+        let json = std::fs::File::open(path)
+            .map_err(unreadable)
+            .and_then(read_json)
+            .map_err(|problem| Error::Question(vec![format!("{} {problem}", path.display())]))?;
+        let file = std::path::absolute(path)?;
+        (json, file.parent().unwrap_or(&here).to_path_buf())
     };
     let mut question = check_question(&json, &folder).map_err(Error::Question)?;
     question.session_id = session_id();
@@ -515,19 +446,18 @@ fn read_question(path: &Path) -> Result<Question, Error> {
     Ok(question)
 }
 
-fn read_bounded(reader: impl Read) -> Result<String, Error> {
-    let mut bytes = Vec::new();
-    reader
-        .take((MAX_QUESTION_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() > MAX_QUESTION_BYTES {
-        return Err(Error::Question(vec![format!(
-            "The question JSON is larger than {} KB. Shorten `details` or link a file instead",
-            MAX_QUESTION_BYTES / 1024
-        )]));
+/// Says what is wrong with it, to go on after its name.
+fn read_json(from: impl Read) -> Result<String, String> {
+    let mut json = Vec::new();
+    from.take(LARGEST_QUESTION as u64 + 1).read_to_end(&mut json).map_err(unreadable)?;
+    if json.len() > LARGEST_QUESTION {
+        return Err(format!("is larger than {} KB. Shorten its texts, for example `details`", LARGEST_QUESTION / 1024));
     }
-    String::from_utf8(bytes)
-        .map_err(|error| Error::Question(vec![format!("The question isn't valid UTF-8: {error}")]))
+    String::from_utf8(json).map_err(|error| format!("is not valid UTF-8 ({error})"))
+}
+
+fn unreadable(error: io::Error) -> String {
+    format!("can't be read ({error}). Check the path")
 }
 
 fn session_id() -> Option<String> {
