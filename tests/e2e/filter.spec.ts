@@ -572,8 +572,11 @@ test('a filter switches on the click: a press that is dragged away, or for the c
   await chosen();
   await tab(page, 'Unclaimed').click({ button: 'right' });
   await chosen();
-  await tab(page, 'Unclaimed').click({ modifiers: ['Control'] });
-  await chosen();
+  // Only a Mac opens the context menu with it, elsewhere it is a normal click.
+  if (process.platform === 'darwin') {
+    await tab(page, 'Unclaimed').click({ modifiers: ['Control'] });
+    await chosen();
+  }
   // Tab still leads to the list one sees.
   await expect(tab(page, 'Inbox')).toHaveAttribute('tabindex', '0');
   await expect(tab(page, 'Unclaimed')).toHaveAttribute('tabindex', '-1');
