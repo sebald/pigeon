@@ -52,7 +52,7 @@ const inputGroupAddonVariants = cva({
     },
   },
   defaultVariants: {
-    align: 'inline-end',
+    align: 'inline-start',
   },
 });
 
@@ -97,10 +97,16 @@ function InputGroupTextarea({
 type InputGroupAddonProps = ComponentProps<'div'> &
   VariantProps<typeof inputGroupAddonVariants>;
 
-function InputGroupAddon({ className, align, ...props }: InputGroupAddonProps) {
+// Without shadcn's role="group": it has no name, so a screen reader would only hear "group".
+function InputGroupAddon({
+  className,
+  align = 'inline-start',
+  ...props
+}: InputGroupAddonProps) {
   return (
     <div
       data-slot="input-group-addon"
+      data-align={align}
       className={inputGroupAddonVariants({ align, className })}
       {...props}
     />

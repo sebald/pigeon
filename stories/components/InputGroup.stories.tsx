@@ -13,7 +13,7 @@ const meta = preview.meta({
   component: InputGroup,
 });
 
-/** Like the note field beside the answers, with something written. */
+/** Like the note field beside the answers. The words on the right come once something is written. */
 export const Inline = meta.story({
   name: 'Inline',
   render: () => (
