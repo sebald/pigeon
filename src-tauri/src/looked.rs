@@ -1,13 +1,10 @@
-//! Which questions the user has looked at, for the dot in the list and the number on the Dock icon. It is nobody's business but
-//! theirs: it isn't in the store, so no session and no `pigeon` command comes across it.
+//! Which questions the user has looked at, for the dot in the list. It is nobody's business but theirs: it isn't in the store, so no session and no `pigeon` command comes across it.
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use tauri::{App, AppHandle, Manager, State};
-
-use crate::watch;
+use tauri::{App, Manager, State};
 
 /// Per question the revision that was looked at. The rules are in `src/looked.ts`.
 pub type Looked = BTreeMap<u32, u32>;
@@ -54,10 +51,8 @@ pub fn looked(file: State<LookedAt>) -> Result<Looked, String> {
 }
 
 #[tauri::command(async)]
-pub fn save_looked(app: AppHandle, file: State<LookedAt>, looked: Looked) -> Result<(), String> {
-    file.write(&looked)?;
-    watch::count_again(&app);
-    Ok(())
+pub fn save_looked(file: State<LookedAt>, looked: Looked) -> Result<(), String> {
+    file.write(&looked)
 }
 
 #[cfg(test)]

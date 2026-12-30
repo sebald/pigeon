@@ -67,7 +67,7 @@ Rules:
 - A new meaning gets a grey first. A new colour only with the user's okay.
 - Keyboard focus is a glow: a flat band, 4 px thick, violet and see-through (`--focus`), right around the element (in the list just inside of the row), no gradient, no blur. Around the recommended picture it goes outside of the ring. Violet is allowed here because the glow is lighter and thicker than the ring (the user, 2026-12-26). It keeps 3 to 1 against every surface. **Only for the keyboard** (the user, 2026-12-27): it goes as soon as the pointer moves or presses, and is back with the next key, at the same place. Only the note field shows it for the pointer too, so one sees where one writes.
 
-The red number on the Dock icon comes from macOS. It says how many questions have a dot.
+The red number on the Dock icon comes from macOS. It says how many questions wait, like the one on the inbox.
 
 ## Keyboard
 

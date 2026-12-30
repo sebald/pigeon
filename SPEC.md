@@ -22,8 +22,7 @@ It has to stay small. Plannotator was tried and removed because it did far more 
   - Looked at means: it was open in front of the user for a second, and they opened it themselves or did something with it (scrolled, clicked, typed, went on to another one). What Pigeon opens by itself stays new until then. The key that answered the question before doesn't count.
   - An update, or being asked again, makes it new again. Being blocked doesn't.
   - Pigeon still knows it after a restart and after an undo.
-  - **The number on the Dock icon counts the dots** (the user, 2026-12-28): it goes down by looking, and is gone when nothing is new, also if questions still wait. How many wait is on the inbox icon in the app.
-  - Nothing else follows from it: the order, the three lists and the notification stay as they are. A question that was looked at is still waiting.
+  - Nothing else follows from it: the number on the Dock icon, the order, the three lists and the notification stay as they are. A question that was looked at is still waiting.
   - Sessions never learn what was looked at.
   - No "mark as new again": nothing goes away by looking, so there is little to repair. Comes in only if it is missed.
 - **The list can be closed and opened** with Cmd + B or a two-finger swipe on the trackpad, like in Rex: left closes it, right opens it. The list follows the fingers. When they lift, a flick decides by its direction, a slow swipe goes to the nearer end. A touch that starts as scrolling stays scrolling, so it never closes the list by accident. There is a button for it too, because WCAG asks for a way without a gesture. Pigeon remembers the state.
@@ -112,7 +111,7 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 ## How it runs
 
 - A real Mac app with a Dock icon, not a page in the browser. It can open at login (a setting) and keeps running when its window is closed.
-- **The icon shows the number of waiting questions.** This matters a lot to the user.
+- **The icon shows the number of waiting questions**, always the same as the inbox (the user, 2026-12-30). Looking at one doesn't change it, only answering does, or the session taking it back. From 2026-12-28 on it counted the dots instead. This matters a lot to the user.
 - **The icon jumps once when a blocked question arrives.** All other questions only raise the number. It never keeps jumping, and there are no sounds. The only notification: see "Before the first release".
 - Built with Tauri: a web page inside a small Mac app. Rust is installed.
 - The look: `DESIGN.md`. Modern, soft, flat, mostly black, white and grey. The pigeon's colours each have one meaning. Follows the Mac's light or dark setting.

@@ -195,7 +195,10 @@ fn main() {
         .expect("Pigeon could not start")
         .run(|app, event| match event {
             RunEvent::Reopen { .. } => show(app),
-            RunEvent::Exit => update::reopen_in_front(app),
+            RunEvent::Exit => {
+                watch::take_number_off(app);
+                update::reopen_in_front(app);
+            }
             _ => {}
         });
 }
