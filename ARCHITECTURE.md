@@ -175,7 +175,7 @@ The rules are in `src/looked.ts`, pure and part of the state. Per question it ke
 
 ## Updates
 
-Tauri's updater plugin, only used from Rust (`src-tauri/src/update.rs`). It looks at the start and once a day, and after an hour again if that didn't work. The new version is loaded into memory, and that checks its signature. It is put in place only by `restart_to_update`, in one step, so there is never half an app. If anything fails, the old one is still there. The page is told how far it is (`Update` in `src/bridge.ts`) and says nothing about a look the user didn't ask for.
+Tauri's updater plugin, only used from Rust (`src-tauri/src/update.rs`). It looks at the start and once a day, and after an hour again if that didn't work. The new version is loaded into memory, and that checks its signature. It is put in place only by `restart_to_update`, in one step, so there is never half an app. If anything fails, the old one is still there. Whenever Pigeon closes it takes its number off the Dock icon first, because the next copy can only change its own. The page is told how far it is (`Update` in `src/bridge.ts`) and says nothing about a look the user didn't ask for.
 
 - **An answer that still waits for its undo time goes out the same.** Its `deliverAt` is in the log and `pigeon wait` reads it there, so it doesn't matter whether the app runs. Only the chance to undo is gone, and what is typed but not sent. `lostByRestart` in `src/state.ts` knows both, and then the page asks first.
 - **The new version opens in front.** Tauri's own restart uses `open -g`, which leaves the window behind all others. So `reopen_in_front` opens it first when Pigeon closes, and Tauri's is only the fallback.

@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 use pigeon_store::{Inbox, Store, Thread, Timestamp};
 use tauri::{AppHandle, Emitter, Manager, UserAttentionType};
 
-use crate::looked::{Looked, LookedAt};
 use crate::notify;
 
 const CLEANUP_EVERY: Duration = Duration::from_secs(60 * 60);
@@ -33,13 +32,16 @@ pub fn start(app: AppHandle) {
         let store = app.state::<Store>();
         let mut seen = None;
         let mut next = None;
+        let mut shown = true;
         let mut cleaned: Option<Instant> = None;
         loop {
             let now = Timestamp::now();
             let stamp = store.stamp().ok();
-            if stamp != seen || next.is_some_and(|at| now >= at) {
+            // What couldn't be read is shown as soon as it can be, also if nothing changes any more.
+            let again = !shown && store.inbox(now).is_ok();
+            if stamp != seen || again || next.is_some_and(|at| now >= at) {
                 seen = stamp;
-                refresh(&app);
+                shown = refresh(&app);
                 next = store.next_change(now).ok().flatten();
             }
             // The next round sees what is gone. What didn't work is tried again in an hour.
@@ -52,11 +54,12 @@ pub fn start(app: AppHandle) {
     });
 }
 
-pub fn refresh(app: &AppHandle) {
+/// False if the questions couldn't be read. Then everything stays as it was.
+pub fn refresh(app: &AppHandle) -> bool {
     // First, so that the page says it if the questions can't be read.
     let _ = app.emit("changed", ());
     let Some(window) = app.get_webview_window("main") else {
-        return;
+        return true;
     };
     let wanted = app.state::<Store>().settings().is_ok_and(|now| now.notifications);
     let quiet = !wanted || window.is_focused().unwrap_or(false);
@@ -64,9 +67,9 @@ pub fn refresh(app: &AppHandle) {
     // Before reading: two at the same time must not count in the wrong order.
     let mut seen = seen.0.lock().unwrap_or_else(|broken| broken.into_inner());
     let Ok(inbox) = app.state::<Store>().inbox(Timestamp::now()) else {
-        return;
+        return false;
     };
-    show_number(app, &inbox);
+    let _ = window.set_badge_count(number(&inbox));
     if new_blocked(&app.state::<Jumped>(), &inbox) {
         let _ = window.request_user_attention(Some(UserAttentionType::Informational));
     }
@@ -76,32 +79,20 @@ pub fn refresh(app: &AppHandle) {
     if inbox.waiting.is_empty() {
         notify::clear();
     }
+    true
 }
 
-/// After the user has looked at a question.
-pub fn count_again(app: &AppHandle) {
-    let seen = app.state::<Seen>();
-    // One after the other with `refresh`, so that the newer number stays.
-    let _seen = seen.0.lock().unwrap_or_else(|broken| broken.into_inner());
-    if let Ok(inbox) = app.state::<Store>().inbox(Timestamp::now()) {
-        show_number(app, &inbox);
+/// On the Dock icon: as many as the inbox shows. None instead of a zero.
+fn number(inbox: &Inbox) -> Option<i64> {
+    let waiting = inbox.waiting.len() as i64;
+    (waiting > 0).then_some(waiting)
+}
+
+/// When Pigeon closes. After an update the new copy can only change its own number, not one that this one leaves behind.
+pub fn take_number_off(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_badge_count(None);
     }
-}
-
-/// On the Dock icon: as many as have a dot in the list.
-fn show_number(app: &AppHandle, inbox: &Inbox) {
-    let Some(window) = app.get_webview_window("main") else {
-        return;
-    };
-    // If it can't be read, every question is new, as in the list.
-    let new = count_new(inbox, &app.state::<LookedAt>().read().unwrap_or_default());
-    let _ = window.set_badge_count((new > 0).then_some(new));
-}
-
-/// The same rule as `isNew` in `src/looked.ts`.
-fn count_new(inbox: &Inbox, looked: &Looked) -> i64 {
-    let new = inbox.waiting.iter().filter(|thread| looked.get(&thread.number).is_none_or(|&revision| revision < thread.revision));
-    new.count() as i64
 }
 
 /// The new question if nobody was waiting before. Not if it should be `quiet`, because the
@@ -183,24 +174,26 @@ mod tests {
     }
 
     #[test]
-    fn counts_the_questions_with_a_dot() {
+    fn counts_the_questions_that_wait() {
         let home = tempfile::tempdir().unwrap();
         let store = Store::open(home.path()).unwrap();
-        let count = |now, looked: &Looked| count_new(&store.inbox(at(now)).unwrap(), looked);
+        let count = |now| number(&store.inbox(at(now)).unwrap());
+        assert_eq!(count(0), None, "no zero on the icon");
         let one = store.ask(question(false), None, at(0)).unwrap();
-        let two = store.ask(question(false), None, at(1)).unwrap();
-        assert_eq!(count(1, &Looked::new()), 2);
-
-        let looked = Looked::from([(one, 1)]);
-        assert_eq!(count(1, &looked), 1, "one that was looked at still waits, but isn't counted");
+        let two = store.ask(question(true), None, at(1)).unwrap();
+        assert_eq!(count(1), Some(2));
         store.update(one, question(false), "Shorter.", at(2)).unwrap();
-        assert_eq!(count(2, &looked), 2, "an update makes it new again");
+        assert_eq!(count(2), Some(2), "an update is still the same question");
 
-        let looked = Looked::from([(one, 2), (two, 1)]);
-        assert_eq!(count(2, &looked), 0);
         let yes = AnswerInput { number: two, revision: 1, option: Some("yes".into()), options: None, parts: vec![], note: None };
         store.answer(yes, at(3), 10).unwrap();
-        assert_eq!(count(3, &Looked::from([(one, 2)])), 0, "one that was answered is never counted");
+        assert_eq!(count(3), Some(1), "gone with the answer, not only when it is picked up");
+        store.undo(two, at(4)).unwrap();
+        assert_eq!(count(4), Some(2));
+        for number in [one, two] {
+            store.withdraw(number, "Done.", at(5)).unwrap();
+        }
+        assert_eq!(count(5), None);
     }
 
     #[test]
