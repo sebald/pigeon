@@ -109,6 +109,10 @@ pub struct Question {
     /// The folder the session runs in.
     #[cfg_attr(test, ts(skip))]
     pub cwd: Option<String>,
+    /// Optional caller-supplied correlation token for deterministic `ask --token` / `wait --token` pairing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(skip))]
+    pub token: Option<String>,
 }
 
 impl Question {

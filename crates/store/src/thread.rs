@@ -28,7 +28,7 @@ pub(crate) fn let_time_pass(thread: &mut Thread, now: Timestamp) {
 }
 
 pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result<Thread, Error> {
-    let Event { at, what } = event;
+    let Event { at, what, .. } = event;
     let Some(mut thread) = before else {
         return match what {
             What::Asked { question, revision: 1 } => Ok(first(number, question, at)),

@@ -50,13 +50,19 @@ enum Command {
         /// Put it into this thread, after its last question was answered
         #[arg(long, value_name = "P42", value_parser = number)]
         reply_to: Option<u32>,
+        /// Caller-supplied correlation token for deterministic pairing with `pigeon wait --token`
+        #[arg(long)]
+        token: Option<String>,
     },
     /// Wait for the answer and print it, for another session than the one that asked with
     /// the whole question. Run it in the background. It ends when its session ends
     Wait {
         /// Or `new` for the question this session has just asked and nothing waits for yet
-        #[arg(value_name = "P42", value_parser = which)]
-        which: Which,
+        #[arg(value_name = "P42", value_parser = which, required_unless_present = "token")]
+        which: Option<Which>,
+        /// Wait deterministically for the exact question sent with `pigeon ask --token <id>`
+        #[arg(long, conflicts_with = "which")]
+        token: Option<String>,
     },
     /// Replace a question that is still waiting
     Update {
@@ -124,29 +130,39 @@ fn run(command: Command) -> Result<(), Error> {
         if home.join("codex-hook.json").is_file() && start::codex_attended() {
             let input: serde_json::Value = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
             if input["hook_event_name"] == "SessionStart" {
-                print(&start::codex_context())?;
+                let extra = Store::open(&home)
+                    .ok()
+                    .and_then(|store| start::codex_recovery(&store, &input, session_id().as_deref(), Timestamp::now()).ok())
+                    .unwrap_or_default();
+                print(&start::codex_context(&extra))?;
             }
         }
         return Ok(());
     }
     let store = Store::open(home)?;
     match command {
-        Command::Ask { question, reply_to } => {
-            let question = read_question(&question)?;
+        Command::Ask { question, reply_to, token } => {
+            let mut question = read_question(&question)?;
+            question.token = token.filter(|value| !value.trim().is_empty());
             let texts = texts_to_compare(&question);
             let number = store.ask(question, reply_to, Timestamp::now())?;
             print(&format!("P{number}\n"))?;
             // The question is sent either way.
             let _ = io::stderr().write_all(texts.as_bytes());
         }
-        Command::Wait { which: Which::Number(number) } => {
+        Command::Wait { which: Some(Which::Number(number)), token: None } => {
             let listening = store.listen(number, &who_waits(), Timestamp::now())?;
             wait(&store, number, listening)?;
         }
-        Command::Wait { which: Which::New } => {
+        Command::Wait { which: Some(Which::New), token: None } => {
             let (number, listening) = listen_to_new(&store)?;
             wait(&store, number, listening)?;
         }
+        Command::Wait { token: Some(token), .. } => {
+            let (number, listening) = listen_to_token(&store, &token)?;
+            wait(&store, number, listening)?;
+        }
+        Command::Wait { which: None, token: None } => unreachable!(),
         Command::Update {
             number,
             question,
@@ -192,6 +208,34 @@ fn texts_to_compare(question: &Question) -> String {
 
 fn who_waits() -> String {
     Session::current().map(|session| session.to_string()).unwrap_or_default()
+}
+
+/// Deterministically pairs with `pigeon ask --token <token>` without falling back to unrelated threads.
+fn listen_to_token(store: &Store, token: &str) -> Result<(u32, Listening), Error> {
+    let token = token.trim();
+    if token.is_empty() {
+        return Err(Error::NotNow("Pass a non-empty value to --token.".to_string()));
+    }
+    let start = Instant::now();
+    loop {
+        let now = Timestamp::now();
+        let mut matches: Vec<_> = store
+            .threads(now)?
+            .into_iter()
+            .filter(|thread| thread.state.is_open() && thread.question.token.as_deref() == Some(token))
+            .collect();
+        matches.sort_by_key(|thread| std::cmp::Reverse(thread.asked_at));
+        if let Some(thread) = matches.first() {
+            let listening = store.listen(thread.number, &who_waits(), now)?;
+            return Ok((thread.number, listening));
+        }
+        if start.elapsed() >= LONGEST_UNTIL_ASKED {
+            return Err(Error::NotNow(format!(
+                "No open question with token \"{token}\". If `pigeon ask` said that something is wrong, nothing was sent."
+            )));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// The question this session has just asked, so that it can ask and wait in one step, before it
@@ -276,11 +320,20 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
                 };
                 sleep_until_change(&log_path, log_len, remaining);
             }
-            State::Delivered => match pick_up(store, number, now, text_for_this_session) {
-                // Another session was faster. A later round says so.
-                Err(Error::NotNow(_)) => sleep_until_change(&log_path, log_len, POLL),
-                result => return result,
-            },
+            State::Delivered => {
+                // Re-check session liveness right before picking up so a session killed
+                // between loop start and log read never consumes an answer nobody can read.
+                if session.is_some_and(|session| session.is_over()) {
+                    return Err(Error::NotNow(format!(
+                        "The session that waited for P{number} is gone. The answer is kept."
+                    )));
+                }
+                match pick_up(store, number, now, text_for_this_session) {
+                    // Another session was faster. A later round says so.
+                    Err(Error::NotNow(_)) => sleep_until_change(&log_path, log_len, POLL),
+                    result => return result,
+                }
+            }
             State::Done => {
                 return Err(Error::NotNow(format!(
                     "The answer to P{number} has already been picked up. Read it with: pigeon show P{number}"

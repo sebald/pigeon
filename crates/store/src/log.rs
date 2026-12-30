@@ -10,8 +10,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::{PartAnswer, Question};
 
+/// Current event log schema version. Older logs without `"v"` default to 1.
+pub(crate) const SCHEMA_VERSION: u32 = 1;
+
+fn default_version() -> u32 {
+    SCHEMA_VERSION
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Event {
+    #[serde(default = "default_version")]
+    pub v: u32,
     pub at: Timestamp,
     #[serde(flatten)]
     pub what: What,
@@ -61,10 +70,19 @@ pub(crate) fn read(path: &Path) -> io::Result<Vec<Event>> {
         .split_inclusive(|byte| *byte == b'\n')
         .enumerate()
         .map(|(index, line)| {
-            serde_json::from_slice(line).map_err(|error| {
+            let event: Event = serde_json::from_slice(line).map_err(|error| {
                 let text = format!("line {} can't be understood: {error}", index + 1);
                 io::Error::new(io::ErrorKind::InvalidData, text)
-            })
+            })?;
+            if event.v > SCHEMA_VERSION {
+                let text = format!(
+                    "line {} uses schema version {}, newer than supported version {SCHEMA_VERSION}",
+                    index + 1,
+                    event.v
+                );
+                return Err(io::Error::new(io::ErrorKind::InvalidData, text));
+            }
+            Ok(event)
         })
         .collect()
 }

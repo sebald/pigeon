@@ -165,13 +165,13 @@ impl Store {
         sent
     }
 
-    /// The same question from the same session, if its answer wasn't picked up yet.
-    /// Pre-filters raw logs by JSON-encoded `session_id` to avoid parsing unrelated threads under the lock.
+    /// The same question from the same session (or matching caller token), if its answer wasn't picked up yet.
+    /// Pre-filters raw logs by JSON-encoded needle to avoid parsing unrelated threads under the lock.
     fn sent_before(&self, question: &Question, now: Timestamp) -> Result<Option<u32>, Error> {
-        let Some(session_id) = question.session_id.as_deref() else {
+        let Some(key) = question.token.as_deref().or(question.session_id.as_deref()) else {
             return Ok(None);
         };
-        let needle = serde_json::to_string(session_id).map_err(io::Error::from)?;
+        let needle = serde_json::to_string(key).map_err(io::Error::from)?;
         for number in self.numbers()? {
             let Ok(raw) = fs::read(self.log(number)) else {
                 continue;
@@ -753,8 +753,7 @@ impl Store {
     }
 }
 
-/// Sent by the same session, word for word, with the same pictures. Only a session
-/// that says who it is can be recognised.
+/// Sent by the same session (or with the same correlation token), word for word, with the same pictures.
 fn same_question(sent: &Question, new: &Question) -> bool {
     let without_files = |question: &Question| {
         let mut question = question.clone();
@@ -765,8 +764,9 @@ fn same_question(sent: &Question, new: &Question) -> bool {
         question.cwd = None;
         question
     };
-    new.session_id.is_some()
-        && sent.session_id == new.session_id
+    let same_sender = (new.token.is_some() && sent.token == new.token)
+        || (new.token.is_none() && new.session_id.is_some() && sent.session_id == new.session_id);
+    same_sender
         && without_files(sent) == without_files(new)
         && sent.all_media().zip(new.all_media()).all(|(a, b)| same_media(a, b))
 }
@@ -821,6 +821,7 @@ fn remove_content(folder: &Path) -> io::Result<()> {
 
 fn event(what: What, now: Timestamp) -> Event {
     Event {
+        v: log::SCHEMA_VERSION,
         at: whole_milliseconds(now),
         what,
     }

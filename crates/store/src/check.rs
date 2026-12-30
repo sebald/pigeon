@@ -124,6 +124,7 @@ impl Check<'_> {
             details: self.optional_text(fields, "", "details"),
             session_id: None,
             cwd: None,
+            token: None,
         };
         self.not_too_long("title", &question.title, TITLE_MAX);
         self.not_too_long("context", &question.context, CONTEXT_MAX);

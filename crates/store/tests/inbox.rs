@@ -289,3 +289,16 @@ fn unchanged_logs_are_served_from_cache_while_time_transitions_still_apply() {
     assert_eq!(delivered.state, State::Delivered);
     assert_eq!(world.store.parse_count(), parses_before_time);
 }
+
+#[test]
+fn log_events_record_schema_version_and_reject_future_versions() {
+    let world = World::new();
+    let p = world.ask(&question(), at(0));
+    let raw = fs::read_to_string(world.log(p)).unwrap();
+    assert!(raw.contains(r#""v":1"#), "{raw}");
+
+    let future = raw.replacen(r#""v":1"#, r#""v":99"#, 1);
+    fs::write(world.log(p), future).unwrap();
+    let error = world.store.thread(p, at(1)).unwrap_err().to_string();
+    assert!(error.contains("schema version 99"), "{error}");
+}
