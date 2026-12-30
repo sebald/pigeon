@@ -15,17 +15,14 @@ use tauri::AppHandle;
 
 use crate::claude::{self, NO_HOME, lock, passing, reachable};
 
-/// The same as `Command` in src/bridge.ts.
+/// The command `pigeon` for sessions. `linked`: it is the one inside the app. `missing`: nothing is there, or only a link of Pigeon's that leads nowhere since the app was moved. `other`: something else has that name, and what it is, only the user knows. `homeless`: the app lies where it won't stay, in its disk image or where the Mac runs a fresh download. `off`: this copy was built without it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Command {
-    /// This copy of the app was built without it.
     Off,
-    /// The app lies where it won't stay: in its disk image, or where the Mac runs a fresh download.
     Homeless,
-    /// Nothing is there, or only a link of Pigeon's that leads nowhere since the app was moved.
     Missing,
-    /// Something else of that name is there. What it is, only the user knows.
     Other,
     Linked,
 }
