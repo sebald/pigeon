@@ -1,4 +1,4 @@
-import type { Bridge } from './bridge';
+import type { Bridge, Feedback, MacSettingsPage } from './bridge';
 import { connectionOf, isReady, usesCommand } from './connection';
 import type { Stage } from './departure';
 import type { Looked } from './looked';
@@ -373,7 +373,7 @@ export function createPigeon(
         loginProblem: await bridge.openAtLogin(on).then(() => null, words),
       });
     },
-    giveFeedback: (what: 'bug' | 'idea') => void bridge.giveFeedback(what),
+    giveFeedback: (what: Feedback) => void bridge.giveFeedback(what),
     async setCodexAsk(on: boolean) {
       if (connecting || !state.mac) return;
       connecting = true;
@@ -485,7 +485,7 @@ export function createPigeon(
         () => true,
         () => false,
       ),
-    openMacSettings: (page: 'login' | 'notifications') =>
+    openMacSettings: (page: MacSettingsPage) =>
       void bridge.openMacSettings(page),
     lookForUpdate: () => void bridge.lookForUpdate(),
 

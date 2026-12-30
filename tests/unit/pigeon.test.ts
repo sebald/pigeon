@@ -690,6 +690,33 @@ describe('settings that someone else changed in the file', () => {
     expect(pigeon.get().settings.sidebarOpen).toBe(!settings.sidebarOpen);
   });
 
+  test('are still taken over after the user has changed one here', async () => {
+    const { disk, change, pigeon } = file();
+    pigeon.setSidebar(!settings.sidebarOpen);
+    await settle();
+    disk.now = { ...disk.now, theme: 'dark' };
+    change();
+    await settle();
+    expect(pigeon.get().settings).toEqual({
+      ...settings,
+      sidebarOpen: !settings.sidebarOpen,
+      theme: 'dark',
+    });
+  });
+
+  test("come back at the next change if the user's own couldn't be saved", async () => {
+    const { change, pigeon } = file({
+      saveSettings: () => Promise.reject('the disk is full'),
+    });
+    await settle();
+    pigeon.setSidebar(!settings.sidebarOpen);
+    await settle();
+    expect(pigeon.get().settings.sidebarOpen).toBe(!settings.sidebarOpen);
+    change();
+    await settle();
+    expect(pigeon.get().settings).toEqual(settings);
+  });
+
   test("stay as they are if the file can't be read, and the questions come", async () => {
     const { change, pigeon } = file({
       settings: () => Promise.reject("settings.json can't be understood"),
