@@ -187,6 +187,92 @@ export function EarlierVideo({
   );
 }
 
+type TimelineProps = {
+  video: RefObject<HTMLVideoElement | null>;
+  length: number;
+  running: boolean;
+};
+
+/**
+ * Where a video is, and to go somewhere else in it.
+ * It keeps the time itself, so that not the whole player is drawn again with every frame.
+ */
+function Timeline({ video, length, running }: TimelineProps) {
+  const [time, setTime] = useState(() => video.current?.currentTime ?? 0);
+  /** What a screen reader hears. Not new with every frame, it couldn't keep up. */
+  const [told, setTold] = useState(time);
+  /** Where the focus goes back to, after the pointer has been on the line. */
+  const back = useRef<HTMLElement | null>(null);
+
+  function show(at: number) {
+    setTime(at);
+    setTold(at);
+  }
+
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    const tell = () => show(element.currentTime);
+    element.addEventListener('timeupdate', tell);
+    return () => element.removeEventListener('timeupdate', tell);
+  }, [video]);
+
+  // The browser itself tells the time only four times a second.
+  useEffect(() => {
+    if (!running) return;
+    let frame = requestAnimationFrame(function next() {
+      if (video.current) setTime(video.current.currentTime);
+      frame = requestAnimationFrame(next);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [running, video]);
+
+  return (
+    <Slider
+      label="Time"
+      className="mx-2 h-[30px] w-36"
+      min={0}
+      max={length}
+      // Fine enough for the pointer. The arrow keys take bigger steps, see below.
+      step={0.01}
+      largeStep={length / 10}
+      value={time}
+      getAriaValueText={() =>
+        `${told.toFixed(1)} of ${length.toFixed(1)} seconds`
+      }
+      onValueChange={(next, { reason, event }) => {
+        // An arrow key, or a screen reader turning it up or down, goes a hundredth of the video.
+        const { key, shiftKey } = event as KeyboardEvent;
+        const small =
+          reason === 'input-change' ||
+          (reason === 'keyboard' && key.startsWith('Arrow') && !shiftKey);
+        const at = small
+          ? Math.min(
+              length,
+              Math.max(0, time + (Math.sign(next - time) * length) / 100),
+            )
+          : next;
+        show(at);
+        if (video.current)
+          // oxlint-disable-next-line react/immutability -- jumping in a video means setting this
+          video.current.currentTime = at;
+      }}
+      // After the pointer the focus is on the dialog, as with WebKit's own range input. On the line, Space
+      // and ← → would do something else.
+      onPointerDownCapture={({ button, currentTarget }) => {
+        if (button !== 0) return;
+        back.current = currentTarget.closest<HTMLElement>('[role=dialog]');
+        // Also off the line itself. The slider takes it one frame later, then it goes back again.
+        back.current?.focus({ preventScroll: true });
+      }}
+      onFocus={() => {
+        back.current?.focus({ preventScroll: true });
+        back.current = null;
+      }}
+    />
+  );
+}
+
 export type PlayerHandle = { playOrPause(): void };
 
 type PlayerProps = {
@@ -232,7 +318,6 @@ export function Player({
   const still = useRef<HTMLCanvasElement>(null);
   const [paused, setPaused] = useState(lessMotion);
   const [length, setLength] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
   const [hasSound, setHasSound] = useState(false);
   const [sound, setSound] = useState(false);
 
@@ -268,16 +353,6 @@ export function Player({
     };
   }, [open, shot, video]);
 
-  // The browser itself tells the time only four times a second.
-  useEffect(() => {
-    if (paused || !open) return;
-    let frame = requestAnimationFrame(function next() {
-      if (video.current) setCurrentTime(video.current.currentTime);
-      frame = requestAnimationFrame(next);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [paused, open, video]);
-
   if (broken) {
     return (
       <div className="fades absolute inset-0 grid">
@@ -295,9 +370,7 @@ export function Player({
           muted={!sound}
           className="absolute size-full"
           onLoadedMetadata={({ currentTarget }) => {
-            const start = inQuestion(shot)?.currentTime ?? 0;
-            currentTarget.currentTime = start;
-            setCurrentTime(start);
+            currentTarget.currentTime = inQuestion(shot)?.currentTime ?? 0;
             // Some recordings don't know how long they are.
             setLength(
               Number.isFinite(currentTarget.duration)
@@ -310,10 +383,9 @@ export function Player({
           }
           onPlay={() => setPaused(false)}
           onPause={() => open && setPaused(true)}
-          onTimeUpdate={({ currentTarget }) => {
-            setHasSound(makesSound(currentTarget));
-            setCurrentTime(currentTarget.currentTime);
-          }}
+          onTimeUpdate={({ currentTarget }) =>
+            setHasSound(makesSound(currentTarget))
+          }
         />
       </div>
       {paused && open && <PlaySign className="fades" />}
@@ -332,22 +404,10 @@ export function Player({
               {paused ? 'Play' : 'Pause'}
             </Button>
             {length > 0 && (
-              <Slider
-                label="Time"
-                min={0}
-                max={length}
-                step={Math.max(0.01, length / 100)}
-                largeStep={Math.max(0.1, length / 10)}
-                value={currentTime}
-                getAriaValueText={value =>
-                  `${value.toFixed(1)} of ${length.toFixed(1)} seconds`
-                }
-                onValueChange={next => {
-                  setCurrentTime(next);
-                  if (video.current)
-                    // oxlint-disable-next-line react/immutability -- jumping in a video means setting this
-                    video.current.currentTime = next;
-                }}
+              <Timeline
+                video={video}
+                length={length}
+                running={open && !paused}
               />
             )}
             {hasSound && (

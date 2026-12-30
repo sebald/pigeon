@@ -169,6 +169,11 @@
     outline: 4px solid var(--focus);
     outline-offset: 0;
   }
+  /* The line of a video has the focus in a hidden input inside it, so the frame goes around all of it. */
+  :root:not([data-pointer]) [data-slot="slider"]:has(:focus-visible),
+  [data-keys] [data-slot="slider"]:focus-within {
+    outline: 4px solid var(--focus);
+  }
   /* A heading only gets the focus so that a screen reader reads it. Nothing can be done with it, so nothing is shown. */
   :root #title:focus,
   :root [data-part] h2:focus,
