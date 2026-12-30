@@ -6,6 +6,7 @@ import { Edge } from '../Edge';
 
 // From shadcn/ui (base-nova), flat. How it opens and closes: .dialog in app.css.
 const AlertDialog = AlertDialogPrimitive.Root;
+const AlertDialogClose = AlertDialogPrimitive.Close;
 
 function AlertDialogContent({
   className,
@@ -61,6 +62,7 @@ function AlertDialogFooter({
 
 export {
   AlertDialog,
+  AlertDialogClose,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,

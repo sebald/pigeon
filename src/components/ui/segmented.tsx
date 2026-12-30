@@ -2,6 +2,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { cn } from '@/lib/utils';
 import { lessMotion } from '@/motion';
 import { run, softFor, Spring } from '@/spring';
 
@@ -12,12 +13,13 @@ export type Choice<Value> = {
   spoken?: string;
 };
 
-type Props<Value> = {
+type Props<Value> = Omit<
+  RadioGroup.Props,
+  'value' | 'onValueChange' | 'onChange' | 'children'
+> & {
   value: Value;
   choices: Choice<Value>[];
   onChange: (value: Value) => void;
-  'aria-labelledby': string;
-  'aria-describedby': string;
 };
 
 /** All choices side by side. Arrows change it, Tab goes on. */
@@ -25,15 +27,20 @@ export function Segmented<Value>({
   value,
   choices,
   onChange,
-  ...names
+  className,
+  ...props
 }: Props<Value>) {
   const pill = usePill(value);
   return (
     <RadioGroup
+      data-slot="segmented"
       value={value}
-      onValueChange={onChange}
-      className="relative flex max-w-full flex-wrap rounded-button bg-secondary p-[3px]"
-      {...names}
+      onValueChange={next => onChange(next as Value)}
+      className={cn(
+        'relative flex max-w-full flex-wrap rounded-button bg-secondary p-[3px]',
+        className,
+      )}
+      {...props}
     >
       <span
         ref={pill}
