@@ -61,8 +61,45 @@
     "jsx-a11y/aria-proptypes": "warn",
     "jsx-a11y/aria-unsupported-elements": "warn",
     "jsx-a11y/role-has-required-aria-props": "warn",
-    "jsx-a11y/role-supports-aria-props": "warn"
+    "jsx-a11y/role-supports-aria-props": "warn",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["forwardRef", "useContext"],
+            "message": "React 19: pass ref as a prop and use use() instead of forwardRef/useContext."
+          }
+        ],
+        "patterns": [
+          {
+            "group": ["@tauri-apps/*", "@tauri-apps/**"],
+            "message": "Import @tauri-apps/* only inside src/bridge.ts to preserve the IPC boundary."
+          }
+        ]
+      }
+    ]
   },
+  "overrides": [
+    {
+      "files": ["src/bridge.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": ["forwardRef", "useContext"],
+                "message": "React 19: pass ref as a prop and use use() instead of forwardRef/useContext."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
   "ignorePatterns": [
     "src/types.gen.ts",
     "dist/**",
