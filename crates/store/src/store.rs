@@ -1,21 +1,19 @@
 use std::cmp::Reverse;
-use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
 use std::hash::{Hash, Hasher};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 
 use crate::error::Error;
 use crate::log::{self, Event, What};
 use crate::media;
-use crate::thread::{apply, let_time_pass, replay_base};
+use crate::thread::{apply, replay};
 use crate::types::{AnswerError, AnswerInput, Choice, Damaged, Inbox, Media, Question, Settings, State, Thread};
 
 /// An answer the session takes within this time never shows up as "Not picked up yet".
@@ -44,36 +42,9 @@ pub fn default_home() -> Option<PathBuf> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct FileStamp {
-    len: u64,
-    modified: Option<SystemTime>,
-    ino: u64,
-    ctime: (i64, i64),
-}
-
-impl FileStamp {
-    fn of(meta: &fs::Metadata) -> Self {
-        Self {
-            len: meta.len(),
-            modified: meta.modified().ok(),
-            ino: meta.ino(),
-            ctime: (meta.ctime(), meta.ctime_nsec()),
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-struct CachedThread {
-    stamp: FileStamp,
-    thread: Thread,
-}
-
 #[derive(Clone, Debug)]
 pub struct Store {
     home: PathBuf,
-    cache: Arc<Mutex<HashMap<u32, CachedThread>>>,
-    parses: Arc<AtomicU64>,
 }
 
 /// While this exists, the question counts as listened to. The system lets go of the
@@ -101,21 +72,7 @@ impl Store {
             .mode(0o700)
             .create(&home)?;
         fs::create_dir_all(home.join(QUESTIONS))?;
-        Ok(Store {
-            home,
-            cache: Arc::new(Mutex::new(HashMap::new())),
-            parses: Arc::new(AtomicU64::new(0)),
-        })
-    }
-
-    /// Number of `log.jsonl` full disk parses performed by this `Store` handle (cache misses).
-    pub fn parse_count(&self) -> u64 {
-        self.parses.load(Ordering::Relaxed)
-    }
-
-    /// Absolute path to a question's `log.jsonl` file (for OS file watchers such as `kqueue`).
-    pub fn log_path(&self, number: u32) -> PathBuf {
-        self.log(number)
+        Ok(Store { home })
     }
 
     /// Sends a question from [`crate::check_question`] and returns its number. With
@@ -123,8 +80,14 @@ impl Store {
     /// again, because it never saw the number, gets the number it already has.
     pub fn ask(&self, mut question: Question, reply_to: Option<u32>, now: Timestamp) -> Result<u32, Error> {
         if let Some(number) = reply_to {
+            // Comparing a big video can take long, so do it before the lock, where nobody waits for it.
+            let before = self.load(number, now)?;
+            if before.state.is_open() && same_question(&before.question, &question) {
+                return Ok(number);
+            }
             let _copies = self.copy_pictures(number, &mut question, now)?;
             let _lock = self.lock()?;
+            // The first try may have finished meanwhile.
             let before = self.load(number, now)?;
             if before.state.is_open() && same_question(&before.question, &question) {
                 return Ok(number);
@@ -165,28 +128,14 @@ impl Store {
         sent
     }
 
-    /// The same question from the same session (or matching caller token), if its answer wasn't picked up yet.
-    /// Pre-filters raw logs by JSON-encoded needle to avoid parsing unrelated threads under the lock.
+    /// The same question from the same session, if its answer wasn't picked up yet.
     fn sent_before(&self, question: &Question, now: Timestamp) -> Result<Option<u32>, Error> {
-        let Some(key) = question.token.as_deref().or(question.session_id.as_deref()) else {
+        if question.session_id.is_none() {
             return Ok(None);
-        };
-        let needle = serde_json::to_string(key).map_err(io::Error::from)?;
-        for number in self.numbers()? {
-            let Ok(raw) = fs::read(self.log(number)) else {
-                continue;
-            };
-            if !contains_bytes(&raw, needle.as_bytes()) {
-                continue;
-            }
-            if let Ok(thread) = self.load(number, now)
-                && thread.state.is_open()
-                && same_question(&thread.question, question)
-            {
-                return Ok(Some(thread.number));
-            }
         }
-        Ok(None)
+        let threads = self.threads(now)?;
+        let same = |thread: &&Thread| thread.state.is_open() && same_question(&thread.question, question);
+        Ok(threads.iter().find(same).map(|thread| thread.number))
     }
 
     pub fn update(
@@ -400,9 +349,8 @@ impl Store {
     }
 
     fn read_all(&self, now: Timestamp) -> Result<(Vec<Thread>, Vec<Damaged>), Error> {
-        let numbers = self.numbers()?;
         let (mut threads, mut damaged) = (Vec::new(), Vec::new());
-        for &number in &numbers {
+        for number in self.numbers()? {
             match self.load(number, now) {
                 Ok(thread) => threads.push(thread),
                 // Never completely sent.
@@ -413,9 +361,6 @@ impl Store {
                 }),
             }
         }
-        // Evict deleted threads so the cache never retains stale entries.
-        let mut cache = self.cache.lock().unwrap_or_else(|broken| broken.into_inner());
-        cache.retain(|number, _| numbers.binary_search(number).is_ok());
         Ok((threads, damaged))
     }
 
@@ -463,17 +408,11 @@ impl Store {
     /// delivered, or becomes "Not picked up yet".
     pub fn next_change(&self, now: Timestamp) -> Result<Option<Timestamp>, Error> {
         let threads = self.threads(now)?;
-        Ok(next_change_iter(threads.iter(), now))
-    }
-
-    /// Same as [`Store::next_change`], computed directly from an already-loaded [`Inbox`] without re-reading disk.
-    pub fn next_change_in(inbox: &Inbox, now: Timestamp) -> Option<Timestamp> {
-        let all = inbox
-            .waiting
-            .iter()
-            .chain(&inbox.not_picked_up)
-            .chain(&inbox.answered);
-        next_change_iter(all, now)
+        let moments = threads.iter().filter_map(|thread| match thread.state {
+            State::Answered => Some(thread.answer.as_ref()?.deliver_at),
+            _ => overdue_at(thread),
+        });
+        Ok(moments.filter(|at| *at > now).min())
     }
 
     /// Is a `pigeon wait` running for this question?
@@ -554,7 +493,6 @@ impl Store {
             let copy = folder.join(format!("new-{}-{count}", std::process::id()));
             copies.0.push(copy.clone());
             fs::copy(&media.path, &copy)?;
-            media.sha256 = Some(media::sha256(&copy)?);
             media.path = copy.to_string_lossy().into_owned();
         }
         Ok(copies)
@@ -634,51 +572,19 @@ impl Store {
     }
 
     fn load(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
-        let path = self.log(number);
-        let meta = fs::metadata(&path).map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => {
-                self.cache
-                    .lock()
-                    .unwrap_or_else(|broken| broken.into_inner())
-                    .remove(&number);
-                Error::NoSuchQuestion(number)
+        let events = log::read(&self.log(number)).map_err(|error| match error.kind() {
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => Error::NoSuchQuestion(number),
+            io::ErrorKind::InvalidData => {
+                Error::Broken(format!("The log of P{number} is damaged: {error}."))
             }
             _ => Error::Io(error),
         })?;
-        let stamp = FileStamp::of(&meta);
-        let cached = {
-            let cache = self.cache.lock().unwrap_or_else(|broken| broken.into_inner());
-            cache
-                .get(&number)
-                .filter(|entry| entry.stamp == stamp)
-                .map(|entry| entry.thread.clone())
-        };
-        let mut thread = if let Some(thread) = cached {
-            thread
-        } else {
-            let events = log::read(&path).map_err(|error| match error.kind() {
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => Error::NoSuchQuestion(number),
-                io::ErrorKind::InvalidData => {
-                    Error::Broken(format!("The log of P{number} is damaged: {error}."))
-                }
-                _ => Error::Io(error),
-            })?;
-            self.parses.fetch_add(1, Ordering::Relaxed);
-            let base = replay_base(number, events)?.ok_or(Error::NoSuchQuestion(number))?;
-            let resolved = self.resolve_media(base);
-            self.cache
-                .lock()
-                .unwrap_or_else(|broken| broken.into_inner())
-                .insert(number, CachedThread { stamp, thread: resolved.clone() });
-            resolved
-        };
-        let_time_pass(&mut thread, now);
-        thread.listening = self.listening(number);
-        Ok(thread)
+        let thread = replay(number, events, now)?.ok_or(Error::NoSuchQuestion(number))?;
+        Ok(self.complete(thread))
     }
 
-    /// Resolves log-relative media filenames into full paths under this question's folder.
-    fn resolve_media(&self, mut thread: Thread) -> Thread {
+    /// Adds what the log doesn't say: full paths, and whether a session listens.
+    fn complete(&self, mut thread: Thread) -> Thread {
         let folder = self.folder(thread.number).join("media");
         let in_history = thread.history.iter_mut().flat_map(|m| &mut m.media);
         let in_rounds = thread.rounds.iter_mut().flat_map(|round| all_media_mut(&mut round.question));
@@ -687,12 +593,6 @@ impl Store {
             let name = Path::new(&media.path).file_name().unwrap_or_default();
             media.path = folder.join(name).to_string_lossy().into_owned();
         }
-        thread
-    }
-
-    /// Adds what the log doesn't say: full paths, and whether a session listens.
-    fn complete(&self, thread: Thread) -> Thread {
-        let mut thread = self.resolve_media(thread);
         thread.listening = self.listening(thread.number);
         thread
     }
@@ -753,34 +653,19 @@ impl Store {
     }
 }
 
-/// Sent by the same session (or with the same correlation token), word for word, with the same pictures.
+/// Sent by the same session, word for word, with the same pictures. Only a session
+/// that says who it is can be recognised.
 fn same_question(sent: &Question, new: &Question) -> bool {
     let without_files = |question: &Question| {
         let mut question = question.clone();
-        all_media_mut(&mut question).for_each(|media| {
-            media.path.clear();
-            media.sha256 = None;
-        });
+        all_media_mut(&mut question).for_each(|media| media.path.clear());
         question.cwd = None;
         question
     };
-    let same_sender = (new.token.is_some() && sent.token == new.token)
-        || (new.token.is_none() && new.session_id.is_some() && sent.session_id == new.session_id);
-    same_sender
+    new.session_id.is_some()
+        && sent.session_id == new.session_id
         && without_files(sent) == without_files(new)
-        && sent.all_media().zip(new.all_media()).all(|(a, b)| same_media(a, b))
-}
-
-fn same_media(sent: &Media, new: &Media) -> bool {
-    match (&sent.sha256, &new.sha256) {
-        (Some(left), Some(right)) => left == right,
-        (Some(left), None) => media::sha256(Path::new(&new.path)).is_ok_and(|right| left == &right),
-        (None, _) => same_file(&sent.path, &new.path).unwrap_or(false),
-    }
-}
-
-fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
-    !needle.is_empty() && haystack.windows(needle.len()).any(|window| window == needle)
+        && sent.all_media().zip(new.all_media()).all(|(a, b)| same_file(&a.path, &b.path).unwrap_or(false))
 }
 
 fn same_file(a: &str, b: &str) -> io::Result<bool> {
@@ -821,7 +706,6 @@ fn remove_content(folder: &Path) -> io::Result<()> {
 
 fn event(what: What, now: Timestamp) -> Event {
     Event {
-        v: log::SCHEMA_VERSION,
         at: whole_milliseconds(now),
         what,
     }
@@ -830,19 +714,6 @@ fn event(what: What, now: Timestamp) -> Event {
 /// JavaScript dates have no more than milliseconds.
 fn whole_milliseconds(at: Timestamp) -> Timestamp {
     Timestamp::from_millisecond(at.as_millisecond()).unwrap_or(at)
-}
-
-fn next_change_iter<'a>(
-    threads: impl Iterator<Item = &'a Thread>,
-    now: Timestamp,
-) -> Option<Timestamp> {
-    threads
-        .filter_map(|thread| match thread.state {
-            State::Answered => Some(thread.answer.as_ref()?.deliver_at),
-            _ => overdue_at(thread),
-        })
-        .filter(|at| *at > now)
-        .min()
 }
 
 fn overdue_at(thread: &Thread) -> Option<Timestamp> {

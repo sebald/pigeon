@@ -2445,6 +2445,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-updater",
  "tempfile",
+ "ts-rs",
 ]
 
 [[package]]
@@ -2467,7 +2468,6 @@ dependencies = [
  "jiff",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
  "ts-rs",
 ]

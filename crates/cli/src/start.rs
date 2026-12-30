@@ -207,60 +207,11 @@ pub fn codex_attended() -> bool {
     }) && !crate::session::codex_exec()
 }
 
-pub fn codex_recovery(
-    store: &Store,
-    input: &serde_json::Value,
-    session_id: Option<&str>,
-    now: Timestamp,
-) -> Result<String, Error> {
-    let cwd = input["cwd"]
-        .as_str()
-        .map(PathBuf::from)
-        .or_else(|| std::env::current_dir().ok());
-    let mut own = Vec::new();
-    let mut others = Vec::new();
-    for thread in store.threads(now)?.iter().rev() {
-        if !thread.state.is_open() || thread.listening {
-            continue;
-        }
-        let p = format!("P{}", thread.number);
-        let about = format!("{p} {:?} (work {:?})", thread.question.title, shortened(&thread.question.work));
-        if session_id.is_some() && thread.question.session_id.as_deref() == session_id {
-            own.push(format!("{about}: nothing waits for the answer any more. Run: pigeon wait {p}"));
-        } else if let Some(here) = cwd.as_deref() {
-            let start = Start {
-                session_id: String::new(),
-                cwd: here.to_path_buf(),
-                source: "startup".into(),
-                transcript_path: None,
-            };
-            if is_here(thread, &start) {
-                let status = if thread.state == State::Waiting { "not answered yet" } else { "answered" };
-                others.push(format!("{about}, {status}"));
-            }
-        }
-    }
-    let mut out = String::new();
-    list(&mut out, "Open questions of this Codex thread in Pigeon:", &own);
-    list(
-        &mut out,
-        "Unwaited questions in Pigeon from other sessions in this folder (use `pigeon answers --work <work>` if taking over):",
-        &others,
-    );
-    Ok(out)
-}
-
-pub fn codex_context(recovery: &str) -> String {
-    let base = "The user chose Pigeon for questions in interactive Codex chats. Before your first question, load the pigeon skill ($pigeon) and ask there instead of in chat. For each Pigeon question, keep the turn open and collect the numbered wait result before your final response. A background command cannot restart a finished turn. Respect $pigeon off or a request for chat, including before compaction. Skip unattended jobs, scripts, automations and subagents. If the skill or command is unavailable, use chat. Keep tool approvals in Codex.";
-    let context = if recovery.is_empty() {
-        base.to_string()
-    } else {
-        format!("{base}\n\n{recovery}")
-    };
+pub fn codex_context() -> String {
     serde_json::json!({
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
-            "additionalContext": context
+            "additionalContext": "The user chose Pigeon for questions in interactive Codex chats. Before your first question, load the pigeon skill ($pigeon) and ask there instead of in chat. For each Pigeon question, keep the turn open and collect the numbered wait result before your final response. A background command cannot restart a finished turn. Respect $pigeon off or a request for chat, including before compaction. Skip unattended jobs, scripts, automations and subagents. If the skill or command is unavailable, use chat. Keep tool approvals in Codex."
         }
     }).to_string()
 }

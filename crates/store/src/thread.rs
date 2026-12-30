@@ -8,16 +8,22 @@ use crate::log::{Event, What};
 use crate::types::{Answer, Author, Choice, Question, Message, PickedUp, Round, State, Thread};
 
 /// `None` for a log without a complete event: the question was never sent.
-/// Returns the state right after the last logged event, before wall-clock `let_time_pass`.
-pub(crate) fn replay_base(number: u32, events: Vec<Event>) -> Result<Option<Thread>, Error> {
+pub(crate) fn replay(
+    number: u32,
+    events: Vec<Event>,
+    now: Timestamp,
+) -> Result<Option<Thread>, Error> {
     let mut thread = None;
     for event in events {
         thread = Some(apply(number, thread, event)?);
     }
+    if let Some(thread) = &mut thread {
+        let_time_pass(thread, now);
+    }
     Ok(thread)
 }
 
-pub(crate) fn let_time_pass(thread: &mut Thread, now: Timestamp) {
+fn let_time_pass(thread: &mut Thread, now: Timestamp) {
     let due = thread
         .answer
         .as_ref()
@@ -28,7 +34,7 @@ pub(crate) fn let_time_pass(thread: &mut Thread, now: Timestamp) {
 }
 
 pub(crate) fn apply(number: u32, before: Option<Thread>, event: Event) -> Result<Thread, Error> {
-    let Event { at, what, .. } = event;
+    let Event { at, what } = event;
     let Some(mut thread) = before else {
         return match what {
             What::Asked { question, revision: 1 } => Ok(first(number, question, at)),

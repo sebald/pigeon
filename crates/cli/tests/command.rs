@@ -190,6 +190,24 @@ fn an_undone_answer_does_not_wake_the_session() {
     assert!(text.contains("right") && !text.contains("wrong"));
 }
 
+/// `wait` looks every half second. The answers here become final right after a look.
+#[test]
+fn an_answer_is_handed_over_as_soon_as_it_can_not_be_undone() {
+    let late = (0..3).map(|_| {
+        let world = World::new();
+        let p = world.ask();
+        let waiting = world.wait(&p);
+        sleep(Duration::from_millis(100));
+        world.answer(&p, "", 1);
+        let deliver_at = world.thread(&p).answer.unwrap().deliver_at;
+        out(&waiting.wait_with_output().unwrap());
+        Timestamp::now().as_millisecond() - deliver_at.as_millisecond()
+    });
+    // The best of three, because a busy computer can hold up each of them.
+    let best = late.min().unwrap();
+    assert!((0..250).contains(&best), "{best} ms late");
+}
+
 #[test]
 fn a_killed_wait_leaves_the_answer_for_the_next_session() {
     let world = World::new();
@@ -558,103 +576,10 @@ fn oversized_question_json_is_refused_from_stdin_and_file() {
     assert!(problems(&from_stdin).contains("larger than 512 KB"), "{}", problems(&from_stdin));
 }
 
-#[cfg(target_os = "macos")]
 #[test]
-fn wait_wakes_promptly_on_log_write_via_kqueue() {
+fn a_folder_instead_of_the_question_is_named() {
     let world = World::new();
-    let p = world.ask();
-    let waiting = world.pigeon(&["wait", &p]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-    until(|| world.thread(&p).listening);
-    // Let wait enter kevent sleep.
-    sleep(Duration::from_millis(80));
-    let started = Instant::now();
-    world.answer(&p, "fast wake", 0);
-    let output = waiting.wait_with_output().unwrap();
-    assert!(output.status.success(), "{}", problems(&output));
-    assert!(out(&output).contains("fast wake"));
-    assert!(
-        started.elapsed() < Duration::from_millis(350),
-        "expected kqueue wakeup well below 500ms poll interval, took {:?}",
-        started.elapsed()
-    );
-}
-
-#[test]
-fn token_pairs_ask_and_wait_deterministically_even_without_session_id() {
-    let world = World::new();
-    // An older unwaited question must never be claimed by a token-paired wait.
-    let older = world.ask();
-    world.write("question.json", &question());
-
-    let waiting = world
-        .pigeon(&["wait", "--token", "tok-42"])
-        .env_remove("CLAUDE_CODE_SESSION_ID")
-        .env_remove("CODEX_THREAD_ID")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    sleep(Duration::from_millis(120));
-    assert!(!world.thread(&older).listening);
-
-    let asked = world
-        .pigeon(&["ask", "question.json", "--token", "tok-42"])
-        .env_remove("CLAUDE_CODE_SESSION_ID")
-        .env_remove("CODEX_THREAD_ID")
-        .output()
-        .unwrap();
-    let p = out(&asked).trim().to_string();
-    assert_ne!(p, older);
-
-    // Retrying with the same token deduplicates even without a session id.
-    let retry = world
-        .pigeon(&["ask", "question.json", "--token", "tok-42"])
-        .env_remove("CLAUDE_CODE_SESSION_ID")
-        .env_remove("CODEX_THREAD_ID")
-        .output()
-        .unwrap();
-    assert_eq!(out(&retry).trim(), p);
-
-    until(|| world.thread(&p).listening);
-    assert!(!world.thread(&older).listening);
-    world.answer(&p, "matched by token", 0);
-    let output = waiting.wait_with_output().unwrap();
-    assert!(output.status.success(), "{}", problems(&output));
-    assert!(out(&output).contains("matched by token"));
-}
-
-#[test]
-fn codex_start_reports_unwaited_questions_for_the_codex_thread() {
-    let world = World::new();
-    fs::write(world.temp.path().join("home/codex-hook.json"), "{}").unwrap();
-    world.write("question.json", &question());
-    let asked = world
-        .pigeon(&["ask", "question.json"])
-        .env_remove("CLAUDE_CODE_SESSION_ID")
-        .env("CODEX_THREAD_ID", "codex-rec")
-        .output()
-        .unwrap();
-    let p = out(&asked).trim().to_string();
-
-    let mut child = world
-        .pigeon(&["codex-start"])
-        .env_remove("CI")
-        .env_remove("CODEX_CI")
-        .env_remove("CLAUDE_CODE_SESSION_ID")
-        .env("PIGEON_UNATTENDED", "0")
-        .env("CODEX_THREAD_ID", "codex-rec")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let payload = json!({
-        "hook_event_name": "SessionStart",
-        "source": "resume",
-        "cwd": world.temp.path(),
-    });
-    let _ = child.stdin.take().unwrap().write_all(payload.to_string().as_bytes());
-    let output = out(&child.wait_with_output().unwrap());
-    let parsed: Value = serde_json::from_str(&output).unwrap();
-    let context = parsed["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
-    assert!(context.contains(&format!("pigeon wait {p}")), "{context}");
+    let output = world.pigeon(&["ask", "."]).output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(problems(&output).contains(". can't be read (Is a directory"), "{}", problems(&output));
 }

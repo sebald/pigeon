@@ -41,8 +41,11 @@ fn undo(app: AppHandle, store: State<Store>, number: u32) -> Result<Thread, Stri
 }
 
 #[tauri::command(async)]
-fn settings(store: State<Store>) -> Result<Settings, String> {
-    store.settings().map_err(|e| e.to_string())
+fn settings(app: AppHandle, store: State<Store>) -> Result<Settings, String> {
+    let settings = store.settings().map_err(|e| e.to_string())?;
+    // The page also asks after someone else has changed the file.
+    apply_theme(&app, settings.theme);
+    Ok(settings)
 }
 
 #[tauri::command(async)]
@@ -137,7 +140,6 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(looked::open(app)?);
     app.manage(watch::Jumped::default());
     app.manage(watch::Seen::default());
-    app.manage(watch::Watched::default());
     app.manage(notify::Clicked::default());
     app.manage(update::Updates::default());
     notify::start(app.handle().clone());
@@ -202,4 +204,45 @@ fn main() {
             }
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use ts_rs::{Config, TS};
+
+    use crate::{claude, command_link, feedback, mac, skill_link, swipe, update};
+
+    fn declare<T: TS>(config: &Config, out: &mut String) {
+        if let Some(docs) = T::docs() {
+            out.push_str(&docs);
+        }
+        out.push_str(&format!("export {}\n", T::decl(config)));
+    }
+
+    /// `UPDATE_TYPES=1 cargo test -p pigeon-app typescript_app_types_are_up_to_date` writes the file.
+    #[test]
+    fn typescript_app_types_are_up_to_date() {
+        let config = Config::default();
+        let mut wanted = "// Generated from src-tauri. Do not edit.\n".to_string();
+        declare::<update::Progress>(&config, &mut wanted);
+        declare::<update::Shown>(&config, &mut wanted);
+        declare::<command_link::Command>(&config, &mut wanted);
+        declare::<claude::Skills>(&config, &mut wanted);
+        declare::<skill_link::SkillLink>(&config, &mut wanted);
+        declare::<mac::Ours>(&config, &mut wanted);
+        declare::<mac::Mac>(&config, &mut wanted);
+        declare::<mac::Page>(&config, &mut wanted);
+        declare::<feedback::Feedback>(&config, &mut wanted);
+        declare::<swipe::Swipe>(&config, &mut wanted);
+
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/app-types.gen.ts");
+        if std::env::var_os("UPDATE_TYPES").is_some() {
+            std::fs::write(file, &wanted).unwrap();
+        }
+        let found = std::fs::read_to_string(file).unwrap();
+        assert!(
+            found == wanted,
+            "src/app-types.gen.ts is out of date. Run: UPDATE_TYPES=1 cargo test -p pigeon-app typescript_app_types_are_up_to_date"
+        );
+    }
 }

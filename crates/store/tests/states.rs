@@ -310,30 +310,84 @@ fn an_answer_goes_out_the_same_if_pigeon_restarts_meanwhile() {
     assert_eq!(sent.answer.unwrap().option.as_deref(), Some("A"));
 }
 
+/// Comparing big videos can take long.
 #[test]
-fn media_sha256_is_stored_and_deduplicates_retries_without_re_reading_stored_media() {
+fn nobody_waits_while_a_question_that_comes_back_twice_is_compared() {
     let world = World::new();
-    world.file("a.png", &png(2, 2));
-    let ask_with = |file: &str| {
-        let media = serde_json::json!([{ "path": file, "alt": "A" }]);
-        let mut q = world.check(&with(question(), "media", media)).unwrap();
-        q.session_id = Some("sess-1".into());
-        q
+    let p = world.ask(&question(), at(0));
+    world.store.answer(pick(p, 1, "A"), at(0), 0).unwrap();
+    picked_up(&world, p, at(1)).unwrap();
+    world.file("pip.png", &png(1, 1));
+    let media = serde_json::json!([{ "path": "pip.png", "alt": "Pip" }]);
+    let mut next = world.check(&with(question(), "media", media)).unwrap();
+    next.session_id = Some("one".into());
+    world.store.ask(next.clone(), Some(p), at(2)).unwrap();
+
+    let lock = std::fs::File::open(world.temp.path().join("home/lock")).unwrap();
+    lock.lock().unwrap();
+    let store = world.store.clone();
+    let again = std::thread::spawn(move || store.ask(next, Some(p), at(3)));
+    for _ in 0..500 {
+        if !again.is_finished() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    let without_the_lock = again.is_finished();
+    lock.unlock().unwrap();
+    assert_eq!(again.join().unwrap().unwrap(), p);
+    assert!(without_the_lock, "it was only compared once it had the lock");
+    assert_eq!(world.store.thread(p, at(4)).unwrap().revision, 2);
+}
+
+/// Both see that it isn't there yet, then one of them is first.
+#[test]
+fn a_question_that_comes_back_twice_at_once_is_asked_once() {
+    let world = World::new();
+    let p = world.ask(&question(), at(0));
+    world.store.answer(pick(p, 1, "A"), at(0), 0).unwrap();
+    picked_up(&world, p, at(1)).unwrap();
+    world.file("pip.png", &png(1, 1));
+    let media = serde_json::json!([{ "path": "pip.png", "alt": "Pip" }]);
+    let mut next = world.check(&with(question(), "media", media)).unwrap();
+    next.session_id = Some("one".into());
+
+    let lock = std::fs::File::open(world.temp.path().join("home/lock")).unwrap();
+    lock.lock().unwrap();
+    let both = [next.clone(), next].map(|next| {
+        let store = world.store.clone();
+        std::thread::spawn(move || store.ask(next, Some(p), at(2)))
+    });
+    // They copy the picture after the first look and before they wait for the lock.
+    let folder = world.temp.path().join(format!("home/questions/{p}/media"));
+    let copies = || std::fs::read_dir(&folder).map_or(0, |files| files.count());
+    for _ in 0..500 {
+        if copies() < 2 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    let copied = copies();
+    lock.unlock().unwrap();
+    assert_eq!(both.map(|ask| ask.join().unwrap().unwrap()), [p, p]);
+    assert_eq!(copied, 2, "one of them was already done");
+    assert_eq!(world.store.thread(p, at(3)).unwrap().revision, 2);
+}
+
+#[test]
+fn another_picture_of_the_same_size_makes_another_question() {
+    let world = World::new();
+    let ask = |bytes: &[u8], reply_to| {
+        world.file("pip.png", bytes);
+        let media = serde_json::json!([{ "path": "pip.png", "alt": "Pip" }]);
+        let mut question = world.check(&with(question(), "media", media)).unwrap();
+        question.session_id = Some("one".into());
+        world.store.ask(question, reply_to, at(0))
     };
-    let first = world.store.ask(ask_with("a.png"), None, at(0)).unwrap();
-    let stored = world.store.thread(first, at(1)).unwrap();
-    let digest = stored.question.media[0].sha256.as_deref().expect("sha256 recorded");
-    assert_eq!(digest.len(), 64);
+    let (red, blue) = ([png(2, 2), b"red!".to_vec()].concat(), [png(2, 2), b"blue".to_vec()].concat());
+    let first = ask(&red, None).unwrap();
+    assert_eq!(ask(&red, None).unwrap(), first);
+    assert_eq!(ask(&blue, None).unwrap(), first + 1);
 
-    // Same session + same media bytes -> deduplicates to the same question number.
-    assert_eq!(world.store.ask(ask_with("a.png"), None, at(2)).unwrap(), first);
-
-    // Even if the stored media file is removed/unreadable, digest match still deduplicates without disk read.
-    std::fs::remove_file(&stored.question.media[0].path).unwrap();
-    assert_eq!(world.store.ask(ask_with("a.png"), None, at(3)).unwrap(), first);
-
-    // Different media bytes -> allocates a new question number.
-    world.file("b.png", &png(3, 3));
-    let second = world.store.ask(ask_with("b.png"), None, at(4)).unwrap();
-    assert_ne!(second, first);
+    assert_eq!(ask(&red, Some(first)).unwrap(), first);
+    let error = ask(&blue, Some(first)).unwrap_err();
+    assert!(error.to_string().contains("still waiting"), "{error}");
 }
