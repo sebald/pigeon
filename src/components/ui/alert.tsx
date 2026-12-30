@@ -20,6 +20,7 @@ const alertVariants = cva({
 
 type AlertProps = ComponentProps<'aside'> & VariantProps<typeof alertVariants>;
 
+/** From shadcn/ui (base-nova), but quiet: theirs has `role="alert"`, which screen readers read out at once. Ours is a note beside the text. For something urgent, give it `role="alert"`. */
 function Alert({ className, variant, ...props }: AlertProps) {
   return (
     <aside
