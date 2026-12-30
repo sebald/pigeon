@@ -86,26 +86,24 @@ export function FullSizeAnswers({ thread, view }: Props) {
   // without a name, elsewhere it hides them itself. CSS can't: Tab still needs them.
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!open || !panel) return;
     const hide = () => {
       for (const helper of host.current!.querySelectorAll(
         '[data-base-ui-focus-guard]:not([aria-hidden])',
       ))
         helper.setAttribute('aria-hidden', 'true');
     };
-    hide();
-    // Some come a moment later, and the popover shows each of them again right after it has added it.
-    const later = new MutationObserver(hide);
-    later.observe(host.current!, {
+    // The popover shows each of them again right after it has added it, so that counts too.
+    const added = new MutationObserver(hide);
+    added.observe(host.current!, {
       childList: true,
       subtree: true,
       attributeFilter: ['aria-hidden'],
     });
-    return () => later.disconnect();
-  }, [open, panel]);
+    return () => added.disconnect();
+  }, []);
 
   return (
-    // Only the button, keys.ts and a click on the picture open and close it, so nothing the popover asks for is followed.
+    // Only the button, keys.ts and a click on the picture or text open and close it, so nothing the popover asks for is followed.
     <Popover open={open}>
       <div ref={host} className="contents" {...following}>
         <div
