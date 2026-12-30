@@ -1,4 +1,5 @@
 import preview from '../../.storybook/preview';
+import { Key } from '../../src/components/Key';
 import { Button } from '../../src/components/ui/button';
 import {
   InputGroup,
@@ -12,6 +13,7 @@ const meta = preview.meta({
   component: InputGroup,
 });
 
+/** Like the note field beside the answers, with something written. */
 export const Inline = meta.story({
   name: 'Inline',
   render: () => (
@@ -19,17 +21,20 @@ export const Inline = meta.story({
       <InputGroup layout="inline">
         <InputGroupTextarea
           layout="inline"
-          aria-label="Note"
+          aria-label="Your note"
           placeholder="Write a note or an answer"
         />
         <InputGroupAddon align="inline-end">
-          <InputGroupText>Esc to the answers</InputGroupText>
+          <InputGroupText>
+            <Key caps={['Esc']} /> to the answers
+          </InputGroupText>
         </InputGroupAddon>
       </InputGroup>
     </div>
   ),
 });
 
+/** Like the field of a question that can only be answered in one's own words. */
 export const Stacked = meta.story({
   name: 'Stacked',
   render: () => (
@@ -41,7 +46,7 @@ export const Stacked = meta.story({
           placeholder="Write your answer"
         />
         <InputGroupAddon align="block-end">
-          <Button>Send</Button>
+          <Button keys={['↵']}>Send</Button>
         </InputGroupAddon>
       </InputGroup>
     </div>
