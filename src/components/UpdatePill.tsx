@@ -18,7 +18,7 @@ export function UpdatePill({ update, onRestart }: Props) {
       data-plain
       aria-label="Restart to update"
       title={`Pigeon ${update.next} is ready`}
-      className="glides"
+      className="glides px-3"
       onClick={onRestart}
     >
       {/* The button for the list is beside it, in a small window there isn't room for both. */}
