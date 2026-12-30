@@ -210,6 +210,28 @@ test('the signs in the small buttons are in the middle', async ({ page }) => {
     expect(await offMiddle(page, 'Close history', sign)).toBeLessThan(0.3);
 });
 
+test('the button that closes the history has room for its key, also with large text in a narrow window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 800 });
+  await open(page, 'earlier');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await page.getByRole('button', { name: /earlier answers?$/ }).click();
+  await still(page);
+  const button = page.getByRole('button', { name: 'Close history' });
+  const { key, room, free } = await button.evaluate(button => {
+    const cap = button.querySelector('kbd')!;
+    const right = (element: Element) => element.getBoundingClientRect().right;
+    return {
+      key: cap.getBoundingClientRect().width,
+      room: cap.parentElement!.getBoundingClientRect().width,
+      free: right(button) - right(cap),
+    };
+  });
+  expect(room).toBeGreaterThanOrEqual(key);
+  expect(free).toBeGreaterThan(0);
+});
+
 test('the x of a message is in the middle', async ({ page }) => {
   await open(page, 'inbox');
   await still(page);

@@ -87,7 +87,7 @@ export function EarlierButton({ thread }: { thread: Thread }) {
       keys={on ? caps('close', state.settings) : undefined}
       // Open it is a bit wider. It counts as less, or it would go into the next line, away from where it was clicked.
       // As high as it can be without making the line higher. What can be pressed goes a bit further.
-      className="relative -my-1 inline-flex items-center before:absolute before:-inset-1 data-on:-mr-5 [&>.key-room>kbd]:my-0 [&>svg]:my-0"
+      className="relative -my-1 inline-flex max-w-none shrink items-center before:absolute before:-inset-1 data-on:-mr-5 [&>.key-room]:min-w-max [&>.key-room>kbd]:my-0 [&>svg]:my-0"
       data-on={on || undefined}
       onClick={event => {
         // The second of two clicks that opened it, however slow they are set on this Mac.
