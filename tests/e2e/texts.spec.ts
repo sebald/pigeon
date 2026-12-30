@@ -83,6 +83,21 @@ test('a text is never read as HTML, and one from right to left starts at the rig
   expect(sides.right).toBeLessThan(sides.left);
 });
 
+test('the recommended one says so: beside the others, one at a time and large', async ({
+  page,
+}) => {
+  await open(page, 'texts');
+  const says = page.locator('main').getByText('Recommended', { exact: true });
+  await expect(says).toHaveCount(1);
+  await more(page, 'B').click();
+  await expect(
+    page.getByRole('dialog').getByText('Recommended', { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await oneAtATime(page);
+  await expect(says).toHaveCount(1);
+});
+
 test('an answered one shows all texts and marks the chosen one', async ({
   page,
 }) => {

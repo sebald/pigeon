@@ -90,3 +90,16 @@ test('each answer is one stop for the arrow keys, also with a video', async ({
     .evaluateAll(all => all.map(element => element.getAttribute('data-stop')));
   expect(stops).toEqual(['today', 'A', 'B']);
 });
+
+test('the recommended picture says so below it, only that one', async ({
+  page,
+}) => {
+  await open(page, 'wide');
+  const says = page.locator('main').getByText('Recommended', { exact: true });
+  await expect(says).toHaveCount(1);
+  await expect(
+    page
+      .locator('main li[data-option]:has(figure)')
+      .filter({ hasText: 'Recommended' }),
+  ).toHaveCount(1);
+});

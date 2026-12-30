@@ -32,20 +32,14 @@ const answeredOptionItemVariants = cva({
 type Props = VariantProps<typeof answeredOptionListVariants> & {
   options: Option[];
   taken: readonly (string | null | undefined)[];
-  className?: string;
 };
 
 /** Read-only list of word options showing which ones the user chose. */
-export function AnsweredOptionList({
-  options,
-  taken,
-  density,
-  className,
-}: Props) {
+export function AnsweredOptionList({ options, taken, density }: Props) {
   return (
     <ul
       aria-label="Answers"
-      className={answeredOptionListVariants({ density, className })}
+      className={answeredOptionListVariants({ density })}
     >
       {options.map(({ id, button, explanation }) => {
         const yours = taken.includes(id);
@@ -54,7 +48,7 @@ export function AnsweredOptionList({
             <span className="mt-0.5 w-4.5 shrink-0">
               {yours && <CheckIcon className="size-4.5 text-answered" />}
             </span>
-            <span className="min-w-0 wrap-break-word">
+            <span className="min-w-0">
               <span
                 className={yours ? 'font-semibold' : 'text-muted-foreground'}
               >

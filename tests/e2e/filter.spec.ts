@@ -128,6 +128,24 @@ test('late pickup by a different session leaves a neutral receipt', async ({
   );
 });
 
+test('a word longer than the window breaks in the answers of an old question', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 800 });
+  await open(page, 'answered');
+  const answers = page.locator('main').getByRole('list', { name: 'Answers' });
+  while (!(await answers.count())) await page.keyboard.press('Meta+ArrowDown');
+  const words = answers.getByRole('listitem').first().locator('span').nth(2);
+  await words.evaluate(
+    element => (element.textContent = `${'snowandstars'.repeat(8)}.png`),
+  );
+  const { x, width } = (await words.boundingBox())!;
+  expect(x + width).toBeLessThanOrEqual(480);
+  expect(
+    await answers.evaluate(list => list.scrollWidth - list.clientWidth),
+  ).toBeLessThanOrEqual(0);
+});
+
 test("an old question shows what was chosen and can't be answered again", async ({
   page,
 }) => {

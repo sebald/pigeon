@@ -18,7 +18,6 @@ type Props = VariantProps<typeof optionStatusHeadingVariants> & {
   recommended?: boolean;
   chosen?: boolean;
   as?: 'p' | 'span';
-  className?: string;
 };
 
 /** Option heading with optional Recommended or You chose this status text. */
@@ -28,10 +27,9 @@ export function OptionStatusHeading({
   chosen = false,
   weight,
   as: Tag = 'p',
-  className,
 }: Props) {
   return (
-    <Tag className={optionStatusHeadingVariants({ weight, className })}>
+    <Tag className={optionStatusHeadingVariants({ weight })}>
       <b className="[font-weight:inherit]">{label}</b>
       {recommended && <span className="text-recommend">Recommended</span>}
       {chosen && <span className="text-answered">You chose this</span>}
