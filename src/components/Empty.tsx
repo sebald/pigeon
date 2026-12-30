@@ -5,7 +5,7 @@ import {
   EmptyContent,
   EmptyHeader,
   EmptyMedia,
-  EmptyState,
+  Empty as EmptyScreen,
 } from '@/components/ui/empty';
 
 import type { Mac, SkillLink } from '../bridge';
@@ -276,14 +276,14 @@ function Page({
 }) {
   return (
     // The pigeon goes on below the ground. Cut off, not only hidden, otherwise one could scroll there.
-    <EmptyState className="@container/setup flex-1 overflow-clip">
+    <EmptyScreen className="@container/setup flex-1 overflow-clip">
       <div className={long ? 'min-h-6 flex-1' : 'flex-2'} />
       <div
         className={`relative z-10 mx-auto w-full px-6 pb-6 ${long ? '' : 'max-w-[31rem]'}`}
       >
         <EmptyHeader>
           {success && (
-            <EmptyMedia>
+            <EmptyMedia className="mb-2.5">
               <span
                 aria-hidden
                 className="setup-success grid size-11 place-items-center rounded-full bg-answered text-background"
@@ -309,7 +309,7 @@ function Page({
       >
         <Neck />
       </div>
-    </EmptyState>
+    </EmptyScreen>
   );
 }
 

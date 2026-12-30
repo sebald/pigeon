@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import {
+  Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
-  EmptyState,
   EmptyTitle,
 } from '@/components/ui/empty';
 
@@ -97,7 +97,7 @@ function EmptyList({ of }: { of: Filter }) {
     ],
   }[of];
   return (
-    <EmptyState className="glides m-auto px-1 py-6">
+    <Empty className="glides m-auto px-1 py-6 text-balance">
       <EmptyHeader>
         <EmptyMedia>
           <Icon className="size-8 text-muted-foreground" />
@@ -105,7 +105,7 @@ function EmptyList({ of }: { of: Filter }) {
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{about}</EmptyDescription>
       </EmptyHeader>
-    </EmptyState>
+    </Empty>
   );
 }
 

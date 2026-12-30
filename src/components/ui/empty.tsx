@@ -2,7 +2,9 @@ import type { ComponentProps } from 'react';
 
 import { cn } from '@/lib/utils';
 
-function EmptyState({ className, ...props }: ComponentProps<'div'>) {
+// From shadcn/ui (base-nova), with Pigeon's sizes. Whoever uses it says where lines break: `text-balance` here would also change the title of the setup page.
+
+function Empty({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="empty"
@@ -16,7 +18,7 @@ function EmptyHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="empty-header"
-      className={cn('flex flex-col items-center text-balance', className)}
+      className={cn('flex flex-col items-center', className)}
       {...props}
     />
   );
@@ -63,10 +65,10 @@ function EmptyContent({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export {
+  Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
-  EmptyState,
   EmptyTitle,
 };
