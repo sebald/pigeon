@@ -18,7 +18,7 @@ use pigeon_store::{
     default_home, short_answer_text, thread_text,
 };
 
-use crate::session::{CLAUDE_PID, Session};
+use crate::session::{CLAUDE_PID, Session, stdout_is_closed};
 
 const POLL: Duration = Duration::from_millis(500);
 
@@ -237,6 +237,11 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
         if session.is_some_and(|session| session.is_over()) {
             return Err(Error::NotNow(format!(
                 "The session that waited for P{number} is gone. The answer is kept."
+            )));
+        }
+        if stdout_is_closed() {
+            return Err(Error::NotNow(format!(
+                "Nobody is reading the answer to P{number} any more. The answer is kept."
             )));
         }
         let mut now = Timestamp::now();

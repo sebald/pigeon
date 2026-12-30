@@ -808,3 +808,42 @@ fn asking_prints_the_texts_back_but_only_the_number_to_stdout() {
     let again = world.run("one", &["update", &plain, "question.json", "--change", "Same."]);
     assert_eq!(problems(&again), "");
 }
+
+#[test]
+fn wait_ends_when_stdout_pipe_closes_even_without_a_known_session() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let mut cmd = common::command(PIGEON, &world.path("home"));
+    cmd.env_remove("CLAUDE_PID")
+        .env_remove("PIGEON_PARENT_PID")
+        .args(["wait", &p])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().unwrap();
+    until(|| world.thread(&p).listening);
+    // Close the reader side of stdout so nobody can ever receive the answer.
+    drop(child.stdout.take());
+    until(|| !world.thread(&p).listening);
+    let status = child.wait().unwrap();
+    assert_eq!(status.code(), Some(1));
+    world.answer(&p, "kept for later");
+    assert_eq!(world.thread(&p).state, State::Delivered);
+}
+
+#[test]
+fn wait_ends_with_a_parent_named_by_pigeon_parent_pid() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let line = format!("'{PIGEON}' wait {p} > '{}'; true", world.path("printed").display());
+    let script = "$ENV{PIGEON_PARENT_PID} = $$; system('/bin/zsh', '-c', $ARGV[0]); sleep 60";
+    let mut cmd = common::command("/usr/bin/perl", &world.path("home"));
+    cmd.env_remove("CLAUDE_PID")
+        .env("CODEX_THREAD_ID", "thread-1")
+        .args(["-e", script, &line]);
+    let parent = cmd.spawn().unwrap();
+    until(|| world.thread(&p).listening);
+    end(parent);
+    until(|| !world.thread(&p).listening);
+    world.answer(&p, "for next codex turn");
+    assert_eq!(world.thread(&p).state, State::Delivered);
+}
