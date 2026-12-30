@@ -4,8 +4,9 @@ use tauri::AppHandle;
 
 const NEW: &str = "https://github.com/sebald/pigeon/issues/new";
 
-/// The same as in src/bridge.ts. Each has its form in .github/ISSUE_TEMPLATE.
+/// Each has its form in .github/ISSUE_TEMPLATE.
 #[derive(Clone, Copy, serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Feedback {
     Bug,

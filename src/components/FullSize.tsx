@@ -151,8 +151,13 @@ function Stage({
         ref={setArea}
         className={`relative touch-none overflow-hidden data-flying:overflow-visible ${at.movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         onPointerDown={event => {
-          // "Try again" lies in here.
-          if (event.button !== 0 || (event.target as Element).closest('button'))
+          const on = event.target as Element;
+          // "Try again" lies in here. The bar below doesn't, but its events come here too: the player puts its controls there.
+          if (
+            event.button !== 0 ||
+            on.closest('button') ||
+            !event.currentTarget.contains(on)
+          )
             return;
           pressed.current = { x: event.clientX, y: event.clientY };
           event.currentTarget.setPointerCapture(event.pointerId);

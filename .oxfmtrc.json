@@ -32,6 +32,7 @@
     "**/*.css",
     "**/*.md",
     "src/types.gen.ts",
+    "src/app-types.gen.ts",
     "plugin/",
     "codex/",
     "crates/",

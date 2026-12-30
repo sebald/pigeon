@@ -1,7 +1,4 @@
-/** From src-tauri/src/swipe.rs. `x`: px since the fingers touched, to the right is positive. `speed`: px per ms. */
-export type Swipe =
-  | { kind: 'move'; x: number }
-  | { kind: 'end'; x: number; speed: number };
+export type { Swipe } from './app-types.gen';
 
 /** Faster than this the direction decides, no matter how short the way was. */
 const FLICK = 0.25;
