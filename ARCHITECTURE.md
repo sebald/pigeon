@@ -20,6 +20,8 @@
 
 Why this and not a server inside the app: a session can ask while the app is closed, nothing is lost in a crash, nothing listens on a port. A lock on a file ends with its process, so a dead session is noticed without any heartbeat.
 
+`~/.pigeon` has to be on a disk of this Mac. Not on a network drive, where locks may not work, and not in iCloud Drive or Dropbox, which can replace or remove files while Pigeon writes them.
+
 One Rust crate (`crates/store`) reads and writes this. The command and the app both use it. **Nobody else touches the files**.
 
 Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2026-12-26: 1.4 GB in 25 ms, no space used, still there after the original was deleted. Only files on another disk are really copied.
@@ -119,13 +121,13 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 | `pigeon answers --work pip-hat` | Answers nobody has picked up, with the whole question. Then, one line each, the last 5 that were |
 | `pigeon session-start` | Only for the hook of the plugin, see below |
 
-`pigeon wait` marks the answer as picked up only after it was printed completely.
+`pigeon wait` marks the answer as picked up only after it was printed completely. If it is killed in between, the answer is printed a second time: better twice than lost.
 
 ## How an answer finds its session
 
 What could go wrong, and what is done about it. Each has a test in `crates/cli/tests/connection.rs`.
 
-1. **The session is killed while it waits.** `pigeon wait` lives on and would take an answer that nobody reads. So it remembers the process of Claude Code (`crates/cli/src/session.rs`): the nearest one above it that is called `claude` or that Claude Code named in `CLAUDE_PID`. It looks every half second whether that one still runs, and ends with it. If none is found, it waits as long as it can: stopping too early would be worse.
+1. **The session is killed while it waits.** `pigeon wait` lives on and would take an answer that nobody reads. So it remembers the process of the session (`crates/cli/src/session.rs`): the nearest one above it that is called `claude` or `codex`, or that Claude Code named in `CLAUDE_PID`. It looks every half second whether that one still runs, and ends with it. If none is found, it waits as long as it can: stopping too early would be worse. Codex can run its commands below a process that outlives the chat. So `wait` also ends once its output is a pipe that nobody reads any more.
 2. **The answer was printed, but the session died before it read it.** `answers` also names the last answers that were picked up. A session that comes back hears of an answer that isn't in its transcript. The hook looks for the title every printed answer has (`answer_title`).
 3. **Two projects call their work the same.** `answers` hands out nothing and asks for `--project`.
 4. **`answers` while another session waits.** The one that waits gets it.
@@ -150,6 +152,10 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 A question whose log can't be understood never hides the others. `inbox()` names it in `damaged`, and the page says so once.
 
 The page knows Rust only through `src/bridge.ts`: `inbox()`, `answer()`, `undo()`, `settings()`, `saveSettings()` (always all of them), what updates and notifications need (below), and the events `changed`, `open-settings` (from the Mac menu) and `swipe` (from `src-tauri/src/swipe.rs`, because only macOS knows when the fingers touch and lift). In a normal browser the bridge uses made-up questions (`src/demo.ts`), so every screen can be looked at and tested without the app.
+
+New controls are built on `src/components/ui`, which comes from shadcn/ui (`base-nova`) and Base UI. A new look of such a part is a variant there, so it is changed once. Some rows, small buttons and fields are still plain elements with their own look.
+
+A command of the app that reads files, starts something or waits is `#[tauri::command(async)]`. Without that it runs on the main thread, and the window stands still until it is done.
 
 What is pressed in after an answer (`src/departure.ts`) is only a copy of the question. The next one is already there below it and has the keyboard, so an animation can never hold up or break anything. The toasts are React elements, but where they are is worked out in `src/toast-stack.ts`.
 
@@ -224,7 +230,7 @@ It can't pass an argument, but the Mac names the reason in the event that opens 
 
 The number of the question is the name of the notification. A click keeps it in `Clicked` until the page asks for it (`clicked`), so it also works if the click starts Pigeon. macOS asks for permission with the first notification and remembers the answer. If the user says no, nothing else changes.
 
-Types are written once in Rust and generated for TypeScript into `src/types.gen.ts`. Never edit that file.
+Types are written once in Rust and generated for TypeScript: those of the store into `src/types.gen.ts`, those of the app into `src/app-types.gen.ts`. Never edit these files, a failing test says how to write them again.
 
 ## First version
 
