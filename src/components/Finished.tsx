@@ -11,14 +11,12 @@ import { textsOf } from '../texts';
 import type { Thread } from '../types.gen';
 import { usePlan } from '../use-plan';
 import { useTextPlan } from '../use-text-plan';
+import { AnsweredOptionList } from './AnsweredOptionList';
 import { Edge } from './Edge';
 import { Details, Draft, Facts } from './Extras';
-import { CheckIcon } from './Icons';
-import { OneText } from './OneText';
 import { Opener } from './Opener';
 import { Pickup } from './Pickup';
-import { Pictures } from './Pictures';
-import { Texts } from './Texts';
+import { QuestionMediaBody } from './QuestionMediaBody';
 import { Title } from './Title';
 
 /** A question that has its answer: to look at, nothing can be chosen any more. */
@@ -76,65 +74,22 @@ export function Finished({ thread }: { thread: Thread }) {
         )}
         <Opener question={question} />
       </div>
-      {pictures.length > 0 && (
-        <Pictures
-          ref={list}
-          question={question}
-          shots={pictures}
-          plan={plan}
-          meant={null}
-          taken={answer?.option ?? null}
-        />
-      )}
-      {shown && (
-        <OneText
-          ref={tiles}
-          thread={thread}
-          shown={shown}
-          height={textPlan?.height}
-          meant={null}
-          taken={answer?.option ?? null}
-        />
-      )}
-      {texts.length > 0 && !shown && (
-        <Texts
-          ref={tiles}
-          question={question}
-          plan={textPlan}
-          meant={null}
-          taken={answer?.option ?? null}
-        />
-      )}
+      <QuestionMediaBody
+        thread={thread}
+        pictures={pictures}
+        texts={texts}
+        shown={shown}
+        plan={plan}
+        textPlan={textPlan}
+        meant={null}
+        taken={answer?.option ?? null}
+        listRef={list}
+        tilesRef={tiles}
+      />
       <div ref={below} className="flow-root">
         {question.text && <Draft text={question.text} />}
         {inWords.length > 0 && (
-          <ul aria-label="Answers" className="my-4 grid max-w-[47.5rem] gap-1">
-            {inWords.map(({ id, button, explanation }) => {
-              const yours = taken.includes(id);
-              return (
-                <li key={id} className="flex gap-2 px-4 py-1">
-                  <span className="mt-0.5 w-4.5 shrink-0">
-                    {yours && <CheckIcon className="size-4.5 text-answered" />}
-                  </span>
-                  <span className="min-w-0">
-                    <span
-                      className={
-                        yours ? 'font-semibold' : 'text-muted-foreground'
-                      }
-                    >
-                      {button}
-                    </span>
-                    {yours && <span className="sr-only">, your answer</span>}
-                    {explanation && (
-                      <span className="block text-small text-muted-foreground">
-                        {explanation}
-                      </span>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <AnsweredOptionList options={inWords} taken={taken} />
         )}
         {question.facts.length > 0 && <Facts facts={question.facts} />}
         <Details question={question} />

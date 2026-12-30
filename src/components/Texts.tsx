@@ -5,6 +5,7 @@ import { textsOf, type TextOption } from '../texts';
 import type { Question } from '../types.gen';
 import type { TextPlan } from '../use-text-plan';
 import { AnswerButton } from './AnswerButton';
+import { OptionStatusHeading } from './OptionStatusHeading';
 
 type Props = {
   question: Question;
@@ -64,21 +65,11 @@ export function Texts({ question, plan, meant, taken, ref }: Props) {
               className="flex flex-col items-start justify-between gap-2 self-stretch pt-3"
             >
               <div className="min-w-0 wrap-break-word">
-                <p className="flex flex-wrap gap-x-[9px]">
-                  <b className="font-bold">
-                    {option.id === 'today' ? 'Today' : option.id}
-                  </b>
-                  {recommended && (
-                    <span className="font-bold text-recommend">
-                      Recommended
-                    </span>
-                  )}
-                  {yours && (
-                    <span className="font-bold text-answered">
-                      You chose this
-                    </span>
-                  )}
-                </p>
+                <OptionStatusHeading
+                  label={option.id === 'today' ? 'Today' : option.id}
+                  recommended={recommended}
+                  chosen={yours}
+                />
                 {option.explanation && (
                   <p className="text-pretty text-muted-foreground">
                     {option.explanation}
