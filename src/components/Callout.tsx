@@ -45,10 +45,8 @@ export function Callout({
   return (
     <Alert variant={variant} aria-label={label ?? title} className={className}>
       <Icon className="size-5" />
-      <div className="min-w-0">
-        <AlertTitle>{title}</AlertTitle>
-        <AlertDescription>{children}</AlertDescription>
-      </div>
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{children}</AlertDescription>
     </Alert>
   );
 }

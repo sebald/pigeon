@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { cn, cva, type VariantProps } from '@/lib/utils';
 
 const alertVariants = cva({
-  base: 'flex gap-2.5 rounded-field px-4 py-[11px]',
+  base: 'group/alert grid content-start rounded-field px-4 py-[11px] has-[>svg]:grid-cols-[auto_minmax(0,1fr)] has-[>svg]:gap-x-2.5 *:[svg]:row-span-2',
   variants: {
     variant: {
       note: 'bg-note text-on-note',
@@ -35,7 +35,7 @@ function AlertTitle({ className, ...props }: ComponentProps<'h2'>) {
   return (
     <h2
       data-slot="alert-title"
-      className={cn('font-bold', className)}
+      className={cn('font-bold group-has-[>svg]/alert:col-start-2', className)}
       {...props}
     />
   );
@@ -45,7 +45,10 @@ function AlertDescription({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-description"
-      className={cn('text-foreground', className)}
+      className={cn(
+        'text-foreground group-has-[>svg]/alert:col-start-2',
+        className,
+      )}
       {...props}
     />
   );

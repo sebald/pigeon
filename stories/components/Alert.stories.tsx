@@ -1,4 +1,5 @@
 import preview from '../../.storybook/preview';
+import { InformationIcon } from '../../src/components/Icons';
 import {
   Alert,
   AlertDescription,
@@ -24,12 +25,11 @@ export const Variants = meta.story({
     <div className="grid max-w-md gap-3 bg-background p-6">
       {getSchema(alertVariants).variant.values.map(variant => (
         <Alert key={variant} variant={variant}>
-          <div className="min-w-0">
-            <AlertTitle className="capitalize">{variant}</AlertTitle>
-            <AlertDescription>
-              Semantic callout surface for {variant}.
-            </AlertDescription>
-          </div>
+          <InformationIcon className="size-5" />
+          <AlertTitle className="capitalize">{variant}</AlertTitle>
+          <AlertDescription>
+            Semantic callout surface for {variant}.
+          </AlertDescription>
         </Alert>
       ))}
     </div>
