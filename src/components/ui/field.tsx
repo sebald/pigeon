@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useMemo, type ComponentProps, type ReactNode } from 'react';
 
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
@@ -30,7 +30,7 @@ function FieldLegend({
       data-slot="field-legend"
       data-variant={variant}
       className={cn(
-        'mb-1.5 font-semibold data-[variant=label]:text-small data-[variant=legend]:text-body',
+        'mb-1.5 font-semibold data-[variant=label]:text-body data-[variant=legend]:text-body',
         className,
       )}
       {...props}
@@ -115,7 +115,7 @@ function FieldTitle({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="field-label"
       className={cn(
-        'flex w-fit items-center gap-2 text-small font-semibold group-data-[disabled=true]/field:opacity-45',
+        'flex w-fit items-center gap-2 text-body font-semibold group-data-[disabled=true]/field:opacity-45',
         className,
       )}
       {...props}
@@ -128,7 +128,7 @@ function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
     <p
       data-slot="field-description"
       className={cn(
-        'text-left text-small text-muted-foreground group-data-[orientation=horizontal]/field:text-balance [[data-variant=legend]+&]:-mt-1.5',
+        'text-left text-small font-normal text-muted-foreground group-has-data-[orientation=horizontal]/field:text-balance [[data-variant=legend]+&]:-mt-1.5',
         'last:mt-0 nth-last-2:-mt-1',
         '[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-foreground',
         className,
@@ -174,24 +174,28 @@ function FieldError({
 }: ComponentProps<'div'> & {
   errors?: Array<{ message?: string } | undefined>;
 }) {
-  const messages = [...new Set(errors?.flatMap(error => error?.message ?? []))];
-  const content =
-    children ??
-    (messages.length > 1 ? (
+  const content = useMemo(() => {
+    if (children) return children;
+    if (!errors?.length) return null;
+    const uniqueErrors = [
+      ...new Map(errors.map(error => [error?.message, error])).values(),
+    ];
+    if (uniqueErrors.length === 1) return uniqueErrors[0]?.message;
+    return (
       <ul className="ml-4 flex list-disc flex-col gap-1">
-        {messages.map(message => (
-          <li key={message}>{message}</li>
-        ))}
+        {uniqueErrors.map(
+          error =>
+            error?.message && <li key={error.message}>{error.message}</li>,
+        )}
       </ul>
-    ) : (
-      messages[0]
-    ));
+    );
+  }, [children, errors]);
   if (!content) return null;
   return (
     <div
       role="alert"
       data-slot="field-error"
-      className={cn('text-small text-on-error', className)}
+      className={cn('text-small font-normal text-on-error', className)}
       {...props}
     >
       {content}

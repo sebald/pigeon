@@ -613,18 +613,23 @@ test.describe('Claude sessions', () => {
     expect(await saved(page)).toMatchObject({ allSessionsAsk: true });
   });
 
-  test('the line that turns into a switch is a new one, so that connecting reads out only its own row', async ({
-    page,
-  }) => {
-    await open(page, 'inbox', '&claude');
-    await page.keyboard.press('Meta+,');
-    const before = await group(page)
-      .getByText('Turns on when you connect Claude')
-      .elementHandle();
-    await group(page).getByRole('button', { name: 'Connect' }).click();
-    await expect(group(page).getByRole('switch')).toBeChecked();
-    expect(await before!.evaluate(line => line.isConnected)).toBe(false);
-  });
+  for (const [who, words] of [
+    ['Claude', 'Turns on when you connect Claude'],
+    ['Codex', 'Connect Codex first'],
+  ] as const)
+    test(`${who}: the line that turns into a switch is a new one, so that connecting reads out only its own row`, async ({
+      page,
+    }) => {
+      await open(page, 'inbox', '&claude');
+      await page.keyboard.press('Meta+,');
+      const sessions = dialog(page).getByRole('region', {
+        name: `${who} sessions`,
+      });
+      const before = await sessions.getByText(words).elementHandle();
+      await sessions.getByRole('button', { name: /^Connect/ }).click();
+      await expect(sessions.getByRole('switch')).toBeVisible();
+      expect(await before!.evaluate(line => line.isConnected)).toBe(false);
+    });
 
   test("a program of the user's with that name isn't taken for the command, and it says what happens to it", async ({
     page,

@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { Button } from '@/components/ui/button';
+import type { Named } from '@/components/ui/named';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 
@@ -155,17 +156,17 @@ export function SettingsWords({
   );
 }
 
-// Its name comes from the row. Each name by itself, because `Omit` on `Named` only knows what both of its kinds have.
-type Named = 'aria-label' | 'aria-labelledby' | 'aria-describedby';
+/** Both come from the row. */
+type FromRow = keyof Named | 'aria-describedby';
 
 export function SettingsSwitch(
-  props: Omit<ComponentProps<typeof Switch>, Named>,
+  props: Omit<ComponentProps<typeof Switch>, FromRow>,
 ) {
   return <Switch {...props} {...useRowNames()} />;
 }
 
 export function SettingsSegmented<Value>(
-  props: Omit<ComponentProps<typeof Segmented<Value>>, Named>,
+  props: Omit<ComponentProps<typeof Segmented<Value>>, FromRow>,
 ) {
   return <Segmented {...props} {...useRowNames()} />;
 }

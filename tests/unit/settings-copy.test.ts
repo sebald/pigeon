@@ -88,6 +88,14 @@ describe('connectionWords & leftWords', () => {
     expect(connectionWords({ ...baseMac, skillLink: 'linked' }, null)).toBe(
       'The command in ~/.local/bin is missing',
     );
+    expect(
+      connectionWords(
+        { ...baseMac, command: 'other', skillLink: 'linked' },
+        null,
+      ),
+    ).toBe(
+      'The command in ~/.local/bin is missing. Your own pigeon there is kept as pigeon-before',
+    );
     expect(connectionWords({ ...baseMac, command: 'homeless' }, null)).toBe(
       'Move Pigeon into your Applications folder first',
     );
@@ -95,6 +103,9 @@ describe('connectionWords & leftWords', () => {
       "can't connect",
     );
     expect(leftWords({ ...baseMac, skillLink: 'linked' })).toContain(
+      'still there',
+    );
+    expect(leftWords({ ...baseMac, skillLink: 'other' })).toContain(
       'still there',
     );
     expect(leftWords(baseMac)).toContain('Disconnected');
@@ -110,9 +121,13 @@ describe('codexWords & skillsWords', () => {
     expect(
       codexWords({ ...baseMac, command: 'linked', codexLink: 'linked' }, null),
     ).toBe('The command and skill are linked');
-    expect(codexWords({ ...baseMac, codexLink: 'homeless' }, null)).toBe(
-      'Move Pigeon into your Applications folder first',
+    expect(codexWords(baseMac, null)).toBe(
+      'Links ~/.local/bin/pigeon and ~/.agents/skills/pigeon',
     );
+    // Without a place of its own Pigeon can't link anything, whatever else is in the way.
+    expect(
+      codexWords({ ...baseMac, command: 'homeless', codexLink: 'other' }, null),
+    ).toBe('Move Pigeon into your Applications folder first');
     expect(codexWords({ ...baseMac, command: 'other' }, null)).toContain(
       'pigeon-before',
     );
