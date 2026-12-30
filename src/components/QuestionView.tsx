@@ -1,6 +1,6 @@
 import { useRef, type FocusEvent } from 'react';
 
-import { usePigeon } from '../context';
+import { useClock, usePigeon } from '../context';
 import { CONTEXT, optionAt } from '../focus';
 import { useFocused } from '../key-room';
 import { ariaKeys, caps, whereOf } from '../keys';
@@ -30,7 +30,8 @@ import { Title } from './Title';
 const JUST_NOW_MS = 5 * 60_000;
 
 export function QuestionView({ thread }: { thread: Thread }) {
-  const { pigeon, state, now } = usePigeon();
+  const { pigeon, state } = usePigeon();
+  const now = useClock();
   const { settings } = state;
   const { question } = thread;
   const pictures = shots(question);
