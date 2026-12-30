@@ -231,6 +231,19 @@ test('without the pigeon popping up it is simply there, and simply gone', async 
   ).toBe('');
 });
 
+test('the settings are 600 px wide, and as wide as a narrow window allows', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  await page.keyboard.press('Meta+,');
+  await still(page);
+  const width = async () => (await dialog(page).boundingBox())!.width;
+  expect(await width()).toBe(600);
+  await page.setViewportSize({ width: 500, height: 700 });
+  // 16 px stay free on each side.
+  await expect.poll(width).toBe(468);
+});
+
 test('the recommended row looks like the others until one wants it to stand out', async ({
   page,
 }) => {
