@@ -49,6 +49,8 @@ export type Mac = {
   ours: Ours;
 };
 
+export type Unsubscribe = () => void;
+
 export type Bridge = {
   inbox(): Promise<Inbox>;
   /** Rejects with an AnswerError. */
@@ -63,15 +65,15 @@ export type Bridge = {
   picture(path: string): string;
   copy(text: string): Promise<void>;
   /** Calls `run` once listening, and again whenever the store changes. */
-  onChanged(run: () => void): void;
+  onChanged(run: () => void): Unsubscribe;
   /** Two fingers sideways on the trackpad, from the first movement on. */
-  onSwipe(run: (swipe: Swipe) => void): void;
+  onSwipe(run: (swipe: Swipe) => void): Unsubscribe;
   /** "Settings…" in the Mac's menu. */
-  onOpenSettings(run: () => void): void;
+  onOpenSettings(run: () => void): Unsubscribe;
   /** A click on the notification about that question, also if it started Pigeon. */
-  onOpenQuestion(run: (number: number) => void): void;
+  onOpenQuestion(run: (number: number) => void): Unsubscribe;
   /** Tells how it is now, and again whenever that changes. */
-  onUpdate(run: (update: Update) => void): void;
+  onUpdate(run: (update: Update) => void): Unsubscribe;
   mac(): Promise<Mac>;
   /** Rejects with the reason, if the Mac doesn't want to. */
   openAtLogin(on: boolean): Promise<unknown>;
@@ -89,13 +91,37 @@ export type Bridge = {
   setCodexAsk(on: boolean): Promise<unknown>;
   showSkillLink(codex?: boolean): Promise<unknown>;
   /** The window has the keyboard again. */
-  onInFront(run: () => void): void;
+  onInFront(run: () => void): Unsubscribe;
   lookForUpdate(): Promise<unknown>;
   /** Puts the new version in place and starts it. Rejects if that didn't work. */
   restartToUpdate(): Promise<unknown>;
   /** The question to open first. Only the made-up questions use it. */
   first: number | null;
 };
+
+/** Subscribes to a Tauri event with cancellation-safe cleanup even if unsubscribed before `listen()` resolves. */
+function subscribe<T>(
+  event: string,
+  run: (payload: T) => void,
+  onReady?: () => void,
+): Unsubscribe {
+  let active = true;
+  let stop: (() => void) | null = null;
+  void listen<T>(event, ({ payload }) => {
+    if (active) run(payload);
+  }).then(unlisten => {
+    if (!active) unlisten();
+    else {
+      stop = unlisten;
+      onReady?.();
+    }
+  });
+  return () => {
+    active = false;
+    stop?.();
+    stop = null;
+  };
+}
 
 const app: Bridge = {
   inbox: () => invoke<Inbox>('inbox'),
@@ -108,19 +134,30 @@ const app: Bridge = {
   picture: path => convertFileSrc(path),
   copy: text => navigator.clipboard.writeText(text),
   // Once more as soon as it listens: nobody tells what changed before.
-  onChanged: run => void listen('changed', run).then(() => run()),
-  onSwipe: run => void listen<Swipe>('swipe', event => run(event.payload)),
-  onOpenSettings: run => void listen('open-settings', run),
+  onChanged: run => subscribe('changed', () => run(), run),
+  onSwipe: run => subscribe<Swipe>('swipe', run),
+  onOpenSettings: run => subscribe('open-settings', () => run()),
   onOpenQuestion(run) {
+    let alive = true;
     const ask = () =>
       void invoke<number | null>('clicked').then(
-        number => number !== null && run(number),
+        number => alive && number !== null && run(number),
       );
-    void listen('notification-clicked', ask).then(ask);
+    const stop = subscribe('notification-clicked', ask, ask);
+    return () => {
+      alive = false;
+      stop();
+    };
   },
   onUpdate(run) {
-    const ask = () => void invoke<Update>('update').then(run);
-    void listen('update', ask).then(ask);
+    let alive = true;
+    const ask = () =>
+      void invoke<Update>('update').then(update => alive && run(update));
+    const stop = subscribe('update', ask, ask);
+    return () => {
+      alive = false;
+      stop();
+    };
   },
   mac: () => invoke<Mac>('mac'),
   openAtLogin: on => invoke('open_at_login', { on }),
@@ -132,7 +169,7 @@ const app: Bridge = {
   unlinkSkill: (codex = false) => invoke('unlink_skill', { codex }),
   setCodexAsk: on => invoke('set_codex_ask', { on }),
   showSkillLink: (codex = false) => invoke('show_skill_link', { codex }),
-  onInFront: run => void listen('in-front', run),
+  onInFront: run => subscribe('in-front', () => run()),
   lookForUpdate: () => invoke('look_for_update'),
   restartToUpdate: () => invoke('restart_to_update'),
   first: null,

@@ -229,20 +229,22 @@ export function createPigeon(
     });
   }
 
-  bridge.onChanged(load);
-  bridge.onOpenSettings(() =>
-    dispatch({ type: 'show', view: { kind: 'settings' } }),
-  );
-  bridge.onOpenQuestion(number => {
-    load();
-    void enqueue(() => {
-      if (!isWaiting(state, number)) return;
-      dispatch({ type: 'filter', to: 'waiting' });
-      dispatch({ type: 'select', number, place: 'question' });
-    });
-  });
-  bridge.onInFront(() => void askMac());
-  bridge.onUpdate(update => dispatch({ type: 'update', update }));
+  const unsubscribers = [
+    bridge.onChanged(load),
+    bridge.onOpenSettings(() =>
+      dispatch({ type: 'show', view: { kind: 'settings' } }),
+    ),
+    bridge.onOpenQuestion(number => {
+      load();
+      void enqueue(() => {
+        if (!isWaiting(state, number)) return;
+        dispatch({ type: 'filter', to: 'waiting' });
+        dispatch({ type: 'select', number, place: 'question' });
+      });
+    }),
+    bridge.onInFront(() => void askMac()),
+    bridge.onUpdate(update => dispatch({ type: 'update', update })),
+  ];
   void askMac()
     .then(() => firstInbox)
     .then(() => queue)
@@ -266,6 +268,10 @@ export function createPigeon(
     subscribe(run: () => void) {
       listeners.add(run);
       return () => void listeners.delete(run);
+    },
+    dispose() {
+      for (const stop of unsubscribers.splice(0)) stop();
+      listeners.clear();
     },
     dispatch,
     retryLoad: load,
