@@ -256,3 +256,36 @@ fn settings_have_defaults_and_keep_what_the_user_wrote() {
     );
     assert_eq!(fs::read_to_string(&file).unwrap(), "{ oops");
 }
+
+#[test]
+fn unchanged_logs_are_served_from_cache_while_time_transitions_still_apply() {
+    let world = World::new();
+    let p1 = world.ask(&question(), at(0));
+    world.ask(&question(), at(1));
+    world.ask(&question(), at(2));
+
+    let before = world.store.parse_count();
+    let first = world.store.inbox(at(3)).unwrap();
+    assert_eq!(first.waiting.len(), 3);
+    let after_first = world.store.parse_count();
+    assert!(after_first >= before + 3);
+
+    // Repeating inbox() without file mutations performs zero additional JSONL parses.
+    let second = world.store.inbox(at(4)).unwrap();
+    assert_eq!(second.waiting.len(), 3);
+    assert_eq!(world.store.parse_count(), after_first);
+
+    // Answering only P1 re-parses only P1 (not P2 or P3).
+    world.store.answer(pick(p1, 1, "A"), at(5), 10).unwrap();
+    let after_answer = world.store.parse_count();
+    let inbox_at_6 = world.store.inbox(at(6)).unwrap();
+    assert_eq!(world.store.parse_count(), after_answer + 1);
+    assert_eq!(Store::next_change_in(&inbox_at_6, at(6)), Some(at(15)));
+    assert_eq!(Store::next_change_in(&inbox_at_6, at(6)), world.store.next_change(at(6)).unwrap());
+
+    // Time passing from Answered -> Delivered works directly from the cached base thread (0 parses).
+    let parses_before_time = world.store.parse_count();
+    let delivered = world.store.thread(p1, at(15)).unwrap();
+    assert_eq!(delivered.state, State::Delivered);
+    assert_eq!(world.store.parse_count(), parses_before_time);
+}

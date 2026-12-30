@@ -234,6 +234,7 @@ fn listen_to_new(store: &Store) -> Result<(u32, Listening), Error> {
 fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> {
     let session = Session::current();
     let program = Program::current();
+    let log_path = store.log_path(number);
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
@@ -247,6 +248,7 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
                 "Nobody is reading the answer to P{number} any more. The answer is kept."
             )));
         }
+        let log_len = std::fs::metadata(&log_path).map(|m| m.len()).ok();
         let mut now = Timestamp::now();
         let mut thread = match store.thread(number, now) {
             // Perhaps an update of Pigeon wrote something that only the new command knows.
@@ -263,10 +265,20 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
             }
         }
         match thread.state {
-            State::Waiting | State::Answered => std::thread::sleep(POLL),
+            State::Waiting => sleep_until_change(&log_path, log_len, POLL),
+            State::Answered => {
+                let remaining = match (&thread.answer, seen) {
+                    (Some(answer), Some((_, first))) => {
+                        let total = answer.deliver_at.duration_since(answer.at).unsigned_abs();
+                        total.saturating_sub(first.elapsed()).min(POLL)
+                    }
+                    _ => POLL,
+                };
+                sleep_until_change(&log_path, log_len, remaining);
+            }
             State::Delivered => match pick_up(store, number, now, text_for_this_session) {
                 // Another session was faster. A later round says so.
-                Err(Error::NotNow(_)) => std::thread::sleep(POLL),
+                Err(Error::NotNow(_)) => sleep_until_change(&log_path, log_len, POLL),
                 result => return result,
             },
             State::Done => {
@@ -281,6 +293,74 @@ fn wait(store: &Store, number: u32, _listening: Listening) -> Result<(), Error> 
                 )));
             }
         }
+    }
+}
+
+/// Sleeps until `path` changes on disk (via macOS `kqueue`) or `timeout` elapses.
+#[cfg(target_os = "macos")]
+fn sleep_until_change(path: &Path, seen_len: Option<u64>, timeout: Duration) {
+    use std::os::fd::AsRawFd;
+    if timeout.is_zero() {
+        return;
+    }
+    let Ok(file) = std::fs::File::open(path) else {
+        std::thread::sleep(timeout);
+        return;
+    };
+    // SAFETY: `kqueue()` takes no pointers and returns a new fd or -1.
+    let kq = unsafe { libc::kqueue() };
+    if kq < 0 {
+        std::thread::sleep(timeout);
+        return;
+    }
+    struct Fd(libc::c_int);
+    impl Drop for Fd {
+        fn drop(&mut self) {
+            // SAFETY: `self.0` is an owned file descriptor from `kqueue()`.
+            unsafe { libc::close(self.0) };
+        }
+    }
+    let _kq = Fd(kq);
+    let change = libc::kevent {
+        ident: file.as_raw_fd() as usize,
+        filter: libc::EVFILT_VNODE,
+        flags: libc::EV_ADD | libc::EV_ENABLE | libc::EV_ONESHOT,
+        fflags: libc::NOTE_WRITE | libc::NOTE_EXTEND | libc::NOTE_ATTRIB | libc::NOTE_DELETE | libc::NOTE_RENAME,
+        data: 0,
+        udata: std::ptr::null_mut(),
+    };
+    // Register first, then re-check file length so a write right before registration is never missed.
+    // SAFETY: `change` is a valid stack-allocated struct for 1 registration.
+    if unsafe { libc::kevent(kq, &raw const change, 1, std::ptr::null_mut(), 0, std::ptr::null()) } < 0 {
+        std::thread::sleep(timeout);
+        return;
+    }
+    if seen_len.is_some() && file.metadata().ok().map(|m| m.len()) != seen_len {
+        return;
+    }
+    let mut event = libc::kevent {
+        ident: 0,
+        filter: 0,
+        flags: 0,
+        fflags: 0,
+        data: 0,
+        udata: std::ptr::null_mut(),
+    };
+    let ts = libc::timespec {
+        tv_sec: timeout.as_secs() as libc::time_t,
+        tv_nsec: timeout.subsec_nanos() as libc::c_long,
+    };
+    // SAFETY: `event` and `ts` are valid stack-allocated structs for 1 event.
+    let rc = unsafe { libc::kevent(kq, std::ptr::null(), 0, &raw mut event, 1, &raw const ts) };
+    if rc < 0 {
+        std::thread::sleep(timeout);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn sleep_until_change(_path: &Path, _seen_len: Option<u64>, timeout: Duration) {
+    if !timeout.is_zero() {
+        std::thread::sleep(timeout);
     }
 }
 

@@ -557,3 +557,24 @@ fn oversized_question_json_is_refused_from_stdin_and_file() {
     assert_eq!(from_stdin.status.code(), Some(1));
     assert!(problems(&from_stdin).contains("larger than 512 KB"), "{}", problems(&from_stdin));
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn wait_wakes_promptly_on_log_write_via_kqueue() {
+    let world = World::new();
+    let p = world.ask();
+    let waiting = world.pigeon(&["wait", &p]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    until(|| world.thread(&p).listening);
+    // Let wait enter kevent sleep.
+    sleep(Duration::from_millis(80));
+    let started = Instant::now();
+    world.answer(&p, "fast wake", 0);
+    let output = waiting.wait_with_output().unwrap();
+    assert!(output.status.success(), "{}", problems(&output));
+    assert!(out(&output).contains("fast wake"));
+    assert!(
+        started.elapsed() < Duration::from_millis(350),
+        "expected kqueue wakeup well below 500ms poll interval, took {:?}",
+        started.elapsed()
+    );
+}

@@ -21,6 +21,11 @@ pub struct Jumped(Mutex<Option<HashSet<Asked>>>);
 #[derive(Default)]
 pub struct Seen(Mutex<Option<Last>>);
 
+/// Last store stamp that was already refreshed, shared between `watch::start` and `answer`/`undo`
+/// so a command-triggered refresh does not cause a redundant second refresh on the next tick.
+#[derive(Default)]
+pub struct Watched(Mutex<Option<u64>>);
+
 struct Last {
     empty: bool,
     /// Every question since the start.
@@ -30,45 +35,69 @@ struct Last {
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
         let store = app.state::<Store>();
-        let mut seen = None;
-        let mut next = None;
+        let watched = app.state::<Watched>();
+        let mut next: Option<Timestamp> = None;
         let mut shown = true;
         let mut cleaned: Option<Instant> = None;
         loop {
             let now = Timestamp::now();
             let stamp = store.stamp().ok();
+            let changed = *watched.0.lock().unwrap_or_else(|broken| broken.into_inner()) != stamp;
             // What couldn't be read is shown as soon as it can be, also if nothing changes any more.
             let again = !shown && store.inbox(now).is_ok();
-            if stamp != seen || again || next.is_some_and(|at| now >= at) {
-                seen = stamp;
-                shown = refresh(&app);
-                next = store.next_change(now).ok().flatten();
+            if changed || again || next.is_some_and(|at| now >= at) {
+                match refresh(&app) {
+                    Some(upcoming) => {
+                        shown = true;
+                        next = upcoming;
+                    }
+                    None => shown = false,
+                }
             }
             // The next round sees what is gone. What didn't work is tried again in an hour.
             if cleaned.is_none_or(|at| at.elapsed() >= CLEANUP_EVERY) {
                 let _ = store.delete_finished(Timestamp::now());
                 cleaned = Some(Instant::now());
             }
-            std::thread::sleep(Duration::from_secs(1));
+            let sleep_for = next
+                .map(|at| {
+                    let remaining = at.duration_since(Timestamp::now());
+                    if remaining.is_negative() {
+                        Duration::ZERO
+                    } else {
+                        remaining.unsigned_abs().saturating_add(Duration::from_millis(20))
+                    }
+                })
+                .map_or(Duration::from_secs(1), |until| until.min(Duration::from_secs(1)));
+            std::thread::sleep(sleep_for);
         }
     });
 }
 
-/// False if the questions couldn't be read. Then everything stays as it was.
-pub fn refresh(app: &AppHandle) -> bool {
+/// `None` if the questions couldn't be read (everything stays as it was).
+/// `Some(next)` returns the next time-driven transition computed from the same `Inbox` snapshot.
+pub fn refresh(app: &AppHandle) -> Option<Option<Timestamp>> {
+    let store = app.state::<Store>();
+    // Record the stamp before emitting so `watch::start` skips a duplicate refresh for this change.
+    *app.state::<Watched>()
+        .0
+        .lock()
+        .unwrap_or_else(|broken| broken.into_inner()) = store.stamp().ok();
     // First, so that the page says it if the questions can't be read.
     let _ = app.emit("changed", ());
     let Some(window) = app.get_webview_window("main") else {
-        return true;
+        return Some(store.next_change(Timestamp::now()).ok().flatten());
     };
-    let wanted = app.state::<Store>().settings().is_ok_and(|now| now.notifications);
+    let wanted = store.settings().is_ok_and(|now| now.notifications);
     let quiet = !wanted || window.is_focused().unwrap_or(false);
     let seen = app.state::<Seen>();
     // Before reading: two at the same time must not count in the wrong order.
     let mut seen = seen.0.lock().unwrap_or_else(|broken| broken.into_inner());
-    let Ok(inbox) = app.state::<Store>().inbox(Timestamp::now()) else {
-        return false;
+    let now = Timestamp::now();
+    let Ok(inbox) = store.inbox(now) else {
+        return None;
     };
+    let next = Store::next_change_in(&inbox, now);
     let _ = window.set_badge_count(number(&inbox));
     if new_blocked(&app.state::<Jumped>(), &inbox) {
         let _ = window.request_user_attention(Some(UserAttentionType::Informational));
@@ -79,7 +108,7 @@ pub fn refresh(app: &AppHandle) -> bool {
     if inbox.waiting.is_empty() {
         notify::clear();
     }
-    true
+    Some(next)
 }
 
 /// On the Dock icon: as many as the inbox shows. None instead of a zero.

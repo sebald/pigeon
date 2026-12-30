@@ -1,19 +1,21 @@
 use std::cmp::Reverse;
+use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
 use std::hash::{Hash, Hasher};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
 
 use jiff::{SignedDuration, Timestamp};
 
 use crate::error::Error;
 use crate::log::{self, Event, What};
 use crate::media;
-use crate::thread::{apply, replay};
+use crate::thread::{apply, let_time_pass, replay_base};
 use crate::types::{AnswerError, AnswerInput, Choice, Damaged, Inbox, Media, Question, Settings, State, Thread};
 
 /// An answer the session takes within this time never shows up as "Not picked up yet".
@@ -42,9 +44,36 @@ pub fn default_home() -> Option<PathBuf> {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FileStamp {
+    len: u64,
+    modified: Option<SystemTime>,
+    ino: u64,
+    ctime: (i64, i64),
+}
+
+impl FileStamp {
+    fn of(meta: &fs::Metadata) -> Self {
+        Self {
+            len: meta.len(),
+            modified: meta.modified().ok(),
+            ino: meta.ino(),
+            ctime: (meta.ctime(), meta.ctime_nsec()),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct CachedThread {
+    stamp: FileStamp,
+    thread: Thread,
+}
+
 #[derive(Clone, Debug)]
 pub struct Store {
     home: PathBuf,
+    cache: Arc<Mutex<HashMap<u32, CachedThread>>>,
+    parses: Arc<AtomicU64>,
 }
 
 /// While this exists, the question counts as listened to. The system lets go of the
@@ -72,7 +101,21 @@ impl Store {
             .mode(0o700)
             .create(&home)?;
         fs::create_dir_all(home.join(QUESTIONS))?;
-        Ok(Store { home })
+        Ok(Store {
+            home,
+            cache: Arc::new(Mutex::new(HashMap::new())),
+            parses: Arc::new(AtomicU64::new(0)),
+        })
+    }
+
+    /// Number of `log.jsonl` full disk parses performed by this `Store` handle (cache misses).
+    pub fn parse_count(&self) -> u64 {
+        self.parses.load(Ordering::Relaxed)
+    }
+
+    /// Absolute path to a question's `log.jsonl` file (for OS file watchers such as `kqueue`).
+    pub fn log_path(&self, number: u32) -> PathBuf {
+        self.log(number)
     }
 
     /// Sends a question from [`crate::check_question`] and returns its number. With
@@ -357,8 +400,9 @@ impl Store {
     }
 
     fn read_all(&self, now: Timestamp) -> Result<(Vec<Thread>, Vec<Damaged>), Error> {
+        let numbers = self.numbers()?;
         let (mut threads, mut damaged) = (Vec::new(), Vec::new());
-        for number in self.numbers()? {
+        for &number in &numbers {
             match self.load(number, now) {
                 Ok(thread) => threads.push(thread),
                 // Never completely sent.
@@ -369,6 +413,9 @@ impl Store {
                 }),
             }
         }
+        // Evict deleted threads so the cache never retains stale entries.
+        let mut cache = self.cache.lock().unwrap_or_else(|broken| broken.into_inner());
+        cache.retain(|number, _| numbers.binary_search(number).is_ok());
         Ok((threads, damaged))
     }
 
@@ -416,11 +463,17 @@ impl Store {
     /// delivered, or becomes "Not picked up yet".
     pub fn next_change(&self, now: Timestamp) -> Result<Option<Timestamp>, Error> {
         let threads = self.threads(now)?;
-        let moments = threads.iter().filter_map(|thread| match thread.state {
-            State::Answered => Some(thread.answer.as_ref()?.deliver_at),
-            _ => overdue_at(thread),
-        });
-        Ok(moments.filter(|at| *at > now).min())
+        Ok(next_change_iter(threads.iter(), now))
+    }
+
+    /// Same as [`Store::next_change`], computed directly from an already-loaded [`Inbox`] without re-reading disk.
+    pub fn next_change_in(inbox: &Inbox, now: Timestamp) -> Option<Timestamp> {
+        let all = inbox
+            .waiting
+            .iter()
+            .chain(&inbox.not_picked_up)
+            .chain(&inbox.answered);
+        next_change_iter(all, now)
     }
 
     /// Is a `pigeon wait` running for this question?
@@ -581,19 +634,51 @@ impl Store {
     }
 
     fn load(&self, number: u32, now: Timestamp) -> Result<Thread, Error> {
-        let events = log::read(&self.log(number)).map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => Error::NoSuchQuestion(number),
-            io::ErrorKind::InvalidData => {
-                Error::Broken(format!("The log of P{number} is damaged: {error}."))
+        let path = self.log(number);
+        let meta = fs::metadata(&path).map_err(|error| match error.kind() {
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => {
+                self.cache
+                    .lock()
+                    .unwrap_or_else(|broken| broken.into_inner())
+                    .remove(&number);
+                Error::NoSuchQuestion(number)
             }
             _ => Error::Io(error),
         })?;
-        let thread = replay(number, events, now)?.ok_or(Error::NoSuchQuestion(number))?;
-        Ok(self.complete(thread))
+        let stamp = FileStamp::of(&meta);
+        let cached = {
+            let cache = self.cache.lock().unwrap_or_else(|broken| broken.into_inner());
+            cache
+                .get(&number)
+                .filter(|entry| entry.stamp == stamp)
+                .map(|entry| entry.thread.clone())
+        };
+        let mut thread = if let Some(thread) = cached {
+            thread
+        } else {
+            let events = log::read(&path).map_err(|error| match error.kind() {
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => Error::NoSuchQuestion(number),
+                io::ErrorKind::InvalidData => {
+                    Error::Broken(format!("The log of P{number} is damaged: {error}."))
+                }
+                _ => Error::Io(error),
+            })?;
+            self.parses.fetch_add(1, Ordering::Relaxed);
+            let base = replay_base(number, events)?.ok_or(Error::NoSuchQuestion(number))?;
+            let resolved = self.resolve_media(base);
+            self.cache
+                .lock()
+                .unwrap_or_else(|broken| broken.into_inner())
+                .insert(number, CachedThread { stamp, thread: resolved.clone() });
+            resolved
+        };
+        let_time_pass(&mut thread, now);
+        thread.listening = self.listening(number);
+        Ok(thread)
     }
 
-    /// Adds what the log doesn't say: full paths, and whether a session listens.
-    fn complete(&self, mut thread: Thread) -> Thread {
+    /// Resolves log-relative media filenames into full paths under this question's folder.
+    fn resolve_media(&self, mut thread: Thread) -> Thread {
         let folder = self.folder(thread.number).join("media");
         let in_history = thread.history.iter_mut().flat_map(|m| &mut m.media);
         let in_rounds = thread.rounds.iter_mut().flat_map(|round| all_media_mut(&mut round.question));
@@ -602,6 +687,12 @@ impl Store {
             let name = Path::new(&media.path).file_name().unwrap_or_default();
             media.path = folder.join(name).to_string_lossy().into_owned();
         }
+        thread
+    }
+
+    /// Adds what the log doesn't say: full paths, and whether a session listens.
+    fn complete(&self, thread: Thread) -> Thread {
+        let mut thread = self.resolve_media(thread);
         thread.listening = self.listening(thread.number);
         thread
     }
@@ -738,6 +829,19 @@ fn event(what: What, now: Timestamp) -> Event {
 /// JavaScript dates have no more than milliseconds.
 fn whole_milliseconds(at: Timestamp) -> Timestamp {
     Timestamp::from_millisecond(at.as_millisecond()).unwrap_or(at)
+}
+
+fn next_change_iter<'a>(
+    threads: impl Iterator<Item = &'a Thread>,
+    now: Timestamp,
+) -> Option<Timestamp> {
+    threads
+        .filter_map(|thread| match thread.state {
+            State::Answered => Some(thread.answer.as_ref()?.deliver_at),
+            _ => overdue_at(thread),
+        })
+        .filter(|at| *at > now)
+        .min()
 }
 
 fn overdue_at(thread: &Thread) -> Option<Timestamp> {
