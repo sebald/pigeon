@@ -76,6 +76,24 @@ describe('connectionWords & leftWords', () => {
         null,
       ),
     ).toContain('a link in ~/.claude/skills');
+    expect(
+      connectionWords(
+        { ...baseMac, command: 'linked', skillLink: 'installed' },
+        null,
+      ),
+    ).toContain('the plugin in Claude Code');
+    expect(connectionWords({ ...baseMac, command: 'linked' }, null)).toBe(
+      'The skill in ~/.claude/skills is missing',
+    );
+    expect(connectionWords({ ...baseMac, skillLink: 'linked' }, null)).toBe(
+      'The command in ~/.local/bin is missing',
+    );
+    expect(connectionWords({ ...baseMac, command: 'homeless' }, null)).toBe(
+      'Move Pigeon into your Applications folder first',
+    );
+    expect(connectionWords({ ...baseMac, command: 'off' }, null)).toContain(
+      "can't connect",
+    );
     expect(leftWords({ ...baseMac, skillLink: 'linked' })).toContain(
       'still there',
     );
@@ -92,6 +110,12 @@ describe('codexWords & skillsWords', () => {
     expect(
       codexWords({ ...baseMac, command: 'linked', codexLink: 'linked' }, null),
     ).toBe('The command and skill are linked');
+    expect(codexWords({ ...baseMac, codexLink: 'homeless' }, null)).toBe(
+      'Move Pigeon into your Applications folder first',
+    );
+    expect(codexWords({ ...baseMac, command: 'other' }, null)).toContain(
+      'pigeon-before',
+    );
     expect(skillsWords({ state: 'missing' })).toBe('Not installed');
     expect(skillsWords({ state: 'unknown' })).toContain("Can't tell");
     expect(skillsWords({ state: 'latest', version: '1.0.0' })).toBe(

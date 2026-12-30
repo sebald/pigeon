@@ -1,284 +1,213 @@
-import {
-  createContext,
-  use,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ComponentType,
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { Segmented, type Choice } from '@/components/ui/segmented';
-import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { cn, cva, type VariantProps } from '@/lib/utils';
 
-import { Grow } from '../Grow';
+// From shadcn/ui (base-nova), with Pigeon's colours, text sizes and weights. For forms.
+// The rows of the settings are something else, see SettingsRow.tsx.
 
-type FieldContextValue = {
-  labelId: string;
-  descriptionId: string;
-  /** Registers what clicking anywhere on the row does (for pointer convenience). */
-  registerAction: (action: (() => void) | null) => void;
-};
-
-const FieldContext = createContext<FieldContextValue | null>(null);
-
-function useFieldContext(): FieldContextValue {
-  const ctx = use(FieldContext);
-  if (!ctx) throw new Error('Field subcomponents must be used inside <Field>');
-  return ctx;
-}
-
-/** Semantic group of related settings with a section icon and rounded surface. */
-function FieldSet({
-  title,
-  icon: Icon,
-  resize,
-  children,
-  className,
-}: {
-  title: string;
-  icon: ComponentType<{ className?: string }>;
-  resize?: boolean;
-  children: ReactNode;
-  className?: string;
-}) {
+function FieldSet({ className, ...props }: ComponentProps<'fieldset'>) {
   return (
-    <section
+    <fieldset
       data-slot="field-set"
-      aria-label={title}
-      className={cn('mt-6 first:mt-4', className)}
-    >
-      <h3 className="flex items-center gap-1.5 text-small font-bold text-muted-foreground">
-        <Icon className="size-[1.15em]" />
-        {title}
-      </h3>
-      <div className="mt-2 overflow-clip rounded-field bg-group">
-        {resize ? <Grow>{children}</Grow> : children}
-      </div>
-    </section>
+      className={cn(
+        'flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
-/** What counts as a direct click on an interactive control inside a row. */
-const CONTROL = 'button, [role=switch], [role=radiogroup]';
+function FieldLegend({
+  className,
+  variant = 'legend',
+  ...props
+}: ComponentProps<'legend'> & { variant?: 'legend' | 'label' }) {
+  return (
+    <legend
+      data-slot="field-legend"
+      data-variant={variant}
+      className={cn(
+        'mb-1.5 font-semibold data-[variant=label]:text-small data-[variant=legend]:text-body',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
-type FieldProps = {
-  ref?: Ref<HTMLDivElement>;
-  /** When true, clicking outside the control does nothing (for destructive/connection actions). */
-  onlyControl?: boolean;
-  /** Optional supplementary content rendered below the main row (outside row click delegation). */
-  footer?: ReactNode;
-  children: ReactNode;
-  className?: string;
-};
+function FieldGroup({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="field-group"
+      className={cn(
+        'group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
-/**
- * A single setting row sharing ARIA label/description IDs and row-click delegation
- * with its child control via FieldContext (no render props or DOM queries).
- */
+const fieldVariants = cva({
+  base: 'group/field flex w-full gap-2 data-[invalid=true]:text-on-error',
+  variants: {
+    orientation: {
+      vertical: 'flex-col *:w-full [&>.sr-only]:w-auto',
+      horizontal:
+        'flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px',
+      responsive:
+        'flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px',
+    },
+  },
+  defaultVariants: {
+    orientation: 'vertical',
+  },
+});
+
 function Field({
-  ref,
-  onlyControl = false,
-  footer,
+  className,
+  orientation = 'vertical',
+  ...props
+}: ComponentProps<'div'> & VariantProps<typeof fieldVariants>) {
+  return (
+    <div
+      role="group"
+      data-slot="field"
+      data-orientation={orientation}
+      className={fieldVariants({ orientation, className })}
+      {...props}
+    />
+  );
+}
+
+function FieldContent({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="field-content"
+      className={cn(
+        'group/field-content flex flex-1 flex-col gap-0.5 leading-snug',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
+  return (
+    <Label
+      data-slot="field-label"
+      className={cn(
+        'group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-45 has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-field has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-[:focus-visible]:outline-4 has-[>[data-slot=field]]:has-[:focus-visible]:outline-focus *:data-[slot=field]:p-2.5',
+        'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function FieldTitle({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="field-label"
+      className={cn(
+        'flex w-fit items-center gap-2 text-small font-semibold group-data-[disabled=true]/field:opacity-45',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
+  return (
+    <p
+      data-slot="field-description"
+      className={cn(
+        'text-left text-small text-muted-foreground group-data-[orientation=horizontal]/field:text-balance [[data-variant=legend]+&]:-mt-1.5',
+        'last:mt-0 nth-last-2:-mt-1',
+        '[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-foreground',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function FieldSeparator({
   children,
   className,
-}: FieldProps) {
-  const id = useId();
-  const labelId = `${id}-name`;
-  const descriptionId = `${id}-about`;
-  const actionRef = useRef<(() => void) | null>(null);
-  const [hasAction, setHasAction] = useState(false);
-
-  const registerAction = (action: (() => void) | null) => {
-    actionRef.current = action;
-    setHasAction(action !== null);
-  };
-
-  const wide = hasAction && !onlyControl;
-  const onControl = (event: MouseEvent) =>
-    (event.target as Element).closest(CONTROL) !== null;
-
+  ...props
+}: ComponentProps<'div'> & { children?: ReactNode }) {
   return (
-    <FieldContext value={{ labelId, descriptionId, registerAction }}>
-      <div
-        ref={ref}
-        data-slot="field"
-        tabIndex={ref ? -1 : undefined}
-        role={ref ? 'group' : undefined}
-        aria-labelledby={ref ? labelId : undefined}
-        className={cn(
-          'relative not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:h-px not-first:before:bg-secondary',
-          className,
-        )}
-      >
-        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only convenience; keyboard & screen readers use the focusable control directly */}
-        <div
-          className={cn(
-            'flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-[11px]',
-            wide && 'does',
-          )}
-          // Otherwise the focus would leave the dialog's controls before the click.
-          onMouseDown={event =>
-            wide && !onControl(event) && event.preventDefault()
-          }
-          onClick={event => wide && !onControl(event) && actionRef.current?.()}
+    <div
+      data-slot="field-separator"
+      data-content={!!children}
+      className={cn(
+        'relative -my-2 h-5 text-small group-data-[variant=outline]/field-group:-mb-2',
+        className,
+      )}
+      {...props}
+    >
+      <Separator className="absolute inset-0 top-1/2" />
+      {children && (
+        <span
+          data-slot="field-separator-content"
+          className="relative mx-auto block w-fit bg-background px-2 text-muted-foreground"
         >
           {children}
-        </div>
-        {footer && <div className="px-4 pb-3">{footer}</div>}
-      </div>
-    </FieldContext>
+        </span>
+      )}
+    </div>
   );
 }
 
-/** Label and description block on the left side of a Field row. */
-function FieldContent({
-  name,
-  about,
-  live,
-}: {
-  name: string;
-  about: string;
-  live?: boolean;
+function FieldError({
+  className,
+  children,
+  errors,
+  ...props
+}: ComponentProps<'div'> & {
+  errors?: Array<{ message?: string } | undefined>;
 }) {
-  const { labelId, descriptionId } = useFieldContext();
+  const messages = [...new Set(errors?.flatMap(error => error?.message ?? []))];
+  const content =
+    children ??
+    (messages.length > 1 ? (
+      <ul className="ml-4 flex list-disc flex-col gap-1">
+        {messages.map(message => (
+          <li key={message}>{message}</li>
+        ))}
+      </ul>
+    ) : (
+      messages[0]
+    ));
+  if (!content) return null;
   return (
-    <span data-slot="field-content">
-      <span id={labelId} className="block font-semibold">
-        {name}
-      </span>
-      <span
-        id={descriptionId}
-        role={live ? 'status' : undefined}
-        className="block text-small text-muted-foreground"
-      >
-        {live ? (
-          <span className="glides block" key={about}>
-            {about}
-          </span>
-        ) : (
-          about
-        )}
-      </span>
-    </span>
-  );
-}
-
-/** Registers a row-click delegate cleanly on mount/update and cleans up on unmount. */
-function useRowAction(handler: (() => void) | null) {
-  const { registerAction } = useFieldContext();
-  const latest = useRef(handler);
-  useLayoutEffect(() => {
-    latest.current = handler;
-  });
-  const active = handler !== null;
-  useLayoutEffect(() => {
-    registerAction(active ? () => latest.current?.() : null);
-    return () => registerAction(null);
-    // registerAction identity is stable per Field mount; active toggles when control appears/disappears.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
-}
-
-function FieldSwitch({
-  checked,
-  onChange,
-  ...props
-}: Omit<
-  ComponentProps<typeof Switch>,
-  'aria-labelledby' | 'aria-describedby'
->) {
-  const { labelId, descriptionId } = useFieldContext();
-  const ref = useRef<HTMLSpanElement>(null);
-  useRowAction(() => {
-    ref.current?.focus();
-    onChange(!checked);
-  });
-  return (
-    <Switch
-      ref={ref}
-      checked={checked}
-      onChange={onChange}
-      aria-labelledby={labelId}
-      aria-describedby={descriptionId}
+    <div
+      role="alert"
+      data-slot="field-error"
+      className={cn('text-small text-on-error', className)}
       {...props}
-    />
-  );
-}
-
-function FieldSegmented<Value>({
-  value,
-  choices,
-  onChange,
-  ...props
-}: Omit<
-  ComponentProps<typeof Segmented<Value>>,
-  'aria-labelledby' | 'aria-describedby'
->) {
-  const { labelId, descriptionId } = useFieldContext();
-  const groupRef = useRef<HTMLDivElement>(null);
-  useRowAction(() => {
-    const index = choices.findIndex(c => c.value === value);
-    const nextIndex = (index + 1) % choices.length;
-    const next = choices[nextIndex];
-    if (!next) return;
-    const radios =
-      groupRef.current?.querySelectorAll<HTMLElement>('[role=radio]');
-    radios?.[nextIndex]?.focus();
-    onChange(next.value);
-  });
-  return (
-    <Segmented
-      ref={groupRef}
-      value={value}
-      choices={choices as Choice<Value>[]}
-      onChange={onChange}
-      aria-labelledby={labelId}
-      aria-describedby={descriptionId}
-      {...props}
-    />
-  );
-}
-
-function FieldButton({
-  onClick,
-  delegate = true,
-  ...props
-}: ComponentProps<typeof Button> & {
-  /** Whether clicking the row triggers this button (false for multi-button or guarded rows). */
-  delegate?: boolean;
-}) {
-  const { descriptionId } = useFieldContext();
-  const ref = useRef<HTMLButtonElement>(null);
-  useRowAction(
-    delegate
-      ? () => {
-          ref.current?.focus();
-          ref.current?.click();
-        }
-      : null,
-  );
-  return (
-    <Button
-      ref={ref}
-      aria-describedby={descriptionId}
-      onClick={onClick}
-      {...props}
-    />
+    >
+      {content}
+    </div>
   );
 }
 
 export {
   Field,
-  FieldButton,
   FieldContent,
-  FieldSegmented,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSeparator,
   FieldSet,
-  FieldSwitch,
+  FieldTitle,
 };

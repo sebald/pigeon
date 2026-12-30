@@ -435,7 +435,7 @@ test('a click on a row with a button presses it once, and without a control noth
   await expect(
     dialog(page).getByRole('button', { name: 'Report a bug' }),
   ).toBeFocused();
-  await expect(rowOf(page, 'Connection to Claude')).not.toHaveClass(/does/);
+  await expect(rowOf(page, 'Connection to Claude')).toHaveCSS('cursor', 'auto');
   await dialog(page).getByText('Keyboard shortcuts').click();
   await expect(page.getByRole('dialog', { name: 'Keys' })).toBeVisible();
 });
@@ -605,6 +605,19 @@ test.describe('Claude sessions', () => {
       group(page).getByRole('button', { name: 'Disconnect Claude' }),
     ).toBeVisible();
     expect(await saved(page)).toMatchObject({ allSessionsAsk: true });
+  });
+
+  test('the line that turns into a switch is a new one, so that connecting reads out only its own row', async ({
+    page,
+  }) => {
+    await open(page, 'inbox', '&claude');
+    await page.keyboard.press('Meta+,');
+    const before = await group(page)
+      .getByText('Turns on when you connect Claude')
+      .elementHandle();
+    await group(page).getByRole('button', { name: 'Connect' }).click();
+    await expect(group(page).getByRole('switch')).toBeChecked();
+    expect(await before!.evaluate(line => line.isConnected)).toBe(false);
   });
 
   test("a program of the user's with that name isn't taken for the command, and it says what happens to it", async ({

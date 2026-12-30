@@ -2,14 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogHeader, DialogSheet } from '@/components/ui/dialog';
-import {
-  Field,
-  FieldButton,
-  FieldContent,
-  FieldSegmented,
-  FieldSet,
-  FieldSwitch,
-} from '@/components/ui/field';
 import type { Choice } from '@/components/ui/segmented';
 
 import type { Mac, Skills } from '../bridge';
@@ -43,6 +35,14 @@ import {
   PreferencesIcon,
 } from './Icons';
 import { Key } from './Key';
+import {
+  SettingsButton,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSegmented,
+  SettingsSwitch,
+  SettingsWords,
+} from './SettingsRow';
 
 const THEMES: Choice<Theme>[] = [
   { value: 'system', label: 'System' },
@@ -109,99 +109,102 @@ export function SettingsDialog() {
           shortcut={ariaKeys('close', settings)}
         />
         <div ref={groups}>
-          <FieldSet title="Look" icon={AppearanceIcon}>
-            <Field>
-              <FieldContent name="Appearance" about="System follows your Mac" />
-              <FieldSegmented
+          <SettingsGroup title="Look" icon={AppearanceIcon}>
+            <SettingsRow>
+              <SettingsWords
+                name="Appearance"
+                about="System follows your Mac"
+              />
+              <SettingsSegmented
                 value={settings.theme}
                 choices={THEMES}
                 onChange={theme => change({ theme })}
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Pictures and icons in the list"
                 about="Left of each title. Off: more room for the words"
               />
-              <FieldSwitch
+              <SettingsSwitch
                 checked={settings.listPictures}
                 onChange={listPictures => change({ listPictures })}
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Order of the inbox"
                 about="Blocked: sessions that can't go on without you"
               />
-              <FieldSegmented
+              <SettingsSegmented
                 value={settings.inboxOrder}
                 choices={INBOX_ORDER}
                 onChange={inboxOrder => change({ inboxOrder })}
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="The pigeon pops up"
                 about="When the inbox is empty, and blinks. Off: it is simply there"
               />
-              <FieldSwitch
+              <SettingsSwitch
                 checked={settings.pigeonPopsUp}
                 onChange={pigeonPopsUp => change({ pigeonPopsUp })}
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Highlight the recommendation"
                 about="In lists: the whole row is tinted, not only labelled"
               />
-              <FieldSwitch
+              <SettingsSwitch
                 checked={settings.recommendedStandsOut}
                 onChange={recommendedStandsOut =>
                   change({ recommendedStandsOut })
                 }
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Texts to choose from"
                 about="Like three drafts of a post"
               />
-              <FieldSegmented
+              <SettingsSegmented
                 value={settings.textsToChoose}
                 choices={TEXTS_TO_CHOOSE}
                 onChange={textsToChoose => change({ textsToChoose })}
               />
-            </Field>
-          </FieldSet>
+            </SettingsRow>
+          </SettingsGroup>
 
-          <FieldSet title="Answering" icon={AnsweringIcon}>
-            <Field>
-              <FieldContent
+          <SettingsGroup title="Answering" icon={AnsweringIcon}>
+            <SettingsRow>
+              <SettingsWords
                 name="Take the recommendation with"
                 about="Merging and deleting always ask again"
               />
-              <FieldSegmented
+              <SettingsSegmented
                 value={settings.acceptWith}
                 choices={ACCEPT_WITH}
                 onChange={acceptWith => change({ acceptWith })}
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Answer with single letters"
                 about="A, B, C and the others, without another key"
               />
-              <FieldSwitch
+              <SettingsSwitch
                 checked={settings.letterKeys}
                 onChange={letterKeys => change({ letterKeys })}
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Time to undo"
                 about="How long an answer waits before it is sent"
               />
-              <FieldSegmented
+              <SettingsSegmented
                 value={settings.undoSeconds}
                 choices={choicesOf(
                   [5, 10, 20, 30],
@@ -210,29 +213,29 @@ export function SettingsDialog() {
                 )}
                 onChange={undoSeconds => change({ undoSeconds })}
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Keyboard shortcuts"
                 about="What every key does"
               />
-              <FieldButton
+              <SettingsButton
                 onClick={() =>
                   pigeon.dispatch({ type: 'show', view: { kind: 'keys' } })
                 }
               >
                 Show all keys
-              </FieldButton>
-            </Field>
-          </FieldSet>
+              </SettingsButton>
+            </SettingsRow>
+          </SettingsGroup>
 
-          <FieldSet title="Cleaning up" icon={CleanupIcon}>
-            <Field>
-              <FieldContent
+          <SettingsGroup title="Cleaning up" icon={CleanupIcon}>
+            <SettingsRow>
+              <SettingsWords
                 name="Delete finished questions after"
                 about="Open questions are never deleted"
               />
-              <FieldSegmented
+              <SettingsSegmented
                 value={settings.deleteAfterDays}
                 choices={choicesOf(
                   [7, 14, 30, null],
@@ -241,14 +244,14 @@ export function SettingsDialog() {
                 )}
                 onChange={deleteAfterDays => change({ deleteAfterDays })}
               />
-            </Field>
-          </FieldSet>
+            </SettingsRow>
+          </SettingsGroup>
 
-          <FieldSet title="Pigeon" icon={PreferencesIcon}>
-            <Field
-              footer={mac?.loginBlocked && <MacSettingsButton page="login" />}
+          <SettingsGroup title="Pigeon" icon={PreferencesIcon}>
+            <SettingsRow
+              below={mac?.loginBlocked && <MacSettingsButton page="login" />}
             >
-              <FieldContent
+              <SettingsWords
                 name="Open at login"
                 about={
                   state.loginProblem ??
@@ -258,15 +261,15 @@ export function SettingsDialog() {
                 }
                 live
               />
-              <FieldSwitch
+              <SettingsSwitch
                 checked={mac?.openAtLogin ?? false}
                 onChange={on => void pigeon.openAtLogin(on)}
               />
-            </Field>
-            <Field
-              footer={silenced && <MacSettingsButton page="notifications" />}
+            </SettingsRow>
+            <SettingsRow
+              below={silenced && <MacSettingsButton page="notifications" />}
             >
-              <FieldContent
+              <SettingsWords
                 name="Notification"
                 about={
                   silenced
@@ -275,39 +278,40 @@ export function SettingsDialog() {
                 }
                 live
               />
-              <FieldSwitch
+              <SettingsSwitch
                 checked={settings.notifications}
                 onChange={notifications => change({ notifications })}
               />
-            </Field>
-            <Field>
-              <FieldContent
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Automatic updates"
                 about="Looks once a day and when you open the settings. You decide when to restart"
               />
-              <FieldSwitch
+              <SettingsSwitch
                 checked={settings.automaticUpdates}
                 onChange={automaticUpdates => change({ automaticUpdates })}
               />
-            </Field>
+            </SettingsRow>
             {state.update && (
-              <Field>
-                <FieldContent
+              <SettingsRow>
+                <SettingsWords
                   name={`Version ${state.update.version}`}
                   about={updateWords(state.update)}
                   live
                 />
                 {state.update.state !== 'off' && <UpdateButton />}
-              </Field>
+              </SettingsRow>
             )}
-          </FieldSet>
+          </SettingsGroup>
 
           {mac && (
-            <FieldSet title="Claude sessions" icon={ClaudeIcon} resize>
+            <SettingsGroup title="Claude sessions" icon={ClaudeIcon} resize>
               <ConnectionRow mac={mac} />
+              {/* Two rows with a key each: a line that only turns into a status could be read out. */}
               {connectionOf(mac).state === 'ready' ? (
-                <Field>
-                  <FieldContent
+                <SettingsRow key="switch">
+                  <SettingsWords
                     name="Send questions to Pigeon automatically"
                     live
                     about={
@@ -316,31 +320,31 @@ export function SettingsDialog() {
                         : 'Claude asks in chat unless you type /pigeon. Turn on for new chats'
                     }
                   />
-                  <FieldSwitch
+                  <SettingsSwitch
                     checked={settings.allSessionsAsk}
                     onChange={allSessionsAsk => change({ allSessionsAsk })}
                   />
-                </Field>
+                </SettingsRow>
               ) : (
-                <Field>
-                  <FieldContent
+                <SettingsRow key="words">
+                  <SettingsWords
                     name="Send questions to Pigeon automatically"
                     about="Turns on when you connect Claude"
                   />
-                </Field>
+                </SettingsRow>
               )}
               {mac.skills.state !== 'missing' && (
                 <SkillsRow skills={mac.skills} />
               )}
-            </FieldSet>
+            </SettingsGroup>
           )}
 
           {mac && mac.codexLink !== 'off' && (
-            <FieldSet title="Codex sessions" icon={CodexIcon} resize>
+            <SettingsGroup title="Codex sessions" icon={CodexIcon} resize>
               <CodexRow mac={mac} />
               {connectionOf(mac, true).state === 'ready' || mac.codexAsk ? (
-                <Field>
-                  <FieldContent
+                <SettingsRow key="switch">
+                  <SettingsWords
                     name="Send questions to Pigeon automatically"
                     live
                     about={
@@ -349,42 +353,42 @@ export function SettingsDialog() {
                         : 'Codex asks in chat unless you type $pigeon. Turn on for new chats'
                     }
                   />
-                  <FieldSwitch
+                  <SettingsSwitch
                     checked={mac.codexAsk}
                     onChange={on => void pigeon.setCodexAsk(on)}
                   />
-                </Field>
+                </SettingsRow>
               ) : (
-                <Field>
-                  <FieldContent
+                <SettingsRow key="words">
+                  <SettingsWords
                     name="Send questions to Pigeon automatically"
                     about="Connect Codex first"
                   />
-                </Field>
+                </SettingsRow>
               )}
-            </FieldSet>
+            </SettingsGroup>
           )}
 
-          <FieldSet title="Feedback" icon={FeedbackIcon}>
-            <Field>
-              <FieldContent
+          <SettingsGroup title="Feedback" icon={FeedbackIcon}>
+            <SettingsRow>
+              <SettingsWords
                 name="Found a bug?"
                 about="Opens a public issue on GitHub"
               />
-              <FieldButton onClick={() => pigeon.giveFeedback('bug')}>
+              <SettingsButton onClick={() => pigeon.giveFeedback('bug')}>
                 Report a bug
-              </FieldButton>
-            </Field>
-            <Field>
-              <FieldContent
+              </SettingsButton>
+            </SettingsRow>
+            <SettingsRow>
+              <SettingsWords
                 name="Have an idea?"
                 about="Opens a public issue on GitHub"
               />
-              <FieldButton onClick={() => pigeon.giveFeedback('idea')}>
+              <SettingsButton onClick={() => pigeon.giveFeedback('idea')}>
                 Share an idea
-              </FieldButton>
-            </Field>
-          </FieldSet>
+              </SettingsButton>
+            </SettingsRow>
+          </SettingsGroup>
         </div>
       </DialogSheet>
     </Dialog>
@@ -396,12 +400,12 @@ function UpdateButton() {
   const { pigeon, state } = usePigeon();
   const ready = state.update?.state === 'ready';
   return (
-    <FieldButton
+    <SettingsButton
       variant={ready ? 'default' : 'secondary'}
       onClick={() => (ready ? pigeon.restart() : pigeon.lookForUpdate())}
     >
       {ready ? 'Restart to update' : 'Look for updates'}
-    </FieldButton>
+    </SettingsButton>
   );
 }
 
@@ -415,40 +419,35 @@ function CodexRow({ mac }: { mac: Mac }) {
   const status = connectionOf(mac, true).state;
   const blocked = mac.codexLink === 'other';
   return (
-    <Field ref={row} onlyControl>
-      <FieldContent
+    <SettingsRow ref={row} onlyControl>
+      <SettingsWords
         name="Connection to Codex"
         about={codexWords(mac, state.codexProblem)}
         live
       />
       <span className="flex flex-wrap gap-2">
         {blocked ? (
-          <FieldButton
-            delegate={false}
-            onClick={() => pigeon.showSkillLink(true)}
-          >
+          <SettingsButton onClick={() => pigeon.showSkillLink(true)}>
             Show in Finder
-          </FieldButton>
+          </SettingsButton>
         ) : (
           (status === 'none' || status === 'half') && (
-            <FieldButton
-              delegate={false}
+            <SettingsButton
               onClick={event => event.detail < 2 && void change(true)}
             >
               Connect Codex
-            </FieldButton>
+            </SettingsButton>
           )
         )}
         {mac.ours.codex && (
-          <FieldButton
-            delegate={false}
+          <SettingsButton
             onClick={event => event.detail < 2 && void change(false)}
           >
             Disconnect Codex
-          </FieldButton>
+          </SettingsButton>
         )}
       </span>
-    </Field>
+    </SettingsRow>
   );
 }
 
@@ -485,8 +484,12 @@ function ConnectionRow({ mac }: { mac: Mac }) {
     },
   ].filter(button => button !== false);
   return (
-    <Field ref={row} onlyControl={added}>
-      <FieldContent
+    <SettingsRow
+      ref={row}
+      // A click beside the button must not take the connection away.
+      onlyControl={added}
+    >
+      <SettingsWords
         name="Connection to Claude"
         about={
           left && !problem && !added && now !== 'ready'
@@ -499,17 +502,16 @@ function ConnectionRow({ mac }: { mac: Mac }) {
         // Each its own button, without the focus of the one before, and a double click counts once: neither must connect and disconnect.
         <span className="flex flex-wrap gap-2">
           {buttons.map(({ words, run }) => (
-            <FieldButton
+            <SettingsButton
               key={run.name}
-              delegate={!added && buttons.length === 1}
               onClick={event => event.detail < 2 && void then(run)}
             >
               {words}
-            </FieldButton>
+            </SettingsButton>
           ))}
         </span>
       )}
-    </Field>
+    </SettingsRow>
   );
 }
 
@@ -529,18 +531,18 @@ function SkillsRow({ skills }: { skills: Skills }) {
       ? 'Copied. Run it in a terminal, then /reload-plugins in open sessions'
       : `Couldn't copy it. Run: ${line}`;
   return (
-    <Field>
-      <FieldContent name="Skill /pigeon" about={about} live />
+    <SettingsRow>
+      <SettingsWords name="Skill /pigeon" about={about} live />
       {line && (
-        <FieldButton
+        <SettingsButton
           onClick={async () =>
             setCopied({ line, worked: await pigeon.copyLine(line) })
           }
         >
           Copy update command
-        </FieldButton>
+        </SettingsButton>
       )}
-    </Field>
+    </SettingsRow>
   );
 }
 
