@@ -187,23 +187,62 @@
 :root:has(#list:focus-within) [data-where]:not([data-where~="list"]) {
   visibility: hidden;
 }
-/* In a button nothing is left of it, or the words wouldn't be in the middle. While one types, the answers do that themselves, see .keyed. */
-:root:is(:has([data-note]:focus-within), [data-still-typing]) :not(.keyed) > [data-slot="button"] > [data-where]:not([data-where~="note"]),
-:root:has(#list:focus-within) [data-slot="button"] > [data-where]:not([data-where~="list"]) {
-  display: none;
+/*
+ * In a button nothing is left of it, or the words wouldn't be in the middle. Its room goes
+ * to nothing and comes back, and the button with it. It is a grid because the Mac's WebKit
+ * has no transition to the width of what is in it. The key goes at once and fades in again.
+ */
+.key-room {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  vertical-align: middle;
+  overflow-x: clip;
+  transition: grid-template-columns var(--time-glide) var(--ease), opacity var(--time-glide) var(--ease);
 }
-
-/* On the button that opens the pictures: Space, unless what has the focus takes that key for itself. */
+.key-room[data-gone],
+.without-space,
+:root:is(:has([data-note]:focus-within), [data-still-typing]) .key-room:has(> [data-where]:not([data-where~="note"])),
+:root:has(#list:focus-within) .key-room:has(> [data-where]:not([data-where~="list"])) {
+  grid-template-columns: minmax(0, 0fr);
+  visibility: hidden;
+  opacity: 0;
+  transition-duration: var(--time-glide-out);
+}
+/*
+ * On the button that opens the pictures: Space, unless what has the focus takes that key
+ * for itself. Then the other one comes while it goes, and both take as long as each other,
+ * or the button would first get narrower than it ends. Space is the wider one. A press on it
+ * brings Space back at once, not only after the click: so it never shrinks under the pointer.
+ */
 .without-space {
-  display: none;
+  transition-duration: var(--time-glide);
 }
 :root:has([data-note]:focus-within, :is(button, a, summary, input):not([data-shot], [data-opener], [data-row]):focus) {
   & .with-space {
-    display: none;
+    grid-template-columns: minmax(0, 0fr);
+    visibility: hidden;
+    opacity: 0;
+    transition-duration: var(--time-glide-out);
   }
   & .without-space {
-    display: revert-layer; /* as if nothing hid it here, so a very narrow column still can */
+    grid-template-columns: minmax(0, 1fr);
+    visibility: inherit;
+    opacity: 1;
+    transition-duration: var(--time-glide-out);
   }
+}
+/* It only keeps the room that another one glides in: Toaster.tsx */
+.at-once .key-room {
+  transition: none;
+}
+/* The answers do that themselves, see .keyed. */
+.keyed .key-room {
+  display: contents;
+}
+.keyed .key-room[data-gone] > kbd,
+:root:has(#list:focus-within) .keyed kbd[data-where]:not([data-where~="list"]) {
+  display: none;
 }
 
 /*
@@ -277,7 +316,7 @@
   margin-right: 0;
 }
 /* Exactly as much, so the words never break at another place. */
-.keyed > button > kbd {
+.keyed > button kbd {
   margin-right: calc(var(--hides) * var(--room, 0px) * -1 - (1 - var(--noted)) * var(--wider));
   opacity: calc(1 - var(--hides));
 }
@@ -1010,6 +1049,7 @@ button:not([data-noted][data-short]) > .note-sign {
   }
   .switch-thumb,
   .keyed,
+  .key-room,
   .hint {
     transition: none;
   }

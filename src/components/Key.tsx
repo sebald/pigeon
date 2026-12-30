@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 
 import type { Where } from '../keys';
+import { useLast } from '../use-last';
 import { SIGNS } from './Icons';
 
 type Props = {
@@ -32,5 +33,22 @@ export function Key({ caps, where, className }: Props) {
         );
       })}
     </kbd>
+  );
+}
+
+/**
+ * The room for a key on a button, with the gap before it. The button glides when it comes, goes
+ * or becomes another one: .key-room in app.css. The last one stays in it, unseen, until its room is gone.
+ */
+export function KeyRoom({ caps, where, className }: Props) {
+  // Compared by what is printed: it is another array every time.
+  const last = useLast(caps.join(' ') || null);
+  return (
+    <span
+      className={cn('key-room', className)}
+      data-gone={caps.length === 0 || undefined}
+    >
+      <Key caps={last?.split(' ') ?? []} where={where} />
+    </span>
   );
 }

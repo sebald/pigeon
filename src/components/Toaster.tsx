@@ -189,9 +189,20 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
             data-toast-action
             className="mr-2.5 grid shrink-0 place-items-center *:col-start-1 *:row-start-1"
           >
+            {/* The toast gets its new width at once, and goes straight there. The button glides in it. */}
+            <Button
+              inert
+              aria-hidden
+              tabIndex={-1}
+              className="at-once invisible"
+              keys={newest ? caps('undo', settings) : []}
+              where={whereOf('undo')}
+            >
+              Undo
+            </Button>
             <Button
               data-toast-undo
-              className={`bg-toast-button ${undoable ? '' : 'invisible'}`}
+              className={`justify-self-end bg-toast-button ${undoable ? '' : 'invisible'}`}
               keys={newest ? caps('undo', settings) : []}
               where={whereOf('undo')}
               aria-describedby={text}

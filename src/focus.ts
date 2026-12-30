@@ -211,6 +211,7 @@ export function moveInAnswers(
 /** Follows the state. At once, so that the next key already finds the new place. And only once each. */
 export function useFocusWhereItBelongs(focus: State['focus']) {
   const focused = useRef(0);
+  const opened = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (focus.count === focused.current) return;
     focused.current = focus.count;
@@ -220,6 +221,12 @@ export function useFocusWhereItBelongs(focus: State['focus']) {
     else if (focus.place === 'earlier')
       document.getElementById(EARLIER)?.focus();
     else focusQuestion();
+    // It got the focus once its buttons were there. They start as they are with it, instead of gliding there.
+    const question = titleElement();
+    if (question && question !== opened.current)
+      for (const room of document.querySelectorAll('main .key-room'))
+        for (const glide of room.getAnimations()) glide.finish();
+    opened.current = question;
   }, [focus]);
 }
 

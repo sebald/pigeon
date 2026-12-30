@@ -28,7 +28,7 @@ export function Opener({ question }: { question: Question }) {
         // Where Space would press something else or write, the one that works everywhere. In a very narrow column the words need the room.
         keys={caps('full', state.settings)}
         otherwise={caps('look', state.settings)}
-        className="@max-[11.5rem]:[&>kbd]:hidden"
+        className="@max-[11.5rem]:[&_kbd]:hidden"
         aria-keyshortcuts={[
           ariaKeys('full', state.settings),
           ariaKeys('look', state.settings),
