@@ -268,7 +268,12 @@ fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listen
             }
         }
         match thread.state {
-            State::Waiting | State::Answered => std::thread::sleep(POLL),
+            State::Waiting => std::thread::sleep(POLL),
+            // Not longer than it can still be undone, so the session gets it right after.
+            State::Answered => {
+                let left = thread.answer.as_ref().map_or(POLL, |answer| answer.deliver_at.duration_since(now).unsigned_abs());
+                std::thread::sleep(left.min(POLL));
+            }
             State::Delivered => match pick_up(store, number, now, text_for_this_session) {
                 // Another session was faster. A later round says so.
                 Err(Error::NotNow(_)) => std::thread::sleep(POLL),
