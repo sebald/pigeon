@@ -74,9 +74,14 @@ export function Filter() {
               key={name}
               id={tabOf(name)}
               value={name}
-              // Focus from a press doesn't switch yet, only the click does: one can still drag away.
+              // Focus only switches when the arrow keys bring it from another filter. Not from a press, one can
+              // still drag away, and not when it comes back, from a dialog or with the window.
               onFocus={event => {
-                if (event.currentTarget.matches(':active'))
+                const { currentTarget, relatedTarget } = event;
+                if (
+                  currentTarget.matches(':active') ||
+                  !currentTarget.parentElement!.contains(relatedTarget)
+                )
                   event.preventBaseUIHandler();
               }}
               // Tab leads to the shown list, also after a press that switched nothing.

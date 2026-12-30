@@ -589,6 +589,25 @@ test('a filter switches on the click: a press that is dragged away, or for the c
   await expect(tab(page, 'Answered')).toBeFocused();
 });
 
+test('the list stays when the focus comes back to a filter that was only pressed', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  await tab(page, 'Answered').click({ button: 'right' });
+  await expect(tab(page, 'Answered')).toBeFocused();
+  await page.keyboard.press('Meta+,');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tab(page, 'Answered')).toBeFocused();
+  await expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+  // The same when the window comes to the front again.
+  await tab(page, 'Answered').evaluate((button: HTMLElement) => {
+    button.blur();
+    button.focus();
+  });
+  await expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+});
+
 test('Home and End on a filter go to the first and last question, the list stays', async ({
   page,
 }) => {
