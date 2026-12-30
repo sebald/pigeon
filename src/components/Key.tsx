@@ -13,7 +13,7 @@ type Props = {
   className?: string;
 };
 
-/** A key as it is printed on a button. The border is only seen with the forced colours of a system, which take the background away. Screen readers get it from aria-keyshortcuts instead. */
+/** A key as it is printed on a button. Screen readers get it from aria-keyshortcuts instead. */
 export function Key({ caps, where, className }: Props) {
   if (caps.length === 0) return null;
   return (
@@ -22,7 +22,7 @@ export function Key({ caps, where, className }: Props) {
         const Sign = SIGNS[cap];
         return (
           <span key={cap} data-cap={cap}>
-            {Sign ? <Sign className="size-[0.6875rem]" /> : cap}
+            {Sign ? <Sign /> : cap}
           </span>
         );
       })}

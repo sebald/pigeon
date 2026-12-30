@@ -17,7 +17,7 @@ export const Default = meta.story({
       <Kbd>Esc</Kbd>
       <KbdGroup>
         <Kbd>
-          <Command className="size-[0.6875rem]" />
+          <Command />
         </Kbd>
         <Kbd>K</Kbd>
       </KbdGroup>
