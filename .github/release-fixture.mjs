@@ -7,6 +7,9 @@ import { dirname, join } from 'node:path';
 // The Git settings of this Mac don't count in here: they could sign commits, or lead around the `ssh` of ship.test.mjs.
 process.env.GIT_CONFIG_GLOBAL = '/dev/null';
 process.env.GIT_CONFIG_NOSYSTEM = '1';
+// Git tells its hooks which repository they are in. Then the tests would work in that one.
+for (const name of git('rev-parse', '--local-env-vars').split('\n'))
+  delete process.env[name];
 
 export function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();

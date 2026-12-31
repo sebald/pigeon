@@ -14,6 +14,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { tidy } from './workflow.mjs';
+
 function tree(root) {
   const entries = new Map();
   function visit(path) {
@@ -50,17 +52,12 @@ function execute(command, args) {
   return execFileSync(command, args, { encoding: 'utf8' }).trim();
 }
 
-function detach(mount, mounted, run) {
+function detach(mount, run) {
   try {
     run('hdiutil', ['detach', mount]);
   } catch {
     // Something on this Mac still looks into it, for example the search. It was mounted only to read.
-    try {
-      run('hdiutil', ['detach', '-force', mount]);
-    } catch (error) {
-      // Broken off while mounting: maybe there is nothing to detach.
-      if (mounted) throw error;
-    }
+    run('hdiutil', ['detach', '-force', mount]);
   }
 }
 
@@ -125,8 +122,14 @@ export function verifyBundle(tag, bundle, previousKey, run = execute) {
     mounted = true;
     compareApps(app, join(mount, 'Pigeon.app'));
   } finally {
-    if (mounting) detach(mount, mounted, run);
-    rmSync(scratch, { recursive: true, force: true });
+    if (mounted) tidy(mount, () => detach(mount, run));
+    else if (mounting)
+      try {
+        detach(mount, run);
+      } catch {
+        // Broken off while mounting: there may be nothing to detach.
+      }
+    tidy(scratch, () => rmSync(scratch, { recursive: true, force: true }));
   }
 }
 

@@ -134,6 +134,29 @@ test('a busy image is detached by force', t => {
   assert.deepEqual(detached, [false, true]);
 });
 
+test('an image that stays mounted does not hide what is wrong with it', t => {
+  const { bundle, app } = fixture(t);
+  assert.throws(
+    () =>
+      verifyBundle('v2.0.0', bundle, 'previous', (command, args) => {
+        if (command === 'plutil') return '2.0.0';
+        if (args[0] === 'detach') throw new Error('Resource busy');
+        const to =
+          command === 'tar'
+            ? args.at(-1)
+            : args[0] === 'attach' && args[args.indexOf('-mountpoint') + 1];
+        if (!to) return;
+        cpSync(app, join(to, 'Pigeon.app'), {
+          recursive: true,
+          verbatimSymlinks: true,
+        });
+        if (command === 'hdiutil')
+          writeFileSync(join(to, 'Pigeon.app/evil'), '');
+      }),
+    /Different app contents.*evil/,
+  );
+});
+
 test(
   'Ctrl + C while the image is mounted detaches it',
   { timeout: 30_000 },

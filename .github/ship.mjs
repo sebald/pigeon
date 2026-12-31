@@ -8,7 +8,7 @@ import {
   readFileSync,
   writeFileSync,
   renameSync,
-  rmdirSync,
+  rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -20,6 +20,7 @@ import {
   downloadAsset,
   inventory,
   locked,
+  tidy,
   stable,
   fingerprint,
   verifyDraft,
@@ -177,8 +178,8 @@ async function draft(saved) {
   );
   const root = mkdtempSync(join(tmpdir(), 'pigeon-build-'));
   const checkout = join(root, 'src');
-  git('worktree', 'add', '--detach', checkout, saved.sha);
   try {
+    git('worktree', 'add', '--detach', checkout, saved.sha);
     const build = (...args) =>
       execFileSync('.github/release.sh', args, {
         cwd: checkout,
@@ -210,8 +211,8 @@ async function draft(saved) {
         digest: digest(path),
       })),
     };
-    await goOn();
     save(uploading);
+    await goOn();
     execFileSync(
       'gh',
       [
@@ -233,8 +234,13 @@ async function draft(saved) {
     await goOn();
     downloadDraft(uploading);
   } finally {
-    git('worktree', 'remove', '--force', checkout);
-    rmdirSync(root);
+    tidy(root, () => {
+      // Something the build started may still write into it for a moment.
+      rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+      // Git may have stopped before it knew the checkout. Twice: also if it was still being made.
+      if (git('worktree', 'list', '--porcelain').includes(basename(root)))
+        git('worktree', 'remove', '--force', '--force', checkout);
+    });
   }
 }
 
@@ -242,6 +248,10 @@ async function draft(saved) {
 function adopt(saved) {
   assert(saved.assets, 'Nothing was uploaded yet. Run resume');
   const matches = remote().releases.filter(r => r.tag_name === tag && r.draft);
+  assert(
+    matches.length,
+    'There is no draft on GitHub. Run .github/release.sh resume ' + tag,
+  );
   assert.equal(matches.length, 1, 'Inspect draft before continuing');
   const [release] = matches;
   const assets = saved.assets.map(({ name, digest }) => {

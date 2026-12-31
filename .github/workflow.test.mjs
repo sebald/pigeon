@@ -10,6 +10,7 @@ import {
   verifyDraft,
   checkCI,
   locked,
+  tidy,
 } from './workflow.mjs';
 
 const old = { tag_name: 'v0.5.0', published_at: '2026-01-01', isLatest: true };
@@ -76,6 +77,17 @@ test('a concurrent local run cannot enter, and errors release the lock', async (
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+test('cleaning up gets a second try and never hides an error', () => {
+  let tries = 0;
+  const fail = () => {
+    tries++;
+    throw new Error('busy');
+  };
+  tidy('a folder', () => tries || fail());
+  assert.equal(tries, 1);
+  tidy('a folder', fail);
+  assert.equal(tries, 3);
 });
 test('block absent or red Linux checks and failed Mac runs', () => {
   const pass = { status: 'completed', conclusion: 'success' };

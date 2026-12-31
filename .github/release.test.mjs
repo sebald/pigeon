@@ -61,6 +61,9 @@ function mac(t) {
     });
   return {
     root,
+    app,
+    bin,
+    tool,
     runWith,
     run: (...args) => runWith(join(root, 'key'), ...args),
     steps: () =>
@@ -84,6 +87,38 @@ test('checks first, builds, checks the result, and only the build knows the pass
     'node .github/release.mjs latest key= password=',
   ]);
 });
+
+for (const [what, breakIt] of [
+  ['the build fails', it => it.tool(join(it.bin, 'npx'), 'exit 1')],
+  [
+    'it is built for one kind of Mac',
+    it => it.tool(join(it.bin, 'lipo'), 'echo arm64'),
+  ],
+  [
+    'the command has another version',
+    it => it.tool(join(it.app, 'MacOS/pigeon'), 'echo pigeon 0.9.0'),
+  ],
+  [
+    'the skill is missing',
+    it => rmSync(join(it.app, 'Resources/plugin'), { recursive: true }),
+  ],
+  ['it is not signed', it => it.tool(join(it.bin, 'codesign'), 'exit 1')],
+  [
+    'the home folder is in it',
+    it => writeFileSync(join(it.app, 'MacOS/more'), it.root + '/secret'),
+  ],
+  [
+    'verify.mjs finds something',
+    it =>
+      it.tool(join(it.bin, 'node'), 'case $1 in *verify.mjs) exit 1;; esac'),
+  ],
+])
+  test('stops if ' + what, t => {
+    const it = mac(t);
+    breakIt(it);
+    assert.notEqual(it.run('local-build', 'v0.10.0', 'previous').status, 0);
+    assert.ok(!it.steps().some(step => step.includes('release.mjs latest')));
+  });
 
 test('not ready with a relative path to the key, the build runs in another folder', t => {
   const { runWith } = mac(t);

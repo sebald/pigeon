@@ -14,6 +14,22 @@ export const stable = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 export const fingerprint = value =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
+/**
+ * Cleaning up. It gets a second try, because Ctrl + C may have hit the first. If that fails too it is only said:
+ * it must not hide why the release stopped.
+ */
+export function tidy(what, clean) {
+  try {
+    try {
+      clean();
+    } catch {
+      clean();
+    }
+  } catch (error) {
+    console.error('Left behind: ' + what + '. ' + error.message);
+  }
+}
+
 export async function locked(dir, run) {
   const path = join(dir, 'pigeon-release.lock');
   try {
@@ -27,7 +43,7 @@ export async function locked(dir, run) {
   try {
     return await run();
   } finally {
-    rmdirSync(path);
+    tidy(path, () => rmdirSync(path));
   }
 }
 

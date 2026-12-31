@@ -14,6 +14,10 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { goOn } from './stop.mjs';
+import { tidy } from './workflow.mjs';
+
+const discard = dir =>
+  tidy(dir, () => rmSync(dir, { recursive: true, force: true }));
 
 function requireThat(ok, why) {
   if (!ok) throw new Error(why);
@@ -174,14 +178,14 @@ function prepare({ tag, base, previous, floor }) {
     const review = { ...input, previousSha, history, changes, diff };
     return { dir, url, review };
   } catch (error) {
-    rmSync(dir, { recursive: true });
+    discard(dir);
     throw error;
   }
 }
 
 export function plan(input) {
   const { dir, review } = prepare(input);
-  rmSync(dir, { recursive: true });
+  discard(dir);
   return review;
 }
 
@@ -267,6 +271,6 @@ test "$actual" = "$expected"
     }
     return sha;
   } finally {
-    rmSync(dir, { recursive: true });
+    discard(dir);
   }
 }
