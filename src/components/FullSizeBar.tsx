@@ -93,7 +93,8 @@ export function CloseFullSize() {
   return (
     <CloseButton
       // The focus line stays on the button, because the picture can have any colour.
-      className="fades absolute top-3.5 right-3.5 -outline-offset-4"
+      // On top: in a very low window, 200 % in a small one, the bar reaches up to it.
+      className="fades absolute top-3.5 right-3.5 z-10 -outline-offset-4"
       aria-keyshortcuts={ariaKeys('close', state.settings)}
       onClick={() => pigeon.dispatch({ type: 'show', view: QUESTION })}
     />

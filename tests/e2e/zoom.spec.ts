@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Swipe } from '../../src/swipe';
-import { open, still } from './helpers';
+import { open, still, title } from './helpers';
 
 // View, Larger and Smaller. A browser has what the app's zoom does to the page: a window
 // of 1200 px at 200 % is a viewport of 600 px. `?zoom` is what the app tells the page.
@@ -126,3 +126,21 @@ test('dragging a large picture goes by where the pointer is', async ({
   await page.mouse.up();
   expect((await large.boundingBox())!.x - before).toBeCloseTo(30, 0);
 });
+
+// 480 by 480 at 200 % leaves 240 px, and the bar below the picture takes nearly all of them.
+for (const scene of ['inbox', 'video'] as const) {
+  test(`the x of full size can be clicked in the lowest window, ${scene}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 240, height: 240 });
+    await open(page, scene, '&zoom=200');
+    await title(page).focus();
+    await page.keyboard.press('Meta+y');
+    const full = page.getByRole('dialog');
+    await expect(full).toBeVisible();
+    await still(page);
+    // A real click: it fails if something lies on top of the button.
+    await full.getByRole('button', { name: 'Close' }).click({ timeout: 3000 });
+    await expect(full).toBeHidden();
+  });
+}
