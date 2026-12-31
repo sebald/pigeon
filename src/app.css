@@ -480,7 +480,7 @@ button:not([data-noted][data-short]) > .note-sign {
 .tick-box path {
   transition: stroke-dashoffset var(--time-draw) 40ms var(--ease);
 }
-.tick-box:not([data-on]) path {
+.tick-box:not([data-on], [data-checked]) path {
   stroke-dashoffset: 28;
   transition: stroke-dashoffset 90ms var(--ease);
 }
