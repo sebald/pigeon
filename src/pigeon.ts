@@ -136,69 +136,15 @@ export function createPigeon(
     for (const key of Object.keys(problems) as (keyof MacProblems)[]) {
       const value = problems[key];
       if (value !== undefined && request > (problemApplied[key] ?? 0)) {
+        problemApplied[key] = request;
         freshProblems[key] = value;
       }
     }
     if (request > macApplied) {
-      const prev = state.mac;
       macApplied = request;
-      for (const key of Object.keys(freshProblems) as (keyof MacProblems)[])
-        problemApplied[key] = request;
-      // When a newer mac snapshot changes a field that clears an error, drop older responses' errors for it too.
-      if (prev) {
-        if (prev.command !== mac.command) {
-          problemApplied.commandProblem = Math.max(
-            problemApplied.commandProblem ?? 0,
-            request,
-          );
-          problemApplied.codexProblem = Math.max(
-            problemApplied.codexProblem ?? 0,
-            request,
-          );
-          problemApplied.antigravityProblem = Math.max(
-            problemApplied.antigravityProblem ?? 0,
-            request,
-          );
-        }
-        if (prev.skillLink !== mac.skillLink)
-          problemApplied.skillProblem = Math.max(
-            problemApplied.skillProblem ?? 0,
-            request,
-          );
-        if (prev.codexLink !== mac.codexLink)
-          problemApplied.codexProblem = Math.max(
-            problemApplied.codexProblem ?? 0,
-            request,
-          );
-        if (prev.antigravityLink !== mac.antigravityLink)
-          problemApplied.antigravityProblem = Math.max(
-            problemApplied.antigravityProblem ?? 0,
-            request,
-          );
-      }
       dispatch({ type: 'mac', mac, ...freshProblems });
     } else if (Object.keys(freshProblems).length > 0 && state.mac) {
-      const current = state.mac;
-      const validProblems: MacProblems = {};
-      for (const key of Object.keys(freshProblems) as (keyof MacProblems)[]) {
-        const value = freshProblems[key];
-        const stale =
-          value !== null &&
-          ((key === 'commandProblem' && current.command !== mac.command) ||
-            (key === 'skillProblem' && current.skillLink !== mac.skillLink) ||
-            (key === 'codexProblem' &&
-              (current.codexLink !== mac.codexLink ||
-                current.command !== mac.command)) ||
-            (key === 'antigravityProblem' &&
-              (current.antigravityLink !== mac.antigravityLink ||
-                current.command !== mac.command)));
-        if (!stale) {
-          problemApplied[key] = request;
-          validProblems[key] = value;
-        }
-      }
-      if (Object.keys(validProblems).length > 0)
-        dispatch({ type: 'mac', mac: current, ...validProblems });
+      dispatch({ type: 'mac', mac: state.mac, ...freshProblems });
     }
   }
   function load() {

@@ -11,7 +11,7 @@ use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, symlink};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
@@ -77,13 +77,18 @@ impl Places {
     }
 
     fn antigravity(app: &AppHandle) -> Option<Places> {
-        Some(Places {
+        let contents = std::env::current_exe().ok()?.parent()?.parent()?.to_path_buf();
+        Some(Places::antigravity_in(&contents, &claude::home()?, &claude::own_folder(app)?))
+    }
+
+    fn antigravity_in(contents: &Path, home: &Path, own_folder: &Path) -> Places {
+        Places {
             marker: "plugin.json",
-            plugin: std::env::current_exe().ok()?.parent()?.parent()?.join("Resources/antigravity"),
-            link: claude::home()?.join(".gemini/config/plugins/pigeon"),
+            plugin: contents.join("Resources/antigravity"),
+            link: home.join(".gemini/config/plugins/pigeon"),
             depth: 3,
-            note: claude::own_folder(app)?.join("antigravity-link"),
-        })
+            note: own_folder.join("antigravity-link"),
+        }
     }
 
     fn state(&self) -> SkillLink {
@@ -242,7 +247,6 @@ pub fn show_skill_link(app: AppHandle, assistant: Assistant) -> std::result::Res
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
     use std::os::unix::fs::PermissionsExt;
 
     struct Mac {
@@ -278,17 +282,11 @@ mod tests {
             depth: 2,
             note: mac.root.join("own/codex-link"),
         };
-        let antigravity = Places {
-            marker: "plugin.json",
-            plugin: mac.root.join("Pigeon.app/Contents/Resources/antigravity"),
-            link: mac.root.join(".gemini/config/plugins/pigeon"),
-            depth: 3,
-            note: mac.root.join("own/antigravity-link"),
-        };
+        let antigravity = Places::antigravity_in(&mac.root.join("Pigeon.app/Contents"), &mac.root, &mac.root.join("own"));
         fs::create_dir_all(&codex.plugin).unwrap();
         fs::write(codex.plugin.join("SKILL.md"), "Codex").unwrap();
-        fs::create_dir_all(&antigravity.plugin).unwrap();
-        fs::write(antigravity.plugin.join("plugin.json"), r#"{"name":"pigeon"}"#).unwrap();
+        fs::create_dir_all(mac.root.join("Pigeon.app/Contents/Resources/antigravity")).unwrap();
+        fs::write(mac.root.join("Pigeon.app/Contents/Resources/antigravity/plugin.json"), r#"{"name":"pigeon"}"#).unwrap();
         mac.add().unwrap();
         codex.add(&Installed::No).unwrap();
         antigravity.add(&Installed::No).unwrap();
@@ -554,15 +552,9 @@ mod tests {
     #[test]
     fn an_unmounted_gemini_folder_protects_antigravity_link() {
         let mac = mac();
-        let antigravity = Places {
-            marker: "plugin.json",
-            plugin: mac.root.join("Pigeon.app/Contents/Resources/antigravity"),
-            link: mac.root.join(".gemini/config/plugins/pigeon"),
-            depth: 3,
-            note: mac.root.join("own/antigravity-link"),
-        };
-        fs::create_dir_all(&antigravity.plugin).unwrap();
-        fs::write(antigravity.plugin.join("plugin.json"), r#"{"name":"pigeon"}"#).unwrap();
+        let antigravity = Places::antigravity_in(&mac.root.join("Pigeon.app/Contents"), &mac.root, &mac.root.join("own"));
+        fs::create_dir_all(mac.root.join("Pigeon.app/Contents/Resources/antigravity")).unwrap();
+        fs::write(mac.root.join("Pigeon.app/Contents/Resources/antigravity/plugin.json"), r#"{"name":"pigeon"}"#).unwrap();
         let disk = mac.root.join("gemini-disk");
         fs::create_dir_all(disk.join("config/plugins")).unwrap();
         symlink(&disk, mac.root.join(".gemini")).unwrap();

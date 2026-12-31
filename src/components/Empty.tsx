@@ -431,7 +431,7 @@ function SharedCommand({ mac }: { mac: Mac }) {
         </p>
         <p className="mt-1">
           Connecting Antigravity turns on “Send questions to Pigeon
-          automatically”. If Antigravity asks for permission each time, you can
+          automatically”. If its sandbox asks for permission each time, you can
           copy a rule for that in Settings.
         </p>
       </Folded>

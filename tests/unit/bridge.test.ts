@@ -7,10 +7,11 @@ type Listening = { event: string; handler: Handler; ready(): void };
 const tauri = vi.hoisted(() => ({
   listening: [] as Listening[],
   unlistened: 0,
+  invoke: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => true,
-  invoke: vi.fn(),
+  invoke: tauri.invoke,
   convertFileSrc: (path: string) => path,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
@@ -80,3 +81,20 @@ test('stopped later: it stops at once, and only once', async () => {
   expect(run).toHaveBeenCalledTimes(1);
   expect(tauri.unlistened).toBe(1);
 });
+
+test.each(['claude', 'codex', 'antigravity'] as const)(
+  'the link of %s is the one that is made, removed and shown',
+  async assistant => {
+    tauri.invoke.mockClear();
+    const { connect } = await import('../../src/bridge');
+    const bridge = await connect();
+    await bridge.linkSkill(assistant);
+    await bridge.unlinkSkill(assistant);
+    await bridge.showSkillLink(assistant);
+    expect(tauri.invoke.mock.calls).toEqual([
+      ['link_skill', { assistant }],
+      ['unlink_skill', { assistant }],
+      ['show_skill_link', { assistant }],
+    ]);
+  },
+);

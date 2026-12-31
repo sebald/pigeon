@@ -1299,48 +1299,59 @@ describe('connecting Claude', () => {
     expect(pigeon.get().antigravityProblem).toBe('something is already there');
   });
 
-  test('out-of-order askMac response does not stamp a stale Antigravity error onto a recovered mac', async () => {
-    let front = () => {};
-    let resolveSlowMac!: (mac: Mac) => void;
-    let calls = 0;
+  test('no chat of Antigravity is told to ask here while something is still missing', async () => {
     const pigeon = createPigeon(
       store([], {
-        onInFront: run => void (front = run),
-        linkCommand: () => Promise.reject('permission denied'),
-        mac: () => {
-          calls++;
-          if (calls === 1)
-            return Promise.resolve(
-              needs({
-                command: 'missing',
-                antigravityLink: 'linked',
-              }),
-            );
-          if (calls === 2)
-            return new Promise<Mac>(resolve => (resolveSlowMac = resolve));
-          return Promise.resolve(
-            needs({
-              command: 'linked',
-              antigravityLink: 'linked',
-            }),
-          );
-        },
+        linkSkill: async () => {},
+        linkCommand: async () => {},
+        mac: async () => needs({ command: 'other', antigravityLink: 'linked' }),
       }).bridge,
       SETTINGS,
       stage,
     );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
-    const connecting = pigeon.setAntigravity(true);
-    await vi.waitFor(() => expect(resolveSlowMac).toBeTypeOf('function'));
-    // Newer onInFront call resolves first with command recovered.
-    front();
-    await vi.waitFor(() => expect(pigeon.get().mac?.command).toBe('linked'));
-    // Now the older failing askMac resolves.
-    resolveSlowMac(needs({ command: 'missing', antigravityLink: 'linked' }));
-    await connecting;
-    expect(pigeon.get().mac?.command).toBe('linked');
-    expect(pigeon.get().antigravityProblem).toBeNull();
+    await pigeon.setAntigravity(true);
+    expect(pigeon.get().settings.antigravityAsk).toBe(false);
   });
+
+  test.each(['setCodex', 'setAntigravity'] as const)(
+    '%s(true): the reason why it failed stays, also if the window came to the front meanwhile',
+    async connect => {
+      const link = connect === 'setCodex' ? 'codexLink' : 'antigravityLink';
+      let front = () => {};
+      let answerLate!: (mac: Mac) => void;
+      let calls = 0;
+      const halfway = needs({ [link]: 'linked' });
+      const pigeon = createPigeon(
+        store([], {
+          onInFront: run => void (front = run),
+          linkSkill: async () => {},
+          linkCommand: () => Promise.reject('the folder is locked'),
+          mac: async () => {
+            calls++;
+            if (calls === 1) return needs({});
+            if (calls === 2)
+              return new Promise<Mac>(resolve => (answerLate = resolve));
+            return halfway;
+          },
+        }).bridge,
+        SETTINGS,
+        stage,
+      );
+      await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+      const connecting = pigeon[connect](true);
+      await vi.waitFor(() => expect(answerLate).toBeTypeOf('function'));
+      front();
+      await vi.waitFor(() => expect(pigeon.get().mac?.[link]).toBe('linked'));
+      answerLate(halfway);
+      await connecting;
+      expect(
+        pigeon.get()[
+          connect === 'setCodex' ? 'codexProblem' : 'antigravityProblem'
+        ],
+      ).toBe('the folder is locked');
+    },
+  );
 
   test.each(['setCodex', 'setAntigravity'] as const)(
     '%s(false) keeps the command if another assistant uses it, or if its own link could not be removed',

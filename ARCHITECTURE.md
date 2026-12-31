@@ -106,7 +106,7 @@ All kinds of questions are in `SPEC.md`. What the less common ones need:
 - **A few that belong together:** `"parts": [{ "title", "context"?, "options", "recommend" }]`, 2 to 4 of them, and no `options` beside it. They are answered together or not at all.
 - Options with a picture or a `confirm` don't go into `several` or `parts`. They need a question of their own.
 
-`id` decides the key: `today` T, `yes` Y, `no` X, `comments` and `change` C, `show` S, `done` D, `A` to `G` themselves. The recommended one also has ⌘ Return. Two options with the same key are refused. `sessionId` and `cwd` are added by the command. The id comes from `--session-id`, else from `PIGEON_SESSION_ID`, `CLAUDE_CODE_SESSION_ID` or `CODEX_THREAD_ID`, in this order. Allowed media: png, jpg, gif, webp, mp4, mov, webm. No SVG, because it can carry scripts.
+`id` decides the key: `today` T, `yes` Y, `no` X, `comments` and `change` C, `show` S, `done` D, `A` to `G` themselves. The recommended one also has ⌘ Return. Two options with the same key are refused. `sessionId` and `cwd` are added by the command. The id comes from `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID` or `ANTIGRAVITY_CONVERSATION_ID`, in this order. Allowed media: png, jpg, gif, webp, mp4, mov, webm. No SVG, because it can carry scripts.
 
 Every text is plain text. Nothing from a question is ever put into the page as HTML.
 
@@ -146,8 +146,9 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 
 **Codex has its own**, `pigeon codex-start`, only with its switch on. It always says how to ask, and after that which questions are open: the chat's own, with the command to wait again, and those of other sessions in the same folder or repository that nothing waits for. Which chat it is stands only in what the hook is given (`session_id`), `CODEX_THREAD_ID` is there just for the commands of a chat. The process says nothing either, all chats of the app share one. If the questions can't be read, how to ask is still said.
 
-**Antigravity has its own too**, `pigeon antigravity-start` (`antigravity/hooks.json`). It names the open questions like the one for Claude, and with `antigravityAsk` it also says how to ask.
-- Antigravity puts no id into the environment of its commands. It is in what the hook is given (`conversationId`), and the skill tells the session to pass it on: `--session-id "agy:<id>"`. A `wait` that goes on as a new version gets it as `PIGEON_SESSION_ID`.
+**Antigravity has its own too**, `pigeon antigravity-start` (`antigravity/hooks.json`). With `antigravityAsk` it says how to ask, and in any case which questions of other sessions wait in the folders of the chat.
+- Antigravity runs it only for a new chat, never for one that goes on, so it can't name a chat's own questions.
+- It calls the skill `pigeon:pigeon`, as Antigravity does with the skills of a plugin. Just `pigeon` is the one for Codex: Antigravity reads `~/.agents/skills` too.
 - Nothing is said to subagents (`conversationId` isn't `rootConversationId`), with `CI` or `PIGEON_UNATTENDED`, and below an `agy` that was started with `-p`, `--print` or `--prompt`. That is read from the real arguments of the process, `ps` can't tell a space in one from the space between two.
 - After a long chat was shortened it isn't said again (the user, 2026-12-31).
 

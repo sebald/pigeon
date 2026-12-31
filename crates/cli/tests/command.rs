@@ -657,207 +657,97 @@ fn a_folder_instead_of_the_question_is_named() {
 }
 
 #[test]
-fn explicit_session_id_overrides_environment_and_supports_wait_new() {
+fn a_chat_of_antigravity_is_known_by_its_own_id() {
     let world = World::new();
-    world.write("question.json", &question());
-    let p = out(
-        &world
-            .pigeon(&["--session-id", "agy:conv-42", "ask", "question.json"])
-            .env("CLAUDE_CODE_SESSION_ID", "stale-claude")
-            .env("CODEX_THREAD_ID", "stale-codex")
-            .output()
-            .unwrap(),
-    )
-    .trim()
-    .to_owned();
-    assert_eq!(world.thread(&p).question.session_id.as_deref(), Some("agy:conv-42"));
-
-    let child = world
-        .pigeon(&["--session-id", "agy:conv-42", "wait", "new"])
-        .env("CLAUDE_CODE_SESSION_ID", "stale-claude")
-        .spawn()
-        .unwrap();
-    until(|| world.thread(&p).listening);
-    world.answer(&p, "short reply", 0);
-    let reply = out(&child.wait_with_output().unwrap());
-    assert!(reply.contains("short reply") && !reply.contains("You wanted Pip to look fancier."), "{reply}");
-    assert_eq!(world.thread(&p).picked_up.unwrap().session_id.as_deref(), Some("agy:conv-42"));
-
-    // PIGEON_SESSION_ID overrides CLAUDE_CODE_SESSION_ID/CODEX_THREAD_ID, while --session-id overrides PIGEON_SESSION_ID.
-    let p_env = out(
-        &world
-            .pigeon(&["ask", "question.json"])
-            .env("CLAUDE_CODE_SESSION_ID", "claude-id")
-            .env("CODEX_THREAD_ID", "codex-id")
-            .env("PIGEON_SESSION_ID", "pigeon-env-id")
-            .output()
-            .unwrap(),
-    )
-    .trim()
-    .to_owned();
-    assert_eq!(world.thread(&p_env).question.session_id.as_deref(), Some("pigeon-env-id"));
-
-    let p_flag = out(
-        &world
-            .pigeon(&["--session-id", "flag-id", "ask", "question.json"])
-            .env("PIGEON_SESSION_ID", "pigeon-env-id")
-            .output()
-            .unwrap(),
-    )
-    .trim()
-    .to_owned();
-    assert_eq!(world.thread(&p_flag).question.session_id.as_deref(), Some("flag-id"));
+    let ask = |title: &str, claude: Option<&str>| {
+        let mut question = question();
+        question["title"] = json!(title);
+        world.write("question.json", &question);
+        let mut command = world.pigeon(&["ask", "question.json"]);
+        command.env_remove("CLAUDE_CODE_SESSION_ID").env("ANTIGRAVITY_CONVERSATION_ID", "pip");
+        if let Some(id) = claude {
+            command.env("CLAUDE_CODE_SESSION_ID", id);
+        }
+        world.thread(out(&command.output().unwrap()).trim()).question.session_id
+    };
+    assert_eq!(ask("Which hat?", None).as_deref(), Some("agy:pip"));
+    assert_eq!(ask("Which scarf?", Some("claude-id")).as_deref(), Some("claude-id"));
 }
 
-#[test]
-fn antigravity_start_respects_setting_subagents_unattended_and_reports_open_questions() {
-    let world = World::new();
-    let artifact_dir = world.temp.path().join("brain/conv-1");
-    let transcript = artifact_dir.join("transcript_full.jsonl");
-    fs::create_dir_all(&artifact_dir).unwrap();
-    fs::write(&transcript, "").unwrap();
-
-    let run = |payload: Value, unattended: bool| -> Value {
-        let mut child = world
-            .pigeon(&["antigravity-start"])
-            .env_remove("CI")
-            .env("PIGEON_UNATTENDED", if unattended { "1" } else { "0" })
-            .stdin(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let _ = child.stdin.take().unwrap().write_all(payload.to_string().as_bytes());
-        serde_json::from_str(&out(&child.wait_with_output().unwrap())).unwrap()
-    };
-
-    let base = json!({
-        "hookEventName": "SessionStart",
-        "conversationId": "conv-1",
-        "rootConversationId": "conv-1",
-        "cwd": world.desk(),
-        "workspacePaths": [world.desk()],
-        "transcriptPath": transcript,
+/// What a new chat of Antigravity hears. `changed` goes on top of an ordinary start on the desk.
+fn antigravity_hears(world: &World, changed: Value, env: (&str, &str)) -> String {
+    let mut start = json!({
+        "hookEventName": "SessionStart", "conversationId": "pip", "rootConversationId": "pip",
+        "cwd": world.desk(), "workspacePaths": [world.desk()], "transcriptPath": null, "artifactDirectoryPath": "/tmp/pip",
     });
-
-    // Setting is off by default and no questions exist.
-    assert_eq!(run(base.clone(), false), json!({}));
-
-    // Enable antigravity_ask in store settings.
-    world.store.change_settings(|s| s.antigravity_ask = true).unwrap();
-
-    // Subagent (conversationId != rootConversationId) is skipped.
-    let mut subagent = base.clone();
-    subagent["conversationId"] = json!("sub-1");
-    assert_eq!(run(subagent, false), json!({}));
-
-    // Wrong hookEventName is skipped.
-    let mut other_event = base.clone();
-    other_event["hookEventName"] = json!("Stop");
-    assert_eq!(run(other_event, false), json!({}));
-
-    // Unattended run omits the auto-ask instruction.
-    assert_eq!(run(base.clone(), true), json!({}));
-
-    // Create one open question for this conversation, one unread picked-up answer, and one from another session here.
-    world.write("question.json", &question());
-    let own_open = out(&world.pigeon(&["--session-id", "agy:conv-1", "ask", "question.json"]).output().unwrap())
-        .trim()
-        .to_owned();
-    let mut second = question();
-    second["title"] = json!("Which scarf?");
-    world.write("question.json", &second);
-    let own_unread = out(&world.pigeon(&["--session-id", "agy:conv-1", "ask", "question.json"]).output().unwrap())
-        .trim()
-        .to_owned();
-    world.answer(&own_unread, "blue scarf", 0);
-    out(&world.pigeon(&["--session-id", "agy:conv-1", "wait", &own_unread]).output().unwrap());
-
-    let mut third = question();
-    third["title"] = json!("Which boots?");
-    third["work"] = json!("pip-boots");
-    world.write("question.json", &third);
-    let other_open = out(&world.pigeon(&["--session-id", "other-session", "ask", "question.json"]).output().unwrap())
-        .trim()
-        .to_owned();
-
-    let res = run(base.clone(), false);
-    let msg = res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
-    assert!(msg.contains("read the `pigeon` skill"), "{msg}");
-    assert!(msg.contains("ask_question"), "{msg}");
-    assert!(msg.contains(&own_open) && msg.contains("nothing waits for the answer") && msg.contains("--session-id 'agy:conv-1'"), "{msg}");
-    assert!(msg.contains(&own_unread) && msg.contains("never reached you"), "{msg}");
-    assert!(msg.contains(&other_open) && msg.contains("pip-boots") && msg.contains("--session-id 'agy:conv-1' answers --work <work>"), "{msg}");
-
-    // Another folder doesn't hear of it.
-    let elsewhere = world.temp.path().join("elsewhere");
-    fs::create_dir_all(&elsewhere).unwrap();
-    let mut away = base.clone();
-    away["cwd"] = json!(elsewhere);
-    away["workspacePaths"] = json!([elsewhere]);
-    assert!(!run(away, false).to_string().contains("pip-boots"));
-
-    // Nobody sits in front of a build.
-    let mut build = world
+    for (name, value) in changed.as_object().unwrap() {
+        start[name] = value.clone();
+    }
+    let mut child = world
         .pigeon(&["antigravity-start"])
-        .env("CI", "true")
+        .env_remove("CI")
         .env_remove("PIGEON_UNATTENDED")
+        .env(env.0, env.1)
         .stdin(Stdio::piped())
         .spawn()
         .unwrap();
-    build.stdin.take().unwrap().write_all(base.to_string().as_bytes()).unwrap();
-    assert_eq!(out(&build.wait_with_output().unwrap()), "{}");
+    child.stdin.take().unwrap().write_all(start.to_string().as_bytes()).unwrap();
+    let heard: Value = serde_json::from_str(&out(&child.wait_with_output().unwrap())).unwrap();
+    if heard == json!({}) {
+        return String::new();
+    }
+    heard["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap().to_string()
+}
 
-    // Multi-root workspacePaths matches questions from another workspace folder even when cwd differs.
-    let other_cwd = world.temp.path().join("other-root");
-    fs::create_dir_all(&other_cwd).unwrap();
-    let mut multi_root = base.clone();
-    multi_root["cwd"] = json!(other_cwd);
-    multi_root["workspacePaths"] = json!([other_cwd, world.desk()]);
-    let multi_res = run(multi_root, false);
-    let multi_msg = multi_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
-    assert!(multi_msg.contains(&other_open) && multi_msg.contains("pip-boots"), "{multi_msg}");
+#[test]
+fn a_new_chat_of_antigravity_is_told_to_ask_here_only_with_the_switch_and_somebody_there() {
+    let world = World::new();
+    let nothing = ("PIP", "1");
+    assert_eq!(antigravity_hears(&world, json!({}), nothing), "");
+    world.store.change_settings(|settings| settings.antigravity_ask = true).unwrap();
+    // The skill of a plugin has the name of the plugin before it. Just `pigeon` is the one for Codex.
+    assert!(antigravity_hears(&world, json!({}), nothing).contains("read the skill `pigeon:pigeon`"));
+    assert_eq!(antigravity_hears(&world, json!({ "conversationId": "a-subagent" }), nothing), "");
+    for unattended in [("CI", "true"), ("PIGEON_UNATTENDED", "1")] {
+        assert_eq!(antigravity_hears(&world, json!({}), unattended), "", "{unattended:?}");
+    }
+    assert!(!antigravity_hears(&world, json!({}), ("CI", "false")).is_empty());
+}
 
-    // With antigravity_ask turned off, open questions are still reported, without telling to ask here.
-    world.store.change_settings(|s| s.antigravity_ask = false).unwrap();
-    let off_res = run(base.clone(), false);
-    let off_msg = off_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
-    assert!(!off_msg.contains("read the `pigeon` skill"), "{off_msg}");
-    assert!(off_msg.contains(&own_open) && off_msg.contains(&other_open), "{off_msg}");
-    world.store.change_settings(|s| s.antigravity_ask = true).unwrap();
+#[test]
+fn a_new_chat_of_antigravity_hears_what_waits_in_its_folders() {
+    let world = World::new();
+    let nothing = ("PIP", "1");
+    world.write("question.json", &question());
+    let p = out(&world.pigeon(&["ask", "question.json"]).output().unwrap()).trim().to_string();
+    let elsewhere = world.temp.path().join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
 
-    // Unattended run returns {} even when open questions exist in the workspace.
-    assert_eq!(run(base.clone(), true), json!({}));
+    let heard = antigravity_hears(&world, json!({}), nothing);
+    assert!(heard.contains(&format!("- {p} ")) && heard.contains("answers --work <work>"), "{heard}");
+    assert!(!heard.contains("pigeon:pigeon"), "the switch is off: {heard}");
+    assert!(antigravity_hears(&world, json!({ "cwd": elsewhere, "workspacePaths": [elsewhere, world.desk()] }), nothing).contains(&p));
+    assert_eq!(antigravity_hears(&world, json!({ "cwd": elsewhere, "workspacePaths": [elsewhere] }), nothing), "");
+    // The folder around it only counts if it is a repository.
+    let around = world.temp.path();
+    let from_around = || antigravity_hears(&world, json!({ "cwd": around, "workspacePaths": [] }), nothing);
+    assert_eq!(from_around(), "");
+    fs::create_dir(around.join(".git")).unwrap();
+    assert!(from_around().contains(&p));
 
-    // Active listener on own open question reports `pigeon show` instead of `wait`.
-    let mut active_wait = world
-        .pigeon(&["--session-id", "agy:conv-1", "wait", &own_open])
-        .spawn()
-        .unwrap();
-    until(|| world.thread(&own_open).listening);
-    let listening_res = run(base.clone(), false);
-    let listening_msg = listening_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
-    assert!(listening_msg.contains(&own_open) && listening_msg.contains("a `pigeon wait` runs for it"), "{listening_msg}");
-    let _ = active_wait.kill();
-    let _ = active_wait.wait();
-
-    // Once the picked-up answer appears in the transcript, it is no longer reported as unread.
-    let read_title = answer_title(&world.thread(&own_unread));
-    fs::write(&transcript, format!("{{\"type\":\"GENERIC\",\"content\":\"{read_title}blue scarf\"}}\n")).unwrap();
-    let after_read = run(base, false);
-    let msg_after = after_read["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
-    assert!(!msg_after.contains("never reached you"), "{msg_after}");
+    let mut wait = world.pigeon(&["wait", &p]).spawn().unwrap();
+    until(|| world.thread(&p).listening);
+    assert_eq!(antigravity_hears(&world, json!({}), nothing), "", "somebody waits for it");
+    wait.kill().unwrap();
+    wait.wait().unwrap();
 }
 
 #[test]
 fn antigravity_skill_uses_reactive_background_wait_and_forbids_ask_question() {
     let skill = include_str!("../../../antigravity/skills/pigeon/SKILL.md");
-    for instruction in [
-        "ask_question",
-        "WaitMsBeforeAsync: 500",
-        "Do not poll",
-        "--session-id \"agy:<conversation-id>\" ask -",
-        "\n~/.local/bin/pigeon --session-id \"agy:<conversation-id>\" wait P42\n",
-        "BypassSandbox",
-    ] {
+    for instruction in ["ask_question", "WaitMsBeforeAsync: 500", "Do not poll", "
+~/.local/bin/pigeon wait P42
+", "BypassSandbox"] {
         assert!(skill.contains(instruction), "Missing Antigravity guidance: {instruction}");
     }
     assert!(!skill.contains("write_stdin"));

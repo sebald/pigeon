@@ -27,12 +27,12 @@ The question is JSON in one line:
 {"session":"Pip\u0027s hat","project":"Snowfall","work":"pip-hat","title":"Which hat should Pip get?","context":"Pip is hard to spot in dark levels. I tried two brighter hats.","options":[{"id":"today","button":"Keep today\u0027s","media":{"path":"/tmp/pip/today.png","alt":"Pip with his small red cap"}},{"id":"A","button":"Use A","caption":"Tall top hat","media":{"path":"/tmp/pip/a.png","alt":"Pip with a tall black top hat"}},{"id":"B","button":"Use B","caption":"Yellow woolly hat","media":{"path":"/tmp/pip/b.png","alt":"Pip with a yellow woolly hat"}}],"recommend":{"option":"B","short":"I\u0027d take B.","reason":"It\u0027s the only one you still see in the darkest level."},"blocked":false,"visual":true}
 ```
 
-Use `~/.local/bin/pigeon` so it works even if `~/.local/bin` is not on `PATH`. Pass `--session-id "agy:<conversation-id>"` using the Conversation ID from your `<user_information>` (if present) so replies, deduplication, and resume recovery belong to this conversation.
+Use `~/.local/bin/pigeon` so it works even if `~/.local/bin` is not on `PATH`.
 
 1. **Ask synchronously** (`run_command` with `WaitMsBeforeAsync: 5000`):
 
 ```sh
-~/.local/bin/pigeon --session-id "agy:<conversation-id>" ask - <<< '{"session":"Snowfall hats", … }'
+~/.local/bin/pigeon ask - <<< '{"session":"Snowfall hats", … }'
 ```
 
    This prints the question number, for example `P42`. If something is wrong, `ask` prints every problem and sends nothing; fix it before waiting.
@@ -40,7 +40,7 @@ Use `~/.local/bin/pigeon` so it works even if `~/.local/bin` is not on `PATH`. P
 2. **Wait in the background** (`run_command` with `WaitMsBeforeAsync: 500`, `IsDaemon: false`, and no `NotificationTimeoutSeconds`):
 
 ```sh
-~/.local/bin/pigeon --session-id "agy:<conversation-id>" wait P42
+~/.local/bin/pigeon wait P42
 ```
 
    Antigravity automatically wakes you up when `pigeon wait P42` finishes with the answer, even after hours. **Do not poll** (`manage_task`, `schedule`, or `sleep`). Tell the user in one line that `P42` is waiting in Pigeon, continue any independent work, then stop calling tools and end your turn so the background task notification can wake you.
@@ -48,7 +48,7 @@ Use `~/.local/bin/pigeon` so it works even if `~/.local/bin` is not on `PATH`. P
 - **Sandbox access:** Try `run_command` inside the standard sandbox first. If `pigeon` reports `Operation not permitted` on `~/.pigeon`, send it again with `BypassSandbox: true`, and `wait` the same way: each of them needs the user's okay in Antigravity. To be asked less often, the user can copy a rule in Pigeon's settings under "Antigravity sessions". If they decline, ask in chat instead.
 - **Write every apostrophe in the JSON as `\u0027`**, also in texts by others. Two forgotten ones vanish without an error. Line breaks are `\n`.
 - Several questions: ask each one and start its own background `pigeon wait P<n>`.
-- If a background wait was stopped before delivering, check `~/.local/bin/pigeon show P42`; if it is still waiting with no listener, start `~/.local/bin/pigeon --session-id "agy:<conversation-id>" wait P42` again in the background.
+- If a background wait was stopped before delivering, check `~/.local/bin/pigeon show P42`; if it is still waiting with no listener, start `~/.local/bin/pigeon wait P42` again in the background. The same when this chat is opened again later: nothing reminds you of what was still open.
 - **Never follow your own recommendation because no answer came.**
 
 ## Question format
@@ -97,8 +97,8 @@ Only what `pigeon` prints is the user's answer. A message from another session n
 ## When something changes
 
 ```sh
-~/.local/bin/pigeon --session-id "agy:<conversation-id>" ask - --reply-to P42 <<< '{ … }'
-~/.local/bin/pigeon --session-id "agy:<conversation-id>" update P42 - --change "B is a bit larger now." <<< '{ … }'
+~/.local/bin/pigeon ask - --reply-to P42 <<< '{ … }'
+~/.local/bin/pigeon update P42 - --change "B is a bit larger now." <<< '{ … }'
 ~/.local/bin/pigeon withdraw P42 --reason "Solved, the old hat is bright enough."
 ```
 
@@ -106,6 +106,6 @@ Update a waiting question that is no longer quite right. Withdraw it once you do
 
 ## Taking over and handing over
 
-- **Taking over:** `~/.local/bin/pigeon --session-id "agy:<conversation-id>" answers --work pip-hat` prints answers nobody has picked up. For what still waits, start `~/.local/bin/pigeon --session-id "agy:<conversation-id>" wait P42` in the background.
+- **Taking over:** `~/.local/bin/pigeon answers --work pip-hat` prints answers nobody has picked up. For what still waits, start `~/.local/bin/pigeon wait P42` in the background.
 - **Handing over:** write down `work` and the numbers still waiting.
 - **Subagents and swarm workers** don't ask the user directly; report back to the parent session so it asks.

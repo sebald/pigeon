@@ -228,7 +228,7 @@ fn a_script_with_antigravity_is_not_told_to_ask() {
         assert!(session.status.success(), "{session:?}");
         fs::read_to_string(world.path("heard")).unwrap()
     };
-    assert!(hears("a chat").contains("read the `pigeon` skill"));
+    assert!(hears("a chat").contains("read the skill `pigeon:pigeon`"));
     assert_eq!(hears("-p"), "{}");
 }
 
@@ -525,20 +525,6 @@ fn a_running_wait_goes_on_as_the_new_version() {
 
     update(&world, &installed, "#!/bin/sh\necho \"the new version got: $*\"\n");
     assert_eq!(out(&waiting.wait_with_output().unwrap()), "the new version got: wait P1\n");
-}
-
-/// Antigravity tells its id only once, as an option.
-#[test]
-fn the_new_version_still_knows_which_session_waits() {
-    let world = World::new();
-    let p = world.ask("one", json!({}));
-    let installed = world.path("pigeon");
-    fs::copy(PIGEON, &installed).unwrap();
-    let waiting = world.command(&installed, "one").args(["--session-id", "agy:pip", "wait", &p]).spawn().unwrap();
-    until(|| world.thread(&p).listening);
-
-    update(&world, &installed, "#!/bin/sh\necho \"$PIGEON_SESSION_ID\"\n");
-    assert_eq!(out(&waiting.wait_with_output().unwrap()), "agy:pip\n");
 }
 
 #[test]

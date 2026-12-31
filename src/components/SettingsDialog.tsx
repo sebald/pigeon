@@ -561,7 +561,7 @@ function AntigravitySandboxRow({ pigeonHome }: { pigeonHome: string }) {
   } | null>(null);
   const told = copied !== null && copied.rule === rule;
   const about = !told
-    ? 'Lets Antigravity use Pigeon without asking you each time'
+    ? "Opens Pigeon's folder to Antigravity's sandbox"
     : copied.worked
       ? 'Copied. For agy, add it to permissions.allow in ~/.gemini/antigravity-cli/settings.json. In the app, allow the folder under Settings, Permissions'
       : `Couldn't copy it. The rule is ${rule}`;

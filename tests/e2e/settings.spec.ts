@@ -818,7 +818,7 @@ test.describe('Claude sessions', () => {
     await changeMac(page, { skills: { state: 'latest', version: '0.3.0' } });
     await expect(group(page)).toContainText('Version 0.3.0, up to date');
   });
-  test('unconnected Codex and Antigravity rows do not show Disconnect when only the shared command is ours, and homeless/off hides Show in Finder', async ({
+  test('unconnected Codex and Antigravity rows do not show Disconnect when only the shared command is ours, Show in Finder is there for what is in the way, but not from the disk image', async ({
     page,
   }) => {
     await open(page, 'inbox', '&claude');
@@ -840,6 +840,21 @@ test.describe('Claude sessions', () => {
     await expect(
       agy.getByRole('button', { name: 'Disconnect Antigravity' }),
     ).toHaveCount(0);
+
+    // What is in the way can be looked at, and what is left over can be taken back.
+    await changeMac(page, { codexLink: 'other', antigravityLink: 'other' });
+    for (const region of [codex, agy])
+      await expect(
+        region.getByRole('button', { name: 'Show in Finder' }),
+      ).toBeVisible();
+    await changeMac(page, {
+      skillLink: 'missing',
+      codexLink: 'missing',
+      antigravityLink: 'linked',
+    });
+    await expect(
+      agy.getByRole('button', { name: 'Disconnect Antigravity' }),
+    ).toBeVisible();
 
     await changeMac(page, {
       command: 'homeless',

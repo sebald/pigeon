@@ -36,9 +36,6 @@ const JUST_NOW: Duration = Duration::from_secs(10);
 #[derive(Parser)]
 #[command(name = "pigeon", version)]
 struct Cli {
-    /// Override the session identifier (for assistants that don't expose one in the environment)
-    #[arg(long, global = true, value_name = "ID")]
-    session_id: Option<String>,
     #[command(subcommand)]
     command: Command,
 }
@@ -99,7 +96,7 @@ enum Command {
     /// For Codex's SessionStart hook: how to ask, and which questions are open. Leaves Claude's environment alone
     #[command(hide = true)]
     CodexStart,
-    /// Antigravity SessionStart hook (camelCase protojson).
+    /// For Antigravity's SessionStart hook: how to ask, and which questions wait in its folders
     #[command(hide = true)]
     AntigravityStart,
     /// For the hook of the plugin: whether a session may load the skill without asking the user
@@ -114,8 +111,7 @@ enum Which {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
-    match run(cli.command, cli.session_id.as_deref()) {
+    match run(Cli::parse().command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -124,7 +120,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(command: Command, explicit_session: Option<&str>) -> Result<(), Error> {
+fn run(command: Command) -> Result<(), Error> {
     let home =
         default_home().ok_or_else(|| io::Error::other("no home folder found. Set PIGEON_HOME"))?;
     if matches!(command, Command::CodexStart) {
@@ -136,27 +132,10 @@ fn run(command: Command, explicit_session: Option<&str>) -> Result<(), Error> {
         }
         return Ok(());
     }
-    if matches!(command, Command::AntigravityStart) {
-        let Ok(input) = serde_json::from_reader::<_, start::AntigravityStart>(io::stdin().lock()) else {
-            print("{}")?;
-            return Ok(());
-        };
-        if !start::antigravity_start_should_run(&input) {
-            print("{}")?;
-            return Ok(());
-        }
-        let Ok(store) = Store::open(home) else {
-            print("{}")?;
-            return Ok(());
-        };
-        print(&start::antigravity_start(&store, &input, Timestamp::now())?)?;
-        return Ok(());
-    }
-    let session_id = session_id(explicit_session);
     let store = Store::open(home)?;
     match command {
         Command::Ask { question, reply_to } => {
-            let question = read_question(&question, session_id.clone())?;
+            let question = read_question(&question)?;
             let texts = texts_to_compare(&question);
             let number = store.ask(question, reply_to, Timestamp::now())?;
             print(&format!("P{number}\n"))?;
@@ -167,19 +146,19 @@ fn run(command: Command, explicit_session: Option<&str>) -> Result<(), Error> {
             // Only once, and before it listens: looked for later, a session that was just killed isn't found.
             let session = Session::current();
             let listening = store.listen(number, &named(session), Timestamp::now())?;
-            wait(&store, number, session, listening, session_id.as_deref())?;
+            wait(&store, number, session, listening)?;
         }
         Command::Wait { which: Which::New } => {
             let session = Session::current();
-            let (number, listening) = listen_to_new(&store, session, session_id.as_deref())?;
-            wait(&store, number, session, listening, session_id.as_deref())?;
+            let (number, listening) = listen_to_new(&store, session)?;
+            wait(&store, number, session, listening)?;
         }
         Command::Update {
             number,
             question,
             change,
         } => {
-            let question = read_question(&question, session_id.clone())?;
+            let question = read_question(&question)?;
             let texts = texts_to_compare(&question);
             store.update(number, question, &change, Timestamp::now())?;
             print(&format!("P{number} is updated.\n"))?;
@@ -193,8 +172,12 @@ fn run(command: Command, explicit_session: Option<&str>) -> Result<(), Error> {
         Command::Show { number } => {
             print(&thread_text(&store.thread(number, Timestamp::now())?))?;
         }
-        Command::Answers { work, project } => answers(&store, &work, project.as_deref(), session_id.as_deref())?,
-        Command::CodexStart | Command::AntigravityStart => unreachable!(),
+        Command::Answers { work, project } => answers(&store, &work, project.as_deref())?,
+        Command::CodexStart => unreachable!(),
+        Command::AntigravityStart => {
+            let start = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
+            print(&start::antigravity(&store, &start, Timestamp::now())?)?;
+        }
         Command::SessionStart => {
             // Without it the session still hears about its questions.
             let _ = start::find_the_command();
@@ -223,8 +206,8 @@ fn named(session: Option<Session>) -> String {
 
 /// The question this session has just asked, so that it can ask and wait in one step, before it
 /// knows the number. If several were asked at once, each `wait new` takes another one.
-fn listen_to_new(store: &Store, waits: Option<Session>, current_session: Option<&str>) -> Result<(u32, Listening), Error> {
-    let Some(session) = current_session else {
+fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listening), Error> {
+    let Some(session) = session_id() else {
         return Err(Error::NotNow("Nobody knows which session this is. Wait with the number: pigeon wait P42".to_string()));
     };
     let start = Instant::now();
@@ -232,7 +215,7 @@ fn listen_to_new(store: &Store, waits: Option<Session>, current_session: Option<
         let too_late = start.elapsed() >= LONGEST_UNTIL_ASKED;
         let now = Timestamp::now();
         let mut own = store.threads(now)?;
-        own.retain(|thread| thread.state.is_open() && thread.question.session_id.as_deref() == Some(session));
+        own.retain(|thread| thread.state.is_open() && thread.question.session_id.as_deref() == Some(&session));
         own.sort_by_key(|thread| std::cmp::Reverse(thread.asked_at));
         for thread in own.iter().filter(|thread| !thread.listening) {
             // An older one whose `wait` was stopped must not take the place of the new one.
@@ -258,7 +241,7 @@ fn listen_to_new(store: &Store, waits: Option<Session>, current_session: Option<
     }
 }
 
-fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listening, current_session: Option<&str>) -> Result<(), Error> {
+fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listening) -> Result<(), Error> {
     let program = Program::current();
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
@@ -279,7 +262,7 @@ fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listen
         }
         let mut thread = match read {
             // Perhaps an update of Pigeon wrote something that only the new command knows.
-            Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session, number, current_session).unwrap_or(Error::Broken(problem))),
+            Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session, number).unwrap_or(Error::Broken(problem))),
             thread => thread?,
         };
         if let (State::Answered, Some(answer)) = (thread.state, &thread.answer) {
@@ -298,7 +281,7 @@ fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listen
                 let left = thread.answer.as_ref().map_or(POLL, |answer| answer.deliver_at.duration_since(now).unsigned_abs());
                 std::thread::sleep(left.min(POLL));
             }
-            State::Delivered => match pick_up(store, number, now, current_session, |thread| text_for_this_session(thread, current_session)) {
+            State::Delivered => match pick_up(store, number, now, text_for_this_session) {
                 // Another session was faster. A later round says so.
                 Err(Error::NotNow(_)) => std::thread::sleep(POLL),
                 result => return result,
@@ -318,7 +301,7 @@ fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listen
     }
 }
 
-fn answers(store: &Store, work: &str, project: Option<&str>, current_session: Option<&str>) -> Result<(), Error> {
+fn answers(store: &Store, work: &str, project: Option<&str>) -> Result<(), Error> {
     let mut threads = store.threads(Timestamp::now())?;
     threads.retain(|thread| thread.question.work == work && project.is_none_or(|name| plain(&thread.question.project) == plain(name)));
     one_project(&threads, work)?;
@@ -331,7 +314,7 @@ fn answers(store: &Store, work: &str, project: Option<&str>, current_session: Op
             continue;
         }
         let before = if found { "\n==========\n\n" } else { "" };
-        match pick_up(store, thread.number, Timestamp::now(), current_session, |thread| format!("{before}{}", answer_text(thread))) {
+        match pick_up(store, thread.number, Timestamp::now(), |thread| format!("{before}{}", answer_text(thread))) {
             Ok(()) => found = true,
             Err(Error::NotNow(_)) => {}
             // The others still go out.
@@ -401,13 +384,13 @@ fn earlier(threads: &[Thread]) -> String {
 }
 
 /// The session that asked knows its question.
-fn text_for_this_session(thread: &Thread, current_session: Option<&str>) -> String {
-    let asked_it = thread.question.session_id.is_some() && thread.question.session_id.as_deref() == current_session;
+fn text_for_this_session(thread: &Thread) -> String {
+    let asked_it = thread.question.session_id.is_some() && thread.question.session_id == session_id();
     if asked_it { short_answer_text(thread) } else { answer_text(thread) }
 }
 
-fn pick_up(store: &Store, number: u32, now: Timestamp, current_session: Option<&str>, text: impl FnOnce(&Thread) -> String) -> Result<(), Error> {
-    store.mark_picked_up(number, current_session.map(str::to_owned), now, |thread| print(&text(thread)))?;
+fn pick_up(store: &Store, number: u32, now: Timestamp, text: impl FnOnce(&Thread) -> String) -> Result<(), Error> {
+    store.mark_picked_up(number, session_id(), now, |thread| print(&text(thread)))?;
     Ok(())
 }
 
@@ -427,7 +410,7 @@ impl Program {
 
 /// Goes on as the new version, in the same process, so the session notices nothing.
 /// Only returns if there is no new version or it can't be started.
-fn restart_if_updated(started_as: Option<Program>, session: Option<Session>, number: u32, current_session: Option<&str>) -> Option<Error> {
+fn restart_if_updated(started_as: Option<Program>, session: Option<Session>, number: u32) -> Option<Error> {
     let now = Program::current()?;
     if started_as? == now {
         return None;
@@ -439,9 +422,6 @@ fn restart_if_updated(started_as: Option<Program>, session: Option<Session>, num
     if let Some(session) = session {
         new.env(CLAUDE_PID, session.id().to_string());
     }
-    if let Some(id) = current_session {
-        new.env("PIGEON_SESSION_ID", id);
-    }
     Some(new.exec().into())
 }
 
@@ -452,7 +432,7 @@ fn print(text: &str) -> io::Result<()> {
     out.flush()
 }
 
-fn read_question(path: &Path, current_session: Option<String>) -> Result<Question, Error> {
+fn read_question(path: &Path) -> Result<Question, Error> {
     let here = std::env::current_dir()?;
     let (json, folder) = if path == Path::new("-") {
         let json = read_json(io::stdin().lock())
@@ -467,7 +447,7 @@ fn read_question(path: &Path, current_session: Option<String>) -> Result<Questio
         (json, file.parent().unwrap_or(&here).to_path_buf())
     };
     let mut question = check_question(&json, &folder).map_err(Error::Question)?;
-    question.session_id = current_session;
+    question.session_id = session_id();
     question.cwd = Some(here.to_string_lossy().into_owned());
     Ok(question)
 }
@@ -486,17 +466,20 @@ fn unreadable(error: io::Error) -> String {
     format!("can't be read ({error}). Check the path")
 }
 
-fn session_id(explicit: Option<&str>) -> Option<String> {
-    explicit
+fn session_id() -> Option<String> {
+    std::env::var("CLAUDE_CODE_SESSION_ID")
+        .ok()
         .filter(|id| !id.is_empty())
-        .map(str::to_owned)
-        .or_else(|| std::env::var("PIGEON_SESSION_ID").ok().filter(|id| !id.is_empty()))
-        .or_else(|| std::env::var("CLAUDE_CODE_SESSION_ID").ok().filter(|id| !id.is_empty()))
         .or_else(|| {
             std::env::var("CODEX_THREAD_ID")
                 .ok()
                 .filter(|id| !id.is_empty())
                 .map(|id| codex_id(&id))
+        })
+        // The last one: a Claude or Codex that a chat of Antigravity started is told of its own questions.
+        .or_else(|| {
+            let id = std::env::var("ANTIGRAVITY_CONVERSATION_ID").ok().filter(|id| !id.is_empty())?;
+            Some(format!("agy:{id}"))
         })
 }
 
