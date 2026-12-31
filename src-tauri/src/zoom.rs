@@ -89,15 +89,20 @@ pub fn apply(app: &AppHandle, percent: u32) {
     }
 }
 
-/// A click in the menu. False if it was another item.
-pub fn chosen(app: &AppHandle, id: &str) -> bool {
-    let size: fn(u32) -> u32 = match id {
+/// What an item of the menu does to the size. None if it isn't one of these.
+fn size_after(id: &str) -> Option<fn(u32) -> u32> {
+    Some(match id {
         "larger" => |now| step(now, true),
         "smaller" => |now| step(now, false),
         "actual-size" => |_| 100,
-        _ => return false,
-    };
-    // If it can't be written down, nothing changes. The page says that the file is broken.
+        _ => return None,
+    })
+}
+
+/// A click in the menu. False if it was another item.
+pub fn chosen(app: &AppHandle, id: &str) -> bool {
+    let Some(size) = size_after(id) else { return false };
+    // If it can't be written down, nothing changes.
     let store = app.state::<Store>();
     if let Ok(saved) = store.change_settings(|now| now.zoom = size(now.zoom)) {
         apply(app, saved.zoom);
@@ -134,6 +139,13 @@ mod tests {
         assert_eq!(step(80, false), 80);
         // Written into the file by hand.
         assert_eq!((step(120, true), step(120, false)), (125, 110));
+    }
+
+    #[test]
+    fn each_item_does_what_it_says() {
+        let after = |id| size_after(id).map(|size| size(150));
+        assert_eq!((after("larger"), after("smaller"), after("actual-size")), (Some(175), Some(125), Some(100)));
+        assert_eq!(after("settings"), None);
     }
 
     #[test]

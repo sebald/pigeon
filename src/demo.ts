@@ -1160,6 +1160,8 @@ export type Demo = {
   /** As if changed in the Mac's own settings, and then back to Pigeon. `refuses`: it doesn't let itself be turned on. */
   changeMac(change: Partial<Mac & { refuses: string; saves: boolean }>): void;
   settings(): Settings;
+  /** As if chosen in the Mac's menu "View", in percent. */
+  zoom(percent: number): void;
   /** How often it was asked to restart. */
   restarts: number;
   /** How often it looked for a new version. */
@@ -1282,6 +1284,10 @@ export function demo(query: URLSearchParams): Bridge {
       inFront();
     },
     settings: () => settings,
+    zoom(percent) {
+      settings.zoom = percent;
+      changed();
+    },
     restarts: 0,
     looks: 0,
     swipe: swipe => swiped(swipe),

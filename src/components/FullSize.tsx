@@ -314,6 +314,7 @@ function usePinchAndScroll(
   area: HTMLDivElement | null,
   apply: (change: Change) => void,
 ) {
+  const { pigeon } = usePigeon();
   const latest = useRef(apply);
   useLayoutEffect(() => {
     latest.current = apply;
@@ -333,10 +334,14 @@ function usePinchAndScroll(
     function onWheel(event: WheelEvent) {
       event.preventDefault();
       if (event.ctrlKey) zoomAt(Math.exp(-event.deltaY / 100), pointIn(event));
-      else
+      else {
+        // WebKit counts in the window's points, the page in its own pixels.
+        const size = pigeon.get().settings.zoom / 100;
+        const [x, y] = [-event.deltaX / size, -event.deltaY / size];
         latest.current((zoom, picture, stage) =>
-          move(zoom, -event.deltaX, -event.deltaY, picture, stage),
+          move(zoom, x, y, picture, stage),
         );
+      }
     }
 
     type Gesture = Event & { scale: number; clientX: number; clientY: number };

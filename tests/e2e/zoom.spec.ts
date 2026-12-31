@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { Swipe } from '../../src/swipe';
+import type { Demo } from '../../src/demo';
 import { open, still, title } from './helpers';
 
 // View, Larger and Smaller. A browser has what the app's zoom does to the page: a window
@@ -94,13 +94,45 @@ test('the list follows the fingers as far as they go, also zoomed', async ({
 }) => {
   await zoomed(page, [1600, 900], 200);
   await page.evaluate(() =>
-    (window as unknown as { pigeon: { swipe(s: Swipe): void } }).pigeon.swipe({
+    (window as unknown as { pigeon: Demo }).pigeon.swipe({
       kind: 'move',
       // macOS counts in the window's points.
       x: -100,
     }),
   );
   expect((await page.locator('#list').boundingBox())!.x).toBeCloseTo(-50, 0);
+});
+
+test('chosen while Pigeon is open, the page makes room at once', async ({
+  page,
+}) => {
+  await zoomed(page, [1200, 800], 100);
+  const before = await page.locator(toList).boundingBox();
+  await page.evaluate(() =>
+    (window as unknown as { pigeon: Demo }).pigeon.zoom(200),
+  );
+  await expect
+    .poll(async () => (await page.locator(toList).boundingBox())!.x)
+    .toBeCloseTo(before!.x / 2, 0);
+});
+
+test('two fingers move a large picture as far as they go, also zoomed', async ({
+  page,
+}) => {
+  await open(page, 'wide', '&zoom=200');
+  await page.keyboard.press('Space');
+  const large = page.getByRole('dialog').locator('img');
+  await expect(large).toBeVisible();
+  for (let i = 0; i < 4; i++)
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+  await still(page);
+  const before = (await large.boundingBox())!.x;
+  await page.mouse.move(600, 300);
+  // WebKit counts in the window's points, whatever the zoom.
+  await page.mouse.wheel(-60, 0);
+  await expect
+    .poll(async () => (await large.boundingBox())!.x - before)
+    .toBeCloseTo(30, 0);
 });
 
 test('dragging a large picture goes by where the pointer is', async ({

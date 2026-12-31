@@ -212,7 +212,8 @@ The menu "View" zooms the page as a browser does (`src-tauri/src/zoom.rs`, `WKWe
 
 - **The size is `zoom` in `settings.json`,** percent, and only the menu writes it. The page saves all settings from its own copy, so `save_settings` keeps the stored size. A Pigeon that doesn't know it leaves it out when it saves, then it is 100 again.
 - **The page has to know it** for the room beside the window's buttons. CSS can't find it out, so `main.tsx` puts `settings.zoom` into `--zoom`.
-- **What macOS counts in its own points is converted:** the swipe (`use-swipe.ts`). `movementX` isn't used: it comes from the Mac's own event, so it needn't be converted.
+- **What macOS counts in its own points is converted:** the swipe (`use-swipe.ts`) and moving a picture with two fingers (`deltaX` of a wheel event, `FullSize.tsx`). Dragging a picture goes by `clientX`, because `movementX` isn't necessarily counted in the page's pixels.
+- **Tauri's own items "Zoom In" and "Zoom Out" don't work here:** they send `zoomIn:` and `zoomOut:`, and nothing in the window knows these. Its `zoomHotkeysEnabled` would take ⌘ 0 and forget the size.
 - **The key "+"** can't be named in Tauri, it drops such a shortcut without a word. So `zoom.rs` sets it on the menu item itself, and a second, hidden item has ⌘ =.
 
 ## What only the Mac knows
