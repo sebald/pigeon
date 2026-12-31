@@ -9,7 +9,7 @@
   counter            last number given out
   lock               held while anything is written, never while waiting for somebody
   last-cleanup       when finished questions were last looked through
-  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "listPictures": true, "inboxOrder": "blockedFirst", "pigeonPopsUp": true, "recommendedStandsOut": false, "textsToChoose": "sideBySide", "notifications": true, "automaticUpdates": true, "allSessionsAsk": false }
+  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "listPictures": true, "inboxOrder": "blockedFirst", "pigeonPopsUp": true, "recommendedStandsOut": false, "textsToChoose": "sideBySide", "notifications": true, "automaticUpdates": true, "allSessionsAsk": false, "antigravityAsk": false }
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
@@ -35,6 +35,8 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 | `src-tauri` | The Mac app: window, Dock number, jump, menu | store |
 | `src` | The page: React, Base UI, Tailwind | `src/bridge.ts` only |
 | `plugin` | The skill and the hook for Claude Code | the command |
+| `codex` | The skill for Codex | the command |
+| `antigravity` | The plugin (skill and hooks) for Antigravity | the command |
 
 ## Events
 
@@ -104,7 +106,7 @@ All kinds of questions are in `SPEC.md`. What the less common ones need:
 - **A few that belong together:** `"parts": [{ "title", "context"?, "options", "recommend" }]`, 2 to 4 of them, and no `options` beside it. They are answered together or not at all.
 - Options with a picture or a `confirm` don't go into `several` or `parts`. They need a question of their own.
 
-`id` decides the key: `today` T, `yes` Y, `no` X, `comments` and `change` C, `show` S, `done` D, `A` to `G` themselves. The recommended one also has ⌘ Return. Two options with the same key are refused. `sessionId` (from `CLAUDE_CODE_SESSION_ID`) and `cwd` are added by the command. Allowed media: png, jpg, gif, webp, mp4, mov, webm. No SVG, because it can carry scripts.
+`id` decides the key: `today` T, `yes` Y, `no` X, `comments` and `change` C, `show` S, `done` D, `A` to `G` themselves. The recommended one also has ⌘ Return. Two options with the same key are refused. `sessionId` and `cwd` are added by the command. The id comes from `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID` or `ANTIGRAVITY_CONVERSATION_ID`, in this order. Allowed media: png, jpg, gif, webp, mp4, mov, webm. No SVG, because it can carry scripts.
 
 Every text is plain text. Nothing from a question is ever put into the page as HTML.
 
@@ -119,7 +121,9 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 | `pigeon withdraw P42 --reason "..."` | |
 | `pigeon show P42` | The thread as text |
 | `pigeon answers --work pip-hat` | Answers nobody has picked up, with the whole question. Then, one line each, the last 5 that were |
-| `pigeon session-start` | Only for the hook of the plugin, see below |
+| `pigeon session-start` | Only for the hook of the Claude plugin, see below |
+| `pigeon codex-start` | Only for the Codex `SessionStart` hook |
+| `pigeon antigravity-start` | Only for the hook of the Antigravity plugin, see below |
 
 `pigeon wait` marks the answer as picked up only after it was printed completely. If it is killed in between, the answer is printed a second time: better twice than lost.
 
@@ -127,7 +131,7 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 
 What could go wrong, and what is done about it. Each has a test in `crates/cli/tests/connection.rs`.
 
-1. **The session is killed while it waits.** `pigeon wait` lives on and would take an answer that nobody reads. So it remembers the process of the session (`crates/cli/src/session.rs`): the nearest one above it that is called `claude` or `codex`, or that Claude Code named in `CLAUDE_PID`. It looks every half second whether that one still runs, and ends with it. If none is found, it waits as long as it can: stopping too early would be worse. Codex can run its commands below a process that outlives the chat. So `wait` also ends once its output is a pipe that nobody reads any more.
+1. **The session is killed while it waits.** `pigeon wait` lives on and would take an answer that nobody reads. So it remembers the process of the session (`crates/cli/src/session.rs`): the nearest one above it that is called `claude`, `codex` or `agy`, or that Claude Code named in `CLAUDE_PID`. It looks every half second whether that one still runs, and ends with it. If none is found, it waits as long as it can: stopping too early would be worse. Codex can run its commands below a process that outlives the chat. So `wait` also ends once its output is a pipe that nobody reads any more.
 2. **The answer was printed, but the session died before it read it.** `answers` also names the last answers that were picked up. A session that comes back hears of an answer that isn't in its transcript. The hook looks for the title every printed answer has (`answer_title`).
 3. **Two projects call their work the same.** `answers` hands out nothing and asks for `--project`.
 4. **`answers` while another session waits.** The one that waits gets it.
@@ -141,6 +145,12 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 **The hook** (`plugin/hooks/hooks.json`) runs `pigeon session-start` whenever a session starts, comes back, was cleared or compacted. It prints nothing if nothing is open, because every session pays for each word. An older command doesn't know it and stays silent too.
 
 **Codex has its own**, `pigeon codex-start`, only with its switch on. It always says how to ask, and after that which questions are open: the chat's own, with the command to wait again, and those of other sessions in the same folder or repository that nothing waits for. Which chat it is stands only in what the hook is given (`session_id`), `CODEX_THREAD_ID` is there just for the commands of a chat. The process says nothing either, all chats of the app share one. If the questions can't be read, how to ask is still said.
+
+**Antigravity has its own too**, `pigeon antigravity-start` (`antigravity/hooks.json`). With `antigravityAsk` it says how to ask, and in any case which questions of other sessions wait in the folders of the chat.
+- Antigravity runs it only for a new chat, never for one that goes on, so it can't name a chat's own questions.
+- It calls the skill `pigeon:pigeon`, as Antigravity does with the skills of a plugin. Just `pigeon` is the one for Codex: Antigravity reads `~/.agents/skills` too.
+- Nothing is said to subagents (`conversationId` isn't `rootConversationId`), with `CI` or `PIGEON_UNATTENDED`, and below an `agy` that was started with `-p`, `--print` or `--prompt`. That is read from the real arguments of the process, `ps` can't tell a space in one from the space between two.
+- After a long chat was shortened it isn't said again (the user, 2026-12-31).
 
 **Send questions to Pigeon automatically** (`allSessionsAsk`, off until the user turns it on): then the hook also tells each session to load the skill before its first question (`ASK_HERE` in `crates/cli/src/start.rs`). So Pigeon writes no rule into anybody's CLAUDE.md, and without the switch, the command or the plugin nothing is left of it. Tried with real sessions on 2026-12-28: it held after compacting as well as a line in a CLAUDE.md, 3 of 3 each.
 - It comes again after compacting, so its words give way to an earlier `/pigeon off` or "ask me in the chat".

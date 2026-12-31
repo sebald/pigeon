@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { Mac } from '../../src/bridge';
 import {
+  antigravityWords,
   choicesOf,
   codexWords,
   connectionWords,
@@ -18,8 +19,10 @@ const baseMac: Mac = {
   skillLink: 'missing',
   codexLink: 'missing',
   codexAsk: false,
+  antigravityLink: 'missing',
+  pigeonHome: '/Users/pip/.pigeon',
   skills: { state: 'missing' },
-  ours: { command: false, skill: false, codex: false },
+  ours: { command: false, skill: false, codex: false, antigravity: false },
 };
 
 describe('choicesOf', () => {
@@ -139,5 +142,33 @@ describe('codexWords & skillsWords', () => {
     expect(
       skillsWords({ state: 'old', version: '1.0.0', next: '1.1.0', id: 'p' }),
     ).toBe('Version 1.0.0. 1.1.0 is out');
+  });
+
+  test('describes antigravity conflict, ready, off, homeless, and default states', () => {
+    expect(antigravityWords(baseMac, 'disk full')).toBe('disk full');
+    expect(antigravityWords({ ...baseMac, command: 'off' }, null)).toContain(
+      "can't connect to Antigravity",
+    );
+    expect(
+      antigravityWords({ ...baseMac, antigravityLink: 'other' }, null),
+    ).toContain('~/.gemini/config/plugins/pigeon already exists');
+    expect(
+      antigravityWords(
+        { ...baseMac, command: 'linked', antigravityLink: 'linked' },
+        null,
+      ),
+    ).toBe('The command and plugin are linked');
+    expect(antigravityWords(baseMac, null)).toBe(
+      'Links ~/.local/bin/pigeon and ~/.gemini/config/plugins/pigeon',
+    );
+    expect(
+      antigravityWords(
+        { ...baseMac, command: 'homeless', antigravityLink: 'other' },
+        null,
+      ),
+    ).toBe('Move Pigeon into your Applications folder first');
+    expect(antigravityWords({ ...baseMac, command: 'other' }, null)).toContain(
+      'pigeon-before',
+    );
   });
 });

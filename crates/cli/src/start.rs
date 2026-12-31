@@ -120,7 +120,7 @@ pub fn text(store: &Store, start: &Start, now: Timestamp) -> Result<String, Erro
             own.push(format!("{about}: a `pigeon wait` that isn't yours runs for it and may take the answer. Look with: pigeon show {p}"));
         } else if !listening && asked_it {
             own.push(format!("{about}: nothing waits for the answer any more. Run in the background: pigeon wait {p}"));
-        } else if !listening && is_here(thread, start) {
+        } else if !listening && is_here(thread, &start.cwd) {
             others.push(from_others(thread));
         }
     }
@@ -152,12 +152,12 @@ fn shortened(work: &str) -> String {
 }
 
 /// Asked in the folder where this session starts, or somewhere in the same repository.
-fn is_here(thread: &Thread, start: &Start) -> bool {
+fn is_here(thread: &Thread, folder: &Path) -> bool {
     let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let Some(asked_in) = thread.question.cwd.as_deref().map(|cwd| real(Path::new(cwd))) else {
         return false;
     };
-    let here = real(&start.cwd);
+    let here = real(folder);
     asked_in == here || (here.join(".git").exists() && asked_in.starts_with(&here))
 }
 
@@ -210,9 +210,11 @@ fn never_read(threads: &[Thread], start: &Start) -> Vec<u32> {
 
 /// Codex supplies the lifecycle event, but does not indicate whether a human is attending.
 pub fn codex_attended() -> bool {
-    !["CI", "CODEX_CI", "PIGEON_UNATTENDED"].iter().any(|key| {
-        std::env::var(key).is_ok_and(|value| !matches!(value.as_str(), "" | "0" | "false"))
-    }) && !crate::session::codex_exec()
+    !is_unattended(&["CI", "CODEX_CI", "PIGEON_UNATTENDED"]) && !crate::session::codex_exec()
+}
+
+fn is_unattended(keys: &[&str]) -> bool {
+    keys.iter().any(|key| std::env::var(key).is_ok_and(|value| !matches!(value.as_str(), "" | "0" | "false")))
 }
 
 const CODEX_ASK_HERE: &str = "The user chose Pigeon for questions in interactive Codex chats. Before your first question, load the pigeon skill ($pigeon) and ask there instead of in chat. For each Pigeon question, keep the turn open and collect the numbered wait result before your final response. A background command cannot restart a finished turn. Respect $pigeon off or a request for chat, including before compaction. Skip unattended jobs, scripts, automations and subagents. If the skill or command is unavailable, use chat. Keep tool approvals in Codex.";
@@ -246,7 +248,7 @@ fn codex_questions(store: &Store, start: &Start, now: Timestamp) -> Result<Strin
             } else {
                 format!("{about}: nothing waits for the answer any more. Run and keep the turn open: ~/.local/bin/pigeon wait {p}")
             });
-        } else if !thread.listening && is_here(thread, start) {
+        } else if !thread.listening && is_here(thread, &start.cwd) {
             others.push(from_others(thread));
         }
     }
@@ -258,4 +260,54 @@ fn codex_questions(store: &Store, start: &Start, now: Timestamp) -> Result<Strin
         &others,
     );
     Ok(out)
+}
+
+/// Antigravity calls the skill of a plugin `<plugin>:<skill>`. Just `pigeon` would be the one for Codex.
+const ANTIGRAVITY_ASK_HERE: &str = "The user wants interactive Antigravity chats to ask them in the app Pigeon: before your first question, read the skill `pigeon:pigeon` and ask there instead of in chat or with `ask_question`. Respect `pigeon off` or a request for chat. Skip unattended jobs, scripts and subagents. If the skill or `~/.local/bin/pigeon` is unavailable, or the user declines access, use chat. Keep tool and sandbox approvals in Antigravity.
+";
+
+/// What Antigravity writes to its hook, as far as it matters here.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AntigravityStart {
+    conversation_id: String,
+    root_conversation_id: String,
+    cwd: PathBuf,
+    workspace_paths: Vec<PathBuf>,
+}
+
+/// Its hook runs only for a new chat, not for one that goes on. So there are no questions of its
+/// own yet, only those that others left in its folders.
+pub fn antigravity(store: &Store, start: &AntigravityStart, now: Timestamp) -> Result<String, Error> {
+    let is_subagent = !start.root_conversation_id.is_empty() && start.root_conversation_id != start.conversation_id;
+    if is_subagent || is_unattended(&["CI", "PIGEON_UNATTENDED"]) || crate::session::antigravity_print() {
+        return Ok("{}".to_string());
+    }
+    let ask = store.settings().is_ok_and(|settings| settings.antigravity_ask);
+    let mut out = if ask { ANTIGRAVITY_ASK_HERE.to_string() } else { String::new() };
+    // Also if the questions can't be read: how to ask matters more than what is open.
+    let threads = store.threads(now).unwrap_or_default();
+    let folders = || start.workspace_paths.iter().chain([&start.cwd]).filter(|folder| folder.is_absolute());
+    let others: Vec<String> = threads
+        .iter()
+        .rev()
+        .filter(|thread| thread.state.is_open() && !is_listening(store, thread))
+        .filter(|thread| folders().any(|folder| is_here(thread, folder)))
+        .map(from_others)
+        .collect();
+    list(
+        &mut out,
+        "Questions in Pigeon from other sessions in this folder. Ignore them, unless you take over that work. Then: ~/.local/bin/pigeon answers --work <work>",
+        &others,
+    );
+    if out.is_empty() {
+        return Ok("{}".to_string());
+    }
+    Ok(serde_json::json!({ "injectSteps": [{ "systemMessage": { "systemMessage": out } }] }).to_string())
+}
+
+/// A `wait` notices within a moment that its session is gone, and ends.
+fn is_listening(store: &Store, thread: &Thread) -> bool {
+    let listener = || store.listener(thread.number).and_then(|who| Session::from_text(&who));
+    thread.listening && listener().is_none_or(|session| !session.is_over())
 }

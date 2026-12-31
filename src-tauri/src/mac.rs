@@ -26,6 +26,9 @@ pub struct Mac {
     skill_link: skill_link::SkillLink,
     codex_link: skill_link::SkillLink,
     codex_ask: bool,
+    antigravity_link: skill_link::SkillLink,
+    /// Absolute path to Pigeon's store folder, for Antigravity sandbox rules.
+    pigeon_home: Option<String>,
     ours: Ours,
 }
 
@@ -36,6 +39,7 @@ pub struct Ours {
     command: bool,
     skill: bool,
     codex: bool,
+    antigravity: bool,
 }
 
 #[tauri::command(async)]
@@ -44,6 +48,11 @@ pub fn mac(app: AppHandle) -> Mac {
     let (command, command_ours) = command_link::state(&app);
     let (skill_link, skill_ours) = skill_link::state(&app);
     let (codex_link, codex) = skill_link::codex_state(&app);
+    let (antigravity_link, antigravity) = skill_link::antigravity_state(&app);
+    let pigeon_home = claude::home()
+        .and_then(|_| pigeon_store::default_home())
+        .and_then(|path| std::path::absolute(path).ok())
+        .map(|path| path.to_string_lossy().into_owned());
     Mac {
         open_at_login: login == SMAppServiceStatus::Enabled,
         login_blocked: login == SMAppServiceStatus::RequiresApproval,
@@ -53,7 +62,9 @@ pub fn mac(app: AppHandle) -> Mac {
         skill_link,
         codex_link,
         codex_ask: crate::codex_hook::enabled(),
-        ours: Ours { command: command_ours, skill: skill_ours, codex },
+        antigravity_link,
+        pigeon_home,
+        ours: Ours { command: command_ours, skill: skill_ours, codex, antigravity },
     }
 }
 

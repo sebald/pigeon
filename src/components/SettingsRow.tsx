@@ -127,22 +127,25 @@ export function SettingsWords({
   name,
   about,
   live,
+  grows,
 }: {
   name: string;
   about: string;
+  /** It can get much longer. Then it takes more lines, and what is in <StaysPut> beside it doesn't move. */
+  grows?: boolean;
   /** It can change while one looks at it, then it is read out. */
   live?: boolean;
 }) {
   const names = useRowNames();
   return (
-    <span>
+    <span className={grows ? 'min-w-0 flex-1 basis-48' : 'min-w-0'}>
       <span id={names['aria-labelledby']} className="block font-semibold">
         {name}
       </span>
       <span
         id={names['aria-describedby']}
         role={live ? 'status' : undefined}
-        className="block text-small text-muted-foreground"
+        className="block text-small wrap-anywhere text-muted-foreground"
       >
         {live ? (
           <span className="glides block" key={about}>
@@ -155,6 +158,11 @@ export function SettingsWords({
     </span>
   );
 }
+
+/** For a control beside words that grow: it stays level with the first two lines, instead of in the middle of all. */
+export const StaysPut = ({ children }: { children: ReactNode }) => (
+  <span className="flex h-10 items-center self-start">{children}</span>
+);
 
 /** Both come from the row. */
 type FromRow = keyof Named | 'aria-describedby';

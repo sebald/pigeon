@@ -8,8 +8,8 @@ web
 
 ## Users
 
-Pigeon is for people running several Claude or Codex sessions on a Mac. They
-let work continue across projects, then review a batch of decisions when they
+Pigeon is for people running several Claude, Codex or Antigravity
+sessions on a Mac. They let work continue across projects, then review a batch of decisions when they
 have a moment. Many questions involve comparing pictures, videos or drafts.
 
 ## Product Purpose
@@ -21,7 +21,7 @@ reach the right session or remain visibly available for pickup.
 
 ## Positioning
 
-Pigeon brings questions from both assistants into one local inbox across
+Pigeon brings questions from all three assistants into one local inbox across
 projects. Each question carries its sender, the work to review and a way to
 answer. The session can pick up the decision and continue while the person
 moves on to the next question.
@@ -60,7 +60,8 @@ Follow `DESIGN.md` for the established visual and interaction rules.
 
 - `SPEC.md` records the review of 197 real questions behind the question
   types, the agreed behavior and proposals still under consideration.
-- `README.md` describes current Claude and Codex setup and supported workflows.
+- `README.md` describes the current setup of Claude, Codex and Antigravity
+  and supported workflows.
 - `src/demo.ts`, `design/examples/` and `stories/` supply fictional examples
   for the public repository. Keep real people, projects and media private.
 - `tests/e2e/kinds.spec.ts` covers answering and undoing by keyboard.

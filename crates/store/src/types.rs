@@ -283,6 +283,8 @@ pub struct Settings {
     pub automatic_updates: bool,
     /// Every session is told at its start to ask here, without `/pigeon`. Only the user turns it on.
     pub all_sessions_ask: bool,
+    /// Every Antigravity session is told at its start to ask here. Only the user turns it on.
+    pub antigravity_ask: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -339,6 +341,7 @@ impl Default for Settings {
             notifications: true,
             automatic_updates: true,
             all_sessions_ask: false,
+            antigravity_ask: false,
         }
     }
 }

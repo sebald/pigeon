@@ -34,7 +34,9 @@ export function updateWords(update: Update): string {
 
 export function codexWords(mac: Mac, problem: string | null): string {
   if (problem) return problem;
-  const status = connectionOf(mac, true).state;
+  const status = connectionOf(mac, 'codex').state;
+  if (status === 'off')
+    return "This copy of Pigeon can't connect to Codex sessions";
   if (status === 'homeless')
     return 'Move Pigeon into your Applications folder first';
   if (mac.codexLink === 'other')
@@ -42,6 +44,24 @@ export function codexWords(mac: Mac, problem: string | null): string {
   if (status === 'ready') return 'The command and skill are linked';
   return (
     'Links ~/.local/bin/pigeon and ~/.agents/skills/pigeon' +
+    (mac.command === 'other'
+      ? '. Your own pigeon is kept as pigeon-before'
+      : '')
+  );
+}
+
+export function antigravityWords(mac: Mac, problem: string | null): string {
+  if (problem) return problem;
+  const status = connectionOf(mac, 'antigravity').state;
+  if (status === 'off')
+    return "This copy of Pigeon can't connect to Antigravity sessions";
+  if (status === 'homeless')
+    return 'Move Pigeon into your Applications folder first';
+  if (mac.antigravityLink === 'other')
+    return '~/.gemini/config/plugins/pigeon already exists. Pigeon leaves it alone';
+  if (status === 'ready') return 'The command and plugin are linked';
+  return (
+    'Links ~/.local/bin/pigeon and ~/.gemini/config/plugins/pigeon' +
     (mac.command === 'other'
       ? '. Your own pigeon is kept as pigeon-before'
       : '')

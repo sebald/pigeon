@@ -30,6 +30,12 @@ verify() {
   done
   test "$("$app/Contents/MacOS/pigeon" --version)" = "pigeon ${1#v}"
   test -f "$app/Contents/Resources/plugin/.claude-plugin/plugin.json" || { echo "The skill isn't in the app." >&2; exit 1; }
+  for file in codex/SKILL.md codex/text.md codex/parts.md codex/final.md \
+    antigravity/plugin.json antigravity/hooks.json \
+    antigravity/skills/pigeon/SKILL.md antigravity/skills/pigeon/text.md \
+    antigravity/skills/pigeon/parts.md antigravity/skills/pigeon/final.md; do
+    test -f "$app/Contents/Resources/$file" || { echo "Missing bundled resource: $file" >&2; exit 1; }
+  done
   codesign --verify --deep --strict "$app"
   if grep -rqaF "$HOME/" "$app"; then
     echo "The app contains the path of your home folder. Not published." >&2

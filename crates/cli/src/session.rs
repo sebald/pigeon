@@ -20,9 +20,9 @@ impl fmt::Display for Session {
 }
 
 impl Session {
-    /// The nearest process above this one that is Claude Code or Codex. `None` if there is none.
+    /// The nearest process above this one that is Claude Code, Codex, or Antigravity. `None` if there is none.
     /// Then nobody can know when it ends, and it is better to wait on than to stop early.
-    /// Codex can run its commands below a process that outlives the chat. Then only
+    /// Codex or Antigravity can run commands below a process that outlives the chat. Then only
     /// `stdout_is_closed` tells that nobody reads any more.
     pub fn current() -> Option<Session> {
         let named = std::env::var(CLAUDE_PID).ok().and_then(|id| id.parse().ok());
@@ -112,7 +112,7 @@ pub fn stdout_is_closed() -> bool {
 }
 
 fn is_session_process(name: &str) -> bool {
-    matches!(name, "claude" | "codex")
+    matches!(name, "claude" | "codex" | "agy")
 }
 
 /// Detect the non-interactive CLI even when the hook runs through a shell.
@@ -127,4 +127,139 @@ pub fn codex_exec() -> bool {
         id = process.parent;
     }
     false
+}
+
+#[cfg(target_os = "macos")]
+fn process_args(id: u32) -> Option<Vec<String>> {
+    let mut mib = [libc::CTL_KERN, libc::KERN_PROCARGS2, id as libc::c_int];
+    let mut size: libc::size_t = 0;
+    // SAFETY: `mib` has 3 valid elements; passing a null buffer queries the required byte length.
+    if unsafe { libc::sysctl(mib.as_mut_ptr(), 3, std::ptr::null_mut(), &raw mut size, std::ptr::null_mut(), 0) } != 0
+        || size < size_of::<libc::c_int>()
+    {
+        return None;
+    }
+    let mut buf = vec![0u8; size.saturating_add(1024)];
+    let mut actual = buf.len();
+    // SAFETY: `buf` is valid for `actual` bytes and outlives the syscall.
+    if unsafe { libc::sysctl(mib.as_mut_ptr(), 3, buf.as_mut_ptr().cast(), &raw mut actual, std::ptr::null_mut(), 0) } != 0
+        || actual < size_of::<libc::c_int>()
+    {
+        return None;
+    }
+    buf.truncate(actual);
+    parse_procargs2(&buf)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn process_args(_: u32) -> Option<Vec<String>> {
+    None
+}
+
+fn parse_procargs2(buf: &[u8]) -> Option<Vec<String>> {
+    let argc_bytes: [u8; 4] = buf.get(..4)?.try_into().ok()?;
+    let argc = i32::from_ne_bytes(argc_bytes);
+    if argc < 0 {
+        return None;
+    }
+    let argc = argc as usize;
+    let mut i = 4;
+    while i < buf.len() && buf[i] != 0 {
+        i += 1;
+    }
+    while i < buf.len() && buf[i] == 0 {
+        i += 1;
+    }
+    let mut args = Vec::with_capacity(argc.min(64));
+    for _ in 0..argc {
+        let start = i;
+        while i < buf.len() && buf[i] != 0 {
+            i += 1;
+        }
+        if i >= buf.len() {
+            break;
+        }
+        args.push(String::from_utf8_lossy(&buf[start..i]).into_owned());
+        i += 1;
+    }
+    Some(args)
+}
+
+/// Whether `agy` runs a single prompt for a script. `agy acp` is an editor with somebody in front of it.
+pub fn antigravity_print() -> bool {
+    let mut id = std::os::unix::process::parent_id();
+    for _ in 0..32 {
+        let Some(process) = look_up(id).filter(|_| id > 1) else { break };
+        if process.name == "agy" {
+            return process_args(id).is_none_or(|args| asks_to_print(&args));
+        }
+        id = process.parent;
+    }
+    false
+}
+
+/// Looks at every word, because nobody knows which options of a later `agy` take a value. In doubt it
+/// is a script: a chat that isn't told to ask here asks in the chat, a script would wait for hours.
+fn asks_to_print(args: &[String]) -> bool {
+    args.iter().skip(1).take_while(|word| *word != "--").any(|word| {
+        let option = word.split('=').next().unwrap_or(word);
+        matches!(option, "-p" | "--p" | "-print" | "--print" | "-prompt" | "--prompt")
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_single_prompt_for_a_script_counts_as_print() {
+        let print = |args: &[&str]| asks_to_print(&args.iter().map(ToString::to_string).collect::<Vec<_>>());
+        for script in [
+            &["agy", "-p", "check"][..],
+            &["agy", "--print", "check"],
+            &["agy", "-print", "check"],
+            &["agy", "--prompt=check"],
+            &["agy", "--project", "My App", "-p", "check"],
+            &["agy", "--an-option-of-tomorrow", "value", "-p", "check"],
+        ] {
+            assert!(print(script), "{script:?}");
+        }
+        for chat in [
+            &["agy"][..],
+            &["agy", "acp"],
+            &["agy", "server", "run"],
+            &["agy", "--prompt-interactive", "start"],
+            &["agy", "-i", "please fix -p"],
+            &["agy", "--print-timeout", "5s"],
+            &["agy", "--", "-p"],
+        ] {
+            assert!(!print(chat), "{chat:?}");
+        }
+    }
+
+    #[test]
+    fn parses_procargs2_layout_preserving_spaces_and_empty_args() {
+        let mut buf = Vec::new();
+        buf.extend_from_slice(&4i32.to_ne_bytes());
+        buf.extend_from_slice(b"/Applications/Google Antigravity.app/agy\0\0\0");
+        buf.extend_from_slice(b"/Applications/Google Antigravity.app/agy\0--project\0\0-p\0");
+        buf.extend_from_slice(b"HOME=/Users/pip\0");
+        assert_eq!(
+            parse_procargs2(&buf),
+            Some(vec![
+                "/Applications/Google Antigravity.app/agy".to_string(),
+                "--project".to_string(),
+                String::new(),
+                "-p".to_string(),
+            ])
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn reads_current_process_args_via_sysctl() {
+        let actual = process_args(std::process::id()).expect("KERN_PROCARGS2 for self");
+        let expected: Vec<String> = std::env::args().collect();
+        assert_eq!(actual, expected);
+    }
 }

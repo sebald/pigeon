@@ -11,13 +11,23 @@ use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, symlink};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use crate::claude::{self, Installed, lock, reachable};
+use crate::claude::{self, Installed, lock, reachable_ancestors};
+
+/// Which assistant's skill or plugin link to manage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Assistant {
+    Claude,
+    Codex,
+    Antigravity,
+}
 
 /// Pigeon's own link in ~/.claude/skills, for those who don't have the plugin from Claude Code. `moved`: it leads to another copy of the app, mostly where it was before. `other`: something Pigeon didn't make has that name. `installed`: Claude Code has the plugin itself, no link is needed. `turnedOff`: it has it, but turned off, and then it would not load the link either. `homeless`: the app lies where it won't stay. `off`: this copy was built without the plugin, or runs with a `PIGEON_HOME` only, or Claude Code has its folder somewhere else (`CLAUDE_CONFIG_DIR`).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -39,6 +49,8 @@ pub struct Places {
     plugin: PathBuf,
     marker: &'static str,
     link: PathBuf,
+    /// Number of parent folders under home to check for unmounted disks.
+    depth: usize,
     /// The mark of the link that Pigeon made.
     note: PathBuf,
 }
@@ -49,6 +61,7 @@ impl Places {
             marker: ".claude-plugin/plugin.json",
             plugin: std::env::current_exe().ok()?.parent()?.parent()?.join("Resources/plugin"),
             link: claude::home()?.join(".claude/skills/pigeon"),
+            depth: 2,
             note: claude::own_folder(app)?.join("skill-link"),
         })
     }
@@ -58,8 +71,24 @@ impl Places {
             marker: "SKILL.md",
             plugin: std::env::current_exe().ok()?.parent()?.parent()?.join("Resources/codex"),
             link: claude::home()?.join(".agents/skills/pigeon"),
+            depth: 2,
             note: claude::own_folder(app)?.join("codex-link"),
         })
+    }
+
+    fn antigravity(app: &AppHandle) -> Option<Places> {
+        let contents = std::env::current_exe().ok()?.parent()?.parent()?.to_path_buf();
+        Some(Places::antigravity_in(&contents, &claude::home()?, &claude::own_folder(app)?))
+    }
+
+    fn antigravity_in(contents: &Path, home: &Path, own_folder: &Path) -> Places {
+        Places {
+            marker: "plugin.json",
+            plugin: contents.join("Resources/antigravity"),
+            link: home.join(".gemini/config/plugins/pigeon"),
+            depth: 3,
+            note: own_folder.join("antigravity-link"),
+        }
     }
 
     fn state(&self) -> SkillLink {
@@ -107,7 +136,7 @@ impl Places {
             Installed::No => {}
         }
         let _lock = lock(&self.note)?;
-        reachable(&self.link)?;
+        reachable_ancestors(&self.link, self.depth)?;
         match self.state() {
             SkillLink::Linked | SkillLink::Installed | SkillLink::TurnedOff => Ok(()),
             SkillLink::Off => Err(Error::new(ErrorKind::NotFound, "This copy of Pigeon doesn't have the skill in it")),
@@ -150,7 +179,7 @@ impl Places {
     /// Only the link, never what it leads to.
     fn remove(&self) -> Result<()> {
         let _lock = lock(&self.note)?;
-        reachable(&self.link)?;
+        reachable_ancestors(&self.link, self.depth)?;
         // Its note may stay: it fits no other link.
         if self.link.symlink_metadata().is_err_and(|error| error.kind() == ErrorKind::NotFound) {
             return Ok(());
@@ -179,33 +208,45 @@ pub fn codex_state(app: &AppHandle) -> (SkillLink, bool) {
     Places::codex(app).map_or((SkillLink::Off, false), |places| (places.state(), places.is_own()))
 }
 
-fn places(app: &AppHandle, codex: bool) -> std::result::Result<Places, String> {
-    (if codex { Places::codex(app) } else { Places::of(app) }).ok_or_else(|| claude::NO_HOME.into())
+pub fn antigravity_state(app: &AppHandle) -> (SkillLink, bool) {
+    Places::antigravity(app).map_or((SkillLink::Off, false), |places| (places.state(), places.is_own()))
+}
+
+fn places(app: &AppHandle, assistant: Assistant) -> std::result::Result<Places, String> {
+    match assistant {
+        Assistant::Claude => Places::of(app),
+        Assistant::Codex => Places::codex(app),
+        Assistant::Antigravity => Places::antigravity(app),
+    }
+    .ok_or_else(|| claude::NO_HOME.into())
 }
 
 /// Only when the user clicks.
 #[tauri::command(async)]
-pub fn link_skill(app: AppHandle, codex: bool) -> std::result::Result<(), String> {
-    places(&app, codex)?.add(&if codex { Installed::No } else { claude::installed() }).map_err(|error| error.to_string())
+pub fn link_skill(app: AppHandle, assistant: Assistant) -> std::result::Result<(), String> {
+    let installed = match assistant {
+        Assistant::Claude => claude::installed(),
+        Assistant::Codex | Assistant::Antigravity => Installed::No,
+    };
+    places(&app, assistant)?.add(&installed).map_err(|error| error.to_string())
 }
 
 /// Only when the user clicks.
 #[tauri::command(async)]
-pub fn unlink_skill(app: AppHandle, codex: bool) -> std::result::Result<(), String> {
-    places(&app, codex)?.remove().map_err(|error| error.to_string())
+pub fn unlink_skill(app: AppHandle, assistant: Assistant) -> std::result::Result<(), String> {
+    places(&app, assistant)?.remove().map_err(|error| error.to_string())
 }
 
 /// So that the user can look at what is in the way.
 #[tauri::command(async)]
-pub fn show_skill_link(app: AppHandle, codex: bool) -> std::result::Result<(), String> {
-    let place = places(&app, codex)?.link;
+pub fn show_skill_link(app: AppHandle, assistant: Assistant) -> std::result::Result<(), String> {
+    let place = places(&app, assistant)?.link;
     std::process::Command::new("/usr/bin/open").arg("-R").arg(place).status().map(drop).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
     use std::os::unix::fs::PermissionsExt;
 
     struct Mac {
@@ -227,32 +268,45 @@ mod tests {
         fs::create_dir(root.join(".claude")).unwrap();
         fs::write(root.join(".claude/settings.json"), "{\n    \"model\":   \"opus\" }").unwrap();
         fs::write(root.join(".claude/CLAUDE.md"), "Mine.").unwrap();
-        let places = Places { marker: ".claude-plugin/plugin.json", plugin: app(&root, "Pigeon.app"), link: root.join(".claude/skills/pigeon"), note: root.join("own/skill-link") };
+        let places = Places { marker: ".claude-plugin/plugin.json", plugin: app(&root, "Pigeon.app"), link: root.join(".claude/skills/pigeon"), depth: 2, note: root.join("own/skill-link") };
         Mac { root, places, _folder: folder }
     }
 
     #[test]
-    fn codex_and_claude_links_are_independent() {
+    fn codex_antigravity_and_claude_links_are_independent() {
         let mac = mac();
         let codex = Places {
             marker: "SKILL.md",
             plugin: mac.root.join("Pigeon.app/Contents/Resources/codex"),
             link: mac.root.join(".agents/skills/pigeon"),
+            depth: 2,
             note: mac.root.join("own/codex-link"),
         };
+        let antigravity = Places::antigravity_in(&mac.root.join("Pigeon.app/Contents"), &mac.root, &mac.root.join("own"));
         fs::create_dir_all(&codex.plugin).unwrap();
         fs::write(codex.plugin.join("SKILL.md"), "Codex").unwrap();
+        fs::create_dir_all(mac.root.join("Pigeon.app/Contents/Resources/antigravity")).unwrap();
+        fs::write(mac.root.join("Pigeon.app/Contents/Resources/antigravity/plugin.json"), r#"{"name":"pigeon"}"#).unwrap();
         mac.add().unwrap();
         codex.add(&Installed::No).unwrap();
+        antigravity.add(&Installed::No).unwrap();
         assert_eq!(codex.state(), SkillLink::Linked);
-        assert!(codex.is_own() && mac.places.is_own());
+        assert_eq!(antigravity.state(), SkillLink::Linked);
+        assert!(codex.is_own() && antigravity.is_own() && mac.places.is_own());
         codex.remove().unwrap();
         assert_eq!(mac.places.state(), SkillLink::Linked);
+        assert_eq!(antigravity.state(), SkillLink::Linked);
+        antigravity.remove().unwrap();
+        assert_eq!(mac.places.state(), SkillLink::Linked);
         fs::create_dir(&codex.link).unwrap();
+        fs::create_dir(&antigravity.link).unwrap();
         assert_eq!(codex.state(), SkillLink::Other);
+        assert_eq!(antigravity.state(), SkillLink::Other);
         assert!(codex.add(&Installed::No).is_err());
         assert!(codex.remove().is_err());
-        assert!(codex.link.is_dir());
+        assert!(antigravity.add(&Installed::No).is_err());
+        assert!(antigravity.remove().is_err());
+        assert!(codex.link.is_dir() && antigravity.link.is_dir());
     }
 
     impl Mac {
@@ -493,6 +547,25 @@ mod tests {
             mac.places.remove().unwrap();
             assert_eq!(mac.places.state(), SkillLink::Missing);
         }
+    }
+
+    #[test]
+    fn an_unmounted_gemini_folder_protects_antigravity_link() {
+        let mac = mac();
+        let antigravity = Places::antigravity_in(&mac.root.join("Pigeon.app/Contents"), &mac.root, &mac.root.join("own"));
+        fs::create_dir_all(mac.root.join("Pigeon.app/Contents/Resources/antigravity")).unwrap();
+        fs::write(mac.root.join("Pigeon.app/Contents/Resources/antigravity/plugin.json"), r#"{"name":"pigeon"}"#).unwrap();
+        let disk = mac.root.join("gemini-disk");
+        fs::create_dir_all(disk.join("config/plugins")).unwrap();
+        symlink(&disk, mac.root.join(".gemini")).unwrap();
+        antigravity.add(&Installed::No).unwrap();
+        fs::rename(&disk, mac.root.join("gemini-unplugged")).unwrap();
+        assert!(antigravity.remove().unwrap_err().to_string().contains("can't be reached right now"));
+        assert!(antigravity.add(&Installed::No).unwrap_err().to_string().contains("can't be reached right now"));
+        assert!(!disk.exists(), "nothing is made in its place");
+        fs::rename(mac.root.join("gemini-unplugged"), &disk).unwrap();
+        antigravity.remove().unwrap();
+        assert_eq!(antigravity.state(), SkillLink::Missing);
     }
 
     #[test]

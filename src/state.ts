@@ -110,6 +110,7 @@ export type State = {
   commandProblem: string | null;
   skillProblem: string | null;
   codexProblem: string | null;
+  antigravityProblem: string | null;
   /** Why "Send questions to Pigeon automatically" couldn't be saved. */
   askProblem: string | null;
   /** What the user did last, since Pigeon was opened. Then it says what happens now, and "Try again" means the same. */
@@ -165,6 +166,7 @@ export type Action =
       commandProblem?: string | null;
       skillProblem?: string | null;
       codexProblem?: string | null;
+      antigravityProblem?: string | null;
       askProblem?: string | null;
     }
   | { type: 'turned'; to: State['turned'] }
@@ -231,6 +233,7 @@ export const SETTINGS: Settings = {
   notifications: true,
   automaticUpdates: true,
   allSessionsAsk: false,
+  antigravityAsk: false,
 };
 export const QUESTION: View = { kind: 'question' };
 /** This option needs a note that says what. */
@@ -251,6 +254,7 @@ export function start(
     commandProblem: null,
     skillProblem: null,
     codexProblem: null,
+    antigravityProblem: null,
     askProblem: null,
     turned: null,
     selected,
@@ -860,10 +864,13 @@ function change(state: State, action: Action): State {
 
     case 'mac': {
       // A reason is out of date once the user has changed something there.
+      const unchanged = (
+        what: 'command' | 'skillLink' | 'codexLink' | 'antigravityLink',
+      ) => state.mac?.[what] === action.mac[what];
       const old = <Problem>(
-        what: 'command' | 'skillLink' | 'codexLink',
+        what: 'command' | 'skillLink' | 'codexLink' | 'antigravityLink',
         problem: Problem,
-      ) => (state.mac?.[what] === action.mac[what] ? problem : null);
+      ) => (unchanged(what) ? problem : null);
       return {
         ...state,
         mac: action.mac,
@@ -881,8 +888,16 @@ function change(state: State, action: Action): State {
             : action.skillProblem,
         codexProblem:
           action.codexProblem === undefined
-            ? old('codexLink', state.codexProblem)
+            ? unchanged('codexLink') && unchanged('command')
+              ? state.codexProblem
+              : null
             : action.codexProblem,
+        antigravityProblem:
+          action.antigravityProblem === undefined
+            ? unchanged('antigravityLink') && unchanged('command')
+              ? state.antigravityProblem
+              : null
+            : action.antigravityProblem,
         askProblem:
           action.askProblem === undefined
             ? state.askProblem

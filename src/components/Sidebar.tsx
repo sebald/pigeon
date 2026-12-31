@@ -9,7 +9,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 
-import { codexReady, connectionOf } from '../connection';
+import { anyAvailable, anyReady } from '../connection';
 import { useClock, usePigeon } from '../context';
 import { focusQuestion, LIST, tabOf } from '../focus';
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from '../keys';
@@ -76,16 +76,13 @@ function EmptyList({ of }: { of: Filter }) {
     settings: { deleteAfterDays },
     mac,
   } = usePigeon().state;
-  const connection =
-    mac && (codexReady(mac) ? 'ready' : connectionOf(mac).state);
+  const caughtUp = mac === null || anyReady(mac) || !anyAvailable(mac);
   const Icon = FILTER_ICONS[of];
   const [title, about] = {
     // Not the words of the main window, both are often seen together.
     waiting: [
       'No open questions',
-      connection === null || connection === 'ready' || connection === 'off'
-        ? "You're all caught up."
-        : 'No assistant connected yet.',
+      caughtUp ? "You're all caught up." : 'No assistant connected yet.',
     ],
     answered: [
       'Nothing answered yet',

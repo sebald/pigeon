@@ -188,7 +188,52 @@ fn wait_ends_with_codex_too() {
 }
 
 #[test]
-#[ignore = "only wait_ends_with_codex_too runs it"]
+fn wait_ends_with_antigravity_too() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let agy = world.path("agy");
+    fs::copy(std::env::current_exe().unwrap(), &agy).unwrap();
+    let session = common::command(&agy, &world.path("home"))
+        .args(["--ignored", "--exact", "plays_codex"])
+        .env("LINE", format!("'{PIGEON}' wait {p} > '{}'; true", world.path("printed").display()))
+        .spawn()
+        .unwrap();
+    until(|| world.thread(&p).listening);
+    end(session);
+    until(|| !world.thread(&p).listening);
+
+    world.answer(&p, "for whoever comes next");
+    assert_eq!(world.thread(&p).state, State::Delivered);
+    assert_eq!(fs::read_to_string(world.path("printed")).unwrap(), "");
+}
+
+/// A copy of these tests plays `agy`, and `--skip` lets it have an argument that means nothing to them.
+#[test]
+fn a_script_with_antigravity_is_not_told_to_ask() {
+    let world = World::new();
+    world.store.change_settings(|settings| settings.antigravity_ask = true).unwrap();
+    let agy = world.path("agy");
+    fs::copy(std::env::current_exe().unwrap(), &agy).unwrap();
+    let start = json!({ "hookEventName": "SessionStart", "conversationId": "pip", "cwd": world.temp.path() });
+    fs::write(world.path("start.json"), start.to_string()).unwrap();
+    let hears = |argument: &str| {
+        let line = format!("'{PIGEON}' antigravity-start < '{}' > '{}'; true", world.path("start.json").display(), world.path("heard").display());
+        let session = common::command(&agy, &world.path("home"))
+            .args(["--ignored", "--exact", "plays_codex", "--skip", argument])
+            .env_remove("CI")
+            .env_remove("PIGEON_UNATTENDED")
+            .env("LINE", line)
+            .output()
+            .unwrap();
+        assert!(session.status.success(), "{session:?}");
+        fs::read_to_string(world.path("heard")).unwrap()
+    };
+    assert!(hears("a chat").contains("read the skill `pigeon:pigeon`"));
+    assert_eq!(hears("-p"), "{}");
+}
+
+#[test]
+#[ignore = "only the tests above run it"]
 fn plays_codex() {
     let Ok(line) = std::env::var("LINE") else { return };
     Command::new("/bin/zsh").args(["-c", &line]).status().unwrap();

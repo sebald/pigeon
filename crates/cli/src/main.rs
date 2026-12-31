@@ -96,6 +96,9 @@ enum Command {
     /// For Codex's SessionStart hook: how to ask, and which questions are open. Leaves Claude's environment alone
     #[command(hide = true)]
     CodexStart,
+    /// For Antigravity's SessionStart hook: how to ask, and which questions wait in its folders
+    #[command(hide = true)]
+    AntigravityStart,
     /// For the hook of the plugin: whether a session may load the skill without asking the user
     #[command(hide = true)]
     MayLoad,
@@ -171,6 +174,10 @@ fn run(command: Command) -> Result<(), Error> {
         }
         Command::Answers { work, project } => answers(&store, &work, project.as_deref())?,
         Command::CodexStart => unreachable!(),
+        Command::AntigravityStart => {
+            let start = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
+            print(&start::antigravity(&store, &start, Timestamp::now())?)?;
+        }
         Command::SessionStart => {
             // Without it the session still hears about its questions.
             let _ = start::find_the_command();
@@ -468,6 +475,11 @@ fn session_id() -> Option<String> {
                 .ok()
                 .filter(|id| !id.is_empty())
                 .map(|id| codex_id(&id))
+        })
+        // The last one: a Claude or Codex that a chat of Antigravity started is told of its own questions.
+        .or_else(|| {
+            let id = std::env::var("ANTIGRAVITY_CONVERSATION_ID").ok().filter(|id| !id.is_empty())?;
+            Some(format!("agy:{id}"))
         })
 }
 

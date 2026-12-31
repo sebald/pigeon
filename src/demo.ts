@@ -1192,6 +1192,7 @@ export function demo(query: URLSearchParams): Bridge {
     notifications: true,
     automaticUpdates: true,
     allSessionsAsk: query.has('all'),
+    antigravityAsk: false,
     sidebarOpen: localStorage.getItem('sidebar') !== 'closed',
   };
   const answered = new Map<number, Thread>();
@@ -1216,6 +1217,8 @@ export function demo(query: URLSearchParams): Bridge {
       : { state: 'latest', version: '0.2.0' },
     codexLink: 'missing',
     codexAsk: false,
+    antigravityLink: 'missing',
+    pigeonHome: '/Users/pip/.pigeon',
     skillLink:
       (query.get('link') as SkillLink | null) ??
       (query.has('claude') ? 'missing' : 'installed'),
@@ -1390,6 +1393,8 @@ export function demo(query: URLSearchParams): Bridge {
       ...mac,
       ours: {
         codex: mac.codexLink === 'linked' || mac.codexLink === 'moved',
+        antigravity:
+          mac.antigravityLink === 'linked' || mac.antigravityLink === 'moved',
         command: mac.command === 'linked',
         skill: mac.skillLink === 'linked' || mac.skillLink === 'moved',
         ...ours,
@@ -1412,22 +1417,32 @@ export function demo(query: URLSearchParams): Bridge {
       delete ours.command;
       mac.command = 'missing';
     },
-    async linkSkill(codex) {
+    async linkSkill(assistant = 'claude') {
       if (refused) throw refused;
-      if (codex) {
+      if (assistant === 'codex') {
         if (mac.codexLink === 'other') throw 'it is still there';
         mac.codexLink = 'linked';
+        return;
+      }
+      if (assistant === 'antigravity') {
+        if (mac.antigravityLink === 'other') throw 'it is still there';
+        mac.antigravityLink = 'linked';
         return;
       }
       if (mac.skillLink === 'other') throw 'it is still there';
       if (mac.skillLink === 'turnedOff') throw 'it is still turned off';
       mac.skillLink = 'linked';
     },
-    async unlinkSkill(codex) {
+    async unlinkSkill(assistant = 'claude') {
       if (refused) throw refused;
-      if (codex) {
+      if (assistant === 'codex') {
         delete ours.codex;
         mac.codexLink = 'missing';
+        return;
+      }
+      if (assistant === 'antigravity') {
+        delete ours.antigravity;
+        mac.antigravityLink = 'missing';
         return;
       }
       delete ours.skill;

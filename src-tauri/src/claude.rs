@@ -60,10 +60,14 @@ pub fn lock(note: &Path) -> Result<File> {
     Ok(file)
 }
 
-/// The two folders above it can be links to a disk that is away for a moment. Then "not found"
+/// The folders above it can be links to a disk that is away for a moment. Then "not found"
 /// doesn't mean that Pigeon's link is gone.
 pub fn reachable(link: &Path) -> Result<()> {
-    for folder in link.ancestors().skip(1).take(2) {
+    reachable_ancestors(link, 2)
+}
+
+pub fn reachable_ancestors(link: &Path, depth: usize) -> Result<()> {
+    for folder in link.ancestors().skip(1).take(depth) {
         match folder.symlink_metadata() {
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Ok(_) if folder.metadata().is_ok() => {}

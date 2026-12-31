@@ -3,6 +3,7 @@ import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 import type {
+  Assistant,
   Command,
   Feedback,
   Mac,
@@ -17,6 +18,7 @@ import type { Looked } from './looked';
 import type { AnswerInput, Inbox, Settings } from './types.gen';
 
 export type {
+  Assistant,
   Command,
   Feedback,
   Mac,
@@ -60,12 +62,12 @@ export type Bridge = {
   linkCommand(): Promise<unknown>;
   /** Takes it back, and what was there before comes back. */
   unlinkCommand(): Promise<unknown>;
-  /** The skill in the app becomes the one of all sessions, by one link in ~/.claude/skills. Reject with the reason. */
-  linkSkill(codex?: boolean): Promise<unknown>;
-  unlinkSkill(codex?: boolean): Promise<unknown>;
+  /** The skill or plugin in the app becomes the one of all sessions, by one link. Reject with the reason. */
+  linkSkill(assistant?: Assistant): Promise<unknown>;
+  unlinkSkill(assistant?: Assistant): Promise<unknown>;
   /** What has that name, in the Finder. */
   setCodexAsk(on: boolean): Promise<unknown>;
-  showSkillLink(codex?: boolean): Promise<unknown>;
+  showSkillLink(assistant?: Assistant): Promise<unknown>;
   /** The window has the keyboard again. */
   onInFront(run: () => void): void;
   lookForUpdate(): Promise<unknown>;
@@ -123,10 +125,13 @@ const app: Bridge = {
   giveFeedback: what => invoke('give_feedback', { what }),
   linkCommand: () => invoke('link_command'),
   unlinkCommand: () => invoke('unlink_command'),
-  linkSkill: (codex = false) => invoke('link_skill', { codex }),
-  unlinkSkill: (codex = false) => invoke('unlink_skill', { codex }),
+  linkSkill: (assistant: Assistant = 'claude') =>
+    invoke('link_skill', { assistant }),
+  unlinkSkill: (assistant: Assistant = 'claude') =>
+    invoke('unlink_skill', { assistant }),
   setCodexAsk: on => invoke('set_codex_ask', { on }),
-  showSkillLink: (codex = false) => invoke('show_skill_link', { codex }),
+  showSkillLink: (assistant: Assistant = 'claude') =>
+    invoke('show_skill_link', { assistant }),
   onInFront: run => void listen('in-front', run),
   lookForUpdate: () => invoke('look_for_update'),
   restartToUpdate: () => invoke('restart_to_update'),
