@@ -34,10 +34,10 @@ test('a new user can select Claude and connect from the keyboard', async ({
   for (const text of [
     '~/.local/bin',
     '~/.claude/skills',
-    'turns on “Send questions to Pigeon automatically”',
+    'Turns on “Send questions to Pigeon automatically”',
     '“Disconnect” in Settings takes them back',
-    'without asking you',
-    'except in auto mode',
+    'new chats ask here on their own',
+    'Outside auto mode',
   ])
     await expect(main(page)).toContainText(text);
   expect(await asks(page)).toBe(false);
@@ -131,6 +131,8 @@ test('on a narrow window everything can be reached', async ({ page }) => {
   await open(page, 'empty', '&claude&link=other');
   await main(page).getByRole('checkbox', { name: 'Claude' }).check();
   await main(page).getByText('What changes on my Mac?').click();
+  // Pigeon scrolls along while it opens (Folded.tsx), so the test waits until that is over.
+  await page.waitForTimeout(500);
   const button = main(page).getByRole('button', { name: 'Connect Claude' });
   await button.scrollIntoViewIfNeeded();
   await expect(button).toBeInViewport({ ratio: 1 });
@@ -141,8 +143,8 @@ test('on a narrow window everything can be reached', async ({ page }) => {
         document.documentElement.clientWidth,
     ),
   ).toBe(0);
-  await main(page).getByText('except in auto mode').scrollIntoViewIfNeeded();
-  await expect(main(page).getByText('except in auto mode')).toBeInViewport({
+  await main(page).getByText('Outside auto mode').scrollIntoViewIfNeeded();
+  await expect(main(page).getByText('Outside auto mode')).toBeInViewport({
     ratio: 1,
   });
 });

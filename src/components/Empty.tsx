@@ -406,35 +406,79 @@ function SharedCommand({ mac }: { mac: Mac }) {
   const { state } = usePigeon();
   const problem = state.turned !== 'disconnected' && state.commandProblem;
   return (
-    <div className="mx-auto mt-3 max-w-[28rem] text-small text-balance text-muted-foreground">
-      <p role="status">
+    <div className="mt-3 text-small text-muted-foreground">
+      <p role="status" className="mx-auto max-w-[28rem] text-balance">
         {problem && "Didn't work: " + problem}
         {mac.command === 'other' &&
           ' Your own one of that name is kept as pigeon-before, and “Disconnect” brings it back.'}
       </p>
       <Folded title="What changes on my Mac?">
-        <p className="mt-1">
-          Pigeon adds one command, ~/.local/bin/pigeon, and one link for each
-          assistant you connect: ~/.claude/skills/pigeon,
-          ~/.agents/skills/pigeon for Codex or ~/.gemini/config/plugins/pigeon
-          for Antigravity. “Disconnect” in Settings takes them back.
-        </p>
-        <p className="mt-1">
-          Connecting Claude turns on “Send questions to Pigeon automatically”.
-          Sessions load the skill without asking you first. Claude Code may ask
-          before sending a question, except in auto mode.
-        </p>
-        <p className="mt-1">
-          Type $pigeon in a Codex chat to get questions in Pigeon. For all new
-          chats, turn on “Send questions to Pigeon automatically” in Codex
-          sessions and review the hook in Codex.
-        </p>
-        <p className="mt-1">
-          Connecting Antigravity turns on “Send questions to Pigeon
-          automatically”. If its sandbox asks for permission each time, you can
-          copy a rule for that in Settings.
-        </p>
+        <Changes mac={mac} />
       </Folded>
+    </div>
+  );
+}
+
+const CHANGES: Record<Agent, { path: string; about: string }> = {
+  Claude: {
+    path: '~/.claude/skills/pigeon',
+    about:
+      'Turns on “Send questions to Pigeon automatically”, so new chats ask here on their own. Outside auto mode, Claude Code may still want your okay before it sends a question.',
+  },
+  Codex: {
+    path: '~/.agents/skills/pigeon',
+    about:
+      'Asks here only when you type $pigeon. To have all new chats ask here, turn on “Send questions to Pigeon automatically” in Settings and review the hook in Codex.',
+  },
+  Antigravity: {
+    path: '~/.gemini/config/plugins/pigeon',
+    about:
+      'Turns on “Send questions to Pigeon automatically”. If its sandbox asks for permission each time, you can copy a rule for that in Settings.',
+  },
+};
+
+/** To be read, not only looked at: from the left, in short lines, each file on a line of its own. */
+function Changes({ mac }: { mac: Mac }) {
+  return (
+    <div className="mx-auto mb-2 max-w-[38rem] rounded-field bg-muted px-4 py-1.5 text-left text-body text-pretty text-foreground">
+      <p className="py-2.5">
+        Pigeon adds one command and a link for each assistant you connect.
+        “Disconnect” in Settings takes them back.
+      </p>
+      <dl>
+        <Change name="All of them" path="~/.local/bin/pigeon">
+          The command they use to ask you.
+        </Change>
+        {agents
+          .filter(agent => status(mac, agent) !== 'off')
+          .map(agent => (
+            <Change key={agent} name={agent} path={CHANGES[agent].path}>
+              {CHANGES[agent].about}
+            </Change>
+          ))}
+      </dl>
+    </div>
+  );
+}
+
+function Change({
+  name,
+  path,
+  children,
+}: {
+  name: string;
+  path: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="py-2.5 @min-[36rem]/setup:grid @min-[36rem]/setup:grid-cols-[7rem_minmax(0,1fr)] @min-[36rem]/setup:gap-x-4">
+      <dt className="font-semibold">{name}</dt>
+      <dd>
+        <code className="font-mono text-small wrap-anywhere text-muted-foreground">
+          {path}
+        </code>
+        <p className="mt-0.5">{children}</p>
+      </dd>
     </div>
   );
 }
