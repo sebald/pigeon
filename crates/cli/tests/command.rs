@@ -745,7 +745,7 @@ fn a_new_chat_of_antigravity_hears_what_waits_in_its_folders() {
 #[test]
 fn antigravity_skill_uses_reactive_background_wait_and_forbids_ask_question() {
     let skill = include_str!("../../../antigravity/skills/pigeon/SKILL.md");
-    for instruction in ["ask_question", "WaitMsBeforeAsync: 500", "Do not poll", "
+    for instruction in ["never to `ask_question`", "WaitMsBeforeAsync: 500", "Do not poll", "
 ~/.local/bin/pigeon wait P42
 ", "BypassSandbox"] {
         assert!(skill.contains(instruction), "Missing Antigravity guidance: {instruction}");

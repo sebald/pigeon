@@ -39,11 +39,11 @@ Check **Antigravity** in the empty inbox and press **Connect Antigravity** (or o
 
 Pigeon links its plugin at `~/.gemini/config/plugins/pigeon` and shares `~/.local/bin/pigeon` with Claude and Codex. Your Antigravity settings and `AGENTS.md` / `GEMINI.md` files stay untouched.
 
-- **Fewer permission prompts:** Antigravity's sandbox keeps commands out of `~/.pigeon`, so with it you are asked at least twice per question, for sending it and for waiting. It is on by default in the app, in `agy` with `--sandbox`, `--mode auto` or its setting. **Copy rule** in the settings under **Antigravity sessions** gives you what opens the folder: for `agy` it goes into `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`, in the app you allow the folder under **Settings → Permissions → File access rules**. Without the sandbox `agy` asks before every command, and the rule changes nothing.
+- **Fewer permission prompts:** Antigravity's sandbox keeps commands out of `~/.pigeon`. While it is on, Antigravity may ask you each time a chat sends a question or waits for the answer. **Copy rule** in the settings under **Antigravity sessions** gives you what opens the folder: for `agy` it goes into `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`, in the app you allow the folder under **Settings → Permissions → Tool permissions → File access rules**. Without the sandbox the rule changes nothing.
 - **Not in this one session:** say `pigeon off` or ask to be asked in chat.
 - **Only when you ask for it:** turn off **Send questions to Pigeon automatically** under **Antigravity sessions**.
 - **Unattended runs and subagents:** `agy -p` (`--print`, `--prompt`), subagents, `CI` and `PIGEON_UNATTENDED=1` are never told to ask, nobody could answer there. An editor that runs `agy acp` counts as a chat.
-- **Tried with** `agy` in the terminal. The app and the IDE read the same plugin folder, but nobody has tried them with Pigeon yet.
+- **The app and the IDE** read the same plugin folder, but nobody has tried them with Pigeon yet.
 - **A chat that goes on** (`agy -c`, `--conversation`) isn't reminded of anything: Antigravity runs the hook only for new chats. Tell it to use Pigeon.
 - **Disconnect Antigravity** turns off automatic questions, removes Pigeon's plugin link, and keeps `~/.local/bin/pigeon` if Claude or Codex still uses it.
 

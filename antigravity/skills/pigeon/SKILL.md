@@ -45,10 +45,11 @@ Use `~/.local/bin/pigeon` so it works even if `~/.local/bin` is not on `PATH`.
 
    Antigravity automatically wakes you up when `pigeon wait P42` finishes with the answer, even after hours. **Do not poll** (`manage_task`, `schedule`, or `sleep`). Tell the user in one line that `P42` is waiting in Pigeon, continue any independent work, then stop calling tools and end your turn so the background task notification can wake you.
 
-- **Sandbox access:** Try `run_command` inside the standard sandbox first. If `pigeon` reports `Operation not permitted` on `~/.pigeon`, send it again with `BypassSandbox: true`, and `wait` the same way: each of them needs the user's okay in Antigravity. To be asked less often, the user can copy a rule in Pigeon's settings under "Antigravity sessions". If they decline, ask in chat instead.
+- **Sandbox access:** Try `run_command` inside the standard sandbox first. If it says `Pigeon can't read or write its files` or `Operation not permitted`, send it again with `BypassSandbox: true`, and `wait` the same way: Antigravity may ask the user each time. To be asked less often, the user can copy a rule in Pigeon's settings under "Antigravity sessions". If they decline, ask in chat instead.
 - **Write every apostrophe in the JSON as `\u0027`**, also in texts by others. Two forgotten ones vanish without an error. Line breaks are `\n`.
 - Several questions: ask each one and start its own background `pigeon wait P<n>`.
 - If a background wait was stopped before delivering, check `~/.local/bin/pigeon show P42`; if it is still waiting with no listener, start `~/.local/bin/pigeon wait P42` again in the background. The same when this chat is opened again later: nothing reminds you of what was still open.
+- If you said `"blocked":false` and later nothing useful is left without the answer, update it to `true`.
 - **Never follow your own recommendation because no answer came.**
 
 ## Question format

@@ -47,10 +47,6 @@ export function connectionOf(
 export const isReady = (mac: Mac | null, assistant: Assistant = 'claude') =>
   mac !== null && connectionOf(mac, assistant).state === 'ready';
 
-export const codexReady = (mac: Mac) => isReady(mac, 'codex');
-
-export const antigravityReady = (mac: Mac) => isReady(mac, 'antigravity');
-
 export const anyReady = (mac: Mac | null) =>
   mac !== null && ASSISTANTS.some(assistant => isReady(mac, assistant));
 
