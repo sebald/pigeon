@@ -105,13 +105,7 @@ Put `pigeon.key` and its password into your password manager, and never into thi
 
 Until the public key is there, Pigeon works as usual but doesn't look for updates.
 
-**Every time:**
-
-1. Choose the number by [Semantic Versioning](https://semver.org) (the rules for Pigeon are in `CLAUDE.md`, "Versions"). Raise the version in `package.json` and `Cargo.toml`, and run `cargo check`, so that `Cargo.lock` follows.
-2. Commit, then `git tag v0.4.0` and `git push origin main v0.4.0`.
-3. `.github/release.sh v0.4.0` in a terminal of its own. It asks for the password of the key, builds the app from a fresh copy of the tag for Apple silicon and Intel, checks it and uploads a draft. The first time, Intel needs `rustup target add x86_64-apple-darwin`. Download the `.dmg` from the draft and try it.
-   Without a Mac of your own: `gh workflow run release.yml --ref v0.4.0` does the same on GitHub, but Macs are often short there.
-4. Publish the draft. From then on every Pigeon finds it within a day.
+**Every release** starts on a Mac with a [preview](.github/RELEASING.md). Review the number, notes and exact version diff. After approval, the script tests and pushes the version commit and tag together, asks for the signing password and builds a verified GitHub draft. Try the downloaded app and check CI before publishing by hand. The [release guide](.github/RELEASING.md) covers interrupted builds and how to stop offering a bad update.
 
 ## Feedback
 
