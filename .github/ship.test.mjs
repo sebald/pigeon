@@ -2,6 +2,7 @@
 // Git reaches it through an `ssh` of its own, so nothing in here can get to the real one.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import {
   cpSync,
@@ -50,7 +51,20 @@ if (args[0] === 'release' && args[1] === 'create') {
   else if (path === '/releases/latest') say({ tag_name: hub.latest ?? 'v0.9.0' });
   else if (path.startsWith('/releases/assets/')) process.stdout.write(readFileSync(process.env.FAKE + '/asset-' + path.split('/').at(-1)));
   else if (path.startsWith('/releases?')) say([hub.releases]);
-  else if (path.includes('/release.yml/')) say([{ workflow_runs: [] }]);
+  else if (path.includes('/release.yml/')) {
+    // Every look brings the run one step further.
+    const run = hub.hosted?.[0];
+    if (hub.hosted?.length > 1) { hub.hosted.shift(); writeFileSync(file, JSON.stringify(hub)); }
+    const sha = require('node:child_process').execFileSync('git', ['-C', process.env.FAKE + '/sebald/pigeon.git', 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
+    const tagged = require('node:child_process').execFileSync('git', ['-C', process.env.FAKE + '/sebald/pigeon.git', 'tag', '-l', 'v0.10.0'], { encoding: 'utf8' }).trim();
+    say([{ workflow_runs: run && tagged ? [{ id: 5, head_branch: 'v0.10.0', head_sha: sha, created_at: new Date().toISOString(), html_url: 'RUN', ...run }] : [] }]);
+  }
+  else if (path === '/actions/runs/5/cancel') {
+    hub.hosted = [{ status: 'completed', conclusion: 'cancelled' }];
+    writeFileSync(file, JSON.stringify(hub));
+    say({});
+  }
+  else if (path === '/actions/runs/5/jobs') say({ jobs: [{ runner_id: hub.runner ?? 0 }] });
   else if (path.includes('/test.yml/')) say({ workflow_runs: hub.linux.filter(run => path.includes('head_sha=' + (run.sha ?? ''))) });
   else if (path.includes('/mac.yml/')) say({ workflow_runs: [] });
   else process.exit(1);
@@ -140,12 +154,14 @@ eval "$command"
       },
     ],
     linux: [{ status: 'completed', conclusion: 'success' }],
+    // GitHub had no Mac, so it is built here.
+    hosted: [{ status: 'completed', conclusion: 'cancelled' }],
   }));
-  // A release is only made on a Mac and in a terminal. The tests also run elsewhere.
+  // A release is only made on a Mac. The tests also run elsewhere. And nobody waits 15 seconds for the next look.
   const mac =
     'data:text/javascript,' +
     encodeURIComponent(
-      "Object.defineProperty(process, 'platform', { value: 'darwin' }); Object.defineProperty(process.stdin, 'isTTY', { value: true });",
+      "Object.defineProperty(process, 'platform', { value: 'darwin' }); const later = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...more) => later(f, Math.min(ms, 20), ...more);",
     );
   const args = given => ['--import', mac, '.github/ship.mjs', ...given];
   const ship = (...given) => {
@@ -274,7 +290,7 @@ test('from the preview to a checked draft, and it is never published', t => {
   assert.ok(!it.ship('check', TAG).ok, 'a changed file on this Mac');
 });
 
-test('nothing is pushed from another address, with other scripts, another key, or if the build is not ready', t => {
+test('nothing is pushed from another address, with other scripts or another key', t => {
   const it = pigeon(t);
   git('remote', 'set-url', 'origin', 'git@github.com:somebody/pigeon.git');
   assert.match(it.preview().said, /Unexpected origin/);
@@ -301,11 +317,6 @@ test('nothing is pushed from another address, with other scripts, another key, o
   assert.ok(existsSync('.git/pigeon-release.lock'));
   rmSync('.git/pigeon-release.lock', { recursive: true });
 
-  it.flag('fails-ready');
-  assert.ok(!it.prepare().ok);
-  assert.deepEqual(readFileSync(join(it.fake, 'steps'), 'utf8'), 'ready\n');
-  it.unflag('fails-ready');
-
   const config = readFileSync('src-tauri/tauri.conf.json', 'utf8');
   writeFileSync(
     'src-tauri/tauri.conf.json',
@@ -326,6 +337,109 @@ test('nothing is pushed from another address, with other scripts, another key, o
   it.push();
   assert.match(it.preview().said, /Review updater configuration/);
   assert.ok(!it.tagged());
+});
+
+/** What release.yml uploads, with the notes out of the commit. */
+function hostedDraft(it, notes = 'Pip has a new hat.') {
+  const url =
+    'https://github.com/sebald/pigeon/releases/download/' +
+    TAG +
+    '/Pigeon.app.tar.gz';
+  const item = { signature: 'signed', url };
+  const feed = {
+    version: '0.10.0',
+    platforms: { 'darwin-aarch64': item, 'darwin-x86_64': item },
+  };
+  const assets = Object.entries({
+    'Pigeon_0.10.0_universal.dmg': 'dmg',
+    'Pigeon.app.tar.gz': 'app',
+    'Pigeon.app.tar.gz.sig': 'signed',
+    'latest.json': JSON.stringify(feed),
+  }).map(([name, text], i) => {
+    writeFileSync(join(it.fake, 'asset-' + (70 + i)), text);
+    const digest = 'sha256:' + createHash('sha256').update(text).digest('hex');
+    return { id: 70 + i, name, state: 'uploaded', digest };
+  });
+  it.hub(({ releases }) => ({
+    releases: [
+      ...releases,
+      {
+        id: 7,
+        tag_name: TAG,
+        name: 'Pigeon 0.10.0',
+        body: notes,
+        draft: true,
+        prerelease: false,
+        assets,
+      },
+    ],
+  }));
+}
+const built = it => existsSync(join(it.fake, 'built'));
+
+test('GitHub builds it: the draft is downloaded and nothing is built here', t => {
+  const it = pigeon(t);
+  const digest = /digest: (\w+)/.exec(it.preview().said)[1];
+  it.hub(() => ({
+    hosted: [{ status: 'completed', conclusion: 'failure' }],
+    runner: 3,
+  }));
+  const failed = it.prepare(digest);
+  assert.ok(!failed.ok);
+  assert.match(failed.said, /build on GitHub failed: RUN/);
+  assert.equal(
+    it.remote('log', '-1', '--format=%b', TAG),
+    'Pip has a new hat.',
+    'the notes are in the commit',
+  );
+
+  hostedDraft(it);
+  it.hub(() => ({
+    hosted: [
+      { status: 'queued' },
+      { status: 'in_progress' },
+      { status: 'completed', conclusion: 'success' },
+    ],
+  }));
+  const { ok, said } = it.ship('download', TAG);
+  assert.ok(ok, said);
+  assert.match(said, /Waiting for a Mac[^]*is building[^]*verified download/);
+  assert.ok(it.ship('check', TAG).ok);
+  assert.ok(!built(it));
+});
+
+test('a draft from GitHub with other notes is not taken', t => {
+  const it = pigeon(t);
+  it.hub(() => ({
+    hosted: [{ status: 'completed', conclusion: 'failure' }],
+    runner: 3,
+  }));
+  it.prepare();
+  hostedDraft(it, 'Other notes');
+  assert.match(it.ship('download', TAG).said, /Notes changed/);
+});
+
+test('if GitHub has no Mac for too long, its run is cancelled and it is built here', t => {
+  const it = pigeon(t);
+  const digest = /digest: (\w+)/.exec(it.preview().said)[1];
+  // Even without being ready here, GitHub may still do it.
+  it.flag('fails-ready');
+  it.hub(() => ({
+    hosted: [
+      { status: 'queued' },
+      { status: 'queued', created_at: '2026-01-01T00:00:00Z' },
+    ],
+  }));
+  const { ok, said } = it.prepare(digest);
+  assert.ok(ok, said);
+  assert.match(said, /could not build it[^]*no Mac free/);
+  const at = what =>
+    it.calls().findIndex(call => call.join(' ').includes(what));
+  assert.ok(
+    at('/runs/5/cancel') > 0 && at('/runs/5/cancel') < at('release create'),
+  );
+  assert.ok(built(it));
+  assert.ok(it.ship('check', TAG).ok);
 });
 
 test('nothing is pushed if the notes change while the long tests run', t => {

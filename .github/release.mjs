@@ -1,10 +1,14 @@
 /**
- * The two steps of a release that must not go wrong, see release.yml.
+ * The steps of a release that must not go wrong, see release.yml.
  *   node .github/release.mjs check v0.2.0     before the build
  *   node .github/release.mjs latest v0.2.0 <Pigeon.app.tar.gz>    writes latest.json, what installed Pigeons look at
+ *   node .github/release.mjs previous-key     the public key of the newest release that is out
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
+
+import { publishedReleases } from './workflow.mjs';
 
 const [step, tag, archive] = process.argv.slice(2);
 const read = file =>
@@ -61,4 +65,22 @@ if (step === 'check') {
     platforms: { 'darwin-aarch64': file, 'darwin-x86_64': file },
   };
   writeFileSync('latest.json', JSON.stringify(latest, null, 2));
-} else stop('check or latest?');
+} else if (step === 'previous-key') {
+  const run = (bin, ...args) => execFileSync(bin, args, { encoding: 'utf8' });
+  const [previous] = publishedReleases(
+    JSON.parse(
+      run(
+        'gh',
+        'api',
+        `repos/${process.env.GITHUB_REPOSITORY}/releases?per_page=100`,
+      ),
+    ),
+  );
+  if (!previous) stop('No stable release');
+  const before = run(
+    'git',
+    'show',
+    `refs/tags/${previous.tag_name}:src-tauri/tauri.conf.json`,
+  );
+  console.log(JSON.parse(before).plugins.updater.pubkey);
+} else stop('check, latest or previous-key?');

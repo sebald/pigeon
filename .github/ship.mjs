@@ -1,4 +1,4 @@
-// Local releases only. This command can create a draft but never publishes it.
+// Pushes an approved version, GitHub builds it (release.yml). This command can create a draft but never publishes it.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -29,6 +29,8 @@ import {
 } from './workflow.mjs';
 
 const repo = 'sebald/pigeon';
+// GitHub itself gives up after 15 minutes. A build here takes about 5.
+const PATIENCE = 10 * 60_000;
 const run = (bin, ...args) =>
   execFileSync(bin, args, {
     encoding: 'utf8',
@@ -164,10 +166,7 @@ function reconcile(saved, expectedDraft = false) {
 }
 
 async function draft(saved) {
-  assert(
-    process.platform === 'darwin' && process.stdin.isTTY,
-    'Build in a private Mac terminal',
-  );
+  assert.equal(process.platform, 'darwin', 'Building requires a Mac');
   reconcile(saved);
   // The version commit was created and pushed in a disposable clone.
   git('fetch', '--no-tags', 'origin', 'refs/tags/' + tag);
@@ -244,20 +243,26 @@ async function draft(saved) {
   }
 }
 
-/** The draft on GitHub that has exactly the files which were built here. */
+/** The draft on GitHub. If it was built here, it has to have exactly those files. */
 function adopt(saved) {
-  assert(saved.assets, 'Nothing was uploaded yet. Run resume');
   const matches = remote().releases.filter(r => r.tag_name === tag && r.draft);
   assert(
     matches.length,
-    'There is no draft on GitHub. Run .github/release.sh resume ' + tag,
+    'There is no draft on GitHub. To build it here: .github/release.sh resume ' +
+      tag,
   );
   assert.equal(matches.length, 1, 'Inspect draft before continuing');
   const [release] = matches;
-  const assets = saved.assets.map(({ name, digest }) => {
-    const id = release.assets.find(a => a.name === name)?.id;
-    assert(id, 'Missing upload ' + name);
-    return { name, id, digest };
+  const files = saved.assets ?? [
+    { name: 'Pigeon_' + tag.slice(1) + '_universal.dmg' },
+    { name: 'Pigeon.app.tar.gz' },
+    { name: 'Pigeon.app.tar.gz.sig' },
+    { name: 'latest.json' },
+  ];
+  const assets = files.map(({ name, digest }) => {
+    const found = release.assets.find(a => a.name === name);
+    assert(found, 'Missing upload ' + name);
+    return { name, id: found.id, digest: digest ?? found.digest };
   });
   return { ...saved, id: release.id, assets };
 }
@@ -267,6 +272,12 @@ function downloadDraft(saved) {
   reconcile(saved, true);
   const download = mkdtempSync(join(dir, 'download-'));
   for (const asset of saved.assets) downloadAsset(download, asset);
+  const downloaded = name => file(join(download, name));
+  verifyFeed(
+    JSON.parse(downloaded('latest.json')),
+    tag,
+    downloaded('Pigeon.app.tar.gz.sig').trim(),
+  );
   save({ ...saved, download });
   console.log(
     'Try the verified download:',
@@ -276,6 +287,52 @@ function downloadDraft(saved) {
     'Check launch, CLI version and changed behavior. Then run .github/release.sh check',
     tag,
   );
+}
+
+/** Waits for the draft from GitHub. If GitHub has no Mac free, it is built here. */
+async function finish(saved) {
+  const began = Date.now();
+  let cancelled = false;
+  let told;
+  const tell = what => {
+    if (what !== told) console.log(what);
+    told = what;
+  };
+  for (;;) {
+    await goOn();
+    const state = remote();
+    const [run] = state.runs
+      .filter(r => r.head_branch === tag && r.head_sha === saved.sha)
+      .sort((a, b) => b.id - a.id);
+    const uploaded = state.releases.some(r => r.draft && r.tag_name === tag);
+    if (uploaded && (!run || run.status === 'completed'))
+      return downloadDraft(saved);
+    if (!run || run.status !== 'completed') {
+      const waited = Date.now() - (run ? Date.parse(run.created_at) : began);
+      if (run?.status === 'in_progress') {
+        tell('GitHub is building: ' + run.html_url);
+      } else if (cancelled || waited < PATIENCE) {
+        tell('Waiting for a Mac on GitHub.');
+      } else if (run) {
+        tell('GitHub has no Mac free. Building here instead.');
+        try {
+          api(`/actions/runs/${run.id}/cancel`, '-X', 'POST');
+          cancelled = true;
+        } catch {
+          // It got a Mac or ended just now. The next look says which.
+        }
+      } else return draft(saved);
+      await new Promise(done => setTimeout(done, 15_000));
+      continue;
+    }
+    // Without a Mac nothing of it ever ran. Everything else has a reason that somebody should look at.
+    const { jobs } = api(`/actions/runs/${run.id}/jobs`);
+    assert(
+      cancelled || jobs.every(job => !job.runner_id),
+      'The build on GitHub failed: ' + run.html_url,
+    );
+    return draft(saved);
+  }
 }
 
 function review(saved) {
@@ -331,22 +388,22 @@ async function main() {
         tag,
       });
       console.log(
-        'Approve version edits, commit, tests, atomic main + tag push, signed draft upload and temporary cleanup. No publication.',
+        'Approve version edits, commit with these notes, tests, atomic main + tag push, and that GitHub, or this Mac if GitHub has none free, builds, signs and uploads a draft. No publication.',
       );
       console.log('Plan digest:', token);
       return;
     }
     assert.equal(approval, token, 'Review a fresh preview before preparing');
     assert.equal(process.platform, 'darwin', 'Prepare requires a Mac');
-    assert(
-      process.stdin.isTTY,
-      'Prepare in a private terminal for the signing prompt',
-    );
-    execFileSync('.github/release.sh', ['ready'], { stdio: 'inherit' });
+    try {
+      execFileSync('.github/release.sh', ['ready'], { stdio: 'inherit' });
+    } catch {
+      console.log('So this Mac could not build it if GitHub has none free.');
+    }
     const { previous, previousSha, floor } = proposal;
+    // The record comes before the push: whatever stops this afterwards, download and resume can go on.
     let saved;
-    // The record comes before the push: whatever stops this afterwards, resume can go on.
-    await apply(proposal, sha => {
+    const beforePush = sha => {
       assert.equal(fingerprint(preview()), token, 'Plan changed');
       saved = {
         tag,
@@ -360,8 +417,9 @@ async function main() {
         retired,
       };
       save(saved);
-    });
-    await draft(saved);
+    };
+    await apply(proposal, beforePush, notes);
+    await finish(saved);
   } else {
     assert(
       ['check', 'resume', 'download'].includes(mode) && !notesPath,
@@ -374,7 +432,7 @@ async function main() {
     const saved = JSON.parse(file(record));
     assert.equal(saved.tag, tag);
     if (mode === 'check') review(saved);
-    else if (mode === 'download') downloadDraft(saved);
+    else if (mode === 'download') await finish(saved);
     else await draft(saved);
   }
 }

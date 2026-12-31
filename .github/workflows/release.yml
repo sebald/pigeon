@@ -1,13 +1,20 @@
-# The second way to build a release, if no Mac of one's own is at hand. The first is .github/release.sh.
-# Started by hand for a pushed tag: gh workflow run release.yml --ref v0.4.0
+# Builds a release as soon as its tag is pushed. That is what `.github/release.sh prepare` does, see RELEASING.md.
+# Again for a tag without a draft: gh workflow run release.yml --ref v0.8.0
 # What comes out is a draft: nobody gets it before it is published by hand.
 name: Release
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# Never two builds of one version.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -20,18 +27,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # main, and the release before this one.
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
-      - name: Versions agree, and there is a key
-        run: node .github/release.mjs check "$TAG"
+      - name: Versions agree, it is on main, and there are notes and a key
+        run: .github/release.sh tagged "$TAG"
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
 
       - run: pnpm install --frozen-lockfile
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      # `compare` runs without the network.
+      - run: cargo fetch --locked
 
       # The same steps as on one's own Mac.
       - name: Build and sign
@@ -42,6 +53,11 @@ jobs:
 
       - name: The command is in it, for both kinds of Mac
         run: .github/release.sh verify "$TAG"
+
+      - name: Everything packed is the same app, and the Pigeons out there take the update
+        run: .github/release.sh compare "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Draft of the release
         run: .github/release.sh draft "$TAG"

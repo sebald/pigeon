@@ -48,6 +48,8 @@ function mac(t) {
       '\ncase $1 in *verify.mjs) echo "previous key: $4" >> "$HOME/steps";; esac',
   );
   for (const name of ['cargo', 'plutil', 'hdiutil']) tool(join(bin, name));
+  tool(join(bin, 'security'), 'cat "$HOME/keychain" 2>/dev/null');
+  writeFileSync(join(root, 'keychain'), 'secret\n');
   tool(join(bin, 'lipo'), 'echo x86_64 arm64');
   tool(join(bin, 'rustup'), 'cat "$HOME/targets"');
   tool(join(app, 'MacOS/pigeon'), 'echo pigeon 0.10.0');
@@ -60,10 +62,9 @@ function mac(t) {
     spawnSync(script, args, {
       cwd: root,
       encoding: 'utf8',
-      input: 'secret\n',
       env: {
         HOME: root,
-        PATH: '/usr/bin:/bin',
+        PATH: bin + ':/usr/bin:/bin',
         PIGEON_KEY: key,
         TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'left over',
       },
@@ -132,6 +133,63 @@ for (const [what, breakIt] of [
     assert.notEqual(it.run('local-build', 'v0.10.0', 'previous').status, 0);
     assert.ok(!it.steps().some(step => step.includes('release.mjs latest')));
   });
+
+test('without the password in the Keychain and nobody there to type it, nothing is built', t => {
+  const { root, run, steps } = mac(t);
+  rmSync(join(root, 'keychain'));
+  for (const args of [['ready'], ['local-build', 'v0.10.0', 'previous']]) {
+    const { status, stderr } = run(...args);
+    assert.notEqual(status, 0);
+    assert.match(stderr, /isn't in the Keychain/);
+  }
+  assert.ok(!steps().some(step => step.startsWith('npx')));
+});
+
+test("GitHub's Mac only builds a commit on main with notes, and drafts exactly those", t => {
+  const { root, bin, tool, run } = mac(t);
+  const git = (...args) => {
+    const { status, stdout, stderr } = spawnSync(
+      'git',
+      ['-c', 'user.name=T', '-c', 'user.email=t@example.org', ...args],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, HOME: root },
+      },
+    );
+    assert.equal(status, 0, stderr);
+    return stdout.trim();
+  };
+  git('init', '-q');
+  git('commit', '-q', '--allow-empty', '-m', 'Release v0.10.0');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.match(run('tagged', 'v0.10.0').stderr, /no release notes/);
+  const notes = '# New\n\n- A hat';
+  git(
+    'commit',
+    '-q',
+    '--allow-empty',
+    '--cleanup=verbatim',
+    '-m',
+    'Release v0.10.0\n\n' + notes,
+  );
+  assert.match(run('tagged', 'v0.10.0').stderr, /isn't on main/);
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.equal(run('tagged', 'v0.10.0').status, 0);
+
+  tool(
+    join(bin, 'gh'),
+    '[ "$2" = create ] || exit 1\necho "$@" > "$HOME/created"; cat > "$HOME/notes"',
+  );
+  const { status, stderr } = spawnSync(script, ['draft', 'v0.10.0'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { HOME: root, PATH: bin + ':/usr/bin:/bin' },
+  });
+  assert.equal(status, 0, stderr);
+  assert.equal(readFileSync(join(root, 'notes'), 'utf8').trim(), notes);
+  assert.match(readFileSync(join(root, 'created'), 'utf8'), /--draft/);
+});
 
 test('not ready with a relative path to the key, the build runs in another folder', t => {
   const { runWith } = mac(t);
