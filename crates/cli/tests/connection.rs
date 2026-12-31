@@ -528,6 +528,26 @@ fn a_running_wait_goes_on_as_the_new_version() {
 }
 
 #[test]
+fn an_update_while_a_wait_is_still_starting_is_noticed_too() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let installed = world.path("pigeon");
+    fs::copy(PIGEON, &installed).unwrap();
+    let before = fs::read(world.path(LOG)).unwrap();
+    hold_the_log(&world);
+    let waiting = world.command(&installed, "one").args(["wait", &p]).spawn().unwrap();
+    // Opens once somebody reads: the old version runs, but doesn't listen yet.
+    let mut pipe = fs::OpenOptions::new().write(true).open(world.path(LOG)).unwrap();
+    let file = world.path("file");
+    fs::write(&file, &before).unwrap();
+    fs::rename(file, world.path(LOG)).unwrap();
+    update(&world, &installed, "#!/bin/sh\necho \"the new version got: $*\"\n");
+    pipe.write_all(&before).unwrap();
+    drop(pipe);
+    assert_eq!(out(&waiting.wait_with_output().unwrap()), "the new version got: wait P1\n");
+}
+
+#[test]
 fn a_wait_that_goes_on_as_the_new_version_still_ends_with_its_session() {
     let world = World::new();
     let p = world.ask("one", json!({}));

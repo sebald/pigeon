@@ -132,6 +132,8 @@ fn run(command: Command) -> Result<(), Error> {
         }
         return Ok(());
     }
+    // As early as possible: an update from here on is noticed by a `wait`.
+    let program = Program::current();
     let store = Store::open(home)?;
     match command {
         Command::Ask { question, reply_to } => {
@@ -146,12 +148,12 @@ fn run(command: Command) -> Result<(), Error> {
             // Only once, and before it listens: looked for later, a session that was just killed isn't found.
             let session = Session::current();
             let listening = store.listen(number, &named(session), Timestamp::now())?;
-            wait(&store, number, session, listening)?;
+            wait(&store, number, program, session, listening)?;
         }
         Command::Wait { which: Which::New } => {
             let session = Session::current();
             let (number, listening) = listen_to_new(&store, session)?;
-            wait(&store, number, session, listening)?;
+            wait(&store, number, program, session, listening)?;
         }
         Command::Update {
             number,
@@ -241,8 +243,13 @@ fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listenin
     }
 }
 
-fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listening) -> Result<(), Error> {
-    let program = Program::current();
+fn wait(
+    store: &Store,
+    number: u32,
+    program: Option<Program>,
+    session: Option<Session>,
+    _listening: Listening,
+) -> Result<(), Error> {
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
