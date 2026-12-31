@@ -80,6 +80,15 @@ test('browse another list and return to the open question without answering it',
   expect(await sent(page)).toEqual([]);
 });
 
+test('waiting times move on by themselves', async ({ page }) => {
+  await page.clock.install();
+  await open(page, 'inbox');
+  const waiting = row(page, 'Is the new menu clear');
+  await expect(waiting).toContainText('25 min');
+  await page.clock.runFor(3 * 60_000);
+  await expect(waiting).toContainText('28 min');
+});
+
 test('pickup changes the icon without moving the row, the answer or the pictures', async ({
   page,
 }) => {

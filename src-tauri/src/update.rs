@@ -19,11 +19,11 @@ const AGAIN: Duration = Duration::from_secs(60 * 60);
 /// Stands in tauri.conf.json until there is a key. Without one nothing could be checked.
 const NO_KEY: &str = "PLACEHOLDER";
 
-/// What the page shows, see `Update` in src/bridge.ts.
+/// How far a new version is. `off`: this copy can't update itself. `quiet`: nothing to say.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", tag = "state")]
 pub enum Progress {
-    /// This copy can't update itself.
     Off,
     #[default]
     Quiet,
@@ -38,6 +38,8 @@ pub enum Progress {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "Update"))]
 pub struct Shown {
     version: String,
     #[serde(flatten)]

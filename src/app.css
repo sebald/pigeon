@@ -408,6 +408,11 @@ button:not([data-noted][data-short]) > .note-sign {
     translate: var(--glide) 0;
   }
 }
+/* What a popover of Base UI opens has its transitions off for that first frame, and says so instead. */
+.glides[data-starting-style] {
+  opacity: 0;
+  translate: var(--glide) 0;
+}
 /* Only while Cmd is held, see hold.ts. */
 :root:not([data-cmd]) .with-cmd,
 :root[data-cmd] .not-with-cmd {
@@ -483,7 +488,7 @@ button:not([data-noted][data-short]) > .note-sign {
 .tick-box path {
   transition: stroke-dashoffset var(--time-draw) 40ms var(--ease);
 }
-.tick-box:not([data-on]) path {
+.tick-box:not([data-on], [data-checked]) path {
   stroke-dashoffset: 28;
   transition: stroke-dashoffset 90ms var(--ease);
 }

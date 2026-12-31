@@ -49,7 +49,7 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
       skillLink: 'missing',
       codexLink: 'missing',
       codexAsk: false,
-      ours: { command: true, skill: false },
+      ours: { command: true, skill: false, codex: false },
     }),
     openAtLogin: async () => {},
     openMacSettings: async () => {},
@@ -236,7 +236,7 @@ describe('open at login', () => {
       skillLink: 'missing',
       codexLink: 'missing',
       codexAsk: false,
-      ours: { command: true, skill: false },
+      ours: { command: true, skill: false, codex: false },
     };
     let front = () => {};
     const { bridge } = store([1], {
@@ -543,7 +543,7 @@ describe('concurrent mac checks', () => {
     skillLink: 'missing',
     codexLink: 'missing',
     codexAsk: false,
-    ours: { command: true, skill: false },
+    ours: { command: true, skill: false, codex: false },
   });
 
   test('a slower earlier mac() response does not overwrite a newer one', async () => {
@@ -616,7 +616,9 @@ describe('concurrent mac checks', () => {
 
   test('startup connection warning still fires when onChanged attaches after mac() resolves', async () => {
     let startListening!: () => void;
+    const asks = { ...settings, allSessionsAsk: true };
     const { bridge } = store([1], {
+      settings: async () => asks,
       mac: async () => ({
         ...macState(false),
         command: 'missing',
@@ -626,11 +628,7 @@ describe('concurrent mac checks', () => {
         startListening = run;
       },
     });
-    const pigeon = createPigeon(
-      bridge,
-      { ...settings, allSessionsAsk: true },
-      stage,
-    );
+    const pigeon = createPigeon(bridge, asks, stage);
     // mac() finishes before onChanged triggers the first inbox load.
     await settle();
     expect(pigeon.get().mac).not.toBeNull();
@@ -644,6 +642,90 @@ describe('concurrent mac checks', () => {
         text: "Claude isn't connected any more. Connect it again in the settings",
       },
     ]);
+  });
+});
+
+describe('settings that someone else changed in the file', () => {
+  /** The file, and the page beside it. */
+  const file = (more: Partial<Bridge> = {}) => {
+    const disk = { now: settings };
+    const { bridge, change } = store([1], {
+      settings: async () => disk.now,
+      saveSettings: async next => void (disk.now = next),
+      ...more,
+    });
+    return { disk, change, pigeon: createPigeon(bridge, settings, stage) };
+  };
+
+  test('are taken over, and saving another one keeps them', async () => {
+    const { disk, change, pigeon } = file();
+    await settle();
+    disk.now = { ...settings, undoSeconds: 30, theme: 'dark' };
+    change();
+    await settle();
+    expect(pigeon.get().settings).toEqual(disk.now);
+    pigeon.setSidebar(false);
+    await settle();
+    expect(disk.now).toEqual({
+      ...settings,
+      undoSeconds: 30,
+      theme: 'dark',
+      sidebarOpen: false,
+    });
+  });
+
+  test('never take back what the user changes while they are read', async () => {
+    let answer!: () => void;
+    const { change, pigeon } = file({
+      settings: () => new Promise(done => (answer = () => done(settings))),
+    });
+    await settle();
+    answer();
+    await settle();
+    change();
+    await settle();
+    pigeon.setSidebar(!settings.sidebarOpen);
+    answer();
+    await settle();
+    expect(pigeon.get().settings.sidebarOpen).toBe(!settings.sidebarOpen);
+  });
+
+  test('are still taken over after the user has changed one here', async () => {
+    const { disk, change, pigeon } = file();
+    pigeon.setSidebar(!settings.sidebarOpen);
+    await settle();
+    disk.now = { ...disk.now, theme: 'dark' };
+    change();
+    await settle();
+    expect(pigeon.get().settings).toEqual({
+      ...settings,
+      sidebarOpen: !settings.sidebarOpen,
+      theme: 'dark',
+    });
+  });
+
+  test("come back at the next change if the user's own couldn't be saved", async () => {
+    const { change, pigeon } = file({
+      saveSettings: () => Promise.reject('the disk is full'),
+    });
+    await settle();
+    pigeon.setSidebar(!settings.sidebarOpen);
+    await settle();
+    expect(pigeon.get().settings.sidebarOpen).toBe(!settings.sidebarOpen);
+    change();
+    await settle();
+    expect(pigeon.get().settings).toEqual(settings);
+  });
+
+  test("stay as they are if the file can't be read, and the questions come", async () => {
+    const { change, pigeon } = file({
+      settings: () => Promise.reject("settings.json can't be understood"),
+    });
+    await settle();
+    change();
+    await settle();
+    expect(pigeon.get().settings).toEqual(settings);
+    expect(waiting(pigeon)).toEqual([1]);
   });
 });
 
@@ -694,7 +776,7 @@ describe('connecting Claude', () => {
     skillLink: 'missing',
     codexLink: 'missing',
     codexAsk: false,
-    ours: { command: false, skill: false },
+    ours: { command: false, skill: false, codex: false },
     ...change,
   });
 
@@ -858,19 +940,21 @@ describe('connecting Claude', () => {
 
   test("if turning it off can't be saved, the links stay and it says why", async () => {
     const did: string[] = [];
+    const asks = { ...SETTINGS, allSessionsAsk: true };
     const pigeon = createPigeon(
       store([], {
+        settings: async () => asks,
         mac: async () =>
           needs({
             command: 'linked',
             skillLink: 'linked',
-            ours: { command: true, skill: true },
+            ours: { command: true, skill: true, codex: false },
           }),
         saveSettings: () => Promise.reject('the disk is full'),
         unlinkCommand: async () => void did.push('command'),
         unlinkSkill: async () => void did.push('skill'),
       }).bridge,
-      { ...SETTINGS, allSessionsAsk: true },
+      asks,
       stage,
     );
     await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
@@ -891,7 +975,10 @@ describe('connecting Claude', () => {
       const pigeon = createPigeon(
         store([], {
           mac: async () =>
-            needs({ ...change, ours: { command: true, skill: true } }),
+            needs({
+              ...change,
+              ours: { command: true, skill: true, codex: false },
+            }),
           unlinkCommand: async () => void did.push('command'),
           unlinkSkill: async () => void did.push('skill'),
         }).bridge,
@@ -912,7 +999,7 @@ describe('connecting Claude', () => {
           needs({
             command: 'linked',
             skillLink: 'installed',
-            ours: { command: true, skill: false },
+            ours: { command: true, skill: false, codex: false },
           }),
         unlinkCommand: async () => void did.push('command'),
         unlinkSkill: async () => void did.push('skill'),

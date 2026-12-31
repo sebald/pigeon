@@ -23,7 +23,7 @@ if [ -z "$base" ] || ! changed=$(git diff --name-only --no-renames "$base" "$now
 fi
 
 # Everything the Rust code and its tests read. A new include_str! or path in them belongs here too.
-needs='^(crates/|src-tauri/|plugin/|design/examples/|Cargo\.(toml|lock)$|package\.json$|src/types\.gen\.ts$|LICENSE$|THIRD-PARTY-LICENSES\.txt$|\.github/(ISSUE_TEMPLATE/|workflows/mac\.yml$|mac-needed\.sh$))'
+needs='^(crates/|src-tauri/|plugin/|design/examples/|Cargo\.(toml|lock)$|package\.json$|src/(app-)?types\.gen\.ts$|LICENSE$|THIRD-PARTY-LICENSES\.txt$|\.github/(ISSUE_TEMPLATE/|workflows/mac\.yml$|mac-needed\.sh$))'
 if found=$(grep -E "$needs" <<<"$changed"); then
   printf 'Changed since %s:\n%s\n' "$base" "$found" >&2
   echo "mac=true"
