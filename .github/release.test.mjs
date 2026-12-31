@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 const script = new URL('release.sh', import.meta.url).pathname;
@@ -25,8 +25,17 @@ function mac(t) {
   );
   mkdirSync(bin, { recursive: true });
   mkdirSync(join(app, 'MacOS'), { recursive: true });
-  mkdirSync(join(app, 'Resources/plugin/.claude-plugin'), { recursive: true });
-  writeFileSync(join(app, 'Resources/plugin/.claude-plugin/plugin.json'), '');
+  const texts = ['SKILL.md', 'text.md', 'parts.md', 'final.md'];
+  for (const file of [
+    'plugin/.claude-plugin/plugin.json',
+    ...texts.map(text => 'codex/' + text),
+    'antigravity/plugin.json',
+    'antigravity/hooks.json',
+    ...texts.map(text => 'antigravity/skills/pigeon/' + text),
+  ]) {
+    mkdirSync(dirname(join(app, 'Resources', file)), { recursive: true });
+    writeFileSync(join(app, 'Resources', file), '');
+  }
   const tool = (path, body = '') =>
     writeFileSync(path, '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
   const note = name =>
@@ -101,6 +110,10 @@ for (const [what, breakIt] of [
   [
     'the skill is missing',
     it => rmSync(join(it.app, 'Resources/plugin'), { recursive: true }),
+  ],
+  [
+    'the hook for Antigravity is missing',
+    it => rmSync(join(it.app, 'Resources/antigravity/hooks.json')),
   ],
   ['it is not signed', it => it.tool(join(it.bin, 'codesign'), 'exit 1')],
   [
