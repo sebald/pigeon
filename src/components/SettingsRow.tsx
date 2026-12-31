@@ -130,12 +130,18 @@ export function SettingsWords({
 }: {
   name: string;
   about: string;
-  /** It can change while one looks at it, then it is read out. If it gets longer it takes more lines, and what is in <StaysPut> beside it doesn't move. */
+  /** It can change while one looks at it, then it is read out. If it gets longer it takes more lines, and what is in <StaysPut> beside it doesn't move. Two buttons stand below it, they would leave too little room. */
   live?: boolean;
 }) {
   const names = useRowNames();
   return (
-    <span className={live ? 'min-w-0 flex-1 basis-32' : 'min-w-0'}>
+    <span
+      className={
+        live
+          ? 'min-w-0 flex-1 basis-32 [&:has(+*_button+button)]:basis-full'
+          : 'min-w-0'
+      }
+    >
       <span id={names['aria-labelledby']} className="block font-semibold">
         {name}
       </span>

@@ -989,6 +989,29 @@ for (const width of [480, 900]) {
   });
 }
 
+test('two buttons stand below the words, so that these keep the whole width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'inbox', '&claude');
+  await changeMac(page, {
+    antigravityLink: 'missing',
+    ours: { command: true, skill: false, codex: false, antigravity: true },
+  });
+  await page.keyboard.press('Meta+,');
+  await still(page);
+  const button = (name: string) =>
+    dialog(page).getByRole('button', { name, exact: true });
+  const words = await dialog(page)
+    .getByText('Connection to Antigravity', { exact: true })
+    .locator('..')
+    .boundingBox();
+  for (const name of ['Connect Antigravity', 'Disconnect Antigravity'])
+    expect((await button(name).boundingBox())!.y).toBeGreaterThanOrEqual(
+      words!.y + words!.height,
+    );
+});
+
 test('feedback opens the right form, and the settings stay open', async ({
   page,
 }) => {
