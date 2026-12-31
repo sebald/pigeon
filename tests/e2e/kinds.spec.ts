@@ -466,6 +466,33 @@ test('a question that needs words has its field ready, and says what it asks', a
   await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
 });
 
+test('several: Return on a row ticks it, and takes the tick back', async ({
+  page,
+}) => {
+  await goTo(page, 'kinds', 1);
+  const box = page.getByRole('checkbox', { name: /Toast covers a button/ });
+  await box.focus();
+  await page.keyboard.press('Enter');
+  await expect(box).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(box).not.toBeChecked();
+});
+
+// For WebKit, which GitHub doesn't run: there a tabindex lets a click give a row the
+// focus, and Space then takes the tick back. Chrome can only see the attribute.
+test('no row one can tick has a tabindex', async ({ page }) => {
+  const without = async () => {
+    const boxes = page.getByRole('main').getByRole('checkbox');
+    await expect(boxes.first()).toBeVisible();
+    for (const box of await boxes.all())
+      await expect(box).not.toHaveAttribute('tabindex');
+  };
+  await goTo(page, 'kinds', 1);
+  await without();
+  await open(page, 'empty', '&claude');
+  await without();
+});
+
 test('a tick is drawn, and wiped away', async ({ page }) => {
   await goTo(page, 'kinds', 1);
   const tick = page

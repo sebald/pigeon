@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 
-import { usePigeon } from '../context';
+import { Button } from '@/components/ui/button';
+
+import { useClock, usePigeon } from '../context';
 import { EARLIER, TITLE } from '../focus';
 import { ariaKeys, caps } from '../keys';
 import { isPixelArt, shots, type Shot } from '../pictures';
@@ -13,7 +15,6 @@ import { Edge } from './Edge';
 import { Details, Draft, Facts } from './Extras';
 import { Folded } from './Folded';
 import { CloseIcon, HistoryIcon, MoreIcon } from './Icons';
-import { Key } from './Key';
 import { OptionStatusHeading } from './OptionStatusHeading';
 import { EarlierVideo } from './Video';
 
@@ -71,14 +72,17 @@ export function EarlierButton({ thread }: { thread: Thread }) {
   if (count === 0) return null;
   const on = looksBack(state);
   return (
-    <button
+    <Button
       id={EARLIER}
-      type="button"
+      variant="muted"
+      size="xs"
       // Its words say what it does, so it is never "expanded" as well.
       aria-keyshortcuts={on ? ariaKeys('close', state.settings) : undefined}
+      before={on ? <CloseIcon className="size-3.5" /> : <HistoryIcon />}
+      keys={on ? caps('close', state.settings) : undefined}
       // Open it is a bit wider. It counts as less, or it would go into the next line, away from where it was clicked.
       // As high as it can be without making the line higher. What can be pressed goes a bit further.
-      className="pressable relative -my-1 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-small font-medium before:absolute before:-inset-1 hover:bg-secondary hover:text-foreground data-on:-mr-5 data-on:bg-secondary data-on:text-foreground"
+      className="relative -my-1 inline-flex max-w-none shrink items-center before:absolute before:-inset-1 data-on:-mr-5 [&>.key-room]:min-w-max [&>.key-room>kbd]:my-0 [&>svg]:my-0"
       data-on={on || undefined}
       onClick={event => {
         // The second of two clicks that opened it, however slow they are set on this Mac.
@@ -93,12 +97,10 @@ export function EarlierButton({ thread }: { thread: Thread }) {
         swallowSecond(event, true);
       }}
     >
-      {on ? <CloseIcon className="size-3.5" /> : <HistoryIcon />}
       {on
         ? 'Close history'
         : `${count} earlier ${count === 1 ? 'answer' : 'answers'}`}
-      {on && <Key caps={caps('close', state.settings)} />}
-    </button>
+    </Button>
   );
 }
 
@@ -110,7 +112,7 @@ export function EarlierPage({
   thread: Thread;
   waiting: boolean;
 }) {
-  const { now } = usePigeon();
+  const now = useClock();
   const back = useBack();
   const { rounds } = thread;
   // By revision. Opening one closes no other: what was clicked would jump away from the pointer.
