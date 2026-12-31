@@ -423,7 +423,7 @@ const CHANGES: Record<Agent, { path: string; about: string }> = {
   Claude: {
     path: '~/.claude/skills/pigeon',
     about:
-      'Turns on “Send questions to Pigeon automatically”, so new chats ask here on their own. Outside auto mode, Claude Code may still want your okay before it sends a question.',
+      'Turns on “Send questions to Pigeon automatically”, so new chats load the skill without asking you and ask here on their own. Outside auto mode, Claude Code may still want your okay before it sends a question.',
   },
   Codex: {
     path: '~/.agents/skills/pigeon',
@@ -440,14 +440,14 @@ const CHANGES: Record<Agent, { path: string; about: string }> = {
 /** To be read, not only looked at: from the left, in short lines, each file on a line of its own. */
 function Changes({ mac }: { mac: Mac }) {
   return (
-    <div className="mx-auto mb-2 max-w-[38rem] rounded-field bg-muted px-4 py-1.5 text-left text-body text-pretty text-foreground">
+    <div className="mx-auto mb-2 max-w-[28rem] rounded-field bg-muted px-4 py-1.5 text-left text-body text-pretty text-foreground @min-[36rem]/setup:max-w-[38rem]">
       <p className="py-2.5">
         Pigeon adds one command and a link for each assistant you connect.
         “Disconnect” in Settings takes them back.
       </p>
       <dl>
-        <Change name="All of them" path="~/.local/bin/pigeon">
-          The command they use to ask you.
+        <Change name="Every assistant" path="~/.local/bin/pigeon">
+          The command they all use to ask you.
         </Change>
         {agents
           .filter(agent => status(mac, agent) !== 'off')
@@ -471,7 +471,7 @@ function Change({
   children: ReactNode;
 }) {
   return (
-    <div className="py-2.5 @min-[36rem]/setup:grid @min-[36rem]/setup:grid-cols-[7rem_minmax(0,1fr)] @min-[36rem]/setup:gap-x-4">
+    <div className="py-2.5 @min-[36rem]/setup:grid @min-[36rem]/setup:grid-cols-[8rem_minmax(0,1fr)] @min-[36rem]/setup:gap-x-4">
       <dt className="font-semibold">{name}</dt>
       <dd>
         <code className="font-mono text-small wrap-anywhere text-muted-foreground">

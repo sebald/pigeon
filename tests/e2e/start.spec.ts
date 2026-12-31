@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Demo } from '../../src/demo';
-import { list, open, title, toasts } from './helpers';
+import { list, open, still, title, toasts } from './helpers';
 
 type Hooks = Window & { pigeon: Demo };
 const changeMac = (page: Page, change: Parameters<Demo['changeMac']>[0]) =>
@@ -36,7 +36,7 @@ test('a new user can select Claude and connect from the keyboard', async ({
     '~/.claude/skills',
     'Turns on “Send questions to Pigeon automatically”',
     '“Disconnect” in Settings takes them back',
-    'new chats ask here on their own',
+    'without asking you',
     'Outside auto mode',
   ])
     await expect(main(page)).toContainText(text);
@@ -131,8 +131,8 @@ test('on a narrow window everything can be reached', async ({ page }) => {
   await open(page, 'empty', '&claude&link=other');
   await main(page).getByRole('checkbox', { name: 'Claude' }).check();
   await main(page).getByText('What changes on my Mac?').click();
-  // Pigeon scrolls along while it opens (Folded.tsx), so the test waits until that is over.
-  await page.waitForTimeout(500);
+  // Pigeon scrolls along while it opens (Folded.tsx).
+  await still(page);
   const button = main(page).getByRole('button', { name: 'Connect Claude' });
   await button.scrollIntoViewIfNeeded();
   await expect(button).toBeInViewport({ ratio: 1 });
