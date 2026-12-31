@@ -427,8 +427,8 @@ button:not([data-noted][data-short]) > .note-sign {
 .switch-thumb {
   transition: translate var(--time-press) var(--ease);
 }
-/* A row in the settings that does something. What lies on it gets lighter or darker with it, otherwise its grey would be gone. */
-.does {
+/* A row in the settings, if there is a control in it. What lies on it gets lighter or darker with it, otherwise its grey would be gone. */
+.does:has(button, [role='switch'], [role='radiogroup']) {
   cursor: pointer;
   user-select: none;
   &:hover {

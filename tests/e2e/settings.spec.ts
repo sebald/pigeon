@@ -449,7 +449,7 @@ test('a click on a row with a button presses it once, and without a control noth
   await expect(
     dialog(page).getByRole('button', { name: 'Report a bug' }),
   ).toBeFocused();
-  await expect(rowOf(page, 'Connection to Claude')).not.toHaveClass(/does/);
+  await expect(rowOf(page, 'Connection to Claude')).toHaveCSS('cursor', 'auto');
   await dialog(page).getByText('Keyboard shortcuts').click();
   await expect(page.getByRole('dialog', { name: 'Keys' })).toBeVisible();
 });
@@ -600,6 +600,12 @@ test.describe('Claude sessions', () => {
       'Adds a link in ~/.local/bin and one in ~/.claude/skills',
     );
     await expect(group(page)).toContainText('Turns on when you connect Claude');
+    // Without a control the row doesn't look like one could click it.
+    await expect(
+      group(page)
+        .getByText('Turns on when you connect Claude')
+        .locator('xpath=../..'),
+    ).toHaveCSS('cursor', 'auto');
     // Beside the words, like every other button here.
     const [words, button] = await Promise.all([
       connection(page).getByText('Connection to Claude').boundingBox(),
@@ -620,6 +626,24 @@ test.describe('Claude sessions', () => {
     ).toBeVisible();
     expect(await saved(page)).toMatchObject({ allSessionsAsk: true });
   });
+
+  for (const [who, words] of [
+    ['Claude', 'Turns on when you connect Claude'],
+    ['Codex', 'Connect Codex first'],
+  ] as const)
+    test(`${who}: the line that turns into a switch is a new one, so that connecting reads out only its own row`, async ({
+      page,
+    }) => {
+      await open(page, 'inbox', '&claude');
+      await page.keyboard.press('Meta+,');
+      const sessions = dialog(page).getByRole('region', {
+        name: `${who} sessions`,
+      });
+      const before = await sessions.getByText(words).elementHandle();
+      await sessions.getByRole('button', { name: /^Connect/ }).click();
+      await expect(sessions.getByRole('switch')).toBeVisible();
+      expect(await before!.evaluate(line => line.isConnected)).toBe(false);
+    });
 
   test("a program of the user's with that name isn't taken for the command, and it says what happens to it", async ({
     page,
