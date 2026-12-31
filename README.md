@@ -99,13 +99,14 @@ npx @tauri-apps/cli@2 signer generate -w ~/.tauri/pigeon.key   # asks for a pass
 cat ~/.tauri/pigeon.key.pub                                    # goes into "pubkey" in src-tauri/tauri.conf.json
 gh secret set TAURI_SIGNING_PRIVATE_KEY --repo sebald/pigeon < ~/.tauri/pigeon.key
 gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --repo sebald/pigeon   # asks for the same password
+security add-generic-password -U -a pigeon -s pigeon-signing-key -w     # and again, for the Keychain of this Mac
 ```
 
 Put `pigeon.key` and its password into your password manager, and never into this repository. GitHub doesn't show a secret again, so that is the only copy. **Without the key or its password, no installed Pigeon can be updated any more**: everybody would have to download it again by hand. Whoever has both can send any program to everybody who uses Pigeon.
 
 Until the public key is there, Pigeon works as usual but doesn't look for updates.
 
-**Every release** starts on a Mac with a [preview](.github/RELEASING.md). Review the number, notes and exact version diff. After approval, the script tests and pushes the version commit and tag together, asks for the signing password and builds a verified GitHub draft. Try the downloaded app and check CI before publishing by hand. The [release guide](.github/RELEASING.md) covers interrupted builds and how to stop offering a bad update.
+**Every release** starts on a Mac with a [preview](.github/RELEASING.md). Review the number, notes and exact version diff. After approval, the script tests and pushes the version commit and tag together. GitHub builds the draft. If it has no Mac free within 10 minutes, the script builds it on yours, with the password from the Keychain. Try the downloaded app and check CI before publishing by hand. The [release guide](.github/RELEASING.md) covers interrupted builds and how to stop offering a bad update.
 
 ## Feedback
 

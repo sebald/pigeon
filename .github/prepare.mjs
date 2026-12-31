@@ -189,7 +189,8 @@ export function plan(input) {
   return review;
 }
 
-export async function apply(approved, beforePush = () => {}) {
+/** The notes go into the message of the commit, there GitHub finds them for the draft. */
+export async function apply(approved, beforePush = () => {}, notes = '') {
   const { dir, url, review } = prepare(approved);
   try {
     requireThat(
@@ -199,7 +200,9 @@ export async function apply(approved, beforePush = () => {}) {
     const { tag, base } = review;
     for (const key of ['user.name', 'user.email'])
       git(dir, 'config', key, git('.', 'config', key));
-    git(dir, 'commit', '-qm', 'Release ' + tag);
+    // Verbatim: the draft is compared with the approved notes, letter by letter.
+    const message = ('Release ' + tag + '\n\n' + notes).trim();
+    git(dir, 'commit', '-q', '--cleanup=verbatim', '-m', message);
     const sha = git(dir, 'rev-parse', 'HEAD');
     const clean = () =>
       !git(dir, 'status', '--porcelain') &&

@@ -3,7 +3,8 @@
 #
 #   .github/release.sh preview v0.7.0 notes.md    see RELEASING.md for approval and recovery
 #
-# release.yml runs build, verify and draft one by one on GitHub's Mac, without the approval and the checks in verify.mjs.
+# GitHub's Mac builds it as soon as the tag is pushed: release.yml runs tagged, build, verify, compare and draft one by one.
+# If GitHub has no Mac free, ship.mjs builds it on this one. The password of the key then comes from the Keychain.
 set -euo pipefail
 
 bundle=target/universal-apple-darwin/release/bundle
@@ -43,6 +44,20 @@ verify() {
   fi
 }
 
+# Before GitHub's Mac starts to build.
+tagged() {
+  node .github/release.mjs check "$1"
+  git merge-base --is-ancestor HEAD origin/main || { echo "$1 isn't on main." >&2; exit 1; }
+  [ -n "$(git log -1 --format=%b)" ] || { echo "The commit of $1 has no release notes. Start with a preview, see RELEASING.md." >&2; exit 1; }
+}
+
+# The archive, the image and the signature, with the key that the Pigeons out there know.
+compare() {
+  local key
+  key=$(node .github/release.mjs previous-key)
+  node .github/verify.mjs "$1" "$bundle" "$key"
+}
+
 draft() {
   node .github/release.mjs latest "$1" "$bundle/macos/Pigeon.app.tar.gz"
   # GitHub would make a second draft with the same name.
@@ -50,11 +65,12 @@ draft() {
     echo "There is already a release or draft for $1." >&2
     exit 1
   fi
-  gh release create "$1" --draft --verify-tag --title "Pigeon ${1#v}" --generate-notes \
+  # The approved notes are in the message of the commit.
+  git log -1 --format=%b | gh release create "$1" --draft --verify-tag --title "Pigeon ${1#v}" --notes-file - \
     "$bundle"/dmg/*.dmg "$bundle/macos/Pigeon.app.tar.gz" "$bundle/macos/Pigeon.app.tar.gz.sig" latest.json
 }
 
-# What the build needs. ship.mjs asks before the version and tag are pushed, afterwards it would be too late.
+# What the build needs on this Mac.
 ready() {
   export PATH="$HOME/.cargo/bin:$PATH"
   export TAURI_SIGNING_PRIVATE_KEY=${PIGEON_KEY:-$HOME/.tauri/pigeon.key}
@@ -71,6 +87,10 @@ ready() {
   done
 }
 
+password() {
+  security find-generic-password -s pigeon-signing-key -w 2>/dev/null
+}
+
 # Run only in the isolated checkout made by ship.mjs.
 local_build() {
   local tag=$1 previous_key=$2
@@ -79,8 +99,11 @@ local_build() {
   local TAURI_SIGNING_PRIVATE_KEY_PASSWORD
   ready
   node .github/release.mjs check "$tag"
-  read -rsp "Password of the key: " TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-  echo
+  if ! TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$(password); then
+    [ -t 0 ] || { echo "The password of the key isn't in the Keychain, see README.md, \"Releases\"." >&2; exit 1; }
+    read -rsp "Password of the key: " TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+    echo
+  fi
   pnpm install --frozen-lockfile
   (export TAURI_SIGNING_PRIVATE_KEY_PASSWORD; build)
   unset TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PRIVATE_KEY
@@ -91,10 +114,15 @@ local_build() {
 
 case ${1:-} in
   preview|prepare|resume|download|check) exec node .github/ship.mjs "$@" ;;
-  ready) ready ;;
+  ready)
+    ready
+    password >/dev/null || { echo "The password of the key isn't in the Keychain, see README.md, \"Releases\"." >&2; exit 1; }
+    ;;
   local-build) local_build "$2" "$3" ;;
   build) build ;;
   verify) verify "$2" ;;
+  tagged) tagged "$2" ;;
+  compare) compare "$2" ;;
   draft) draft "$2" ;;
   *) echo "Start with .github/release.sh preview vX.Y.Z notes.md" >&2; exit 1 ;;
 esac

@@ -47,6 +47,13 @@ export async function locked(dir, run) {
   }
 }
 
+/** The stable releases that are out, the newest first. */
+export function publishedReleases(releases) {
+  return releases
+    .filter(r => !r.draft && !r.prerelease && stable.test(r.tag_name))
+    .sort((a, b) => b.published_at.localeCompare(a.published_at));
+}
+
 // Latest controls delivery. It may have been redirected to an older version.
 export function inventory({ releases, tags, retired, runs }) {
   assert(
@@ -54,9 +61,7 @@ export function inventory({ releases, tags, retired, runs }) {
     'A hosted release may still be running',
   );
   assert(!releases.some(r => r.draft), 'Review the existing draft first');
-  const published = releases
-    .filter(r => !r.prerelease && stable.test(r.tag_name))
-    .sort((a, b) => b.published_at.localeCompare(a.published_at));
+  const published = publishedReleases(releases);
   assert(published.length, 'No stable release');
   const names = published.map(r => r.tag_name);
   const versions = Object.keys(tags).filter(t => stable.test(t));
