@@ -1,17 +1,29 @@
 import preview from '../../.storybook/preview';
-import { NoteField } from '../../src/components/NoteField';
+import {
+  InlineNoteField,
+  StandaloneAnswerField,
+} from '../../src/components/NoteField';
 import { Alone, useThread } from '../Playground';
 
 const meta = preview.meta({
   title: 'Components/Input/Note field',
-  component: NoteField,
+  component: InlineNoteField,
 });
 
-function Play({ of, big }: { of: number; big?: boolean }) {
+function PlayInline({ of }: { of: number }) {
   const thread = useThread(of);
   return (
     <div className="p-8">
-      {thread ? <NoteField thread={thread} hints={!big} big={big} /> : 'Sent.'}
+      {thread ? <InlineNoteField thread={thread} hints /> : 'Sent.'}
+    </div>
+  );
+}
+
+function PlayStandalone({ of }: { of: number }) {
+  const thread = useThread(of);
+  return (
+    <div className="p-8">
+      {thread ? <StandaloneAnswerField thread={thread} /> : 'Sent.'}
     </div>
   );
 }
@@ -20,7 +32,7 @@ export const Note = meta.story({
   name: 'Beside the answers',
   render: () => (
     <Alone scene="inbox" open={41}>
-      <Play of={41} />
+      <PlayInline of={41} />
     </Alone>
   ),
 });
@@ -35,7 +47,7 @@ export const OwnWords = meta.story({
       <p id="context" className="px-8">
         Please try it.
       </p>
-      <Play of={43} big />
+      <PlayStandalone of={43} />
     </Alone>
   ),
 });
