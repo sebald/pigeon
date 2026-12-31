@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
 import type { Demo } from '../../src/demo';
@@ -915,6 +915,101 @@ test.describe('Claude sessions', () => {
     );
     expect(await place()).toEqual(before);
   });
+});
+
+/** Where a control is, seen from the name of its row. The dialog itself may scroll. */
+async function placeIn(row: Locator, control: Locator) {
+  const [name, box] = await Promise.all([
+    row.boundingBox(),
+    control.boundingBox(),
+  ]);
+  return {
+    right: Math.round(box!.x + box!.width - name!.x),
+    down: Math.round(box!.y - name!.y),
+  };
+}
+
+for (const width of [480, 900]) {
+  test(`what one clicks stays where it is when its row says something else, ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, 'inbox', '&claude');
+    await page.keyboard.press('Meta+,');
+    // It comes up a little smaller than it is, that would be measured too.
+    await still(page);
+    const claude = dialog(page).getByRole('region', {
+      name: 'Claude sessions',
+    });
+    async function stays(
+      name: string,
+      control: Locator,
+      says: string,
+      after = control,
+    ) {
+      const row = dialog(page).getByText(name, { exact: true }).first();
+      const before = await placeIn(row, control);
+      await control.click();
+      await expect(dialog(page)).toContainText(says);
+      // The switch slides and the group grows, so it takes a moment to be still.
+      await expect.poll(() => placeIn(row, after)).toEqual(before);
+    }
+
+    await stays(
+      'Connection to Claude',
+      claude.getByRole('button', { name: 'Connect' }),
+      'A link in ~/.local/bin',
+      claude.getByRole('button', { name: 'Disconnect Claude' }),
+    );
+    await stays(
+      'Send questions to Pigeon automatically',
+      claude.getByRole('switch'),
+      'Claude asks in chat unless you type /pigeon',
+    );
+
+    await changeMac(page, {
+      skills: {
+        state: 'old',
+        version: '0.2.0',
+        next: '0.3.0',
+        id: 'pigeon@pigeon',
+      },
+    });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+        configurable: true,
+      });
+    });
+    await stays(
+      'Skill /pigeon',
+      claude.getByRole('button', { name: 'Copy update command' }),
+      "Couldn't copy it. Run: claude plugin update pigeon@pigeon",
+    );
+  });
+}
+
+test('two buttons stand below the words, so that these keep the whole width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'inbox', '&claude');
+  await changeMac(page, {
+    antigravityLink: 'missing',
+    ours: { command: true, skill: false, codex: false, antigravity: true },
+  });
+  await page.keyboard.press('Meta+,');
+  await still(page);
+  const button = (name: string) =>
+    dialog(page).getByRole('button', { name, exact: true });
+  const words = await dialog(page)
+    .getByText('Connection to Antigravity', { exact: true })
+    .locator('..')
+    .boundingBox();
+  for (const name of ['Connect Antigravity', 'Disconnect Antigravity'])
+    expect((await button(name).boundingBox())!.y).toBeGreaterThanOrEqual(
+      words!.y + words!.height,
+    );
 });
 
 test('feedback opens the right form, and the settings stay open', async ({

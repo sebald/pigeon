@@ -264,10 +264,12 @@ export function SettingsDialog() {
                 }
                 live
               />
-              <SettingsSwitch
-                checked={mac?.openAtLogin ?? false}
-                onChange={on => void pigeon.openAtLogin(on)}
-              />
+              <StaysPut>
+                <SettingsSwitch
+                  checked={mac?.openAtLogin ?? false}
+                  onChange={on => void pigeon.openAtLogin(on)}
+                />
+              </StaysPut>
             </SettingsRow>
             <SettingsRow
               below={silenced && <MacSettingsButton page="notifications" />}
@@ -281,10 +283,12 @@ export function SettingsDialog() {
                 }
                 live
               />
-              <SettingsSwitch
-                checked={settings.notifications}
-                onChange={notifications => change({ notifications })}
-              />
+              <StaysPut>
+                <SettingsSwitch
+                  checked={settings.notifications}
+                  onChange={notifications => change({ notifications })}
+                />
+              </StaysPut>
             </SettingsRow>
             <SettingsRow>
               <SettingsWords
@@ -303,7 +307,11 @@ export function SettingsDialog() {
                   about={updateWords(state.update)}
                   live
                 />
-                {state.update.state !== 'off' && <UpdateButton />}
+                {state.update.state !== 'off' && (
+                  <StaysPut>
+                    <UpdateButton />
+                  </StaysPut>
+                )}
               </SettingsRow>
             )}
           </SettingsGroup>
@@ -323,10 +331,12 @@ export function SettingsDialog() {
                         : 'Claude asks in chat unless you type /pigeon. Turn on for new chats'
                     }
                   />
-                  <SettingsSwitch
-                    checked={settings.allSessionsAsk}
-                    onChange={allSessionsAsk => change({ allSessionsAsk })}
-                  />
+                  <StaysPut>
+                    <SettingsSwitch
+                      checked={settings.allSessionsAsk}
+                      onChange={allSessionsAsk => change({ allSessionsAsk })}
+                    />
+                  </StaysPut>
                 </SettingsRow>
               ) : (
                 <SettingsRow key="words">
@@ -356,10 +366,12 @@ export function SettingsDialog() {
                         : 'Codex asks in chat unless you type $pigeon. Turn on for new chats'
                     }
                   />
-                  <SettingsSwitch
-                    checked={mac.codexAsk}
-                    onChange={on => void pigeon.setCodexAsk(on)}
-                  />
+                  <StaysPut>
+                    <SettingsSwitch
+                      checked={mac.codexAsk}
+                      onChange={on => void pigeon.setCodexAsk(on)}
+                    />
+                  </StaysPut>
                 </SettingsRow>
               ) : (
                 <SettingsRow key="words">
@@ -391,10 +403,12 @@ export function SettingsDialog() {
                         : 'Antigravity asks in chat unless you say “use Pigeon”. Turn on for new chats'
                     }
                   />
-                  <SettingsSwitch
-                    checked={settings.antigravityAsk}
-                    onChange={antigravityAsk => change({ antigravityAsk })}
-                  />
+                  <StaysPut>
+                    <SettingsSwitch
+                      checked={settings.antigravityAsk}
+                      onChange={antigravityAsk => change({ antigravityAsk })}
+                    />
+                  </StaysPut>
                 </SettingsRow>
               ) : (
                 <SettingsRow key="words">
@@ -475,27 +489,29 @@ function CodexRow({ mac }: { mac: Mac }) {
         live
       />
       {(blocked || connect || added) && (
-        <span className="flex flex-wrap gap-2">
-          {blocked && (
-            <SettingsButton onClick={() => pigeon.showSkillLink('codex')}>
-              Show in Finder
-            </SettingsButton>
-          )}
-          {connect && (
-            <SettingsButton
-              onClick={event => event.detail < 2 && void change(true)}
-            >
-              Connect Codex
-            </SettingsButton>
-          )}
-          {added && (
-            <SettingsButton
-              onClick={event => event.detail < 2 && void change(false)}
-            >
-              Disconnect Codex
-            </SettingsButton>
-          )}
-        </span>
+        <StaysPut>
+          <span className="flex flex-wrap gap-2">
+            {blocked && (
+              <SettingsButton onClick={() => pigeon.showSkillLink('codex')}>
+                Show in Finder
+              </SettingsButton>
+            )}
+            {connect && (
+              <SettingsButton
+                onClick={event => event.detail < 2 && void change(true)}
+              >
+                Connect Codex
+              </SettingsButton>
+            )}
+            {added && (
+              <SettingsButton
+                onClick={event => event.detail < 2 && void change(false)}
+              >
+                Disconnect Codex
+              </SettingsButton>
+            )}
+          </span>
+        </StaysPut>
       )}
     </SettingsRow>
   );
@@ -525,27 +541,31 @@ function AntigravityRow({ mac }: { mac: Mac }) {
         live
       />
       {(blocked || connect || added) && (
-        <span className="flex flex-wrap gap-2">
-          {blocked && (
-            <SettingsButton onClick={() => pigeon.showSkillLink('antigravity')}>
-              Show in Finder
-            </SettingsButton>
-          )}
-          {connect && (
-            <SettingsButton
-              onClick={event => event.detail < 2 && void change(true)}
-            >
-              Connect Antigravity
-            </SettingsButton>
-          )}
-          {added && (
-            <SettingsButton
-              onClick={event => event.detail < 2 && void change(false)}
-            >
-              Disconnect Antigravity
-            </SettingsButton>
-          )}
-        </span>
+        <StaysPut>
+          <span className="flex flex-wrap gap-2">
+            {blocked && (
+              <SettingsButton
+                onClick={() => pigeon.showSkillLink('antigravity')}
+              >
+                Show in Finder
+              </SettingsButton>
+            )}
+            {connect && (
+              <SettingsButton
+                onClick={event => event.detail < 2 && void change(true)}
+              >
+                Connect Antigravity
+              </SettingsButton>
+            )}
+            {added && (
+              <SettingsButton
+                onClick={event => event.detail < 2 && void change(false)}
+              >
+                Disconnect Antigravity
+              </SettingsButton>
+            )}
+          </span>
+        </StaysPut>
       )}
     </SettingsRow>
   );
@@ -568,7 +588,7 @@ function AntigravitySandboxRow({ pigeonHome }: { pigeonHome: string }) {
       : `Couldn't copy it. The rule is ${rule}`;
   return (
     <SettingsRow onlyControl={told && !copied.worked}>
-      <SettingsWords name="Fewer permission prompts" about={about} live grows />
+      <SettingsWords name="Fewer permission prompts" about={about} live />
       <StaysPut>
         <SettingsButton
           onClick={async () =>
@@ -632,16 +652,18 @@ function ConnectionRow({ mac }: { mac: Mac }) {
       />
       {buttons.length > 0 && (
         // Each its own button, without the focus of the one before, and a double click counts once: neither must connect and disconnect.
-        <span className="flex flex-wrap gap-2">
-          {buttons.map(({ words, run }) => (
-            <SettingsButton
-              key={run.name}
-              onClick={event => event.detail < 2 && void then(run)}
-            >
-              {words}
-            </SettingsButton>
-          ))}
-        </span>
+        <StaysPut>
+          <span className="flex flex-wrap gap-2">
+            {buttons.map(({ words, run }) => (
+              <SettingsButton
+                key={run.name}
+                onClick={event => event.detail < 2 && void then(run)}
+              >
+                {words}
+              </SettingsButton>
+            ))}
+          </span>
+        </StaysPut>
       )}
     </SettingsRow>
   );
@@ -666,13 +688,15 @@ function SkillsRow({ skills }: { skills: Skills }) {
     <SettingsRow>
       <SettingsWords name="Skill /pigeon" about={about} live />
       {line && (
-        <SettingsButton
-          onClick={async () =>
-            setCopied({ line, worked: await pigeon.copyLine(line) })
-          }
-        >
-          Copy update command
-        </SettingsButton>
+        <StaysPut>
+          <SettingsButton
+            onClick={async () =>
+              setCopied({ line, worked: await pigeon.copyLine(line) })
+            }
+          >
+            Copy update command
+          </SettingsButton>
+        </StaysPut>
       )}
     </SettingsRow>
   );
