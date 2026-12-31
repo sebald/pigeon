@@ -3,6 +3,7 @@ import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog
 import { cn } from '@/lib/utils';
 
 import { Edge } from '../Edge';
+import { Button } from './button';
 
 // From shadcn/ui (base-nova), flat. How it opens and closes: .dialog in app.css.
 const AlertDialog = AlertDialogPrimitive.Root;
@@ -59,8 +60,24 @@ function AlertDialogFooter({
   );
 }
 
+function AlertDialogCancel({
+  variant,
+  size,
+  ...props
+}: AlertDialogPrimitive.Close.Props &
+  Pick<React.ComponentProps<typeof Button>, 'variant' | 'size'>) {
+  return (
+    <AlertDialogPrimitive.Close
+      data-slot="alert-dialog-cancel"
+      render={<Button variant={variant} size={size} />}
+      {...props}
+    />
+  );
+}
+
 export {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,

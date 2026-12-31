@@ -2,8 +2,11 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { cn } from '@/lib/utils';
 import { lessMotion } from '@/motion';
 import { run, softFor, Spring } from '@/spring';
+
+import type { Named } from './named';
 
 export type Choice<Value> = {
   value: Value;
@@ -12,28 +15,35 @@ export type Choice<Value> = {
   spoken?: string;
 };
 
-type Props<Value> = {
-  value: Value;
-  choices: Choice<Value>[];
-  onChange: (value: Value) => void;
-  'aria-labelledby': string;
-  'aria-describedby': string;
-};
+type Props<Value> = Omit<
+  RadioGroup.Props,
+  'value' | 'onValueChange' | 'onChange' | 'children' | keyof Named
+> &
+  Named & {
+    value: Value;
+    choices: Choice<Value>[];
+    onChange: (value: Value) => void;
+  };
 
 /** All choices side by side. Arrows change it, Tab goes on. */
 export function Segmented<Value>({
   value,
   choices,
   onChange,
-  ...names
+  className,
+  ...props
 }: Props<Value>) {
   const pill = usePill(value);
   return (
     <RadioGroup
+      data-slot="segmented"
       value={value}
       onValueChange={onChange}
-      className="relative flex max-w-full flex-wrap rounded-button bg-secondary p-[3px]"
-      {...names}
+      className={cn(
+        'relative flex max-w-full flex-wrap rounded-button bg-secondary p-[3px] data-disabled:opacity-45',
+        className,
+      )}
+      {...props}
     >
       <span
         ref={pill}
@@ -45,7 +55,7 @@ export function Segmented<Value>({
           key={String(choice.value)}
           value={choice.value}
           aria-label={choice.spoken}
-          className="relative inline-flex min-h-7 items-center rounded-button px-3 font-semibold select-none not-data-checked:hover:bg-secondary-hover data-checked:text-primary-foreground"
+          className="relative inline-flex min-h-7 items-center rounded-button px-3 font-semibold select-none not-data-checked:not-data-disabled:hover:bg-secondary-hover data-checked:text-primary-foreground data-disabled:cursor-default"
         >
           {choice.label}
         </Radio.Root>

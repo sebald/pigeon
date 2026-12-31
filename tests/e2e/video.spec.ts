@@ -202,6 +202,30 @@ test('a playing video stops as soon as the full-size view closes', async ({
   await expect(player(page)).toHaveCount(1);
 });
 
+test('Sound turns the sound on and off again', async ({ page }) => {
+  // The example has no sound, and this is how Chrome says that a video has some.
+  await page.addInitScript(() =>
+    Object.defineProperty(
+      HTMLMediaElement.prototype,
+      'webkitAudioDecodedByteCount',
+      { get: () => 1 },
+    ),
+  );
+  await open(page, 'video');
+  await ready(page);
+  await opener(page).click();
+  const sound = full(page).getByRole('button', { name: 'Sound' });
+  const muted = () => player(page).evaluate((v: HTMLVideoElement) => v.muted);
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  expect(await muted()).toBe(true);
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  expect(await muted()).toBe(false);
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  expect(await muted()).toBe(true);
+});
+
 for (const key of ['Space', 'Enter']) {
   test(`${key} on a video opens it, and closing gives the focus back to it`, async ({
     page,
@@ -409,4 +433,164 @@ test('a video in full size that failed while the page slept loads again and play
   await expect(message(page)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(title(page)).toBeFocused();
+});
+
+const line = (page: Page) => full(page).locator('[data-slot=slider]');
+const slider = (page: Page) => full(page).getByRole('slider', { name: 'Time' });
+const length = (page: Page) =>
+  player(page).evaluate((v: HTMLVideoElement) => v.duration);
+/** The video in full size, not moving any more. */
+async function fullSize(page: Page) {
+  await open(page, 'mixed');
+  await page.keyboard.press('Space');
+  await plays(page);
+  await still(page);
+}
+
+test('one sees the line of the timeline, and how much of it was played', async ({
+  page,
+}) => {
+  await fullSize(page);
+  await page.keyboard.press('p');
+  await paused(page);
+  const size = (part: string) =>
+    full(page).locator(`[data-slot=slider-${part}]`).boundingBox();
+  expect(await size('track')).toMatchObject({ width: 144, height: 4 });
+  const played = (await size('range'))!;
+  expect(played.height).toBe(4);
+  expect(played.width).toBeGreaterThan(0);
+  expect(played.width).toBeLessThan(144);
+});
+
+test('the timeline has the focus frame around all of it, only for the keyboard', async ({
+  page,
+}) => {
+  await fullSize(page);
+  for (let i = 0; i < 15; i++) {
+    await page.keyboard.press('Tab');
+    if (await slider(page).evaluate(e => e === document.activeElement)) break;
+  }
+  await expect(slider(page)).toBeFocused();
+  await expect(line(page)).toHaveCSS('outline-style', 'solid');
+  await expect(line(page)).toHaveCSS('outline-width', '4px');
+  expect((await line(page).boundingBox())!.width).toBe(144);
+  await page.mouse.move(100, 100);
+  await page.mouse.move(200, 200, { steps: 5 });
+  await expect(line(page)).toHaveCSS('outline-style', 'none');
+});
+
+// Chrome's own range input took the focus with a click, so Chrome can't show what was before. WebKit's
+// left it on the dialog, and that is what this asks for.
+test('a click on the timeline leaves the focus on the dialog, and Space still closes', async ({
+  page,
+}) => {
+  await fullSize(page);
+  await full(page).getByRole('button', { name: 'Pause' }).focus();
+  for (const part of [0.5, 0.7]) {
+    await line(page).click({ position: { x: 144 * part, y: 15 } });
+    // The slider takes the focus one frame later.
+    await page.waitForTimeout(100);
+    await expect(full(page)).toBeFocused();
+  }
+  // Also when the keyboard had brought it onto the line.
+  await slider(page).focus();
+  await line(page).click();
+  await page.waitForTimeout(100);
+  await expect(full(page)).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(full(page)).toHaveCount(0);
+});
+
+test('the pointer goes to any moment, not only to every hundredth, also by dragging', async ({
+  page,
+}) => {
+  await fullSize(page);
+  await page.keyboard.press('p');
+  await paused(page);
+  // A click on the line also reaches the picture, which plays it again. It has to hold still here.
+  await player(page).evaluate((v: HTMLVideoElement) => {
+    v.play = () => Promise.resolve();
+  });
+  const whole = await length(page);
+  // Measured anew each time: the line moves when the button beside it says Pause instead of Play.
+  // The knob is 14 px wide and stays inside the line. 50 and 102 px are halfway between two hundredths.
+  async function point(px: number) {
+    const box = (await line(page).boundingBox())!;
+    return {
+      x: box.x + 7 + px,
+      y: box.y + box.height / 2,
+      moment: (px / (box.width - 14)) * whole,
+    };
+  }
+  const near = (moment: number) =>
+    expect
+      .poll(async () => Math.abs((await at(page)) - moment))
+      .toBeLessThan(0.008);
+  const click = await point(50);
+  await page.mouse.click(click.x, click.y);
+  await near(click.moment);
+  const from = await point(50);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  const to = await point(102);
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await near(to.moment);
+});
+
+test('the arrow keys and a screen reader go a hundredth of the video, Page keys a tenth', async ({
+  page,
+}) => {
+  await fullSize(page);
+  await page.keyboard.press('p');
+  await paused(page);
+  const whole = await length(page);
+  const is = (part: number) =>
+    expect.poll(() => at(page)).toBeCloseTo(part * whole, 1);
+  const exactly = async (part: number) => {
+    await is(part);
+    expect(Math.abs((await at(page)) - part * whole)).toBeLessThan(0.012);
+  };
+  await slider(page).focus();
+  await page.keyboard.press('Home');
+  await exactly(0);
+  await page.keyboard.press('PageUp');
+  await exactly(0.1);
+  await page.keyboard.press('ArrowUp');
+  await exactly(0.11);
+  await page.keyboard.press('ArrowDown');
+  await exactly(0.1);
+  // What VoiceOver does: the input goes one of its own, very small, steps.
+  await slider(page).evaluate((input: HTMLInputElement) => {
+    const set = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    set.call(input, String(Number(input.value) + 0.01));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await exactly(0.11);
+});
+
+test('a screen reader hears the time, not anew with every frame', async ({
+  page,
+}) => {
+  await fullSize(page);
+  await expect(slider(page)).toHaveAttribute(
+    'aria-valuetext',
+    /^\d+\.\d of \d+\.\d seconds$/,
+  );
+  const { texts, updates } = await slider(page).evaluate(async input => {
+    const video = document.querySelector('[role=dialog] video')!;
+    let [texts, updates] = [0, 0];
+    const observer = new MutationObserver(() => texts++);
+    observer.observe(input, { attributeFilter: ['aria-valuetext'] });
+    video.addEventListener('timeupdate', () => updates++);
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    observer.disconnect();
+    return { texts, updates };
+  });
+  expect(texts).toBeGreaterThan(0);
+  // One more for where the two seconds begin and end.
+  expect(texts).toBeLessThanOrEqual(updates + 1);
 });
