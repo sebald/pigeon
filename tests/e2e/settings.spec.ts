@@ -869,7 +869,7 @@ test.describe('Claude sessions', () => {
     ).toHaveCount(0);
   });
 
-  test('the rule for Antigravity stands beside its words, and there is fallback text if clipboard copy fails', async ({
+  test('the button for the rule of Antigravity stays where it is, whether copying worked or not', async ({
     page,
   }) => {
     await open(page, 'inbox', '&claude');
@@ -879,12 +879,29 @@ test.describe('Claude sessions', () => {
     });
     await agy.getByRole('button', { name: 'Connect Antigravity' }).click();
     const copy = agy.getByRole('button', { name: 'Copy rule' });
-    await expect(copy).toBeVisible();
-    const [labelBox, buttonBox] = await Promise.all([
-      agy.getByText('Fewer permission prompts').boundingBox(),
-      copy.boundingBox(),
-    ]);
-    expect(buttonBox!.x).toBeGreaterThan(labelBox!.x + labelBox!.width);
+    /** Where the button is, seen from the name of its row. The dialog itself may scroll. */
+    const place = async () => {
+      const [name, button] = await Promise.all([
+        agy.getByText('Fewer permission prompts').boundingBox(),
+        copy.boundingBox(),
+      ]);
+      return {
+        right: Math.round(button!.x - name!.x),
+        down: Math.round(button!.y - name!.y),
+      };
+    };
+    const before = await place();
+    expect(before.right).toBeGreaterThan(200);
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.resolve() },
+        configurable: true,
+      });
+    });
+    await copy.click();
+    await expect(agy).toContainText('Copied. For agy');
+    expect(await place()).toEqual(before);
 
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', {
@@ -896,6 +913,7 @@ test.describe('Claude sessions', () => {
     await expect(agy).toContainText(
       'Couldn\'t copy it. The rule is "write_file(/Users/pip/.pigeon)"',
     );
+    expect(await place()).toEqual(before);
   });
 });
 

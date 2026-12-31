@@ -44,6 +44,7 @@ import {
   SettingsSegmented,
   SettingsSwitch,
   SettingsWords,
+  StaysPut,
 } from './SettingsRow';
 
 const THEMES: Choice<Theme>[] = [
@@ -567,14 +568,16 @@ function AntigravitySandboxRow({ pigeonHome }: { pigeonHome: string }) {
       : `Couldn't copy it. The rule is ${rule}`;
   return (
     <SettingsRow onlyControl={told && !copied.worked}>
-      <SettingsWords name="Fewer permission prompts" about={about} live />
-      <SettingsButton
-        onClick={async () =>
-          setCopied({ rule, worked: await pigeon.copyLine(rule) })
-        }
-      >
-        Copy rule
-      </SettingsButton>
+      <SettingsWords name="Fewer permission prompts" about={about} live grows />
+      <StaysPut>
+        <SettingsButton
+          onClick={async () =>
+            setCopied({ rule, worked: await pigeon.copyLine(rule) })
+          }
+        >
+          Copy rule
+        </SettingsButton>
+      </StaysPut>
     </SettingsRow>
   );
 }
