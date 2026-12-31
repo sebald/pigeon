@@ -8,7 +8,8 @@
       "../codex": "codex",
       "../plugin/skills/pigeon/text.md": "codex/text.md",
       "../plugin/skills/pigeon/parts.md": "codex/parts.md",
-      "../plugin/skills/pigeon/final.md": "codex/final.md"
+      "../plugin/skills/pigeon/final.md": "codex/final.md",
+      "../antigravity": "antigravity"
     }
   }
 }

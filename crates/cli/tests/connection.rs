@@ -188,6 +188,26 @@ fn wait_ends_with_codex_too() {
 }
 
 #[test]
+fn wait_ends_with_antigravity_too() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let agy = world.path("agy");
+    fs::copy(std::env::current_exe().unwrap(), &agy).unwrap();
+    let session = common::command(&agy, &world.path("home"))
+        .args(["--ignored", "--exact", "plays_codex"])
+        .env("LINE", format!("'{PIGEON}' wait {p} > '{}'; true", world.path("printed").display()))
+        .spawn()
+        .unwrap();
+    until(|| world.thread(&p).listening);
+    end(session);
+    until(|| !world.thread(&p).listening);
+
+    world.answer(&p, "for whoever comes next");
+    assert_eq!(world.thread(&p).state, State::Delivered);
+    assert_eq!(fs::read_to_string(world.path("printed")).unwrap(), "");
+}
+
+#[test]
 #[ignore = "only wait_ends_with_codex_too runs it"]
 fn plays_codex() {
     let Ok(line) = std::env::var("LINE") else { return };

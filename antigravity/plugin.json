@@ -1,0 +1,5 @@
+{
+  "name": "pigeon",
+  "version": "0.6.0",
+  "description": "Ask the user in their Pigeon inbox on macOS instead of in chat, and wake up automatically when they answer."
+}

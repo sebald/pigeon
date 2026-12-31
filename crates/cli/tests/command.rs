@@ -655,3 +655,305 @@ fn a_folder_instead_of_the_question_is_named() {
     assert_eq!(output.status.code(), Some(1));
     assert!(problems(&output).contains(". can't be read (Is a directory"), "{}", problems(&output));
 }
+
+#[test]
+fn explicit_session_id_overrides_environment_and_supports_wait_new() {
+    let world = World::new();
+    world.write("question.json", &question());
+    let p = out(
+        &world
+            .pigeon(&["--session-id", "agy:conv-42", "ask", "question.json"])
+            .env("CLAUDE_CODE_SESSION_ID", "stale-claude")
+            .env("CODEX_THREAD_ID", "stale-codex")
+            .output()
+            .unwrap(),
+    )
+    .trim()
+    .to_owned();
+    assert_eq!(world.thread(&p).question.session_id.as_deref(), Some("agy:conv-42"));
+
+    let child = world
+        .pigeon(&["--session-id", "agy:conv-42", "wait", "new"])
+        .env("CLAUDE_CODE_SESSION_ID", "stale-claude")
+        .spawn()
+        .unwrap();
+    until(|| world.thread(&p).listening);
+    world.answer(&p, "short reply", 0);
+    let reply = out(&child.wait_with_output().unwrap());
+    assert!(reply.contains("short reply") && !reply.contains("You wanted Pip to look fancier."), "{reply}");
+    assert_eq!(world.thread(&p).picked_up.unwrap().session_id.as_deref(), Some("agy:conv-42"));
+
+    // PIGEON_SESSION_ID overrides CLAUDE_CODE_SESSION_ID/CODEX_THREAD_ID, while --session-id overrides PIGEON_SESSION_ID.
+    let p_env = out(
+        &world
+            .pigeon(&["ask", "question.json"])
+            .env("CLAUDE_CODE_SESSION_ID", "claude-id")
+            .env("CODEX_THREAD_ID", "codex-id")
+            .env("PIGEON_SESSION_ID", "pigeon-env-id")
+            .output()
+            .unwrap(),
+    )
+    .trim()
+    .to_owned();
+    assert_eq!(world.thread(&p_env).question.session_id.as_deref(), Some("pigeon-env-id"));
+
+    let p_flag = out(
+        &world
+            .pigeon(&["--session-id", "flag-id", "ask", "question.json"])
+            .env("PIGEON_SESSION_ID", "pigeon-env-id")
+            .output()
+            .unwrap(),
+    )
+    .trim()
+    .to_owned();
+    assert_eq!(world.thread(&p_flag).question.session_id.as_deref(), Some("flag-id"));
+}
+
+#[test]
+fn antigravity_start_respects_setting_subagents_unattended_and_reports_open_questions() {
+    let world = World::new();
+    let artifact_dir = world.temp.path().join("brain/conv-1");
+    let transcript = artifact_dir.join("transcript_full.jsonl");
+    fs::create_dir_all(&artifact_dir).unwrap();
+    fs::write(&transcript, "").unwrap();
+
+    let run = |payload: Value, unattended: bool| -> Value {
+        let mut child = world
+            .pigeon(&["antigravity-start"])
+            .env_remove("CI")
+            .env("PIGEON_UNATTENDED", if unattended { "1" } else { "0" })
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let _ = child.stdin.take().unwrap().write_all(payload.to_string().as_bytes());
+        serde_json::from_str(&out(&child.wait_with_output().unwrap())).unwrap()
+    };
+
+    let base = json!({
+        "hookEventName": "SessionStart",
+        "conversationId": "conv-1",
+        "rootConversationId": "conv-1",
+        "cwd": world.desk(),
+        "workspacePaths": [world.desk()],
+        "transcriptPath": transcript,
+        "artifactDirectoryPath": artifact_dir,
+    });
+
+    // Setting is off by default and no questions exist.
+    assert_eq!(run(base.clone(), false), json!({}));
+
+    // Enable antigravity_ask in store settings.
+    world.store.change_settings(|s| s.antigravity_ask = true).unwrap();
+
+    // Subagent (conversationId != rootConversationId) is skipped.
+    let mut subagent = base.clone();
+    subagent["conversationId"] = json!("sub-1");
+    assert_eq!(run(subagent, false), json!({}));
+
+    // Wrong hookEventName is skipped.
+    let mut other_event = base.clone();
+    other_event["hookEventName"] = json!("Stop");
+    assert_eq!(run(other_event, false), json!({}));
+
+    // Unattended run omits the auto-ask instruction.
+    assert_eq!(run(base.clone(), true), json!({}));
+
+    // Create one open question for this conversation, one unread picked-up answer, and one from another session here.
+    world.write("question.json", &question());
+    let own_open = out(&world.pigeon(&["--session-id", "agy:conv-1", "ask", "question.json"]).output().unwrap())
+        .trim()
+        .to_owned();
+    let mut second = question();
+    second["title"] = json!("Which scarf?");
+    world.write("question.json", &second);
+    let own_unread = out(&world.pigeon(&["--session-id", "agy:conv-1", "ask", "question.json"]).output().unwrap())
+        .trim()
+        .to_owned();
+    world.answer(&own_unread, "blue scarf", 0);
+    out(&world.pigeon(&["--session-id", "agy:conv-1", "wait", &own_unread]).output().unwrap());
+
+    let mut third = question();
+    third["title"] = json!("Which boots?");
+    third["work"] = json!("pip-boots");
+    world.write("question.json", &third);
+    let other_open = out(&world.pigeon(&["--session-id", "other-session", "ask", "question.json"]).output().unwrap())
+        .trim()
+        .to_owned();
+
+    let res = run(base.clone(), false);
+    let msg = res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
+    assert!(msg.contains("read the `pigeon` skill"), "{msg}");
+    assert!(msg.contains("ask_question"), "{msg}");
+    assert!(msg.contains(&own_open) && msg.contains("nothing waits for the answer") && msg.contains("--session-id 'agy:conv-1'"), "{msg}");
+    assert!(msg.contains(&own_unread) && msg.contains("never reached you"), "{msg}");
+    assert!(msg.contains(&other_open) && msg.contains("pip-boots") && msg.contains("--session-id 'agy:conv-1' answers --work <work>"), "{msg}");
+
+    // Multi-root workspacePaths matches questions from another workspace folder even when cwd differs.
+    let other_cwd = world.temp.path().join("other-root");
+    fs::create_dir_all(&other_cwd).unwrap();
+    let mut multi_root = base.clone();
+    multi_root["cwd"] = json!(other_cwd);
+    multi_root["workspacePaths"] = json!([other_cwd, world.desk()]);
+    let multi_res = run(multi_root, false);
+    let multi_msg = multi_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
+    assert!(multi_msg.contains(&other_open) && multi_msg.contains("pip-boots"), "{multi_msg}");
+
+    // With antigravity_ask turned off, open questions are still reported without ASK_ANTIGRAVITY and without writing state.
+    let off_artifact_dir = world.temp.path().join("brain/conv-off");
+    fs::create_dir_all(&off_artifact_dir).unwrap();
+    world.store.change_settings(|s| s.antigravity_ask = false).unwrap();
+    let mut off_payload = base.clone();
+    off_payload["artifactDirectoryPath"] = json!(off_artifact_dir);
+    let off_res = run(off_payload, false);
+    let off_msg = off_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
+    assert!(!off_msg.contains("read the `pigeon` skill"), "{off_msg}");
+    assert!(off_msg.contains(&own_open) && off_msg.contains(&other_open), "{off_msg}");
+    assert!(!off_artifact_dir.join("scratch").exists(), "should not write PreInvocation state when antigravity_ask is off");
+    world.store.change_settings(|s| s.antigravity_ask = true).unwrap();
+
+    // Unattended run returns {} even when open questions exist in the workspace.
+    assert_eq!(run(base.clone(), true), json!({}));
+
+    // Active listener on own open question reports `pigeon show` instead of `wait`.
+    let mut active_wait = world
+        .pigeon(&["--session-id", "agy:conv-1", "wait", &own_open])
+        .spawn()
+        .unwrap();
+    until(|| world.thread(&own_open).listening);
+    let listening_res = run(base.clone(), false);
+    let listening_msg = listening_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
+    assert!(listening_msg.contains(&own_open) && listening_msg.contains("a `pigeon wait` runs for it"), "{listening_msg}");
+    let _ = active_wait.kill();
+    let _ = active_wait.wait();
+
+    // Once the picked-up answer appears in the transcript, it is no longer reported as unread.
+    let read_title = answer_title(&world.thread(&own_unread));
+    fs::write(&transcript, format!("{{\"type\":\"GENERIC\",\"content\":\"{read_title}blue scarf\"}}\n")).unwrap();
+    let after_read = run(base, false);
+    let msg_after = after_read["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
+    assert!(!msg_after.contains("never reached you"), "{msg_after}");
+}
+
+#[test]
+fn antigravity_pre_invocation_reinjects_once_after_compaction() {
+    let world = World::new();
+    world.store.change_settings(|s| s.antigravity_ask = true).unwrap();
+    let artifact_dir = world.temp.path().join("brain/conv-compact");
+    let transcript = artifact_dir.join("transcript_full.jsonl");
+    fs::create_dir_all(&artifact_dir).unwrap();
+    fs::write(&transcript, "{\"type\":\"USER_INPUT\",\"content\":\"hi\"}\n").unwrap();
+
+    let run_hook = |cmd: &str, payload: Value| -> Value {
+        let mut child = world
+            .pigeon(&[cmd])
+            .env_remove("CI")
+            .env("PIGEON_UNATTENDED", "0")
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let _ = child.stdin.take().unwrap().write_all(payload.to_string().as_bytes());
+        serde_json::from_str(&out(&child.wait_with_output().unwrap())).unwrap()
+    };
+
+    let pre = |invocation_num: u64| {
+        json!({
+            "hookEventName": "PreInvocation",
+            "invocationNum": invocation_num,
+            "conversationId": "conv-compact",
+            "rootConversationId": "conv-compact",
+            "transcriptPath": transcript,
+            "artifactDirectoryPath": artifact_dir,
+        })
+    };
+
+    // Before SessionStart recorded state, PreInvocation does not hijack the session.
+    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
+
+    // Run SessionStart to seed state.
+    let start_res = run_hook(
+        "antigravity-start",
+        json!({
+            "hookEventName": "SessionStart",
+            "conversationId": "conv-compact",
+            "rootConversationId": "conv-compact",
+            "cwd": world.desk(),
+            "transcriptPath": transcript,
+            "artifactDirectoryPath": artifact_dir,
+        }),
+    );
+    assert!(start_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().is_some());
+
+    // Normal turns without compaction produce no re-injection.
+    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
+        .write_all(b"{\"type\":\"PLANNER_RESPONSE\",\"content\":\"ok\"}\n").unwrap();
+    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
+
+    // Append a compaction checkpoint entry.
+    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
+        .write_all(b"{\"type\":\"CHECKPOINT\",\"content\":\"compacted\"}\n").unwrap();
+
+    // Non-zero invocationNum is always skipped.
+    assert_eq!(run_hook("antigravity-pre-invocation", pre(1)), json!({}));
+
+    // Next user turn (invocationNum == 0) re-injects once.
+    let reinjected = run_hook("antigravity-pre-invocation", pre(0));
+    let msg = reinjected["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
+    assert!(msg.contains("pigeon off"), "{msg}");
+
+    // Subsequent turn does not re-inject again.
+    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
+
+    // A partial (non-newline-terminated) compaction line is not skipped; once completed, it triggers once.
+    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
+        .write_all(b"{\"type\":\"COMPACTION\",\"content\":\"half").unwrap();
+    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
+    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
+        .write_all(b"\"}\n").unwrap();
+    assert!(
+        run_hook("antigravity-pre-invocation", pre(0))["injectSteps"][0]["systemMessage"]["systemMessage"]
+            .as_str()
+            .is_some()
+    );
+    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
+
+    // Truncating the transcript to 0 bytes resets the persisted offset so later compaction is detected.
+    fs::write(&transcript, "").unwrap();
+    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
+    fs::write(&transcript, "{\"type\":\"CHECKPOINT\",\"content\":\"after-truncate\"}\n").unwrap();
+    assert!(
+        run_hook("antigravity-pre-invocation", pre(0))["injectSteps"][0]["systemMessage"]["systemMessage"]
+            .as_str()
+            .is_some()
+    );
+
+    // Another conversation sharing the same artifactDirectoryPath keeps independent state.
+    let transcript_b = artifact_dir.join("transcript_b.jsonl");
+    fs::write(&transcript_b, "{\"type\":\"USER_INPUT\"}\n").unwrap();
+    let _ = run_hook(
+        "antigravity-start",
+        json!({
+            "hookEventName": "SessionStart",
+            "conversationId": "conv-other",
+            "rootConversationId": "conv-other",
+            "cwd": world.desk(),
+            "transcriptPath": transcript_b,
+            "artifactDirectoryPath": artifact_dir,
+        }),
+    );
+    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
+        .write_all(b"{\"type\":\"CHECKPOINT\",\"content\":\"still-tracked\"}\n").unwrap();
+    assert!(
+        run_hook("antigravity-pre-invocation", pre(0))["injectSteps"][0]["systemMessage"]["systemMessage"]
+            .as_str()
+            .is_some()
+    );
+}
+
+#[test]
+fn antigravity_skill_uses_reactive_background_wait_and_forbids_ask_question() {
+    let skill = include_str!("../../../antigravity/skills/pigeon/SKILL.md");
+    for instruction in ["ask_question", "WaitMsBeforeAsync: 500", "Do not poll", "--session-id", "BypassSandbox"] {
+        assert!(skill.contains(instruction), "Missing Antigravity guidance: {instruction}");
+    }
+    assert!(!skill.contains("write_stdin"));
+}

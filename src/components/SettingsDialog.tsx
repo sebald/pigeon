@@ -10,6 +10,7 @@ import { usePigeon } from '../context';
 import { useFocusBack } from '../focus';
 import { ariaKeys } from '../keys';
 import {
+  antigravityWords,
   choicesOf,
   codexWords,
   connectionWords,
@@ -27,6 +28,7 @@ import type {
 } from '../types.gen';
 import {
   AnsweringIcon,
+  AntigravityIcon,
   AppearanceIcon,
   ClaudeIcon,
   CleanupIcon,
@@ -342,7 +344,7 @@ export function SettingsDialog() {
           {mac && mac.codexLink !== 'off' && (
             <SettingsGroup title="Codex sessions" icon={CodexIcon} resize>
               <CodexRow mac={mac} />
-              {connectionOf(mac, true).state === 'ready' || mac.codexAsk ? (
+              {connectionOf(mac, 'codex').state === 'ready' || mac.codexAsk ? (
                 <SettingsRow key="switch">
                   <SettingsWords
                     name="Send questions to Pigeon automatically"
@@ -366,6 +368,45 @@ export function SettingsDialog() {
                   />
                 </SettingsRow>
               )}
+            </SettingsGroup>
+          )}
+
+          {mac && mac.antigravityLink !== 'off' && (
+            <SettingsGroup
+              title="Antigravity sessions"
+              icon={AntigravityIcon}
+              resize
+            >
+              <AntigravityRow mac={mac} />
+              {connectionOf(mac, 'antigravity').state === 'ready' ||
+              settings.antigravityAsk ? (
+                <SettingsRow key="switch">
+                  <SettingsWords
+                    name="Send questions to Pigeon automatically"
+                    live
+                    about={
+                      settings.antigravityAsk
+                        ? 'In new chats, Antigravity asks you in Pigeon instead of in chat'
+                        : 'Antigravity asks in chat unless you ask it to use Pigeon. Turn on for new chats'
+                    }
+                  />
+                  <SettingsSwitch
+                    checked={settings.antigravityAsk}
+                    onChange={antigravityAsk => change({ antigravityAsk })}
+                  />
+                </SettingsRow>
+              ) : (
+                <SettingsRow key="words">
+                  <SettingsWords
+                    name="Send questions to Pigeon automatically"
+                    about="Turns on when you connect Antigravity"
+                  />
+                </SettingsRow>
+              )}
+              {connectionOf(mac, 'antigravity').state === 'ready' &&
+                mac.pigeonHome && (
+                  <AntigravitySandboxRow pigeonHome={mac.pigeonHome} />
+                )}
             </SettingsGroup>
           )}
 
@@ -416,8 +457,15 @@ function CodexRow({ mac }: { mac: Mac }) {
     await pigeon.setCodex(on);
     if (!row.current?.contains(document.activeElement)) row.current?.focus();
   }
-  const status = connectionOf(mac, true).state;
-  const blocked = mac.codexLink === 'other';
+  const status = connectionOf(mac, 'codex').state;
+  const blocked =
+    (status === 'none' || status === 'half') && mac.codexLink === 'other';
+  const connect = !blocked && (status === 'none' || status === 'half');
+  const added =
+    mac.ours.codex ||
+    ((mac.codexLink === 'linked' || mac.codexAsk) &&
+      mac.ours.command &&
+      !usesCommand(mac, 'codex'));
   return (
     <SettingsRow ref={row} onlyControl>
       <SettingsWords
@@ -425,28 +473,110 @@ function CodexRow({ mac }: { mac: Mac }) {
         about={codexWords(mac, state.codexProblem)}
         live
       />
-      <span className="flex flex-wrap gap-2">
-        {blocked ? (
-          <SettingsButton onClick={() => pigeon.showSkillLink(true)}>
-            Show in Finder
-          </SettingsButton>
-        ) : (
-          (status === 'none' || status === 'half') && (
+      {(blocked || connect || added) && (
+        <span className="flex flex-wrap gap-2">
+          {blocked && (
+            <SettingsButton onClick={() => pigeon.showSkillLink('codex')}>
+              Show in Finder
+            </SettingsButton>
+          )}
+          {connect && (
             <SettingsButton
               onClick={event => event.detail < 2 && void change(true)}
             >
               Connect Codex
             </SettingsButton>
-          )
-        )}
-        {mac.ours.codex && (
-          <SettingsButton
-            onClick={event => event.detail < 2 && void change(false)}
-          >
-            Disconnect Codex
-          </SettingsButton>
-        )}
-      </span>
+          )}
+          {added && (
+            <SettingsButton
+              onClick={event => event.detail < 2 && void change(false)}
+            >
+              Disconnect Codex
+            </SettingsButton>
+          )}
+        </span>
+      )}
+    </SettingsRow>
+  );
+}
+
+function AntigravityRow({ mac }: { mac: Mac }) {
+  const { pigeon, state } = usePigeon();
+  const row = useRef<HTMLDivElement>(null);
+  async function change(on: boolean) {
+    await pigeon.setAntigravity(on);
+    if (!row.current?.contains(document.activeElement)) row.current?.focus();
+  }
+  const status = connectionOf(mac, 'antigravity').state;
+  const blocked =
+    (status === 'none' || status === 'half') && mac.antigravityLink === 'other';
+  const connect = !blocked && (status === 'none' || status === 'half');
+  const added =
+    mac.ours.antigravity ||
+    ((mac.antigravityLink === 'linked' || state.settings.antigravityAsk) &&
+      mac.ours.command &&
+      !usesCommand(mac, 'antigravity'));
+  return (
+    <SettingsRow ref={row} onlyControl>
+      <SettingsWords
+        name="Connection to Antigravity"
+        about={antigravityWords(mac, state.antigravityProblem)}
+        live
+      />
+      {(blocked || connect || added) && (
+        <span className="flex flex-wrap gap-2">
+          {blocked && (
+            <SettingsButton onClick={() => pigeon.showSkillLink('antigravity')}>
+              Show in Finder
+            </SettingsButton>
+          )}
+          {connect && (
+            <SettingsButton
+              onClick={event => event.detail < 2 && void change(true)}
+            >
+              Connect Antigravity
+            </SettingsButton>
+          )}
+          {added && (
+            <SettingsButton
+              onClick={event => event.detail < 2 && void change(false)}
+            >
+              Disconnect Antigravity
+            </SettingsButton>
+          )}
+        </span>
+      )}
+    </SettingsRow>
+  );
+}
+
+/** Antigravity's terminal sandbox blocks ~/.pigeon by default; absolute paths are required. */
+function AntigravitySandboxRow({ pigeonHome }: { pigeonHome: string }) {
+  const { pigeon } = usePigeon();
+  const rules = [
+    JSON.stringify(`read_file(${pigeonHome})`),
+    JSON.stringify(`write_file(${pigeonHome})`),
+  ].join(', ');
+  const [copied, setCopied] = useState<{
+    rules: string;
+    worked: boolean;
+  } | null>(null);
+  const told = copied !== null && copied.rules === rules;
+  const about = !told
+    ? `Allow ${pigeonHome} so sandboxed sessions don't prompt`
+    : copied.worked
+      ? 'Copied. Add to permissions.allow in Antigravity settings, or approve once when prompted'
+      : `Couldn't copy them. Add: ${rules}`;
+  return (
+    <SettingsRow onlyControl={told && !copied.worked}>
+      <SettingsWords name="Terminal sandbox access" about={about} live />
+      <SettingsButton
+        onClick={async () =>
+          setCopied({ rules, worked: await pigeon.copyLine(rules) })
+        }
+      >
+        Copy allow rules
+      </SettingsButton>
     </SettingsRow>
   );
 }
@@ -464,7 +594,8 @@ function ConnectionRow({ mac }: { mac: Mac }) {
   }
   const problem =
     state.askProblem ?? state.commandProblem ?? state.skillProblem;
-  const added = mac.ours.skill || (mac.ours.command && !usesCommand(mac, true));
+  const added =
+    mac.ours.skill || (mac.ours.command && !usesCommand(mac, 'claude'));
   const missing = now === 'none' || now === 'half';
   // "Try again" is what was tried: after a "Disconnect Claude" it must not connect.
   const again = problem !== null && left && added;

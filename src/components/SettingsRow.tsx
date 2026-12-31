@@ -135,14 +135,14 @@ export function SettingsWords({
 }) {
   const names = useRowNames();
   return (
-    <span>
+    <span className="min-w-0">
       <span id={names['aria-labelledby']} className="block font-semibold">
         {name}
       </span>
       <span
         id={names['aria-describedby']}
         role={live ? 'status' : undefined}
-        className="block text-small text-muted-foreground"
+        className="block text-small wrap-anywhere text-muted-foreground"
       >
         {live ? (
           <span className="glides block" key={about}>

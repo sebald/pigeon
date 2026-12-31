@@ -15,22 +15,94 @@ import {
   questionnaireChoiceVariants,
 } from '@/components/ui/questionnaire';
 
-import type { Mac, SkillLink } from '../bridge';
-import { codexReady, connectionOf } from '../connection';
+import type { Assistant, Mac, SkillLink } from '../bridge';
+import { connectionOf } from '../connection';
 import { usePigeon } from '../context';
 import { TITLE } from '../focus';
 import { caps } from '../keys';
+import type { Settings } from '../types.gen';
 import { Folded } from './Folded';
 import { Grow } from './Grow';
-import { CheckIcon, ClaudeIcon, CodexIcon } from './Icons';
+import { AntigravityIcon, CheckIcon, ClaudeIcon, CodexIcon } from './Icons';
 import { Key } from './Key';
 import { Neck } from './Neck';
 import { Title } from './Title';
 
-type Agent = 'Claude' | 'Codex';
-const agents: Agent[] = ['Claude', 'Codex'];
+type Agent = 'Claude' | 'Codex' | 'Antigravity';
+const agents: Agent[] = ['Claude', 'Codex', 'Antigravity'];
+const assistantOf = (agent: Agent): Assistant =>
+  agent === 'Codex'
+    ? 'codex'
+    : agent === 'Antigravity'
+      ? 'antigravity'
+      : 'claude';
 const status = (mac: Mac, agent: Agent) =>
-  connectionOf(mac, agent === 'Codex').state;
+  connectionOf(mac, assistantOf(agent)).state;
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+function emptyAbout(
+  mac: Mac | null,
+  ready: Agent[],
+  settings: Settings,
+  success: boolean,
+): string {
+  if (!mac || !ready.length) return 'New questions land here.';
+  const claude = ready.includes('Claude');
+  const codex = ready.includes('Codex');
+  const antigravity = ready.includes('Antigravity');
+  if (ready.length === 1) {
+    if (codex)
+      return mac.codexAsk
+        ? 'Once you trust the Pigeon hook, Codex sends questions to Pigeon in new chats.'
+        : 'Type $pigeon in a new local Codex chat to get questions in Pigeon.';
+    if (antigravity)
+      return settings.antigravityAsk
+        ? success
+          ? 'Antigravity sends questions to Pigeon in new chats.'
+          : 'New questions land here.'
+        : 'Ask Antigravity to use Pigeon to get questions here.';
+    if (!settings.allSessionsAsk)
+      return 'Type /pigeon in a Claude chat to get questions in Pigeon.';
+    return success
+      ? 'Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon.'
+      : 'New questions land here.';
+  }
+  const claudeAuto = claude && settings.allSessionsAsk;
+  const antigravityAuto = antigravity && settings.antigravityAsk;
+  if (!success && !codex && claudeAuto && antigravityAuto)
+    return 'New questions land here.';
+  const parts: string[] = [];
+  if (claudeAuto && antigravityAuto) {
+    parts.push('Claude and Antigravity send questions to Pigeon in new chats.');
+  } else {
+    if (claude)
+      parts.push(
+        settings.allSessionsAsk
+          ? 'Claude sends questions to Pigeon in new chats.'
+          : 'Type /pigeon in Claude.',
+      );
+    if (antigravity)
+      parts.push(
+        settings.antigravityAsk
+          ? 'Antigravity sends questions to Pigeon in new chats.'
+          : 'Ask Antigravity to use Pigeon.',
+      );
+  }
+  if (codex)
+    parts.push(
+      mac.codexAsk
+        ? claudeAuto || antigravityAuto
+          ? 'Codex does too once you trust the Pigeon hook.'
+          : 'Once you trust the Pigeon hook, Codex sends questions to Pigeon in new chats.'
+        : 'In a new Codex chat, type $pigeon.',
+    );
+  return parts.join(' ');
+}
 
 export function Empty() {
   const { pigeon, state } = usePigeon();
@@ -72,6 +144,7 @@ export function Empty() {
     try {
       if (pending.includes('Claude')) await pigeon.connect();
       if (pending.includes('Codex')) await pigeon.setCodex(true);
+      if (pending.includes('Antigravity')) await pigeon.setAntigravity(true);
     } finally {
       const current = pigeon.get().mac;
       const incomplete = pending.some(
@@ -93,11 +166,13 @@ export function Empty() {
       ? 'Connecting…'
       : attempted && pending.length
         ? 'Try again'
-        : pending.length === 2
-          ? 'Connect both'
-          : pending.length
-            ? 'Connect ' + pending[0]
-            : 'Connect';
+        : pending.length === 3
+          ? 'Connect all'
+          : pending.length === 2
+            ? 'Connect both'
+            : pending.length
+              ? 'Connect ' + pending[0]
+              : 'Connect';
     if (available.some(agent => status(mac, agent) === 'homeless'))
       return (
         <Page
@@ -105,37 +180,63 @@ export function Empty() {
           about="First move Pigeon into your Applications folder, and open it from there."
         />
       );
+    const grid =
+      available.length >= 3
+        ? 'mx-auto max-w-[28rem] @min-[50rem]/setup:max-w-none @min-[50rem]/setup:auto-cols-[29cqw] @min-[50rem]/setup:grid-flow-col @min-[50rem]/setup:justify-center @min-[50rem]/setup:*:grid'
+        : 'mx-auto max-w-[28rem] @min-[41rem]/setup:max-w-none @min-[41rem]/setup:auto-cols-[40cqw] @min-[41rem]/setup:grid-flow-col @min-[41rem]/setup:justify-center @min-[41rem]/setup:*:grid';
     return (
       <Page
         title="Connect your assistants"
         about={
           ready.length
-            ? ready[0] +
-              ' is connected. You can finish the other one later in Settings.'
-            : available.length === 2
-              ? 'Choose one or both to send questions to this inbox.'
+            ? `${joinNames(ready)} ${ready.length === 1 ? 'is' : 'are'} connected. You can finish the rest later in Settings.`
+            : available.length > 1
+              ? 'Choose the assistants that should send questions to this inbox.'
               : 'Choose the assistant that should send questions here.'
         }
         long
       >
-        <QuestionnaireChoices
-          aria-label="Assistants"
-          className="mx-auto max-w-[28rem] @min-[41rem]/setup:max-w-none @min-[41rem]/setup:auto-cols-[40cqw] @min-[41rem]/setup:grid-flow-col @min-[41rem]/setup:justify-center @min-[41rem]/setup:*:grid"
-        >
+        <QuestionnaireChoices aria-label="Assistants" className={grid}>
           {available.map(agent => {
-            const codex = agent === 'Codex';
-            const Icon = codex ? CodexIcon : ClaudeIcon;
-            const link = codex ? mac.codexLink : mac.skillLink;
-            const problem = codex
-              ? state.codexProblem
-              : turned === 'disconnected'
-                ? null
-                : state.skillProblem;
+            const assistant = assistantOf(agent);
+            const Icon =
+              agent === 'Codex'
+                ? CodexIcon
+                : agent === 'Antigravity'
+                  ? AntigravityIcon
+                  : ClaudeIcon;
+            const link =
+              agent === 'Codex'
+                ? mac.codexLink
+                : agent === 'Antigravity'
+                  ? mac.antigravityLink
+                  : mac.skillLink;
+            const problem =
+              agent === 'Codex'
+                ? state.codexProblem
+                : agent === 'Antigravity'
+                  ? state.antigravityProblem
+                  : turned === 'disconnected'
+                    ? null
+                    : state.skillProblem;
             const issue =
               IN_THE_WAY[link] ?? (problem && "Didn't work: " + problem);
             const done = ready.includes(agent);
             const checked = selected.includes(agent);
             const ticked = checked || done;
+            const where =
+              agent === 'Codex'
+                ? '~/.agents/skills'
+                : agent === 'Antigravity'
+                  ? '~/.gemini/config/plugins'
+                  : '~/.claude/skills';
+            const kind = agent === 'Antigravity' ? 'plugin' : 'skill';
+            const intro =
+              agent === 'Codex'
+                ? 'Type $pigeon in a new local chat.'
+                : agent === 'Antigravity'
+                  ? 'Antigravity sends questions to Pigeon in new chats.'
+                  : 'Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon.';
             return (
               <li key={agent}>
                 <CheckboxCard
@@ -168,18 +269,13 @@ export function Empty() {
                         'Connected'
                       ) : (
                         <>
-                          {codex
-                            ? 'Type $pigeon in a new local chat.'
-                            : 'Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon.'}
+                          {intro}
                           <span className="mt-1 block text-small wrap-anywhere">
                             {link === 'installed'
                               ? 'Uses the plugin in Claude Code.'
                               : (link === 'linked'
                                   ? 'Already linked in '
-                                  : 'Links the skill in ') +
-                                (codex
-                                  ? '~/.agents/skills'
-                                  : '~/.claude/skills')}
+                                  : `Links the ${kind} in `) + where}
                           </span>
                         </>
                       )}
@@ -193,7 +289,7 @@ export function Empty() {
                   >
                     {issue}{' '}
                     {link === 'other' && (
-                      <Button onClick={() => pigeon.showSkillLink(codex)}>
+                      <Button onClick={() => pigeon.showSkillLink(assistant)}>
                         Show in Finder
                       </Button>
                     )}
@@ -242,31 +338,13 @@ export function Empty() {
     <Page
       title={
         success
-          ? connected.length === 2
-            ? 'Claude and Codex are connected'
-            : connected[0] + ' is connected'
+          ? connected.length === 1
+            ? `${connected[0]} is connected`
+            : `${joinNames(connected)} are connected`
           : 'Nobody is waiting'
       }
       success={success}
-      about={
-        !mac || !ready.length
-          ? 'New questions land here.'
-          : mac.codexAsk && ready.length === 2 && settings.allSessionsAsk
-            ? 'Claude sends questions to Pigeon in new chats. Codex does too once you trust the Pigeon hook.'
-            : mac.codexAsk && codexReady(mac)
-              ? 'Once you trust the Pigeon hook, Codex sends questions to Pigeon in new chats.'
-              : ready.length === 2
-                ? settings.allSessionsAsk
-                  ? 'Claude sends questions to Pigeon in new chats. In a new Codex chat, type $pigeon.'
-                  : 'To get questions in Pigeon, type /pigeon in Claude or $pigeon in Codex.'
-                : codexReady(mac)
-                  ? 'Type $pigeon in a new local Codex chat to get questions in Pigeon.'
-                  : !settings.allSessionsAsk
-                    ? 'Type /pigeon in a Claude chat to get questions in Pigeon.'
-                    : success
-                      ? 'Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon.'
-                      : 'New questions land here.'
-      }
+      about={emptyAbout(mac, ready, settings, success)}
     >
       {success && (
         <Button
@@ -367,8 +445,14 @@ function SharedCommand({ mac }: { mac: Mac }) {
         <p className="mt-1">
           Type $pigeon in a Codex chat to get questions in Pigeon. For all new
           chats, turn on “Send questions to Pigeon automatically” in Codex
-          sessions and review the hook in Codex. Disconnecting both takes it all
-          back.
+          sessions and review the hook in Codex.
+        </p>
+        <p className="mt-1">
+          Connecting Antigravity links the plugin in ~/.gemini/config/plugins
+          and turns on “Send questions to Pigeon automatically”. Disconnecting
+          takes it all back. Pigeon never edits Antigravity&apos;s settings; in
+          Settings you can copy optional folder access rules for its terminal
+          sandbox.
         </p>
       </Folded>
     </div>

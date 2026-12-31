@@ -228,6 +228,7 @@ mod tests {
         declare::<update::Shown>(&config, &mut wanted);
         declare::<command_link::Command>(&config, &mut wanted);
         declare::<claude::Skills>(&config, &mut wanted);
+        declare::<skill_link::Assistant>(&config, &mut wanted);
         declare::<skill_link::SkillLink>(&config, &mut wanted);
         declare::<mac::Ours>(&config, &mut wanted);
         declare::<mac::Mac>(&config, &mut wanted);

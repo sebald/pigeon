@@ -229,6 +229,16 @@ const looks: {
     act: page => page.keyboard.press('Meta+,'),
   },
   {
+    name: 'settings, Antigravity connected',
+    scene: 'inbox',
+    act: async page => {
+      await page.keyboard.press('Meta+,');
+      const region = page.getByRole('region', { name: 'Antigravity sessions' });
+      await region.getByRole('button', { name: 'Connect Antigravity' }).click();
+      await region.getByRole('button', { name: 'Copy allow rules' }).waitFor();
+    },
+  },
+  {
     name: 'restart',
     scene: 'inbox',
     more: '&update',

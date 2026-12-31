@@ -1,4 +1,4 @@
-import type { Mac } from './bridge';
+import type { Assistant, Mac, SkillLink } from './bridge';
 
 /** The two things a session needs: the command and the skill. `wrong`: only the user can make room for it. */
 export type Need = 'there' | 'missing' | 'wrong';
@@ -9,11 +9,20 @@ export type Connection = {
   skill: Need;
 };
 
+const ASSISTANTS: Assistant[] = ['claude', 'codex', 'antigravity'];
+
+export function skillLinkOf(mac: Mac, assistant: Assistant): SkillLink {
+  if (assistant === 'codex') return mac.codexLink;
+  if (assistant === 'antigravity') return mac.antigravityLink;
+  return mac.skillLink;
+}
+
 export function connectionOf(
-  { command, skillLink: claude, codexLink }: Mac,
-  codex = false,
+  mac: Mac,
+  assistant: Assistant = 'claude',
 ): Connection {
-  const skillLink = codex ? codexLink : claude;
+  const { command } = mac;
+  const skillLink = skillLinkOf(mac, assistant);
   const needs: Pick<Connection, 'command' | 'skill'> = {
     // One of the user's with that name is put aside, what it does nobody knows.
     command: command === 'linked' ? 'there' : 'missing',
@@ -35,12 +44,24 @@ export function connectionOf(
   return { ...needs, state: there === 1 ? 'half' : 'none' };
 }
 
-export const isReady = (mac: Mac | null) =>
-  mac !== null && connectionOf(mac).state === 'ready';
+export const isReady = (mac: Mac | null, assistant: Assistant = 'claude') =>
+  mac !== null && connectionOf(mac, assistant).state === 'ready';
 
-export const codexReady = (mac: Mac) =>
-  connectionOf(mac, true).state === 'ready';
-export const usesCommand = (mac: Mac, codex: boolean) =>
-  ['linked', 'installed', 'moved'].includes(
-    codex ? mac.codexLink : mac.skillLink,
+export const codexReady = (mac: Mac) => isReady(mac, 'codex');
+
+export const antigravityReady = (mac: Mac) => isReady(mac, 'antigravity');
+
+export const anyReady = (mac: Mac | null) =>
+  mac !== null && ASSISTANTS.some(assistant => isReady(mac, assistant));
+
+export const anyAvailable = (mac: Mac | null) =>
+  mac !== null &&
+  ASSISTANTS.some(assistant => connectionOf(mac, assistant).state !== 'off');
+
+/** Whether another assistant besides `except` still relies on `~/.local/bin/pigeon`. */
+export const usesCommand = (mac: Mac, except: Assistant) =>
+  ASSISTANTS.some(
+    assistant =>
+      assistant !== except &&
+      ['linked', 'installed', 'moved'].includes(skillLinkOf(mac, assistant)),
   );

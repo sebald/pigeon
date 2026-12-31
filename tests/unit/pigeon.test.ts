@@ -49,7 +49,9 @@ function store(numbers = [1, 2, 3], more: Partial<Bridge> = {}) {
       skillLink: 'missing',
       codexLink: 'missing',
       codexAsk: false,
-      ours: { command: true, skill: false, codex: false },
+      antigravityLink: 'missing',
+      pigeonHome: '/Users/pip/.pigeon',
+      ours: { command: true, skill: false, codex: false, antigravity: false },
     }),
     openAtLogin: async () => {},
     openMacSettings: async () => {},
@@ -236,7 +238,9 @@ describe('open at login', () => {
       skillLink: 'missing',
       codexLink: 'missing',
       codexAsk: false,
-      ours: { command: true, skill: false, codex: false },
+      antigravityLink: 'missing',
+      pigeonHome: '/Users/pip/.pigeon',
+      ours: { command: true, skill: false, codex: false, antigravity: false },
     };
     let front = () => {};
     const { bridge } = store([1], {
@@ -543,7 +547,9 @@ describe('concurrent mac checks', () => {
     skillLink: 'missing',
     codexLink: 'missing',
     codexAsk: false,
-    ours: { command: true, skill: false, codex: false },
+    antigravityLink: 'missing',
+    pigeonHome: '/Users/pip/.pigeon',
+    ours: { command: true, skill: false, codex: false, antigravity: false },
   });
 
   test('a slower earlier mac() response does not overwrite a newer one', async () => {
@@ -776,7 +782,9 @@ describe('connecting Claude', () => {
     skillLink: 'missing',
     codexLink: 'missing',
     codexAsk: false,
-    ours: { command: false, skill: false, codex: false },
+    antigravityLink: 'missing',
+    pigeonHome: '/Users/pip/.pigeon',
+    ours: { command: false, skill: false, codex: false, antigravity: false },
     ...change,
   });
 
@@ -787,7 +795,7 @@ describe('connecting Claude', () => {
       codexAsk: true,
       codexLink: 'linked',
       command: 'linked',
-      ours: { codex: true, command: true, skill: false },
+      ours: { codex: true, command: true, skill: false, antigravity: false },
     });
     const pigeon = createPigeon(
       store([], {
@@ -948,7 +956,12 @@ describe('connecting Claude', () => {
           needs({
             command: 'linked',
             skillLink: 'linked',
-            ours: { command: true, skill: true, codex: false },
+            ours: {
+              command: true,
+              skill: true,
+              codex: false,
+              antigravity: false,
+            },
           }),
         saveSettings: () => Promise.reject('the disk is full'),
         unlinkCommand: async () => void did.push('command'),
@@ -977,7 +990,12 @@ describe('connecting Claude', () => {
           mac: async () =>
             needs({
               ...change,
-              ours: { command: true, skill: true, codex: false },
+              ours: {
+                command: true,
+                skill: true,
+                codex: false,
+                antigravity: false,
+              },
             }),
           unlinkCommand: async () => void did.push('command'),
           unlinkSkill: async () => void did.push('skill'),
@@ -999,7 +1017,12 @@ describe('connecting Claude', () => {
           needs({
             command: 'linked',
             skillLink: 'installed',
-            ours: { command: true, skill: false, codex: false },
+            ours: {
+              command: true,
+              skill: false,
+              codex: false,
+              antigravity: false,
+            },
           }),
         unlinkCommand: async () => void did.push('command'),
         unlinkSkill: async () => void did.push('skill'),
@@ -1011,5 +1034,311 @@ describe('connecting Claude', () => {
     await pigeon.disconnect();
     expect(did).toEqual(['command']);
     expect(pigeon.get().settings.allSessionsAsk).toBe(false);
+  });
+
+  test('Antigravity connects, toggles antigravityAsk, and shares ~/.local/bin/pigeon with other assistants', async () => {
+    let mac = needs({
+      command: 'linked',
+      codexLink: 'linked',
+      ours: { command: true, skill: false, codex: true, antigravity: false },
+    });
+    const did: string[] = [];
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => mac,
+        linkSkill: async assistant => {
+          did.push(`link:${assistant}`);
+          if (assistant === 'antigravity')
+            mac = {
+              ...mac,
+              antigravityLink: 'linked',
+              ours: { ...mac.ours, antigravity: true },
+            };
+        },
+        unlinkSkill: async assistant => {
+          did.push(`unlink:${assistant}`);
+          if (assistant === 'antigravity')
+            mac = {
+              ...mac,
+              antigravityLink: 'missing',
+              ours: { ...mac.ours, antigravity: false },
+            };
+        },
+        unlinkCommand: async () => void did.push('unlink:command'),
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.setAntigravity(true);
+    expect(did).toEqual(['link:antigravity']);
+    expect(pigeon.get().settings.antigravityAsk).toBe(true);
+    expect(pigeon.get().settings.allSessionsAsk).toBe(false);
+
+    await pigeon.setAntigravity(false);
+    // Codex still uses ~/.local/bin/pigeon, so disconnecting Antigravity keeps the command.
+    expect(did).toEqual(['link:antigravity', 'unlink:antigravity']);
+    expect(pigeon.get().settings.antigravityAsk).toBe(false);
+  });
+
+  test('disconnecting Antigravity keeps the plugin if saving antigravityAsk fails', async () => {
+    const did: string[] = [];
+    const initial = { ...SETTINGS, antigravityAsk: true };
+    const pigeon = createPigeon(
+      store([], {
+        settings: async () => initial,
+        mac: async () =>
+          needs({
+            command: 'linked',
+            antigravityLink: 'linked',
+            ours: {
+              command: true,
+              skill: false,
+              codex: false,
+              antigravity: true,
+            },
+          }),
+        saveSettings: () => Promise.reject('the disk is full'),
+        unlinkSkill: async () => void did.push('skill'),
+        unlinkCommand: async () => void did.push('command'),
+      }).bridge,
+      initial,
+      stage,
+    );
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.setAntigravity(false);
+    expect(did).toEqual([]);
+    expect(pigeon.get()).toMatchObject({
+      antigravityProblem: 'the disk is full',
+      settings: { antigravityAsk: true },
+    });
+  });
+
+  test('startup connection warning fires when Antigravity loses its link, including on an empty inbox with another assistant ready', async () => {
+    const initial = { ...SETTINGS, antigravityAsk: true };
+    const { bridge } = store([], {
+      settings: async () => initial,
+      mac: async () =>
+        needs({
+          command: 'linked',
+          skillLink: 'linked',
+          antigravityLink: 'moved',
+        }),
+    });
+    const pigeon = createPigeon(bridge, initial, stage);
+    await settle();
+    expect(pigeon.get().toasts).toMatchObject([
+      {
+        kind: 'info',
+        tone: 'problem',
+        text: "Antigravity isn't connected any more. Connect it again in the settings",
+      },
+    ]);
+  });
+
+  test('startup connection warning names both Claude and Antigravity when both lose their links', async () => {
+    const initial = {
+      ...SETTINGS,
+      allSessionsAsk: true,
+      antigravityAsk: true,
+    };
+    const { bridge } = store([1], {
+      settings: async () => initial,
+      mac: async () =>
+        needs({
+          command: 'missing',
+          skillLink: 'moved',
+          antigravityLink: 'moved',
+        }),
+    });
+    const pigeon = createPigeon(bridge, initial, stage);
+    await settle();
+    expect(pigeon.get().toasts).toMatchObject([
+      {
+        kind: 'info',
+        tone: 'problem',
+        text: "Claude and Antigravity aren't connected any more. Connect them again in the settings",
+      },
+    ]);
+  });
+
+  test('disconnecting Antigravity removes the command when no other assistant uses it, and Claude keeps it when Antigravity does', async () => {
+    const initial = {
+      ...SETTINGS,
+      allSessionsAsk: true,
+      antigravityAsk: true,
+    };
+    let mac = needs({
+      command: 'linked',
+      skillLink: 'linked',
+      antigravityLink: 'linked',
+      ours: { command: true, skill: true, codex: false, antigravity: true },
+    });
+    const did: string[] = [];
+    const pigeon = createPigeon(
+      store([], {
+        settings: async () => initial,
+        mac: async () => mac,
+        unlinkSkill: async assistant => {
+          did.push(`unlink:${assistant}`);
+          if (assistant === 'claude')
+            mac = {
+              ...mac,
+              skillLink: 'missing',
+              ours: { ...mac.ours, skill: false },
+            };
+          if (assistant === 'antigravity')
+            mac = {
+              ...mac,
+              antigravityLink: 'missing',
+              ours: { ...mac.ours, antigravity: false },
+            };
+        },
+        unlinkCommand: async () => {
+          did.push('unlink:command');
+          mac = {
+            ...mac,
+            command: 'missing',
+            ours: { ...mac.ours, command: false },
+          };
+        },
+      }).bridge,
+      initial,
+      stage,
+    );
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.disconnect();
+    // Antigravity still uses ~/.local/bin/pigeon.
+    expect(did).toEqual(['unlink:claude']);
+    await pigeon.setAntigravity(false);
+    // Now no assistant uses ~/.local/bin/pigeon, so it goes too.
+    expect(did).toEqual([
+      'unlink:claude',
+      'unlink:antigravity',
+      'unlink:command',
+    ]);
+  });
+
+  test('Antigravity command error clears when command recovers externally, and failed saveSettings rolls back antigravityAsk', async () => {
+    let front = () => {};
+    let mac = needs({
+      command: 'missing',
+      antigravityLink: 'linked',
+      ours: { command: false, skill: false, codex: false, antigravity: true },
+    });
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () => mac,
+        onInFront: run => void (front = run),
+        linkCommand: () => Promise.reject('permission denied'),
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.setAntigravity(true);
+    expect(pigeon.get().antigravityProblem).toBe('permission denied');
+    expect(pigeon.get().settings.antigravityAsk).toBe(false);
+
+    // Command recovers externally while antigravityLink stays 'linked'.
+    mac = { ...mac, command: 'linked' };
+    front();
+    await settle();
+    expect(pigeon.get().antigravityProblem).toBeNull();
+
+    // Connecting when saveSettings fails rolls back antigravityAsk.
+    const rollbackPigeon = createPigeon(
+      store([], {
+        mac: async () =>
+          needs({
+            command: 'linked',
+            antigravityLink: 'linked',
+            ours: {
+              command: true,
+              skill: false,
+              codex: false,
+              antigravity: true,
+            },
+          }),
+        saveSettings: () => Promise.reject('disk full'),
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
+    await vi.waitFor(() => expect(rollbackPigeon.get().mac).not.toBeNull());
+    await rollbackPigeon.setAntigravity(true);
+    expect(rollbackPigeon.get().settings.antigravityAsk).toBe(false);
+    expect(rollbackPigeon.get().antigravityProblem).toBe('disk full');
+  });
+
+  test('setAntigravity(true) stops on plugin conflict without linking command or enabling antigravityAsk', async () => {
+    const did: string[] = [];
+    const pigeon = createPigeon(
+      store([], {
+        mac: async () =>
+          needs({
+            command: 'missing',
+            antigravityLink: 'other',
+            ours: {
+              command: false,
+              skill: false,
+              codex: false,
+              antigravity: false,
+            },
+          }),
+        linkSkill: () => Promise.reject('something is already there'),
+        linkCommand: async () => void did.push('link:command'),
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    await pigeon.setAntigravity(true);
+    expect(did).toEqual([]);
+    expect(pigeon.get().settings.antigravityAsk).toBe(false);
+    expect(pigeon.get().antigravityProblem).toBe('something is already there');
+  });
+
+  test('out-of-order askMac response does not stamp a stale Antigravity error onto a recovered mac', async () => {
+    let front = () => {};
+    let resolveSlowMac!: (mac: Mac) => void;
+    let calls = 0;
+    const pigeon = createPigeon(
+      store([], {
+        onInFront: run => void (front = run),
+        linkCommand: () => Promise.reject('permission denied'),
+        mac: () => {
+          calls++;
+          if (calls === 1)
+            return Promise.resolve(
+              needs({
+                command: 'missing',
+                antigravityLink: 'linked',
+              }),
+            );
+          if (calls === 2)
+            return new Promise<Mac>(resolve => (resolveSlowMac = resolve));
+          return Promise.resolve(
+            needs({
+              command: 'linked',
+              antigravityLink: 'linked',
+            }),
+          );
+        },
+      }).bridge,
+      SETTINGS,
+      stage,
+    );
+    await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+    const connecting = pigeon.setAntigravity(true);
+    await vi.waitFor(() => expect(resolveSlowMac).toBeTypeOf('function'));
+    // Newer onInFront call resolves first with command recovered.
+    front();
+    await vi.waitFor(() => expect(pigeon.get().mac?.command).toBe('linked'));
+    // Now the older failing askMac resolves.
+    resolveSlowMac(needs({ command: 'missing', antigravityLink: 'linked' }));
+    await connecting;
+    expect(pigeon.get().mac?.command).toBe('linked');
+    expect(pigeon.get().antigravityProblem).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
-import type { Bridge, Feedback, MacSettingsPage } from './bridge';
-import { connectionOf, isReady, usesCommand } from './connection';
+import type { Assistant, Bridge, Feedback, MacSettingsPage } from './bridge';
+import { anyReady, connectionOf, isReady, usesCommand } from './connection';
 import type { Stage } from './departure';
 import type { Looked } from './looked';
 import {
@@ -77,6 +77,7 @@ export function createPigeon(
   // Guards concurrent mac() calls so stale responses never overwrite newer state or error flags.
   type MacProblems = {
     codexProblem?: string | null;
+    antigravityProblem?: string | null;
     loginProblem?: string | null;
     commandProblem?: string | null;
     skillProblem?: string | null;
@@ -116,6 +117,7 @@ export function createPigeon(
       void askMac({
         loginProblem: null,
         codexProblem: null,
+        antigravityProblem: null,
         commandProblem: null,
         skillProblem: null,
         askProblem: null,
@@ -134,15 +136,69 @@ export function createPigeon(
     for (const key of Object.keys(problems) as (keyof MacProblems)[]) {
       const value = problems[key];
       if (value !== undefined && request > (problemApplied[key] ?? 0)) {
-        problemApplied[key] = request;
         freshProblems[key] = value;
       }
     }
     if (request > macApplied) {
+      const prev = state.mac;
       macApplied = request;
+      for (const key of Object.keys(freshProblems) as (keyof MacProblems)[])
+        problemApplied[key] = request;
+      // When a newer mac snapshot changes a field that clears an error, drop older responses' errors for it too.
+      if (prev) {
+        if (prev.command !== mac.command) {
+          problemApplied.commandProblem = Math.max(
+            problemApplied.commandProblem ?? 0,
+            request,
+          );
+          problemApplied.codexProblem = Math.max(
+            problemApplied.codexProblem ?? 0,
+            request,
+          );
+          problemApplied.antigravityProblem = Math.max(
+            problemApplied.antigravityProblem ?? 0,
+            request,
+          );
+        }
+        if (prev.skillLink !== mac.skillLink)
+          problemApplied.skillProblem = Math.max(
+            problemApplied.skillProblem ?? 0,
+            request,
+          );
+        if (prev.codexLink !== mac.codexLink)
+          problemApplied.codexProblem = Math.max(
+            problemApplied.codexProblem ?? 0,
+            request,
+          );
+        if (prev.antigravityLink !== mac.antigravityLink)
+          problemApplied.antigravityProblem = Math.max(
+            problemApplied.antigravityProblem ?? 0,
+            request,
+          );
+      }
       dispatch({ type: 'mac', mac, ...freshProblems });
     } else if (Object.keys(freshProblems).length > 0 && state.mac) {
-      dispatch({ type: 'mac', mac: state.mac, ...freshProblems });
+      const current = state.mac;
+      const validProblems: MacProblems = {};
+      for (const key of Object.keys(freshProblems) as (keyof MacProblems)[]) {
+        const value = freshProblems[key];
+        const stale =
+          value !== null &&
+          ((key === 'commandProblem' && current.command !== mac.command) ||
+            (key === 'skillProblem' && current.skillLink !== mac.skillLink) ||
+            (key === 'codexProblem' &&
+              (current.codexLink !== mac.codexLink ||
+                current.command !== mac.command)) ||
+            (key === 'antigravityProblem' &&
+              (current.antigravityLink !== mac.antigravityLink ||
+                current.command !== mac.command)));
+        if (!stale) {
+          problemApplied[key] = request;
+          validProblems[key] = value;
+        }
+      }
+      if (Object.keys(validProblems).length > 0)
+        dispatch({ type: 'mac', mac: current, ...validProblems });
     }
   }
   function load() {
@@ -219,6 +275,7 @@ export function createPigeon(
   /** Says why if it couldn't be saved. */
   function changeSettings(change: Partial<Settings>): Promise<string | null> {
     const before = state.settings.allSessionsAsk;
+    const beforeAntigravity = state.settings.antigravityAsk;
     const next = { ...state.settings, ...change };
     dispatch({ type: 'settings', settings: next });
     pendingSettings++;
@@ -234,11 +291,15 @@ export function createPigeon(
           text: `Couldn't save the settings: ${words(error)}`,
           now: Date.now(),
         });
-        // The sessions read this one from the file, so here it must not say anything else.
-        if ('allSessionsAsk' in change)
+        // The sessions read these from the file, so here it must not say anything else.
+        const rollback: Partial<Settings> = {};
+        if ('allSessionsAsk' in change) rollback.allSessionsAsk = before;
+        if ('antigravityAsk' in change)
+          rollback.antigravityAsk = beforeAntigravity;
+        if (Object.keys(rollback).length > 0)
           dispatch({
             type: 'settings',
-            settings: { ...state.settings, allSessionsAsk: before },
+            settings: { ...state.settings, ...rollback },
           });
         return words(error);
       } finally {
@@ -280,18 +341,33 @@ export function createPigeon(
     .then(() => firstInbox)
     .then(() => queue)
     .then(() => {
-      // The empty inbox says it itself. With questions in it nobody would notice that no new ones come.
-      const lost =
+      // The empty inbox says it itself when no assistant is ready. With questions in it, or another
+      // assistant still connected, nobody would notice that one connection was lost.
+      const lostClaude =
         state.settings.allSessionsAsk &&
         state.mac &&
-        ['none', 'half'].includes(connectionOf(state.mac).state);
-      if (lost && state.inbox?.waiting.length)
+        ['none', 'half'].includes(connectionOf(state.mac, 'claude').state);
+      const lostAntigravity =
+        state.settings.antigravityAsk &&
+        state.mac &&
+        ['none', 'half'].includes(connectionOf(state.mac, 'antigravity').state);
+      if (
+        (lostClaude || lostAntigravity) &&
+        (state.inbox?.waiting.length || anyReady(state.mac))
+      ) {
+        const message =
+          lostClaude && lostAntigravity
+            ? "Claude and Antigravity aren't connected any more. Connect them again in the settings"
+            : lostAntigravity
+              ? "Antigravity isn't connected any more. Connect it again in the settings"
+              : "Claude isn't connected any more. Connect it again in the settings";
         dispatch({
           type: 'tell',
           tone: 'problem',
-          text: "Claude isn't connected any more. Connect it again in the settings",
+          text: message,
           now: Date.now(),
         });
+      }
     });
 
   return {
@@ -403,11 +479,13 @@ export function createPigeon(
       connecting = true;
       try {
         const { ours } = state.mac;
-        const shared = usesCommand(state.mac, false);
+        const shared = usesCommand(state.mac, 'codex');
         let codexProblem: string | null = null;
         if (on) {
           if (state.mac.codexLink !== 'linked')
-            codexProblem = await bridge.linkSkill(true).then(() => null, words);
+            codexProblem = await bridge
+              .linkSkill('codex')
+              .then(() => null, words);
           if (!codexProblem && state.mac.command !== 'linked')
             codexProblem = await bridge.linkCommand().then(() => null, words);
         } else {
@@ -417,7 +495,7 @@ export function createPigeon(
             .then(() => null, words);
           if (!codexProblem && ours.codex)
             codexProblem = await bridge
-              .unlinkSkill(true)
+              .unlinkSkill('codex')
               .then(() => null, words);
           if (!codexProblem && ours.command && !shared)
             codexProblem = await bridge.unlinkCommand().then(() => null, words);
@@ -427,21 +505,64 @@ export function createPigeon(
         connecting = false;
       }
     },
+    async setAntigravity(on: boolean) {
+      if (connecting || !state.mac) return;
+      connecting = true;
+      try {
+        const { ours } = state.mac;
+        const shared = usesCommand(state.mac, 'antigravity');
+        let antigravityProblem: string | null = null;
+        if (on) {
+          if (state.mac.antigravityLink !== 'linked')
+            antigravityProblem = await bridge
+              .linkSkill('antigravity')
+              .then(() => null, words);
+          if (!antigravityProblem && state.mac.command !== 'linked')
+            antigravityProblem = await bridge
+              .linkCommand()
+              .then(() => null, words);
+          await askMac({ antigravityProblem });
+          if (!antigravityProblem && isReady(state.mac, 'antigravity')) {
+            const askProblem = await changeSettings({ antigravityAsk: true });
+            if (askProblem !== null)
+              await askMac({ antigravityProblem: askProblem });
+          }
+        } else {
+          // Turn off auto-ask first so new sessions aren't told to use a removed command.
+          const askProblem = await changeSettings({ antigravityAsk: false });
+          if (askProblem !== null) {
+            await askMac({ antigravityProblem: askProblem });
+            return;
+          }
+          if (ours.antigravity)
+            antigravityProblem = await bridge
+              .unlinkSkill('antigravity')
+              .then(() => null, words);
+          if (!antigravityProblem && ours.command && !shared)
+            antigravityProblem = await bridge
+              .unlinkCommand()
+              .then(() => null, words);
+          await askMac({ antigravityProblem });
+        }
+      } finally {
+        connecting = false;
+      }
+    },
     async connect() {
       if (connecting || !state.mac) return;
       connecting = true;
       try {
-        const { command, skill } = connectionOf(state.mac);
+        const { command, skill } = connectionOf(state.mac, 'claude');
         // Also if it is there: a link from an older version gets its note.
         const linked = await bridge.linkCommand().then(() => null, words);
         const commandProblem = command === 'there' ? null : linked;
         const skillProblem =
           skill === 'there'
             ? null
-            : await bridge.linkSkill().then(() => null, words);
+            : await bridge.linkSkill('claude').then(() => null, words);
         dispatch({ type: 'turned', to: null });
         await askMac({ commandProblem, skillProblem, askProblem: null });
-        if (!isReady(state.mac)) return;
+        if (!isReady(state.mac, 'claude')) return;
         const askProblem = await changeSettings({ allSessionsAsk: true });
         if (askProblem === null) dispatch({ type: 'turned', to: 'connected' });
         else await askMac({ askProblem });
@@ -455,7 +576,7 @@ export function createPigeon(
       connecting = true;
       try {
         const { ours } = state.mac;
-        const shared = usesCommand(state.mac, true);
+        const shared = usesCommand(state.mac, 'claude');
         // First of all no session is told to ask here any more. If that fails, everything stays: told to ask but without the command is worse.
         const askProblem = await changeSettings({ allSessionsAsk: false });
         dispatch({ type: 'turned', to: 'disconnected' });
@@ -466,7 +587,7 @@ export function createPigeon(
             askProblem,
           });
         const skillProblem = ours.skill
-          ? await bridge.unlinkSkill().then(() => null, words)
+          ? await bridge.unlinkSkill('claude').then(() => null, words)
           : null;
         const commandProblem =
           ours.command && !shared
@@ -477,8 +598,8 @@ export function createPigeon(
         connecting = false;
       }
     },
-    showSkillLink: (codex = false) =>
-      void bridge.showSkillLink(codex).catch(() => {}),
+    showSkillLink: (assistant: Assistant = 'claude') =>
+      void bridge.showSkillLink(assistant).catch(() => {}),
     /** For the terminal. Says whether it worked, the settings lie over the toasts. */
     copyLine: (line: string) =>
       bridge.copy(line).then(

@@ -2,7 +2,7 @@
 
 <img src="brand/icon.png" width="120" alt="Pigeon's icon: a violet pigeon with a long neck and two huge eyes">
 
-An inbox on your Mac for the questions of your Claude and Codex sessions. When several sessions work at the same time, each one leaves its question here, mostly with pictures, and you answer them one after the other, mostly by keyboard.
+An inbox on your Mac for the questions of your Claude, Codex and Antigravity sessions. When several sessions work at the same time, each one leaves its question here, mostly with pictures, and you answer them one after the other, mostly by keyboard.
 
 **Early.** It works and is used every day, but until 1.0 things can still change from one version to the next.
 
@@ -33,15 +33,27 @@ pnpm dev         # the page with made-up questions, http://localhost:1420
 npx @tauri-apps/cli@2 build --debug --bundles app --config src-tauri/bundle.conf.json   # the Mac app, with the command in it
 ```
 
+## For your Antigravity sessions
+
+Check **Antigravity** in the empty inbox and press **Connect Antigravity** (or open Settings with ⌘ , under **Antigravity sessions**). From then on every new interactive Antigravity session (CLI, App, or IDE) asks you in Pigeon instead of in chat or `ask_question`, and wakes up automatically when you answer.
+
+Pigeon links its plugin at `~/.gemini/config/plugins/pigeon` and shares `~/.local/bin/pigeon` with Claude and Codex. Your Antigravity settings and `AGENTS.md` / `GEMINI.md` files stay untouched.
+
+- **Terminal sandbox access:** Antigravity's default terminal sandbox blocks `~/.pigeon`. In Settings under **Antigravity sessions**, press **Copy allow rules** to copy the exact `read_file` and `write_file` rules for your `~/.pigeon` folder into Antigravity's file access rules (`permissions.allow` in `~/.gemini/antigravity-cli/settings.json` or Antigravity App **Settings → Permissions → File access rules**). Without those rules, Antigravity prompts once to bypass the sandbox when sending a question.
+- **Not in this one session:** say `pigeon off` or ask to be asked in chat.
+- **Only when you ask for it:** turn off **Send questions to Pigeon automatically** under **Antigravity sessions**.
+- **Unattended runs and subagents:** `agy -p` / `--print` / `--prompt`, `agy acp`, subagents (`conversationId != rootConversationId`), `CI`, and `PIGEON_UNATTENDED=1` are skipped automatically. When scripting `agy -p` against a shared `agy server`, set `PIGEON_UNATTENDED=1` so the server's hook knows no human is attending.
+- **Disconnect Antigravity** turns off automatic questions, removes Pigeon's plugin link, and keeps `~/.local/bin/pigeon` if Claude or Codex still uses it.
+
 ## For your Codex sessions
 
-Check **Codex** in the empty inbox and press **Connect Codex**. To set up both assistants at once, check **Claude** too and press **Connect both**. If you already use Pigeon, open Settings (⌘ ,) and find **Codex sessions**. Both assistants can use the same inbox.
+Check **Codex** in the empty inbox and press **Connect Codex**. To set up more than one assistant at once, check them together. If you already use Pigeon, open Settings (⌘ ,) and find **Codex sessions**. All three assistants share the same inbox.
 
 Start a new local Codex chat and type `$pigeon` with your request. Use `$pigeon off` to return to chat for that conversation. Codex may ask for permission to run the command. Approvals stay in Codex.
 
 While Pigeon is waiting, Codex keeps the turn open. After the undo window it reads your reply and continues without a chat message. If the turn was stopped, ask Codex to resume with the question number. The startup hook cannot restart a finished turn.
 
-Pigeon links the skill at `~/.agents/skills/pigeon` and shares `~/.local/bin/pigeon` with Claude. **Disconnect Codex** removes Pigeon's skill link and keeps the command if Claude uses it. Connecting leaves Codex configuration and AGENTS.md untouched. The Claude “Send questions to Pigeon automatically” switch only controls Claude. This integration needs local shell access on the Mac running Pigeon.
+Pigeon links the skill at `~/.agents/skills/pigeon` and shares `~/.local/bin/pigeon` with Claude and Antigravity. **Disconnect Codex** removes Pigeon's skill link and keeps the command if Claude or Antigravity uses it. Connecting leaves Codex configuration and AGENTS.md untouched. The Claude “Send questions to Pigeon automatically” switch only controls Claude. This integration needs local shell access on the Mac running Pigeon.
 
 For automatic questions, turn on **Send questions to Pigeon automatically** under **Codex sessions**. Review and trust Pigeon's SessionStart hook in Codex under **Settings → Hooks** or type `/hooks` in the CLI. Then start a new chat. The switch shows whether Pigeon configured the hook. Codex controls whether it is trusted and allowed to run.
 
@@ -60,7 +72,7 @@ Both lead into the app, so every update brings the new ones along. Your `CLAUDE.
 
 - **Not in this one session:** type `/pigeon off`, or say that you want to be asked in the chat.
 - **Only where you type `/pigeon`:** turn off "Send questions to Pigeon automatically" in the settings (⌘ ,), under "Claude sessions".
-- **Not at all:** "Disconnect", right above it, removes the Claude link and the command if Codex does not need it and turns that switch off. Sessions that wait for an answer still get it.
+- **Not at all:** "Disconnect", right above it, removes the Claude link and the command if Codex and Antigravity do not need it and turns that switch off. Sessions that wait for an answer still get it.
 - **Scripts** (`claude -p`) are never told to ask, nobody could answer there.
 - **Outside auto mode** Claude Code may ask you before a session sends a question.
 - **`CLAUDE_CONFIG_DIR`:** Pigeon only uses `~/.claude`. If your Claude Code has its folder somewhere else, install the plugin there.
@@ -93,7 +105,7 @@ Until the public key is there, Pigeon works as usual but doesn't look for update
 
 **Every time:**
 
-1. Choose the number by [Semantic Versioning](https://semver.org) (the rules for Pigeon are in `CLAUDE.md`, "Versions"). Raise the version in `package.json` and `Cargo.toml`, and run `cargo check`, so that `Cargo.lock` follows.
+1. Choose the number by [Semantic Versioning](https://semver.org) (the rules for Pigeon are in `CLAUDE.md`, "Versions"). Raise the version in `package.json`, `Cargo.toml`, and `antigravity/plugin.json`, and run `cargo check`, so that `Cargo.lock` follows.
 2. Commit, then `git tag v0.4.0` and `git push origin main v0.4.0`.
 3. `.github/release.sh v0.4.0` in a terminal of its own. It asks for the password of the key, builds the app from a fresh copy of the tag for Apple silicon and Intel, checks it and uploads a draft. The first time, Intel needs `rustup target add x86_64-apple-darwin`. Download the `.dmg` from the draft and try it.
    Without a Mac of your own: `gh workflow run release.yml --ref v0.4.0` does the same on GitHub, but Macs are often short there.

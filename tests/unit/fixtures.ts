@@ -85,6 +85,7 @@ export const settings: Settings = {
   notifications: true,
   automaticUpdates: true,
   allSessionsAsk: false,
+  antigravityAsk: false,
 };
 export const UNDO_MS = settings.undoSeconds * 1000;
 

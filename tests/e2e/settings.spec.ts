@@ -128,6 +128,10 @@ test('only with the keyboard: every setting applies at once, Esc goes back to wh
   ).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(
+    dialog(page).getByRole('button', { name: 'Connect Antigravity' }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
     dialog(page).getByRole('button', { name: 'Report a bug' }),
   ).toBeFocused();
   await page.keyboard.press('Tab');
@@ -630,6 +634,7 @@ test.describe('Claude sessions', () => {
   for (const [who, words] of [
     ['Claude', 'Turns on when you connect Claude'],
     ['Codex', 'Connect Codex first'],
+    ['Antigravity', 'Turns on when you connect Antigravity'],
   ] as const)
     test(`${who}: the line that turns into a switch is a new one, so that connecting reads out only its own row`, async ({
       page,
@@ -713,7 +718,7 @@ test.describe('Claude sessions', () => {
       {
         command: 'missing',
         skillLink: 'moved',
-        ours: { command: true, skill: true, codex: false },
+        ours: { command: true, skill: true, codex: false, antigravity: false },
       },
     ] as const) {
       await changeMac(page, change);
@@ -761,7 +766,7 @@ test.describe('Claude sessions', () => {
     await open(page, 'inbox', '&all&link=linked');
     await page.keyboard.press('Meta+,');
     await changeMac(page, {
-      ours: { command: true, skill: false, codex: false },
+      ours: { command: true, skill: false, codex: false, antigravity: false },
     });
     await group(page)
       .getByRole('button', { name: 'Disconnect Claude' })
@@ -813,6 +818,70 @@ test.describe('Claude sessions', () => {
     await changeMac(page, { skills: { state: 'latest', version: '0.3.0' } });
     await expect(group(page)).toContainText('Version 0.3.0, up to date');
   });
+  test('unconnected Codex and Antigravity rows do not show Disconnect when only the shared command is ours, and homeless/off hides Show in Finder', async ({
+    page,
+  }) => {
+    await open(page, 'inbox', '&claude');
+    await page.keyboard.press('Meta+,');
+    await changeMac(page, {
+      command: 'linked',
+      skillLink: 'other',
+      codexLink: 'missing',
+      antigravityLink: 'missing',
+      ours: { command: true, skill: false, codex: false, antigravity: false },
+    });
+    const codex = dialog(page).getByRole('region', { name: 'Codex sessions' });
+    const agy = dialog(page).getByRole('region', {
+      name: 'Antigravity sessions',
+    });
+    await expect(
+      codex.getByRole('button', { name: 'Disconnect Codex' }),
+    ).toHaveCount(0);
+    await expect(
+      agy.getByRole('button', { name: 'Disconnect Antigravity' }),
+    ).toHaveCount(0);
+
+    await changeMac(page, {
+      command: 'homeless',
+      codexLink: 'other',
+      antigravityLink: 'other',
+    });
+    await expect(
+      codex.getByRole('button', { name: 'Show in Finder' }),
+    ).toHaveCount(0);
+    await expect(
+      agy.getByRole('button', { name: 'Show in Finder' }),
+    ).toHaveCount(0);
+  });
+
+  test('Antigravity sandbox rules stay on one line and show fallback text if clipboard copy fails', async ({
+    page,
+  }) => {
+    await open(page, 'inbox', '&claude');
+    await page.keyboard.press('Meta+,');
+    const agy = dialog(page).getByRole('region', {
+      name: 'Antigravity sessions',
+    });
+    await agy.getByRole('button', { name: 'Connect Antigravity' }).click();
+    const copy = agy.getByRole('button', { name: 'Copy allow rules' });
+    await expect(copy).toBeVisible();
+    const [labelBox, buttonBox] = await Promise.all([
+      agy.getByText('Terminal sandbox access').boundingBox(),
+      copy.boundingBox(),
+    ]);
+    expect(buttonBox!.x).toBeGreaterThan(labelBox!.x + labelBox!.width);
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+        configurable: true,
+      });
+    });
+    await copy.click();
+    await expect(agy).toContainText(
+      'Couldn\'t copy them. Add: "read_file(/Users/pip/.pigeon)", "write_file(/Users/pip/.pigeon)"',
+    );
+  });
 });
 
 test('feedback opens the right form, and the settings stay open', async ({
@@ -842,6 +911,7 @@ test('feedback is a group of its own, the last one, also for the keyboard', asyn
     'Pigeon',
     'Claude sessions',
     'Codex sessions',
+    'Antigravity sessions',
     'Feedback',
   ]);
   await expect(group('Feedback').getByRole('button')).toHaveText([
@@ -851,7 +921,7 @@ test('feedback is a group of its own, the last one, also for the keyboard', asyn
   await expect(group('Pigeon').getByRole('button')).toHaveText([
     'Look for updates',
   ]);
-  await group('Codex sessions').getByRole('button').last().focus();
+  await group('Antigravity sessions').getByRole('button').last().focus();
   for (const name of ['Report a bug', 'Share an idea']) {
     await page.keyboard.press('Tab');
     await expect(group('Feedback').getByRole('button', { name })).toBeFocused();

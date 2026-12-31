@@ -9,7 +9,7 @@
   counter            last number given out
   lock               held while anything is written, never while waiting for somebody
   last-cleanup       when finished questions were last looked through
-  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "listPictures": true, "inboxOrder": "blockedFirst", "pigeonPopsUp": true, "recommendedStandsOut": false, "textsToChoose": "sideBySide", "notifications": true, "automaticUpdates": true, "allSessionsAsk": false }
+  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "listPictures": true, "inboxOrder": "blockedFirst", "pigeonPopsUp": true, "recommendedStandsOut": false, "textsToChoose": "sideBySide", "notifications": true, "automaticUpdates": true, "allSessionsAsk": false, "antigravityAsk": false }
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
@@ -35,6 +35,8 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 | `src-tauri` | The Mac app: window, Dock number, jump, menu | store |
 | `src` | The page: React, Base UI, Tailwind | `src/bridge.ts` only |
 | `plugin` | The skill and the hook for Claude Code | the command |
+| `codex` | The skill for Codex | the command |
+| `antigravity` | The plugin (skill and hooks) for Antigravity | the command |
 
 ## Events
 
@@ -119,7 +121,10 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 | `pigeon withdraw P42 --reason "..."` | |
 | `pigeon show P42` | The thread as text |
 | `pigeon answers --work pip-hat` | Answers nobody has picked up, with the whole question. Then, one line each, the last 5 that were |
-| `pigeon session-start` | Only for the hook of the plugin, see below |
+| `pigeon session-start` | Only for the hook of the Claude plugin, see below |
+| `pigeon codex-start` | Only for the Codex `SessionStart` hook |
+| `pigeon antigravity-start` | Only for the Antigravity `SessionStart` hook (camelCase protojson `injectSteps`, skips subagents and `agy -p`) |
+| `pigeon antigravity-pre-invocation` | Only for the Antigravity `PreInvocation` hook (re-injects once after compaction on `invocationNum == 0`) |
 
 `pigeon wait` marks the answer as picked up only after it was printed completely. If it is killed in between, the answer is printed a second time: better twice than lost.
 

@@ -139,6 +139,10 @@ automaticUpdates: boolean,
 /**
  * Every session is told at its start to ask here, without `/pigeon`. Only the user turns it on.
  */
-allSessionsAsk: boolean, };
+allSessionsAsk: boolean, 
+/**
+ * Every Antigravity session is told at its start to ask here. Only the user turns it on.
+ */
+antigravityAsk: boolean, };
 export type AnswerInput = { number: number, revision: number, option: string | null, options: Array<string> | null, parts: Array<PartAnswer>, note: string | null, };
 export type AnswerError = { "kind": "stale" } | { "kind": "notWaiting" } | { "kind": "io", message: string, };

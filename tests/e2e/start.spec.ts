@@ -300,17 +300,22 @@ test('the assistant choices share a centered row and stack in a narrow pane', as
         };
       });
     });
-  const [a, b] = await bounds();
-  if (!a || !b) throw new Error('Missing assistant choices');
-  expect(a.width).toBeCloseTo(0.4, 2);
+  const [a, b, c] = await bounds();
+  if (!a || !b || !c) throw new Error('Missing assistant choices');
+  expect(a.width).toBeCloseTo(0.29, 2);
   expect(b.width).toBeCloseTo(a.width, 2);
-  expect(a.x).toBeCloseTo(1 - b.x - b.width, 2);
+  expect(c.width).toBeCloseTo(a.width, 2);
+  expect(a.x).toBeCloseTo(1 - c.x - c.width, 2);
   expect(a.y).toBe(b.y);
+  expect(b.y).toBe(c.y);
   expect(a.height).toBe(b.height);
+  expect(b.height).toBe(c.height);
   await page.setViewportSize({ width: 480, height: 800 });
-  const [top, bottom] = await bounds();
-  if (!top || !bottom) throw new Error('Missing assistant choices');
-  expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height);
+  const [top, middle, bottom] = await bounds();
+  if (!top || !middle || !bottom) throw new Error('Missing assistant choices');
+  expect(middle.y).toBeGreaterThanOrEqual(top.y + top.height);
+  expect(bottom.y).toBeGreaterThanOrEqual(middle.y + middle.height);
+  expect(middle.x).toBeCloseTo(top.x, 2);
   expect(bottom.x).toBeCloseTo(top.x, 2);
 });
 
@@ -352,4 +357,93 @@ test('Codex automatic questions are opt-in, independent and removed on disconnec
   await region.getByRole('button', { name: 'Connect Codex' }).click();
   await expect(control).not.toBeChecked();
   expect(await asks(page)).toBe(false);
+});
+
+test('connect all three assistants, toggle Antigravity auto-ask, and copy sandbox rules', async ({
+  page,
+}) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, 'empty', '&claude');
+  for (const name of ['Claude', 'Codex', 'Antigravity'])
+    await main(page).getByRole('checkbox', { name }).check();
+  await main(page).getByRole('button', { name: 'Connect all' }).click();
+  await expect(title(page)).toHaveText(
+    'Claude, Codex and Antigravity are connected',
+  );
+  await expect(main(page)).toContainText(
+    'Claude and Antigravity send questions to Pigeon in new chats.',
+  );
+  await main(page).getByRole('button', { name: 'Done' }).click();
+  await page.keyboard.press('Meta+,');
+  const region = page.getByRole('region', { name: 'Antigravity sessions' });
+  const toggle = region.getByRole('switch', {
+    name: 'Send questions to Pigeon automatically',
+  });
+  await expect(toggle).toBeChecked();
+  const copyButton = region.getByRole('button', { name: 'Copy allow rules' });
+  await expect(copyButton).toBeVisible();
+  await copyButton.click();
+  await expect(region).toContainText('Copied. Add to permissions.allow');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(
+    '"read_file(/Users/pip/.pigeon)", "write_file(/Users/pip/.pigeon)"',
+  );
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await region.getByRole('button', { name: 'Disconnect Antigravity' }).click();
+  await expect(
+    region.getByRole('button', { name: 'Connect Antigravity' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: /Disconnect/ }),
+  ).toHaveCount(2);
+});
+
+test('connecting only Antigravity updates the sidebar and handles plugin conflicts', async ({
+  page,
+}) => {
+  await open(page, 'empty', '&claude');
+  await changeMac(page, { antigravityLink: 'other' });
+  await main(page).getByRole('checkbox', { name: 'Antigravity' }).check();
+  await main(page).getByRole('button', { name: 'Connect Antigravity' }).click();
+  await expect(
+    main(page).getByRole('button', { name: 'Show in Finder' }),
+  ).toBeVisible();
+  await changeMac(page, { antigravityLink: 'missing' });
+  await main(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(title(page)).toHaveText('Antigravity is connected');
+  await expect(
+    page.getByRole('navigation', { name: 'Questions' }),
+  ).toContainText("You're all caught up.");
+});
+
+test('Codex with auto-ask and Antigravity uses a standalone Codex sentence', async ({
+  page,
+}) => {
+  await open(page, 'empty', '&claude');
+  for (const name of ['Codex', 'Antigravity'])
+    await main(page).getByRole('checkbox', { name }).check();
+  await main(page).getByRole('button', { name: 'Connect both' }).click();
+  await changeMac(page, { codexAsk: true });
+  await expect(main(page)).toContainText(
+    'Antigravity sends questions to Pigeon in new chats.',
+  );
+  await expect(main(page)).toContainText(
+    'Codex does too once you trust the Pigeon hook.',
+  );
+});
+
+test('Claude and Antigravity settle to New questions land here after Done', async ({
+  page,
+}) => {
+  await open(page, 'empty', '&claude');
+  for (const name of ['Claude', 'Antigravity'])
+    await main(page).getByRole('checkbox', { name }).check();
+  await main(page).getByRole('button', { name: 'Connect both' }).click();
+  await expect(main(page)).toContainText(
+    'Claude and Antigravity send questions to Pigeon in new chats.',
+  );
+  await main(page).getByRole('button', { name: 'Done' }).click();
+  await expect(title(page)).toHaveText('Nobody is waiting');
+  await expect(main(page)).toContainText('New questions land here.');
 });

@@ -43,6 +43,23 @@ const OLD = {
     id: 'pigeon@pigeon',
   },
 } as const;
+const ANTIGRAVITY = {
+  command: 'linked',
+  antigravityLink: 'linked',
+  pigeonHome: '/Users/pip/.pigeon',
+} as const;
+
+function Antigravity({ hooks }: { hooks: Demo }) {
+  const { pigeon } = usePigeon();
+  useEffect(() => {
+    hooks.changeMac(ANTIGRAVITY);
+    pigeon.dispatch({
+      type: 'settings',
+      settings: { ...pigeon.get().settings, antigravityAsk: true },
+    });
+  }, [hooks, pigeon]);
+  return <Play />;
+}
 
 /** Everything applies at once. */
 export const Default = meta.story({
@@ -51,6 +68,12 @@ export const Default = meta.story({
     <Alone scene="inbox">
       <Play />
     </Alone>
+  ),
+});
+export const AntigravityConnected = meta.story({
+  name: 'Antigravity is connected',
+  render: () => (
+    <Alone scene="inbox">{hooks => <Antigravity hooks={hooks} />}</Alone>
   ),
 });
 export const NothingForClaude = meta.story({
