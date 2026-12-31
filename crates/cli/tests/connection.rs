@@ -44,6 +44,15 @@ impl World {
         command
     }
 
+    /// A copy of the command that an update can replace. Run once already: macOS looks through
+    /// a new program before its first start, which on a busy computer takes longer than a test waits.
+    fn install(&self) -> PathBuf {
+        let installed = self.path("pigeon");
+        fs::copy(PIGEON, &installed).unwrap();
+        out(&self.command(&installed, "one").arg("--version").output().unwrap());
+        installed
+    }
+
     fn run(&self, session: &str, args: &[&str]) -> Output {
         self.command(PIGEON, session).args(args).output().unwrap()
     }
@@ -529,8 +538,7 @@ fn a_session_that_sends_again_after_it_was_killed_never_asks_twice() {
 fn a_running_wait_goes_on_as_the_new_version() {
     let world = World::new();
     let p = world.ask("one", json!({}));
-    let installed = world.path("pigeon");
-    fs::copy(PIGEON, &installed).unwrap();
+    let installed = world.install();
     let waiting = world.command(&installed, "one").args(["wait", &p]).spawn().unwrap();
     until(|| world.thread(&p).listening);
 
@@ -542,8 +550,7 @@ fn a_running_wait_goes_on_as_the_new_version() {
 fn an_update_while_a_wait_is_still_starting_is_noticed_too() {
     let world = World::new();
     let p = world.ask("one", json!({}));
-    let installed = world.path("pigeon");
-    fs::copy(PIGEON, &installed).unwrap();
+    let installed = world.install();
     let before = fs::read(world.path(LOG)).unwrap();
     hold_the_log(&world);
     let waiting = world.command(&installed, "one").args(["wait", &p]).spawn().unwrap();
@@ -562,8 +569,7 @@ fn an_update_while_a_wait_is_still_starting_is_noticed_too() {
 fn a_wait_that_goes_on_as_the_new_version_still_ends_with_its_session() {
     let world = World::new();
     let p = world.ask("one", json!({}));
-    let installed = world.path("pigeon");
-    fs::copy(PIGEON, &installed).unwrap();
+    let installed = world.install();
     // The shell that started it is gone.
     let session = world.session(&p, &format!("('{}' wait {p} > /dev/null &)", installed.display()));
     let (log, before, restarted) = (world.path(LOG), world.path("before"), world.path("restarted"));
@@ -939,8 +945,7 @@ fn wait_new_says_so_if_nothing_was_asked_or_something_waits_already() {
 fn wait_new_behaves_like_any_wait_after_clear_an_update_and_the_end_of_the_session() {
     let world = World::new();
     let p = world.ask("one", json!({}));
-    let installed = world.path("pigeon");
-    fs::copy(PIGEON, &installed).unwrap();
+    let installed = world.install();
     let session = world.session(&p, &format!("'{}' wait new; true", installed.display()));
     let printed = world.starts("one", "resume", &world.here(), "");
     assert!(printed.contains("may take the answer"), "{printed}");
