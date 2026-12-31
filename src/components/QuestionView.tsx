@@ -16,7 +16,7 @@ import { Edge } from './Edge';
 import { Details, Draft, Facts } from './Extras';
 import { FieldHints, Hints } from './Hints';
 import { KeyedButton } from './KeyedButton';
-import { NoteField } from './NoteField';
+import { InlineNoteField, StandaloneAnswerField } from './NoteField';
 import { OneText } from './OneText';
 import { Opener } from './Opener';
 import { Parts } from './Parts';
@@ -134,7 +134,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
               />
             ))}
           {hasParts && <Parts thread={thread} meant={meant} />}
-          {ownWords && <NoteField thread={thread} hints={false} big />}
+          {ownWords && <StandaloneAnswerField thread={thread} />}
           {question.facts.length > 0 && <Facts facts={question.facts} />}
           {question.recommend && (
             <p className="max-w-[76ch]">
@@ -153,7 +153,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
         className={`@container shrink-0 px-10 pb-4 small:px-5 ${ownWords ? 'pt-3' : 'pt-1.5'}`}
         {...following}
       >
-        {!ownWords && <NoteField thread={thread} hints={buttons} />}
+        {!ownWords && <InlineNoteField thread={thread} hints={buttons} />}
         {/* Always there and always as high. The toast may lie on top of its right end. */}
         <div
           className={`flex min-h-14 items-center ${ownWords ? 'mt-4' : 'mt-2'}`}
