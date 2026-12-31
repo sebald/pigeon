@@ -80,6 +80,15 @@ test('browse another list and return to the open question without answering it',
   expect(await sent(page)).toEqual([]);
 });
 
+test('waiting times move on by themselves', async ({ page }) => {
+  await page.clock.install();
+  await open(page, 'inbox');
+  const waiting = row(page, 'Is the new menu clear');
+  await expect(waiting).toContainText('25 min');
+  await page.clock.runFor(3 * 60_000);
+  await expect(waiting).toContainText('28 min');
+});
+
 test('pickup changes the icon without moving the row, the answer or the pictures', async ({
   page,
 }) => {
@@ -557,3 +566,72 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
   }
 }
+
+test('a filter switches on the click: a press that is dragged away, or for the context menu, changes nothing', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  const chosen = () =>
+    expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+  await tab(page, 'Answered').hover();
+  await page.mouse.down();
+  await chosen();
+  await page.mouse.move(700, 300, { steps: 5 });
+  await page.mouse.up();
+  await chosen();
+  await tab(page, 'Unclaimed').click({ button: 'right' });
+  await chosen();
+  // Only a Mac opens the context menu with it, elsewhere it is a normal click.
+  if (process.platform === 'darwin') {
+    await tab(page, 'Unclaimed').click({ modifiers: ['Control'] });
+    await chosen();
+  }
+  // Tab still leads to the list one sees.
+  await expect(tab(page, 'Inbox')).toHaveAttribute('tabindex', '0');
+  await expect(tab(page, 'Unclaimed')).toHaveAttribute('tabindex', '-1');
+  await row(page, 'Which hat').focus();
+  await page.keyboard.press('Tab');
+  await expect(tab(page, 'Inbox')).toBeFocused();
+
+  await tab(page, 'Answered').click();
+  await expect(tab(page, 'Answered')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'Answered')).toBeFocused();
+});
+
+test('the list stays when the focus comes back to a filter that was only pressed', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  await tab(page, 'Answered').click({ button: 'right' });
+  await expect(tab(page, 'Answered')).toBeFocused();
+  await page.keyboard.press('Meta+,');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tab(page, 'Answered')).toBeFocused();
+  await expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+  // The same when the window comes to the front again.
+  await tab(page, 'Answered').evaluate((button: HTMLElement) => {
+    button.blur();
+    button.focus();
+  });
+  await expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Home and End on a filter go to the first and last question, the list stays', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  for (const [key, question] of [
+    ['End', rows(page).last()],
+    ['Home', rows(page).first()],
+  ] as const) {
+    await tab(page, 'Inbox').focus();
+    await page.keyboard.press(key);
+    await expect(question.getByRole('button')).toBeFocused();
+    await expect(question.getByRole('button')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
+  }
+});

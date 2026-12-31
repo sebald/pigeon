@@ -268,6 +268,20 @@ test('the recommended row looks like the others until one wants it to stand out'
   await page.mouse.move(0, 0); // no row is under the pointer
   await still(page);
   expect(new Set(await colours()).size).toBe(2);
+  // Pressed it only gets smaller, it doesn't turn grey.
+  const best = page
+    .locator('main li[data-option] > button')
+    .filter({ hasText: 'Recommended' });
+  await best.hover();
+  await still(page);
+  const tint = await best.evaluate(
+    row => getComputedStyle(row).backgroundColor,
+  );
+  await page.mouse.down();
+  await still(page);
+  await expect(best).toHaveCSS('background-color', tint);
+  await page.mouse.move(0, 0); // dragged away, so nothing is answered
+  await page.mouse.up();
   await expect(
     page.locator('main').getByText('Recommended', { exact: true }),
   ).toHaveCount(1);

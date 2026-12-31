@@ -1,7 +1,16 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
+import { Badge } from '@/components/ui/badge';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+
 import { codexReady, connectionOf } from '../connection';
-import { usePigeon } from '../context';
+import { useClock, usePigeon } from '../context';
 import { focusQuestion, LIST, tabOf } from '../focus';
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from '../keys';
 import { kindOf } from '../kinds';
@@ -88,16 +97,20 @@ function EmptyList({ of }: { of: Filter }) {
     ],
   }[of];
   return (
-    <div className="glides m-auto px-1 py-6 text-center text-balance">
-      <Icon className="mx-auto mb-3 size-8 text-muted-foreground" />
-      <p className="font-semibold">{title}</p>
-      <p className="mt-0.5 text-small text-muted-foreground">{about}</p>
-    </div>
+    <Empty className="glides m-auto px-1 py-6 text-balance">
+      <EmptyHeader>
+        <EmptyMedia>
+          <Icon className="size-8 text-muted-foreground" />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{about}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
 export function Sidebar() {
-  const { state } = usePigeon();
+  const { pigeon, state } = usePigeon();
   const open = state.settings.sidebarOpen;
   const nav = useRef<HTMLElement>(null);
 
@@ -118,7 +131,7 @@ export function Sidebar() {
         data-tauri-drag-region
         className="flex h-[2.4375rem] shrink-0 items-start justify-end"
       >
-        <UpdatePill />
+        <UpdatePill update={state.update} onRestart={() => pigeon.restart()} />
       </div>
       <Rows key={state.filter} />
       <FilterBar />
@@ -128,7 +141,8 @@ export function Sidebar() {
 
 /** One of the three lists. Each starts at its top. */
 function Rows() {
-  const { state, now } = usePigeon();
+  const { state } = usePigeon();
+  const now = useClock();
   const { filter } = state;
   const [rows, onGone] = usePresence(state.inbox![filter], numberOf);
   const days =
@@ -186,7 +200,8 @@ function Row({
   shown: Shown<Thread>;
   onGone: (key: number) => void;
 }) {
-  const { pigeon, state, now } = usePigeon();
+  const { pigeon, state } = usePigeon();
+  const now = useClock();
   const { item: thread, leaving, arrived } = shown;
   const { question, answer } = thread;
   const position = leaving ? 0 : numbersOf(state).indexOf(thread.number) + 1;
@@ -303,13 +318,11 @@ function Row({
             ) : (
               (question.blocked || thread.change !== null) && (
                 <span className="mt-[5px] flex flex-wrap gap-1">
-                  {question.blocked && (
-                    <Tag className="bg-blocked text-on-blocked">Blocked</Tag>
-                  )}
+                  {question.blocked && <Badge variant="blocked">Blocked</Badge>}
                   {thread.change !== null && (
-                    <Tag className={open ? 'bg-background' : 'bg-secondary'}>
+                    <Badge variant={open ? 'surface' : 'neutral'}>
                       Updated
-                    </Tag>
+                    </Badge>
                   )}
                 </span>
               )
@@ -318,16 +331,6 @@ function Row({
         </button>
       </div>
     </li>
-  );
-}
-
-function Tag({ className, children }: { className: string; children: string }) {
-  return (
-    <span
-      className={`rounded-full px-[9px] py-px text-tag font-bold ${className}`}
-    >
-      {children}
-    </span>
   );
 }
 

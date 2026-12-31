@@ -1,6 +1,19 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { CheckboxBox, CheckboxCard } from '@/components/ui/checkbox';
+import {
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+  Empty as EmptyScreen,
+} from '@/components/ui/empty';
+import {
+  QuestionnaireChoiceDescription,
+  QuestionnaireChoiceLabel,
+  QuestionnaireChoices,
+  questionnaireChoiceVariants,
+} from '@/components/ui/questionnaire';
 
 import type { Mac, SkillLink } from '../bridge';
 import { codexReady, connectionOf } from '../connection';
@@ -12,7 +25,6 @@ import { Grow } from './Grow';
 import { CheckIcon, ClaudeIcon, CodexIcon } from './Icons';
 import { Key } from './Key';
 import { Neck } from './Neck';
-import { Rows } from './Rows';
 import { Title } from './Title';
 
 type Agent = 'Claude' | 'Codex';
@@ -106,13 +118,11 @@ export function Empty() {
         }
         long
       >
-        <Rows
-          label="Assistants"
+        <QuestionnaireChoices
+          aria-label="Assistants"
           className="mx-auto max-w-[28rem] @min-[41rem]/setup:max-w-none @min-[41rem]/setup:auto-cols-[40cqw] @min-[41rem]/setup:grid-flow-col @min-[41rem]/setup:justify-center @min-[41rem]/setup:*:grid"
-          recommended={null}
-          meant={null}
-          ticked={[...selected, ...ready]}
-          options={available.map(agent => {
+        >
+          {available.map(agent => {
             const codex = agent === 'Codex';
             const Icon = codex ? CodexIcon : ClaudeIcon;
             const link = codex ? mac.codexLink : mac.skillLink;
@@ -125,54 +135,74 @@ export function Empty() {
               IN_THE_WAY[link] ?? (problem && "Didn't work: " + problem);
             const done = ready.includes(agent);
             const checked = selected.includes(agent);
-            return {
-              id: agent,
-              button: (
-                <span className="flex items-center gap-1.5">
-                  <Icon className="size-[1.15em]" />
-                  {agent}
-                </span>
-              ),
-              explanation: done ? (
-                'Connected'
-              ) : (
-                <>
-                  {codex
-                    ? 'Type $pigeon in a new local chat.'
-                    : 'Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon.'}
-                  <span className="mt-1 block text-small wrap-anywhere">
-                    {link === 'installed'
-                      ? 'Uses the plugin in Claude Code.'
-                      : (link === 'linked'
-                          ? 'Already linked in '
-                          : 'Links the skill in ') +
-                        (codex ? '~/.agents/skills' : '~/.claude/skills')}
-                  </span>
-                </>
-              ),
-              disabled: busy || done,
-              onSelect: () =>
-                select(old =>
-                  checked
-                    ? old.filter(item => item !== agent)
-                    : [...old, agent],
-                ),
-              below: checked && !done && issue && (
-                <div
-                  role="status"
-                  className="glides mt-1 text-small wrap-anywhere"
+            const ticked = checked || done;
+            return (
+              <li key={agent}>
+                <CheckboxCard
+                  checked={ticked}
+                  disabled={busy || done}
+                  aria-label={agent}
+                  aria-describedby={agent + '-about'}
+                  data-heavy
+                  className={questionnaireChoiceVariants({ surface: 'muted' })}
+                  onChange={() =>
+                    select(old =>
+                      checked
+                        ? old.filter(item => item !== agent)
+                        : [...old, agent],
+                    )
+                  }
                 >
-                  {issue}{' '}
-                  {link === 'other' && (
-                    <Button onClick={() => pigeon.showSkillLink(codex)}>
-                      Show in Finder
-                    </Button>
-                  )}
-                </div>
-              ),
-            };
+                  <CheckboxBox checked={ticked} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-3">
+                      <QuestionnaireChoiceLabel data-words>
+                        <span className="flex items-center gap-1.5">
+                          <Icon className="size-[1.15em]" />
+                          {agent}
+                        </span>
+                      </QuestionnaireChoiceLabel>
+                    </span>
+                    <QuestionnaireChoiceDescription id={agent + '-about'}>
+                      {done ? (
+                        'Connected'
+                      ) : (
+                        <>
+                          {codex
+                            ? 'Type $pigeon in a new local chat.'
+                            : 'Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon.'}
+                          <span className="mt-1 block text-small wrap-anywhere">
+                            {link === 'installed'
+                              ? 'Uses the plugin in Claude Code.'
+                              : (link === 'linked'
+                                  ? 'Already linked in '
+                                  : 'Links the skill in ') +
+                                (codex
+                                  ? '~/.agents/skills'
+                                  : '~/.claude/skills')}
+                          </span>
+                        </>
+                      )}
+                    </QuestionnaireChoiceDescription>
+                  </span>
+                </CheckboxCard>
+                {checked && !done && issue && (
+                  <div
+                    role="status"
+                    className="glides mt-1 text-small wrap-anywhere"
+                  >
+                    {issue}{' '}
+                    {link === 'other' && (
+                      <Button onClick={() => pigeon.showSkillLink(codex)}>
+                        Show in Finder
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
           })}
-        />
+        </QuestionnaireChoices>
         <SharedCommand mac={mac} />
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Button
@@ -270,36 +300,40 @@ function Page({
 }) {
   return (
     // The pigeon goes on below the ground. Cut off, not only hidden, otherwise one could scroll there.
-    <div className="@container/setup flex flex-1 flex-col overflow-clip text-center">
+    <EmptyScreen className="@container/setup flex-1 overflow-clip">
       <div className={long ? 'min-h-6 flex-1' : 'flex-2'} />
       <div
         className={`relative z-10 mx-auto w-full px-6 pb-6 ${long ? '' : 'max-w-[31rem]'}`}
       >
-        {success && (
-          <span
-            aria-hidden
-            className="setup-success mx-auto mb-3 grid size-11 place-items-center rounded-full bg-answered text-background"
+        <EmptyHeader>
+          {success && (
+            <EmptyMedia className="mb-2.5">
+              <span
+                aria-hidden
+                className="setup-success grid size-11 place-items-center rounded-full bg-answered text-background"
+              >
+                <CheckIcon className="draws size-6" />
+              </span>
+            </EmptyMedia>
+          )}
+          <Title>{title}</Title>
+          <p
+            id="setup-about"
+            role="status"
+            className="text-balance text-muted-foreground"
           >
-            <CheckIcon className="draws size-6" />
-          </span>
-        )}
-        <Title>{title}</Title>
-        <p
-          id="setup-about"
-          role="status"
-          className="text-balance text-muted-foreground"
-        >
-          {about}
-        </p>
-        {children}
+            {about}
+          </p>
+        </EmptyHeader>
+        {children && <EmptyContent>{children}</EmptyContent>}
       </div>
       {/* As large as the room below the text allows. */}
       <div
-        className={`pointer-events-none relative ${long ? 'min-h-32 flex-2' : 'flex-3'}`}
+        className={`pointer-events-none relative w-full ${long ? 'min-h-32 flex-2' : 'flex-3'}`}
       >
         <Neck />
       </div>
-    </div>
+    </EmptyScreen>
   );
 }
 

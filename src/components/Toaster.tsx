@@ -202,7 +202,8 @@ function Row({ shown, stack, newest, onGone }: RowProps) {
             </Button>
             <Button
               data-toast-undo
-              className={`justify-self-end bg-toast-button ${undoable ? '' : 'invisible'}`}
+              variant="toast"
+              className={`justify-self-end ${undoable ? '' : 'invisible'}`}
               keys={newest ? caps('undo', settings) : []}
               where={whereOf('undo')}
               aria-describedby={text}
