@@ -25,8 +25,11 @@ fn verify(archive: &[u8], signature: &str, previous_key: &str, version: &str) ->
 }
 
 fn main() -> Result<()> {
-    let args: Vec<_> = env::args().skip(1).collect();
-    let [path, key, version] = &args[..] else {
+    check(&env::args().skip(1).collect::<Vec<_>>())
+}
+
+fn check(args: &[String]) -> Result<()> {
+    let [path, key, version] = args else {
         return Err("Expected archive, previous updater public key and version".into());
     };
     let signature = fs::read_to_string(format!("{path}.sig"))?;
@@ -67,5 +70,21 @@ mod tests {
         )
         .unwrap_err();
         assert!(missing.to_string().contains("version"));
+    }
+
+    #[test]
+    fn checks_the_files_it_is_given() {
+        let folder = tempfile::tempdir().unwrap();
+        let archive = folder.path().join("Pigeon.app.tar.gz");
+        fs::write(&archive, b"test").unwrap();
+        fs::write(folder.path().join("Pigeon.app.tar.gz.sig"), encode(SIGNATURE)).unwrap();
+        let args = |version: &str| {
+            vec![archive.display().to_string(), encode(PUBLIC_KEY), version.to_string()]
+        };
+        check(&args("2.0.0")).unwrap();
+        assert!(check(&args("2.0.1")).is_err());
+        fs::write(&archive, b"changed").unwrap();
+        assert!(check(&args("2.0.0")).is_err());
+        assert!(check(&args("2.0.0")[..2]).is_err());
     }
 }

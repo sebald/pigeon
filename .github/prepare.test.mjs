@@ -1,86 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { apply, plan } from './prepare.mjs';
-
-function git(...args) {
-  return execFileSync('git', args, { encoding: 'utf8' }).trim();
-}
-
-function fixture(t, hook = 'exit 0') {
-  const root = mkdtempSync(join(tmpdir(), 'pigeon-fixture-'));
-  const start = process.cwd();
-  process.chdir(root);
-  t.after(() => {
-    process.chdir(start);
-    rmSync(root, { recursive: true });
-  });
-  git('init', '-q', '-b', 'main');
-  git('config', 'user.name', 'Test');
-  git('config', 'user.email', 'test@example.org');
-  git('config', 'commit.gpgSign', 'false');
-  git('config', 'core.hooksPath', '.git/hooks');
-  const remote = join(root, '.git', 'origin');
-  git('init', '--bare', '-q', remote);
-  git('remote', 'add', 'origin', remote);
-  function put(file, content) {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, content, {
-      mode:
-        file.includes('pre-push') || file.endsWith('/update') ? 0o755 : 0o644,
-    });
-  }
-  put('package.json', '{\n  "version": "0.9.0"\n}\n');
-  put('src-tauri/tauri.conf.json', '{"version":"../package.json"}');
-  put('Cargo.toml', '[workspace.package]\nversion = "0.9.0"\n');
-  let lock = '';
-  for (const [dir, name] of [
-    ['src-tauri', 'app'],
-    ['crates/cli', 'cli'],
-    ['crates/store', 'store'],
-  ]) {
-    put(
-      dir + '/Cargo.toml',
-      '[package]\nname = "pigeon-' + name + '"\nversion.workspace = true\n',
-    );
-    lock += '[[package]]\nname = "pigeon-' + name + '"\nversion = "0.9.0"\n';
-  }
-  put('Cargo.lock', lock);
-  git('add', '.');
-  git('commit', '-qm', 'previous');
-  git('tag', 'v0.9.0');
-  git('push', '-q', 'origin', 'main', 'refs/tags/v0.9.0');
-  put('.githooks/pre-push', '#!/bin/sh\n' + hook + '\n');
-  function advance() {
-    git('add', '.');
-    git('commit', '-qm', 'Add a feature');
-    git('push', '-q', 'origin', 'main');
-    return git('rev-parse', 'HEAD');
-  }
-  const input = {
-    base: advance(),
-    previous: 'v0.9.0',
-    floor: 'v0.9.0',
-    tag: 'v0.10.0',
-  };
-  return {
-    input,
-    advance,
-    put,
-    remote,
-    ref: name => git('-C', remote, 'rev-parse', name),
-  };
-}
+import { fixture, git } from './release-fixture.mjs';
 
 test('preview and approved push leave local edits and branches alone', t => {
   const { input, put, ref } = fixture(
@@ -173,4 +97,34 @@ test('report both observed refs even if the server hides the rejected tag', t =>
       return true;
     },
   );
+});
+
+for (const [what, hook] of [
+  ['main moved', 'git -C "$2" update-ref refs/heads/main v0.9.0'],
+  ['the tag appeared', 'git -C "$2" tag v0.10.0 v0.9.0'],
+  ['the previous tag moved', 'git -C "$2" update-ref refs/tags/v0.9.0 main'],
+]) {
+  test('stop when, during the long tests, ' + what, t => {
+    const { input, ref } = fixture(t, hook);
+    assert.throws(
+      () => apply(plan(input)),
+      /Remote main changed|Tag already|Previous release tag/,
+    );
+    assert.notEqual(ref('main^{tree}'), '');
+    assert.equal(git('ls-remote', 'origin').match(/Release/), null);
+    assert.ok([input.base, ref('v0.9.0')].includes(ref('main')));
+  });
+}
+
+test('the last look before the push can still stop it, and knows the commit', t => {
+  const { input, ref } = fixture(t);
+  assert.throws(
+    () =>
+      apply(plan(input), sha => {
+        assert.match(sha, /^[a-f0-9]{40}$/);
+        throw new Error('no');
+      }),
+    /^Error: no$/,
+  );
+  assert.equal(ref('main'), input.base);
 });

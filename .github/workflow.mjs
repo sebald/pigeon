@@ -48,17 +48,17 @@ export function inventory({ releases, tags, retired, runs }) {
       versions.includes(tag) && !names.includes(tag),
       'Invalid retired tag ' + tag,
     );
+  const highest = tags =>
+    tags.toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1);
+  // Below the highest published version an abandoned number can't come back.
   for (const tag of versions)
     assert(
-      names.includes(tag) || retired.includes(tag),
+      names.includes(tag) ||
+        retired.includes(tag) ||
+        highest([tag, ...names]) !== tag,
       'Resolve unpublished tag ' + tag,
     );
-  return {
-    previous: names[0],
-    floor: versions
-      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-      .at(-1),
-  };
+  return { previous: names[0], floor: highest(versions) };
 }
 
 export function checkCI(linux, mac) {

@@ -7,11 +7,11 @@ Use a trusted checkout of the current main branch, GitHub CLI with push access t
 Fetch main and the tags. Read the history and diff from the last published stable release to origin/main. Use the [version rules](../CLAUDE.md#versions). Check changes to the Claude plugin separately. Skip a release for docs, tests or Storybook alone. Draft user-facing notes in a file outside the checkout. Put migration steps first for breaking changes. Codex can do this review and draft the notes.
 
 ```sh
-git fetch origin main --tags
+git switch main && git pull --ff-only --tags
 .github/release.sh preview v0.7.0 /tmp/pigeon-notes.md
 ```
 
-Replace the example version and path. Preview reads GitHub and edits a disposable clone. Review the base commit, history, file summary, exact version patch, notes and plan digest. A missing draft listing, an unresolved tag, a competing Release job or a change to the updater key stops preparation. The first 1.0 release needs a separate decision and is outside this command.
+Replace the example version and path. Preview reads GitHub and edits a disposable clone. Review the base commit, history, file summary, exact version patch, notes and plan digest. A missing draft listing, an unresolved tag, a competing Release job, a change to the updater key or release scripts that differ from the ones on main stop it. The first 1.0 release needs a separate decision and is outside this command.
 
 **Decision one.** Approve that exact plan, including the main commit and tag push, triggered tests and costs, signed draft upload and temporary cleanup. When working with an agent, use Pigeon for this decision. The digest binds the reviewed inputs. It cannot grant permission.
 
@@ -19,7 +19,7 @@ Replace the example version and path. Preview reads GitHub and edits a disposabl
 .github/release.sh prepare v0.7.0 /tmp/pigeon-notes.md DIGEST_FROM_PREVIEW
 ```
 
-Run it yourself in a private terminal. The pre-push hook tests the exact commit before the atomic push. Linux CI runs alongside the local build. The password prompt comes after the push. The script checks the universal app and CLI, verifies the signed version against the previous public key, compares both packaged apps, uploads a draft and downloads its four assets by ID. It prints the verified DMG path. Keep the local record and downloads under the shared Git directory in `pigeon-releases/<tag>/` until publication is verified.
+Run it yourself in a private terminal. Before anything is pushed it checks that the signing key, the tools and both Mac targets are there. The pre-push hook tests the exact commit before the atomic push. Linux CI runs alongside the local build. The password prompt comes after the push. The script checks the universal app and CLI, verifies the signed version against the previous public key, compares both packaged apps, uploads a draft and downloads its four assets by ID. It prints the verified DMG path. Keep the local record and downloads under the shared Git directory in `pigeon-releases/<tag>/` until publication is verified.
 
 ## Try and publish
 
@@ -38,12 +38,12 @@ Verify the [public feed](https://github.com/sebald/pigeon/releases/latest/downlo
 ## Recover without repeating a release
 
 - **Unknown push or publish outcome.** Inspect remote main, the tag and all releases and drafts first. If only one ref advanced, stop and reconcile manually. Never force a push. If already published, verify delivery only.
-- **Interrupted download.** If the verified draft was already recorded, run `.github/release.sh download v0.7.0` to recheck the same draft and download fresh copies without rebuilding.
-- **Interrupted build.** With the same approved inputs and the local record, run `.github/release.sh resume v0.7.0`. It only rebuilds an unpublished tag with no existing draft. For a partial upload, first identify the exact draft and obtain separate approval to delete only that draft. Keep the tag. Retest any rebuilt bytes. If the record is missing, investigate before taking further action.
-- **Lock left behind.** Check all worktrees, terminals and hosted runs. Only after confirming the prior process has stopped and getting approval, remove the empty `pigeon-release.lock` directory under `git rev-parse --git-common-dir`. This lock covers one clone and its worktrees. Never start multiple builders.
-- **Failed smoke test.** Retry environmental failures on identical bytes. If code must change, keep the tag, record why the number was retired and get permission before removing its draft. Set `PIGEON_RETIRED_TAGS` to the comma-separated list of explicitly abandoned stable tags for both preview and preparation. Review changes since the last published stable release and choose a number above all reserved versions.
+- **Interrupted upload or download.** Run `.github/release.sh download v0.7.0`. If the draft on GitHub has exactly the four files built here, it is taken over and downloaded again without rebuilding.
+- **Interrupted push or build.** The local record is written right before the push. If the version commit and tag are on GitHub, run `.github/release.sh resume v0.7.0`. It only rebuilds an unpublished tag with no existing draft. If neither arrived, start again with a preview. For a partial upload, first identify the exact draft and obtain separate approval to delete only that draft. Keep the tag. Retest any rebuilt bytes. If the record is missing, investigate before taking further action.
+- **Lock left behind.** Ctrl + C cleans up by itself, a killed terminal doesn't. Check all worktrees, terminals and hosted runs. Only after confirming the prior process has stopped and getting approval, remove the empty `pigeon-release.lock` directory under `git rev-parse --git-common-dir`. This lock covers one clone and its worktrees. Never start multiple builders.
+- **Failed smoke test.** Retry environmental failures on identical bytes. If code must change, keep the tag, record why the number was retired and get permission before removing its draft. Set `PIGEON_RETIRED_TAGS` to the comma-separated list of explicitly abandoned stable tags for both preview and preparation, until a higher version is published. Review changes since the last published stable release and choose a number above all reserved versions.
 - **Bad public update.** Pause releases. Verify the previous good release and its compatibility. With separate approval, `gh release edit PREVIOUS_GOOD_TAG --latest -R sebald/pigeon` can redirect future downloads. Confirm the public feed actually changes. This cannot recall downloaded updates or downgrade installations. Ship a higher fixed version. Never replace published files.
-- **Hosted fallback.** The existing manual GitHub workflow is separate. It lacks the local approval and receipt checks. Review the exact ref, secrets and workflow permissions before considering it. Never dispatch it concurrently with local preparation.
+- **Hosted fallback.** The existing manual GitHub workflow is separate. It lacks the local approval and receipt checks, and doesn't compare the packaged apps or check the signature against the previous key (`verify.mjs`). Review the exact ref, secrets and workflow permissions before considering it. Never dispatch it concurrently with local preparation.
 
 ## Offline checks
 

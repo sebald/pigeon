@@ -10,7 +10,7 @@ import {
   rmdirSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 import { plan, apply } from './prepare.mjs';
 import {
@@ -58,7 +58,6 @@ function remote() {
   assert(api('').permissions?.push, 'Need push access to inspect drafts');
   const refs = git(
     'ls-remote',
-    '--refs',
     'origin',
     'refs/heads/main',
     'refs/tags/v*',
@@ -68,7 +67,8 @@ function remote() {
   for (const line of refs) {
     const [sha, ref] = line.split('\t');
     if (ref === 'refs/heads/main') base = sha;
-    else tags[ref.slice('refs/tags/'.length)] = sha;
+    // An annotated tag comes twice, the second time with ^{} and its commit.
+    else tags[ref.slice('refs/tags/'.length).replace('^{}', '')] = sha;
   }
   assert(base, 'No remote main');
   const releases = api(
@@ -90,6 +90,10 @@ function preview() {
     .split(',')
     .filter(Boolean);
   const { previous, floor } = inventory({ ...state, retired });
+  assert(
+    !git('diff', '--name-only', state.base, '--', '.github', '.githooks'),
+    'The release scripts here are not the ones on main. Check out the current main first',
+  );
   const proposal = plan({ tag, base: state.base, previous, floor });
   assert.equal(
     proposal.previousSha,
@@ -131,7 +135,14 @@ function reconcile(saved, expectedDraft = false) {
   );
   delete state.tags[tag];
   const drafts = state.releases.filter(r => r.draft);
-  assert.equal(drafts.length, expectedDraft ? 1 : 0, 'Unexpected drafts');
+  assert.equal(
+    drafts.length,
+    expectedDraft ? 1 : 0,
+    expectedDraft
+      ? 'Expected exactly one draft'
+      : 'There is already a draft. If its upload was complete, run .github/release.sh download ' +
+          tag,
+  );
   if (expectedDraft) verifyDraft(saved, drafts[0]);
   state.releases = state.releases.filter(r => !r.draft);
   const { previous, floor } = inventory({ ...state, retired: saved.retired });
@@ -180,8 +191,18 @@ function draft(saved) {
       join(checkout, 'latest.json'),
     ];
     verifyFeed(JSON.parse(file(paths[3])), tag, file(paths[2]).trim());
-    const hashes = paths.map(digest);
     reconcile(saved);
+    // Saved first, so that a draft whose upload got through is found again if the connection breaks.
+    const uploading = {
+      ...saved,
+      id: undefined,
+      download: undefined,
+      assets: paths.map(path => ({
+        name: basename(path),
+        digest: digest(path),
+      })),
+    };
+    save(uploading);
     execFileSync(
       'gh',
       [
@@ -200,28 +221,29 @@ function draft(saved) {
       ],
       { input: saved.notes, stdio: ['pipe', 'inherit', 'inherit'] },
     );
-    const matches = remote().releases.filter(
-      r => r.tag_name === tag && r.draft,
-    );
-    assert.equal(matches.length, 1, 'Inspect draft before continuing');
-    const [release] = matches;
-    const assets = paths.map((path, i) => {
-      const name = path.split('/').at(-1);
-      const id = release.assets.find(a => a.name === name)?.id;
-      assert(id, 'Missing upload ' + name);
-      return { name, id, digest: hashes[i] };
-    });
-    const receipt = { ...saved, id: release.id, assets, download: undefined };
-    verifyDraft(receipt, release);
-    save(receipt);
-    downloadDraft(receipt);
+    downloadDraft(uploading);
   } finally {
     git('worktree', 'remove', '--force', checkout);
     rmdirSync(root);
   }
 }
 
+/** The draft on GitHub that has exactly the files which were built here. */
+function adopt(saved) {
+  assert(saved.assets, 'Nothing was uploaded yet. Run resume');
+  const matches = remote().releases.filter(r => r.tag_name === tag && r.draft);
+  assert.equal(matches.length, 1, 'Inspect draft before continuing');
+  const [release] = matches;
+  const assets = saved.assets.map(({ name, digest }) => {
+    const id = release.assets.find(a => a.name === name)?.id;
+    assert(id, 'Missing upload ' + name);
+    return { name, id, digest };
+  });
+  return { ...saved, id: release.id, assets };
+}
+
 function downloadDraft(saved) {
+  if (!saved.id) saved = adopt(saved);
   reconcile(saved, true);
   const download = mkdtempSync(join(dir, 'download-'));
   for (const asset of saved.assets) downloadAsset(download, asset);
@@ -296,23 +318,25 @@ function main() {
       process.stdin.isTTY,
       'Prepare in a private terminal for the signing prompt',
     );
-    git('cat-file', '-e', proposal.base + ':.github/verify.mjs');
-    const sha = apply(proposal, () =>
-      assert.equal(fingerprint(preview()), token, 'Plan changed'),
-    );
+    execFileSync('.github/release.sh', ['ready'], { stdio: 'inherit' });
     const { previous, previousSha, floor } = proposal;
-    const saved = {
-      tag,
-      sha,
-      previous,
-      previousSha,
-      floor,
-      notes,
-      key,
-      latest,
-      retired,
-    };
-    save(saved);
+    let saved;
+    // The record comes before the push: whatever stops this afterwards, resume can go on.
+    apply(proposal, sha => {
+      assert.equal(fingerprint(preview()), token, 'Plan changed');
+      saved = {
+        tag,
+        sha,
+        previous,
+        previousSha,
+        floor,
+        notes,
+        key,
+        latest,
+        retired,
+      };
+      save(saved);
+    });
     draft(saved);
   } else {
     assert(
@@ -326,6 +350,8 @@ function main() {
     else draft(saved);
   }
 }
+// Ctrl + C stops the program that runs right now. This one goes on just long enough to clean up.
+process.on('SIGINT', () => {});
 try {
   if (mode === 'preview' || mode === 'check') main();
   else locked(common, main);

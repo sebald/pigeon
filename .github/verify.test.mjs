@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   cpSync,
@@ -74,7 +75,9 @@ test('checks both packages against the build and always detaches after mounting'
         recursive: true,
         verbatimSymlinks: true,
       });
-      if (mode === 'updater') writeFileSync(join(args.at(-1), 'extra'), '');
+      if (mode === 'updater')
+        writeFileSync(join(args.at(-1), 'Pigeon.app/extra'), '');
+      if (mode === 'beside') writeFileSync(join(args.at(-1), 'extra'), '');
       return;
     }
     assert.equal(command, 'hdiutil');
@@ -96,7 +99,22 @@ test('checks both packages against the build and always detaches after mounting'
   assert.throws(verify, /extra/);
   assert.ok(detached);
   mode = 'updater';
-  assert.throws(verify, /archive/);
+  assert.throws(verify, /archive\/Pigeon\.app\/extra/);
+  mode = 'beside';
+  assert.throws(verify, /Expected only/);
   mode = 'version';
   assert.throws(verify, /version/);
+  mode = '';
+  writeFileSync(join(bundle, 'dmg/Other.dmg'), '');
+  assert.throws(verify, /exactly one DMG/);
+});
+
+test('called from release.sh it really checks', () => {
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [new URL('verify.mjs', import.meta.url).pathname, 'v2.0.0'],
+    { encoding: 'utf8' },
+  );
+  assert.notEqual(status, 0);
+  assert.match(stderr, /Expected tag, bundle directory/);
 });

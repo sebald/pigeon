@@ -230,7 +230,7 @@ test "$actual" = "$expected"
 `,
       { mode: 0o755 },
     );
-    beforePush();
+    beforePush(sha);
     checkRemote(url, review);
     let error;
     try {

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Builds a release and makes the draft on GitHub. Nobody gets it before the draft is published by hand.
 #
-#   .github/release.sh preview v0.7.0 notes.md    see README for approval and recovery
+#   .github/release.sh preview v0.7.0 notes.md    see RELEASING.md for approval and recovery
 #
-# release.yml runs the same steps one by one on GitHub's Mac: build, verify, draft.
+# release.yml runs build, verify and draft one by one on GitHub's Mac, without the approval and the checks in verify.mjs.
 set -euo pipefail
 
 bundle=target/universal-apple-darwin/release/bundle
@@ -48,15 +48,28 @@ draft() {
     "$bundle"/dmg/*.dmg "$bundle/macos/Pigeon.app.tar.gz" "$bundle/macos/Pigeon.app.tar.gz.sig" latest.json
 }
 
+# What the build needs. ship.mjs asks before the version and tag are pushed, afterwards it would be too late.
+ready() {
+  export PATH="$HOME/.cargo/bin:$PATH"
+  export TAURI_SIGNING_PRIVATE_KEY=${PIGEON_KEY:-$HOME/.tauri/pigeon.key}
+  [ -f "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "No key at $TAURI_SIGNING_PRIVATE_KEY." >&2; exit 1; }
+  local tool target targets
+  for tool in pnpm npx cargo rustup lipo codesign plutil hdiutil; do
+    command -v "$tool" >/dev/null || { echo "$tool is missing." >&2; exit 1; }
+  done
+  targets=$(rustup target list --installed)
+  for target in aarch64-apple-darwin x86_64-apple-darwin; do
+    grep -qx "$target" <<<"$targets" || { echo "Run: rustup target add $target" >&2; exit 1; }
+  done
+}
+
 # Run only in the isolated checkout made by ship.mjs.
 local_build() {
   local tag=$1 previous_key=$2
   export GITHUB_REPOSITORY=sebald/pigeon
-  export PATH="$HOME/.cargo/bin:$PATH"
   unset TAURI_SIGNING_PRIVATE_KEY_PASSWORD
   local TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-  export TAURI_SIGNING_PRIVATE_KEY=${PIGEON_KEY:-$HOME/.tauri/pigeon.key}
-  [ -f "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "Missing signing key." >&2; exit 1; }
+  ready
   node .github/release.mjs check "$tag"
   read -rsp "Password of the key: " TAURI_SIGNING_PRIVATE_KEY_PASSWORD
   echo
@@ -70,6 +83,7 @@ local_build() {
 
 case ${1:-} in
   preview|prepare|resume|download|check) exec node .github/ship.mjs "$@" ;;
+  ready) ready ;;
   local-build) local_build "$2" "$3" ;;
   build) build ;;
   verify) verify "$2" ;;

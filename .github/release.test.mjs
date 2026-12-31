@@ -1,0 +1,91 @@
+// The steps of the real release.sh. Every tool it calls only writes down that it was called, and what it could see of the key.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+const script = new URL('release.sh', import.meta.url).pathname;
+
+function mac(t) {
+  const root = mkdtempSync(join(tmpdir(), 'pigeon-release-'));
+  t.after(() => rmSync(root, { recursive: true }));
+  const bin = join(root, '.cargo/bin');
+  const app = join(
+    root,
+    'target/universal-apple-darwin/release/bundle/macos/Pigeon.app/Contents',
+  );
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(join(app, 'MacOS'), { recursive: true });
+  mkdirSync(join(app, 'Resources/plugin/.claude-plugin'), { recursive: true });
+  writeFileSync(join(app, 'Resources/plugin/.claude-plugin/plugin.json'), '');
+  const tool = (path, body = '') =>
+    writeFileSync(path, '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
+  const note = name =>
+    `echo "${name} $1 $2 key=\${TAURI_SIGNING_PRIVATE_KEY:+yes} password=$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" >> "$HOME/steps"`;
+  for (const name of ['node', 'pnpm', 'npx', 'codesign'])
+    tool(join(bin, name), note(name));
+  for (const name of ['cargo', 'plutil', 'hdiutil']) tool(join(bin, name));
+  tool(join(bin, 'lipo'), 'echo x86_64 arm64');
+  tool(join(bin, 'rustup'), 'cat "$HOME/targets"');
+  tool(join(app, 'MacOS/pigeon'), 'echo pigeon 0.10.0');
+  writeFileSync(
+    join(root, 'targets'),
+    'aarch64-apple-darwin\nx86_64-apple-darwin\n',
+  );
+  writeFileSync(join(root, 'key'), '');
+  return {
+    root,
+    run: (...args) =>
+      spawnSync(script, args, {
+        cwd: root,
+        encoding: 'utf8',
+        input: 'secret\n',
+        env: {
+          HOME: root,
+          PATH: '/usr/bin:/bin',
+          PIGEON_KEY: join(root, 'key'),
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'left over',
+        },
+      }),
+    steps: () =>
+      existsSync(join(root, 'steps'))
+        ? readFileSync(join(root, 'steps'), 'utf8').trim().split('\n')
+        : [],
+  };
+}
+
+test('checks first, builds, checks the result, and only the build knows the password', t => {
+  const { run, steps } = mac(t);
+  const { status, stderr } = run('local-build', 'v0.10.0', 'previous');
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(steps(), [
+    'node .github/release.mjs check key=yes password=',
+    'pnpm install --frozen-lockfile key=yes password=',
+    'npx --yes @tauri-apps/cli@2.13.1 key=yes password=secret',
+    'codesign --verify --deep key= password=',
+    'node .github/verify.mjs v0.10.0 key= password=',
+    'node .github/release.mjs latest key= password=',
+  ]);
+});
+
+test('not ready without the key, a tool or one of the two Macs', t => {
+  const { root, run, steps } = mac(t);
+  assert.equal(run('ready').status, 0);
+  writeFileSync(join(root, 'targets'), 'aarch64-apple-darwin\n');
+  assert.match(run('ready').stderr, /rustup target add x86_64-apple-darwin/);
+  rmSync(join(root, '.cargo/bin/pnpm'));
+  assert.match(run('ready').stderr, /pnpm is missing/);
+  rmSync(join(root, 'key'));
+  assert.match(run('ready').stderr, /No key at/);
+  assert.notEqual(run('local-build', 'v0.10.0', 'previous').status, 0);
+  assert.deepEqual(steps(), []);
+});

@@ -32,6 +32,34 @@ test('redirecting Latest and retiring a failed version preserve the baseline and
     assert.throws(() => inventory({ ...state, ...changes }));
   }
 });
+test('0.10 is above 0.9, a prerelease is no baseline, and an old abandoned number needs no list', () => {
+  const release = (tag_name, day, more) => ({
+    tag_name,
+    published_at: '2026-01-0' + day,
+    ...more,
+  });
+  const releases = [
+    release('v0.9.0', 1),
+    release('v0.10.0', 2),
+    release('v0.11.0-beta', 3, { prerelease: true }),
+  ];
+  const tags = {
+    'v0.9.0': 'a',
+    'v0.9.1': 'abandoned',
+    'v0.10.0': 'b',
+    'v0.11.0-beta': 'c',
+  };
+  const inbox = { releases, tags, retired: [], runs: [] };
+  assert.deepEqual(inventory(inbox), { previous: 'v0.10.0', floor: 'v0.10.0' });
+  assert.throws(
+    () => inventory({ ...inbox, tags: { ...tags, 'v0.10.1': 'd' } }),
+    /unpublished tag v0\.10\.1/,
+  );
+  assert.throws(
+    () => inventory({ ...inbox, tags: { 'v0.9.0': 'a' } }),
+    /Missing published tag v0\.10\.0/,
+  );
+});
 test('approval binds notes and revision', () => {
   const plan = { base: 'a', notes: 'fix' };
   for (const change of [{ base: 'b' }, { notes: 'feature' }])
@@ -82,10 +110,14 @@ test('draft identity, notes and uploaded bytes must still match', () => {
   for (const change of [
     { name: 'Other title' },
     { draft: false },
+    { prerelease: true },
+    { tag_name: 'v0.7.1' },
     { id: 2 },
     { body: 'changed' },
     { assets: [] },
     { assets: [{ ...draft.assets[0], id: 33 }] },
+    { assets: [{ ...draft.assets[0], state: 'starter' }] },
+    { assets: [...draft.assets, { ...draft.assets[0], name: 'more' }] },
     { assets: [{ ...draft.assets[0], digest: 'sha256:def' }] },
   ])
     assert.throws(() => verifyDraft(saved, { ...draft, ...change }));
