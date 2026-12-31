@@ -8,6 +8,9 @@
 @custom-variant small (@media (width < 68.75em)); /* small window */
 @custom-variant narrow (@media (width < 40em)); /* one column, the page scrolls */
 @custom-variant wide (@media (width >= 40em));
+/* From shadcn, its parts use them. Base UI only says data-orientation. */
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
 
 /* How long things take and how they move. Nothing else contains a time or a curve. */
 :root {
@@ -168,6 +171,11 @@
   [data-keys] :focus {
     outline: 4px solid var(--focus);
     outline-offset: 0;
+  }
+  /* The line of a video has the focus in a hidden input inside it, so the frame goes around all of it. */
+  :root:not([data-pointer]) [data-slot="slider"]:has(:focus-visible),
+  [data-keys] [data-slot="slider"]:focus-within {
+    outline: 4px solid var(--focus);
   }
   /* A heading only gets the focus so that a screen reader reads it. Nothing can be done with it, so nothing is shown. */
   :root #title:focus,
@@ -992,29 +1000,6 @@ button:not([data-noted][data-short]) > .note-sign {
 }
 .hint[data-on] > * {
   opacity: 1;
-}
-
-/* Where a video is, and to go somewhere else in it. */
-.timeline {
-  appearance: none;
-  width: 9rem;
-  height: 30px;
-  margin-inline: 0.5rem;
-  background: none;
-  border-radius: 99px;
-}
-.timeline::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--muted-foreground);
-}
-.timeline::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: var(--foreground);
 }
 
 /* Only its parts fade, the picture moves on its own (use-flight.ts). The popup itself has to last as long as they do. */
