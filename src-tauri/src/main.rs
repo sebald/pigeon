@@ -12,10 +12,11 @@ mod skill_link;
 mod swipe;
 mod update;
 mod watch;
+mod zoom;
 
 use feedback::Feedback;
 use pigeon_store::{AnswerError, AnswerInput, Inbox, Settings, Store, Theme, Thread, Timestamp};
-use tauri::menu::{Menu, MenuBuilder, MenuItem, SubmenuBuilder};
+use tauri::menu::{Menu, MenuBuilder, MenuItem, Submenu, SubmenuBuilder};
 use tauri::{App, AppHandle, Emitter, Manager, RunEvent, State, WindowEvent, Wry};
 
 // All commands are async, so waiting for the store's lock never freezes the window.
@@ -45,6 +46,7 @@ fn settings(app: AppHandle, store: State<Store>) -> Result<Settings, String> {
     let settings = store.settings().map_err(|e| e.to_string())?;
     // The page also asks after someone else has changed the file.
     apply_theme(&app, settings.theme);
+    zoom::apply(&app, settings.zoom);
     Ok(settings)
 }
 
@@ -54,9 +56,7 @@ fn save_settings(
     store: State<Store>,
     settings: Settings,
 ) -> Result<Settings, String> {
-    let saved = store
-        .change_settings(|now| *now = settings)
-        .map_err(|e| e.to_string())?;
+    let saved = zoom::save_from_page(&store, settings).map_err(|e| e.to_string())?;
     apply_theme(&app, saved.theme);
     update::wake(&app);
     Ok(saved)
@@ -71,7 +71,7 @@ fn apply_theme(app: &AppHandle, theme: Theme) {
     });
 }
 
-fn menu(app: &App) -> tauri::Result<Menu<Wry>> {
+fn menu(app: &App, view: &Submenu<Wry>) -> tauri::Result<Menu<Wry>> {
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
     let pigeon = SubmenuBuilder::new(app, "Pigeon")
         .about(None)
@@ -103,7 +103,7 @@ fn menu(app: &App) -> tauri::Result<Menu<Wry>> {
         .text("bug", "Report a Bug…")
         .text("idea", "Share an Idea…")
         .build()?;
-    MenuBuilder::new(app).items(&[&pigeon, &edit, &window, &help]).build()
+    MenuBuilder::new(app).items(&[&pigeon, &edit, view, &window, &help]).build()
 }
 
 fn show(app: &AppHandle) {
@@ -120,9 +120,16 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.asset_protocol_scope()
         .allow_directory(home.join("questions"), true)?;
 
-    apply_theme(app.handle(), store.settings().unwrap_or_default().theme);
-    app.set_menu(menu(app)?)?;
+    let settings = store.settings().unwrap_or_default();
+    apply_theme(app.handle(), settings.theme);
+    let (view, sizes) = zoom::menu(app)?;
+    app.set_menu(menu(app, &view)?)?;
+    zoom::keys();
+    app.manage(sizes);
     app.on_menu_event(|app, event| {
+        if zoom::chosen(app, event.id().as_ref()) {
+            return;
+        }
         let feedback = match event.id().as_ref() {
             "settings" => {
                 show(app);
@@ -149,6 +156,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(window) = app.get_webview_window("main") {
         frames::as_many_as_the_display(&window);
     }
+    // Before it is seen, so that it doesn't jump.
+    zoom::apply(app.handle(), settings.zoom);
     // It starts hidden, see tauri.conf.json. At login it stays that way until it is wanted.
     if !mac::opened_at_login() {
         show(app.handle());

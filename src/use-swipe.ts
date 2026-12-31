@@ -77,7 +77,9 @@ export function useSwipe(pigeon: Pigeon, onSwipe: Bridge['onSwipe']) {
         drag = start();
       if (!drag) return;
       const { from, width } = drag;
-      const followedTo = followed(from, swipe.x, width || innerWidth);
+      // macOS counts in the window's points, the page in its own pixels.
+      const zoom = pigeon.get().settings.zoom / 100;
+      const followedTo = followed(from, swipe.x / zoom, width || innerWidth);
       const position = matchMedia('(prefers-reduced-motion: reduce)').matches
         ? Math.min(1, followedTo)
         : followedTo;
@@ -89,7 +91,10 @@ export function useSwipe(pigeon: Pigeon, onSwipe: Bridge['onSwipe']) {
       release(
         drag,
         open,
-        settleTime(Math.abs(Number(open) - position) * width, swipe.speed),
+        settleTime(
+          Math.abs(Number(open) - position) * width,
+          swipe.speed / zoom,
+        ),
       );
       drag = null;
     });

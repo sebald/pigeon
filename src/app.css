@@ -922,16 +922,25 @@ button:not([data-noted][data-short]) > .note-sign {
     display: none;
   }
 }
+/* View, Larger and Smaller, 1.5 for 150 %. The window's buttons keep their size and place,
+   so what lies beside them is divided by it. main.tsx sets it. */
+html {
+  --zoom: 1;
+  --right-of-buttons: calc(94px / var(--zoom));
+  --level-with-buttons: max(14px, 23px / var(--zoom));
+}
 .sender {
   --beside: 0; /* 1 without the list, in between while fingers move it */
-  translate: calc(98px * var(--beside)) calc(-8px * var(--beside));
+  translate: calc((var(--right-of-buttons) + 4px) * var(--beside))
+    calc((var(--level-with-buttons) - 31px) * var(--beside));
 }
 .sender[data-beside-buttons] {
   --beside: 1;
 }
 @media (width < 68.75em) {
   .sender {
-    translate: calc(118px * var(--beside)) 0;
+    translate: calc((var(--right-of-buttons) + 24px) * var(--beside))
+      calc((var(--level-with-buttons) - 23px) * var(--beside));
   }
 }
 

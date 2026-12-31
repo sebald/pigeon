@@ -285,6 +285,8 @@ pub struct Settings {
     pub all_sessions_ask: bool,
     /// Every Antigravity session is told at its start to ask here. Only the user turns it on.
     pub antigravity_ask: bool,
+    /// How large the page is shown, percent. The menu "View" of the app changes it.
+    pub zoom: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -342,6 +344,7 @@ impl Default for Settings {
             automatic_updates: true,
             all_sessions_ask: false,
             antigravity_ask: false,
+            zoom: 100,
         }
     }
 }

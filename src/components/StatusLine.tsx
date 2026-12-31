@@ -25,7 +25,9 @@ export function StatusLine({
     <div
       data-tauri-drag-region
       className={`flex min-h-[46px] shrink-0 items-center px-10 pt-[16px] text-muted-foreground small:min-h-[38px] small:px-5 small:pt-[8px] ${
-        sidebarOpen ? '' : 'pr-[138px] small:pr-[138px]'
+        sidebarOpen
+          ? ''
+          : 'pr-[calc(var(--right-of-buttons)+44px)] small:pr-[calc(var(--right-of-buttons)+44px)]'
       } ${looksBack(state) ? 'narrow:sticky narrow:top-0 narrow:z-10 narrow:min-h-[46px]! narrow:bg-background narrow:pb-2' : ''}`}
     >
       {thread && (

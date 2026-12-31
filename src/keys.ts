@@ -555,9 +555,10 @@ export function commandFor(press: Press, context: Context): Asked | null {
 
 function keyOf(press: Press, pressedWith: string): string {
   // On a French keyboard the digits need Shift, so there the place of the key counts.
+  // Not for what the Mac's menu has: on a Czech one ⌘ + is where the 1 is elsewhere, on a French PC's ⌘ − the 6.
   const digit =
     pressedWith === 'Mod' &&
-    press.key !== '/' &&
+    !['/', '+', '-'].includes(press.key) &&
     /^(?:Digit|Numpad)(\d)$/.exec(press.code)?.[1];
   if (digit && !/^\d$/.test(press.key)) return digit;
   return press.key.length === 1 ? press.key.toLowerCase() : press.key;
@@ -650,10 +651,20 @@ export function sheet(settings: KeySettings): SheetPart[] {
       else rows.push({ keys: [caps], does });
     }
     if (places === PLACES)
-      rows.push({
-        keys: [['⌘']],
-        does: 'Held down: the numbers of the questions',
-      });
+      rows.push(
+        // Keys of the Mac's menu "View", see src-tauri/src/zoom.rs.
+        {
+          keys: [
+            ['⌘', '+'],
+            ['⌘', '−'],
+          ],
+          does: 'Larger, smaller',
+        },
+        {
+          keys: [['⌘']],
+          does: 'Held down: the numbers of the questions',
+        },
+      );
     if (places === PLACES && settings.letterKeys) {
       const after =
         rows.findIndex(r => r.does.startsWith('Takes the option')) + 1;

@@ -102,6 +102,7 @@ function Stage({
   const player = useRef<PlayerHandle>(null);
   const [controls, setControls] = useState<HTMLElement | null>(null);
   const pressed = useRef<Point>(null);
+  const last = useRef<Point>(null);
   const media = shown?.media;
   const src = media && picture(media.path);
   const best =
@@ -160,6 +161,7 @@ function Stage({
           )
             return;
           pressed.current = { x: event.clientX, y: event.clientY };
+          last.current = pressed.current;
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerUp={({ clientX, clientY }) => {
@@ -178,10 +180,13 @@ function Stage({
             });
           else player.current?.playOrPause();
         }}
-        onPointerMove={event =>
-          event.currentTarget.hasPointerCapture(event.pointerId) &&
-          push(event.movementX, event.movementY)
-        }
+        onPointerMove={({ currentTarget, pointerId, clientX, clientY }) => {
+          if (!currentTarget.hasPointerCapture(pointerId)) return;
+          // Not movementX: with the page zoomed it needn't be counted in the page's pixels.
+          const { x, y } = last.current!;
+          last.current = { x: clientX, y: clientY };
+          push(clientX - x, clientY - y);
+        }}
       >
         {film ? (
           <Player
@@ -309,6 +314,7 @@ function usePinchAndScroll(
   area: HTMLDivElement | null,
   apply: (change: Change) => void,
 ) {
+  const { pigeon } = usePigeon();
   const latest = useRef(apply);
   useLayoutEffect(() => {
     latest.current = apply;
@@ -328,10 +334,14 @@ function usePinchAndScroll(
     function onWheel(event: WheelEvent) {
       event.preventDefault();
       if (event.ctrlKey) zoomAt(Math.exp(-event.deltaY / 100), pointIn(event));
-      else
+      else {
+        // WebKit counts in the window's points, the page in its own pixels.
+        const size = pigeon.get().settings.zoom / 100;
+        const [x, y] = [-event.deltaX / size, -event.deltaY / size];
         latest.current((zoom, picture, stage) =>
-          move(zoom, -event.deltaX, -event.deltaY, picture, stage),
+          move(zoom, x, y, picture, stage),
         );
+      }
     }
 
     type Gesture = Event & { scale: number; clientX: number; clientY: number };

@@ -21,6 +21,8 @@ const SPOKEN: Record<string, string> = {
   Esc: 'Escape',
   '?': 'Question mark',
   '/': 'Slash',
+  '+': 'Plus',
+  '−': 'Minus',
 };
 const spoken = (keys: string[][]) =>
   keys.map(key => key.map(cap => SPOKEN[cap] ?? cap).join(' ')).join(', ');

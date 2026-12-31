@@ -48,7 +48,7 @@ export function SidebarButton() {
       aria-controls={open ? LIST : undefined}
       aria-keyshortcuts={ariaKeys('sidebar', state.settings)}
       title={`${open ? 'Close' : 'Open'} the list (⌘B)`}
-      className="absolute top-[9px] left-[94px] z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+      className="absolute top-[calc(var(--level-with-buttons)-14px)] left-(--right-of-buttons) z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
       onClick={() => pigeon.setSidebar(!open)}
     >
       <span className="not-with-cmd">

@@ -208,6 +208,15 @@ describe('Cmd and a number', () => {
       go: 2,
     });
   });
+  test('leaves ⌘ + and ⌘ − to the menu, also where they are on a digit (Czech, French PC)', () => {
+    for (const where of everywhere) {
+      for (const [key, code] of [
+        ['+', 'Digit1'],
+        ['-', 'Digit6'],
+      ] as const)
+        expect(commandFor(cmd(key, { code }), context({ where }))).toBeNull();
+    }
+  });
   test('0 goes to the next list, also where the digits need Shift, but not in a dialog', () => {
     expect(commandFor(cmd('0', { code: 'Digit0' }), context())).toBe('filter');
     expect(commandFor(cmd('à', { code: 'Digit0' }), context())).toBe('filter');
@@ -349,6 +358,8 @@ describe('what is printed', () => {
     );
     expect(rows(NO_LETTERS).flatMap(row => row.keys)).not.toContainEqual(['?']);
     expect(rows(NO_LETTERS).flatMap(row => row.keys)).toContainEqual(['⌘']);
+    // The Mac's menu has these, the page doesn't listen for them.
+    expect(printed).toEqual(expect.arrayContaining(['⌘ +', '⌘ −']));
   });
 });
 

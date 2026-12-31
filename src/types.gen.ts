@@ -143,6 +143,10 @@ allSessionsAsk: boolean,
 /**
  * Every Antigravity session is told at its start to ask here. Only the user turns it on.
  */
-antigravityAsk: boolean, };
+antigravityAsk: boolean, 
+/**
+ * How large the page is shown, percent. The menu "View" of the app changes it.
+ */
+zoom: number, };
 export type AnswerInput = { number: number, revision: number, option: string | null, options: Array<string> | null, parts: Array<PartAnswer>, note: string | null, };
 export type AnswerError = { "kind": "stale" } | { "kind": "notWaiting" } | { "kind": "io", message: string, };
