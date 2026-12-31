@@ -1,6 +1,6 @@
 import { useRef, type FocusEvent } from 'react';
 
-import { usePigeon } from '../context';
+import { useClock, usePigeon } from '../context';
 import { CONTEXT, optionAt } from '../focus';
 import { useFocused } from '../key-room';
 import { ariaKeys, caps, whereOf } from '../keys';
@@ -22,7 +22,7 @@ import { Opener } from './Opener';
 import { Parts } from './Parts';
 import { Pictures } from './Pictures';
 import { QuestionUpdate } from './QuestionUpdate';
-import { Rows } from './Rows';
+import { ChecklistRows, ChoiceRows } from './Rows';
 import { Texts } from './Texts';
 import { Title } from './Title';
 
@@ -30,7 +30,8 @@ import { Title } from './Title';
 const JUST_NOW_MS = 5 * 60_000;
 
 export function QuestionView({ thread }: { thread: Thread }) {
-  const { pigeon, state, now } = usePigeon();
+  const { pigeon, state } = usePigeon();
+  const now = useClock();
   const { settings } = state;
   const { question } = thread;
   const pictures = shots(question);
@@ -117,15 +118,21 @@ export function QuestionView({ thread }: { thread: Thread }) {
         )}
         <div ref={below} className="flow-root">
           {question.text && <Draft text={question.text} />}
-          {asRows && (
-            <Rows
-              label="Answers"
-              options={withoutPicture}
-              recommended={recommended}
-              meant={meant}
-              ticked={question.several ? ticked : undefined}
-            />
-          )}
+          {asRows &&
+            (question.several ? (
+              <ChecklistRows
+                label="Answers"
+                options={withoutPicture}
+                ticked={ticked}
+              />
+            ) : (
+              <ChoiceRows
+                label="Answers"
+                options={withoutPicture}
+                recommended={recommended}
+                meant={meant}
+              />
+            ))}
           {hasParts && <Parts thread={thread} meant={meant} />}
           {ownWords && <StandaloneAnswerField thread={thread} />}
           {question.facts.length > 0 && <Facts facts={question.facts} />}

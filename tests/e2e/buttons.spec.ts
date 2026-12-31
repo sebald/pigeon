@@ -189,6 +189,72 @@ for (const [size, width] of Object.entries(SIZES)) {
   }
 }
 
+/** px. How far the middle of the only sign in a button is from the middle of the button. */
+const offMiddle = (page: Page, name: string | RegExp, sign: string) =>
+  page.getByRole('button', { name }).evaluate((button, inside) => {
+    const middle = (one: Element) => {
+      const { top, height } = one.getBoundingClientRect();
+      return top + height / 2;
+    };
+    return Math.abs(middle(button.querySelector(inside)!) - middle(button));
+  }, sign);
+
+test('the signs in the small buttons are in the middle', async ({ page }) => {
+  await open(page, 'earlier');
+  await still(page);
+  expect(await offMiddle(page, /earlier answers?$/, 'svg')).toBeLessThan(0.3);
+  await page.locator('#note').blur();
+  await page.getByRole('button', { name: /earlier answers?$/ }).click();
+  await still(page);
+  for (const sign of ['svg', 'kbd'])
+    expect(await offMiddle(page, 'Close history', sign)).toBeLessThan(0.3);
+});
+
+test('the button that closes the history has room for its key, also with large text in a narrow window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 800 });
+  await open(page, 'earlier');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await page.getByRole('button', { name: /earlier answers?$/ }).click();
+  await still(page);
+  const button = page.getByRole('button', { name: 'Close history' });
+  const { key, room, free } = await button.evaluate(button => {
+    const cap = button.querySelector('kbd')!;
+    const right = (element: Element) => element.getBoundingClientRect().right;
+    return {
+      key: cap.getBoundingClientRect().width,
+      room: cap.parentElement!.getBoundingClientRect().width,
+      free: right(button) - right(cap),
+    };
+  });
+  expect(room).toBeGreaterThanOrEqual(key);
+  expect(free).toBeGreaterThan(0);
+});
+
+test('the x of a message is in the middle', async ({ page }) => {
+  await open(page, 'inbox');
+  await still(page);
+  await page.locator('#note').fill('but smaller');
+  await page.locator('#note').press('Meta+Enter');
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await page.locator('.toast').first().hover();
+  await still(page);
+  expect(await offMiddle(page, 'Close', 'svg')).toBeLessThan(0.3);
+});
+
+test('the button for the update has 12 px beside its words', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'inbox', '&update');
+  await still(page);
+  const pill = (await look(page)).find(
+    ({ name }) => name === 'Restart to update',
+  );
+  expect(pill).toMatchObject({ left: 12, right: 12 });
+});
+
 // "+ note" is still on its way out when the last letter is gone.
 for (const width of [377, 700, 920]) {
   test(`words that wrap are where they were after writing and deleting, ${width} wide`, async ({
