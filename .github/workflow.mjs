@@ -14,11 +14,18 @@ export const stable = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 export const fingerprint = value =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-export function locked(dir, run) {
+export async function locked(dir, run) {
   const path = join(dir, 'pigeon-release.lock');
-  mkdirSync(path);
   try {
-    return run();
+    mkdirSync(path);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(
+      'Another release is running, or one was killed. See "Lock left behind" in .github/RELEASING.md',
+    );
+  }
+  try {
+    return await run();
   } finally {
     rmdirSync(path);
   }

@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   chmodSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -108,6 +112,80 @@ test('checks both packages against the build and always detaches after mounting'
   writeFileSync(join(bundle, 'dmg/Other.dmg'), '');
   assert.throws(verify, /exactly one DMG/);
 });
+
+test('a busy image is detached by force', t => {
+  const { bundle, app } = fixture(t);
+  const detached = [];
+  verifyBundle('v2.0.0', bundle, 'previous', (command, args) => {
+    if (command === 'plutil') return '2.0.0';
+    const to =
+      command === 'tar'
+        ? args.at(-1)
+        : args[0] === 'attach' && args[args.indexOf('-mountpoint') + 1];
+    if (to)
+      cpSync(app, join(to, 'Pigeon.app'), {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
+    if (args[0] !== 'detach') return;
+    detached.push(args.includes('-force'));
+    if (detached.length === 1) throw new Error('Resource busy');
+  });
+  assert.deepEqual(detached, [false, true]);
+});
+
+test(
+  'Ctrl + C while the image is mounted detaches it',
+  { timeout: 30_000 },
+  async t => {
+    const { bundle, app } = fixture(t);
+    const bin = join(bundle, 'bin');
+    const scratch = join(bundle, 'scratch');
+    mkdirSync(bin);
+    mkdirSync(scratch);
+    const tool = (name, body) =>
+      writeFileSync(join(bin, name), '#!/bin/sh\n' + body + '\n', {
+        mode: 0o755,
+      });
+    tool('cargo', '');
+    tool('plutil', 'echo 2.0.0');
+    tool('tar', 'for to; do :; done; cp -R "$APP" "$to/"');
+    tool(
+      'hdiutil',
+      'echo "$1" >> "$CALLS"\n[ "$1" != attach ] || exec sleep 20',
+    );
+    const calls = join(bundle, 'calls');
+    const running = spawn(
+      process.execPath,
+      [
+        new URL('verify.mjs', import.meta.url).pathname,
+        'v2.0.0',
+        bundle,
+        'key',
+      ],
+      {
+        detached: true,
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          APP: app,
+          CALLS: calls,
+          TMPDIR: scratch,
+          PATH: bin + ':' + process.env.PATH,
+        },
+      },
+    );
+    while (!existsSync(calls)) {
+      assert.equal(running.exitCode, null, 'It ended too early');
+      await new Promise(done => setTimeout(done, 50));
+    }
+    process.kill(-running.pid, 'SIGINT');
+    const [code] = await once(running, 'exit');
+    assert.notEqual(code, 0);
+    assert.equal(readFileSync(calls, 'utf8'), 'attach\ndetach\n');
+    assert.deepEqual(readdirSync(scratch), []);
+  },
+);
 
 test('called from release.sh it really checks', () => {
   const { status, stderr } = spawnSync(

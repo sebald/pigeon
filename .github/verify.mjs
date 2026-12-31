@@ -50,6 +50,20 @@ function execute(command, args) {
   return execFileSync(command, args, { encoding: 'utf8' }).trim();
 }
 
+function detach(mount, mounted, run) {
+  try {
+    run('hdiutil', ['detach', mount]);
+  } catch {
+    // Something on this Mac still looks into it, for example the search. It was mounted only to read.
+    try {
+      run('hdiutil', ['detach', '-force', mount]);
+    } catch (error) {
+      // Broken off while mounting: maybe there is nothing to detach.
+      if (mounted) throw error;
+    }
+  }
+}
+
 export function verifyBundle(tag, bundle, previousKey, run = execute) {
   if (!/^v\d+\.\d+\.\d+$/.test(tag) || !bundle || !previousKey)
     throw new Error(
@@ -89,6 +103,7 @@ export function verifyBundle(tag, bundle, previousKey, run = execute) {
   const scratch = mkdtempSync(join(tmpdir(), 'pigeon-verify-'));
   const unpacked = join(scratch, 'archive');
   const mount = join(scratch, 'volume');
+  let mounting = false;
   let mounted = false;
   try {
     mkdirSync(unpacked);
@@ -98,6 +113,7 @@ export function verifyBundle(tag, bundle, previousKey, run = execute) {
       throw new Error('Expected only Pigeon.app in updater archive');
     compareApps(app, join(unpacked, 'Pigeon.app'));
     mkdirSync(mount);
+    mounting = true;
     run('hdiutil', [
       'attach',
       '-readonly',
@@ -109,7 +125,7 @@ export function verifyBundle(tag, bundle, previousKey, run = execute) {
     mounted = true;
     compareApps(app, join(mount, 'Pigeon.app'));
   } finally {
-    if (mounted) run('hdiutil', ['detach', mount]);
+    if (mounting) detach(mount, mounted, run);
     rmSync(scratch, { recursive: true, force: true });
   }
 }
@@ -118,6 +134,8 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
 ) {
+  // Ctrl + C stops the program that runs right now. This one goes on to detach the image, ship.mjs doesn't upload then.
+  process.on('SIGINT', () => {});
   const [tag, bundle, key] = process.argv.slice(2);
   verifyBundle(tag, bundle, key);
 }

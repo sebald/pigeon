@@ -4,6 +4,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+// The Git settings of this Mac don't count in here: they could sign commits, or lead around the `ssh` of ship.test.mjs.
+process.env.GIT_CONFIG_GLOBAL = '/dev/null';
+process.env.GIT_CONFIG_NOSYSTEM = '1';
+
 export function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }

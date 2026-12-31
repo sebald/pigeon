@@ -31,8 +31,13 @@ function mac(t) {
     writeFileSync(path, '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
   const note = name =>
     `echo "${name} $1 $2 key=\${TAURI_SIGNING_PRIVATE_KEY:+yes} password=$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" >> "$HOME/steps"`;
-  for (const name of ['node', 'pnpm', 'npx', 'codesign'])
+  for (const name of ['pnpm', 'npx', 'codesign'])
     tool(join(bin, name), note(name));
+  tool(
+    join(bin, 'node'),
+    note('node') +
+      '\ncase $1 in *verify.mjs) echo "previous key: $4" >> "$HOME/steps";; esac',
+  );
   for (const name of ['cargo', 'plutil', 'hdiutil']) tool(join(bin, name));
   tool(join(bin, 'lipo'), 'echo x86_64 arm64');
   tool(join(bin, 'rustup'), 'cat "$HOME/targets"');
@@ -75,6 +80,7 @@ test('checks first, builds, checks the result, and only the build knows the pass
     'npx --yes @tauri-apps/cli@2.13.1 key=yes password=secret',
     'codesign --verify --deep key= password=',
     'node .github/verify.mjs v0.10.0 key= password=',
+    'previous key: previous',
     'node .github/release.mjs latest key= password=',
   ]);
 });

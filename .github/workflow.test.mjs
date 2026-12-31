@@ -65,17 +65,14 @@ test('approval binds notes and revision', () => {
   for (const change of [{ base: 'b' }, { notes: 'feature' }])
     assert.notEqual(fingerprint(plan), fingerprint({ ...plan, ...change }));
 });
-test('a concurrent local run cannot enter, and errors release the lock', () => {
+test('a concurrent local run cannot enter, and errors release the lock', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'release-lock-'));
   try {
-    assert.throws(
+    await assert.rejects(
       () => locked(dir, () => locked(dir, () => assert.fail('entered'))),
       /lock/i,
     );
-    assert.equal(
-      locked(dir, () => true),
-      true,
-    );
+    assert.equal(await locked(dir, () => true), true);
   } finally {
     rmSync(dir, { recursive: true });
   }

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -13,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
 import { plan, apply } from './prepare.mjs';
+import { goOn, rememberStop } from './stop.mjs';
 import {
   digest,
   downloadAsset,
@@ -85,6 +87,7 @@ function remote() {
 }
 
 function preview() {
+  assert(notesPath && existsSync(notesPath), 'Expected a file with the notes');
   const state = remote();
   const retired = (process.env.PIGEON_RETIRED_TAGS || '')
     .split(',')
@@ -127,6 +130,10 @@ function save(data) {
 
 function reconcile(saved, expectedDraft = false) {
   const state = remote();
+  assert(
+    state.tags[tag],
+    tag + ' never arrived on GitHub. Start again with a preview',
+  );
   assert.equal(state.tags[tag], saved.sha, 'Remote tag changed');
   assert.equal(
     state.tags[saved.previous],
@@ -146,8 +153,8 @@ function reconcile(saved, expectedDraft = false) {
   if (expectedDraft) verifyDraft(saved, drafts[0]);
   state.releases = state.releases.filter(r => !r.draft);
   const { previous, floor } = inventory({ ...state, retired: saved.retired });
-  assert.equal(previous, saved.previous);
-  assert.equal(floor, saved.floor);
+  assert.equal(previous, saved.previous, 'Another version was published');
+  assert.equal(floor, saved.floor, 'A higher tag was pushed');
   assert.equal(
     api('/releases/latest').tag_name,
     saved.latest,
@@ -155,7 +162,7 @@ function reconcile(saved, expectedDraft = false) {
   );
 }
 
-function draft(saved) {
+async function draft(saved) {
   assert(
     process.platform === 'darwin' && process.stdin.isTTY,
     'Build in a private Mac terminal',
@@ -177,6 +184,7 @@ function draft(saved) {
         cwd: checkout,
         stdio: 'inherit',
       });
+    await goOn();
     build('local-build', tag, saved.key);
     const bundle = join(
       checkout,
@@ -202,6 +210,7 @@ function draft(saved) {
         digest: digest(path),
       })),
     };
+    await goOn();
     save(uploading);
     execFileSync(
       'gh',
@@ -221,6 +230,7 @@ function draft(saved) {
       ],
       { input: saved.notes, stdio: ['pipe', 'inherit', 'inherit'] },
     );
+    await goOn();
     downloadDraft(uploading);
   } finally {
     git('worktree', 'remove', '--force', checkout);
@@ -261,7 +271,11 @@ function downloadDraft(saved) {
 function review(saved) {
   assert(saved.download, 'No verified download');
   for (const asset of saved.assets)
-    assert.equal(digest(join(saved.download, asset.name)), asset.digest);
+    assert.equal(
+      digest(join(saved.download, asset.name)),
+      asset.digest,
+      'The download on this Mac changed: ' + asset.name,
+    );
   const runs = name =>
     api(
       '/actions/workflows/' +
@@ -284,7 +298,7 @@ function review(saved) {
   console.log('https://github.com/' + repo + '/releases');
 }
 
-function main() {
+async function main() {
   assert(
     stable.test(tag) && !extra.length,
     'Expected a stable tag like v0.7.0',
@@ -322,7 +336,7 @@ function main() {
     const { previous, previousSha, floor } = proposal;
     let saved;
     // The record comes before the push: whatever stops this afterwards, resume can go on.
-    apply(proposal, sha => {
+    await apply(proposal, sha => {
       assert.equal(fingerprint(preview()), token, 'Plan changed');
       saved = {
         tag,
@@ -337,24 +351,27 @@ function main() {
       };
       save(saved);
     });
-    draft(saved);
+    await draft(saved);
   } else {
     assert(
       ['check', 'resume', 'download'].includes(mode) && !notesPath,
       'Expected preview, prepare, resume, download or check',
     );
+    assert(
+      existsSync(record),
+      'There is no record of ' + tag + ' on this Mac. Start with a preview',
+    );
     const saved = JSON.parse(file(record));
     assert.equal(saved.tag, tag);
     if (mode === 'check') review(saved);
     else if (mode === 'download') downloadDraft(saved);
-    else draft(saved);
+    else await draft(saved);
   }
 }
-// Ctrl + C stops the program that runs right now. This one goes on just long enough to clean up.
-process.on('SIGINT', () => {});
+rememberStop();
 try {
-  if (mode === 'preview' || mode === 'check') main();
-  else locked(common, main);
+  if (mode === 'preview' || mode === 'check') await main();
+  else await locked(common, main);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

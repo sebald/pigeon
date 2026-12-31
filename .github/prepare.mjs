@@ -13,6 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
+import { goOn } from './stop.mjs';
+
 function requireThat(ok, why) {
   if (!ok) throw new Error(why);
 }
@@ -133,7 +135,8 @@ function bump(dir, { tag, floor }) {
   }
 }
 
-function prepare({ tag, base, previous, floor }, finish) {
+/** The version edits in a clone of their own. Whoever calls this deletes `dir`. */
+function prepare({ tag, base, previous, floor }) {
   requireThat(/^[a-f0-9]{40}$/.test(base), 'Expected full main SHA');
   requireThat(
     above(tag, floor) && !above(previous, floor),
@@ -169,18 +172,22 @@ function prepare({ tag, base, previous, floor }, finish) {
       '--full-index',
     );
     const review = { ...input, previousSha, history, changes, diff };
-    return finish ? finish(dir, url, review) : review;
-  } finally {
+    return { dir, url, review };
+  } catch (error) {
     rmSync(dir, { recursive: true });
+    throw error;
   }
 }
 
 export function plan(input) {
-  return prepare(input);
+  const { dir, review } = prepare(input);
+  rmSync(dir, { recursive: true });
+  return review;
 }
 
-export function apply(approved, beforePush = () => {}) {
-  return prepare(approved, (dir, url, review) => {
+export async function apply(approved, beforePush = () => {}) {
+  const { dir, url, review } = prepare(approved);
+  try {
     requireThat(
       isDeepStrictEqual(approved, review),
       'Plan changed since approval',
@@ -232,6 +239,7 @@ test "$actual" = "$expected"
     );
     beforePush(sha);
     checkRemote(url, review);
+    await goOn();
     let error;
     try {
       git(
@@ -258,5 +266,7 @@ test "$actual" = "$expected"
       );
     }
     return sha;
-  });
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 }

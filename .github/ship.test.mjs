@@ -51,7 +51,7 @@ if (args[0] === 'release' && args[1] === 'create') {
   else if (path.startsWith('/releases/assets/')) process.stdout.write(readFileSync(process.env.FAKE + '/asset-' + path.split('/').at(-1)));
   else if (path.startsWith('/releases?')) say([hub.releases]);
   else if (path.includes('/release.yml/')) say([{ workflow_runs: [] }]);
-  else if (path.includes('/test.yml/')) say({ workflow_runs: hub.linux });
+  else if (path.includes('/test.yml/')) say({ workflow_runs: hub.linux.filter(run => path.includes('head_sha=' + (run.sha ?? ''))) });
   else if (path.includes('/mac.yml/')) say({ workflow_runs: [] });
   else process.exit(1);
 } else process.exit(1);
@@ -63,7 +63,8 @@ set -euo pipefail
 echo "$1" >> "$FAKE/steps"
 [ ! -e "$FAKE/fails-$1" ] || exit 1
 [ "$1" = local-build ] || exit 0
-[ ! -e "$FAKE/slow" ] || { touch "$FAKE/building"; sleep 30; }
+echo "$3 $(git rev-parse HEAD)" > "$FAKE/built"
+[ ! -e "$FAKE/slow" ] || { touch "$FAKE/building"; sleep "$(cat "$FAKE/slow")"; }
 bundle=target/universal-apple-darwin/release/bundle
 mkdir -p "$bundle/dmg" "$bundle/macos"
 echo dmg > "$bundle/dmg/Pigeon_0.10.0_universal.dmg"
@@ -103,7 +104,7 @@ eval "$command"
     PIGEON_RETIRED_TAGS: '',
     NOTES: join(root, '.git/notes.md'),
   };
-  for (const name of ['ship', 'prepare', 'workflow', 'verify'])
+  for (const name of ['ship', 'prepare', 'stop', 'workflow', 'verify'])
     cpSync(join(here, name + '.mjs'), '.github/' + name + '.mjs');
   put('.github/release.sh', RELEASE);
   writeFileSync('.git/notes.md', 'Pip has a new hat.\n');
@@ -170,7 +171,7 @@ eval "$command"
         detached: true,
         stdio: 'ignore',
       }),
-    flag: name => writeFileSync(join(fake, name), ''),
+    flag: (name, text = '') => writeFileSync(join(fake, name), text),
     unflag: name => rmSync(join(fake, name)),
     calls: () =>
       readFileSync(join(fake, 'calls'), 'utf8')
@@ -203,7 +204,22 @@ test('from the preview to a checked draft, and it is never published', t => {
   assert.equal(git('worktree', 'list').split('\n').length, 1);
   assert.ok(!existsSync('.git/pigeon-release.lock'));
 
+  const commit = it.remote('rev-parse', TAG);
+  assert.equal(
+    readFileSync(join(it.fake, 'built'), 'utf8'),
+    'known ' + commit + '\n',
+    'built from the tag, and checked against the key of the previous release',
+  );
+
   assert.ok(it.ship('check', TAG).ok);
+  const green = { status: 'completed', conclusion: 'success' };
+  it.hub(() => ({ linux: [{ ...green, sha: main }] }));
+  assert.match(it.ship('check', TAG).said, /Wait for green/, 'another commit');
+  it.hub(() => ({ linux: [{ ...green, sha: commit }] }));
+  assert.ok(it.ship('check', TAG).ok);
+  it.remote('update-ref', 'refs/tags/' + TAG, main);
+  assert.match(it.ship('check', TAG).said, /Remote tag changed/);
+  it.remote('update-ref', 'refs/tags/' + TAG, commit);
   it.hub(() => ({ linux: [{ status: 'completed', conclusion: 'failure' }] }));
   assert.match(it.ship('check', TAG).said, /Wait for green/);
   it.hub(() => ({ linux: [{ status: 'completed', conclusion: 'success' }] }));
@@ -234,6 +250,13 @@ test('nothing is pushed from another address, with other scripts, another key, o
   assert.match(it.preview().said, /not the ones on main/);
   writeFileSync('.github/workflow.mjs', script);
 
+  assert.match(it.ship('preview', TAG).said, /file with the notes/);
+  assert.match(it.ship('resume', TAG).said, /no record/);
+  mkdirSync('.git/pigeon-release.lock');
+  assert.match(it.prepare().said, /Another release is running/);
+  assert.ok(existsSync('.git/pigeon-release.lock'));
+  rmSync('.git/pigeon-release.lock', { recursive: true });
+
   it.flag('fails-ready');
   assert.ok(!it.prepare().ok);
   assert.deepEqual(readFileSync(join(it.fake, 'steps'), 'utf8'), 'ready\n');
@@ -248,6 +271,16 @@ test('nothing is pushed from another address, with other scripts, another key, o
   it.push();
   assert.match(it.preview().said, /Review updater configuration/);
   assert.ok(!it.prepare().ok);
+  writeFileSync(
+    'src-tauri/tauri.conf.json',
+    config.replace(
+      '"requireSignedVersion":true',
+      '"requireSignedVersion":false',
+    ),
+  );
+  git('commit', '-qam', 'Versions are not signed');
+  it.push();
+  assert.match(it.preview().said, /Review updater configuration/);
   assert.ok(!it.tagged());
 });
 
@@ -314,13 +347,60 @@ test('no draft if the build failed or wrote a wrong feed', t => {
   assert.ok(it.ship('resume', TAG).ok);
 });
 
+async function until(running, file) {
+  while (!existsSync(file)) {
+    assert.equal(running.exitCode, null, 'It ended too early');
+    await new Promise(done => setTimeout(done, 50));
+  }
+}
+
+// The program that runs at that moment gets nothing of it and ends well. It counts all the same.
+for (const [when, tagged, built] of [
+  ['tests', false, false],
+  ['push', true, false],
+  ['build', true, true],
+]) {
+  test(
+    'Ctrl + C that only ship.mjs hears, during the ' + when,
+    { timeout: 60_000 },
+    async t => {
+      const wait = 'touch "$FAKE/now"; sleep 1';
+      const it = pigeon(t, when === 'tests' ? wait : undefined);
+      const digest = /digest: (\w+)/.exec(it.preview().said)[1];
+      if (when === 'push') {
+        const hooks = join(it.fake, 'sebald/pigeon.git/hooks');
+        mkdirSync(hooks, { recursive: true });
+        it.remote('config', 'core.hooksPath', hooks);
+        writeFileSync(
+          join(hooks, 'post-receive'),
+          '#!/bin/sh\ntouch "' + it.fake + '/now"\nsleep 1\n',
+          { mode: 0o755 },
+        );
+      }
+      if (when === 'build') it.flag('slow', '1');
+      const running = it.start('prepare', TAG, '.git/notes.md', digest);
+      await until(
+        running,
+        join(it.fake, when === 'build' ? 'building' : 'now'),
+      );
+      running.kill('SIGINT');
+      const [code] = await once(running, 'exit');
+      assert.equal(code, 1);
+      assert.equal(it.tagged(), tagged);
+      assert.equal(existsSync(join(it.fake, 'built')), built);
+      assert.equal(it.drafts().length, 0);
+      assert.ok(!existsSync('.git/pigeon-release.lock'));
+      assert.equal(git('worktree', 'list').split('\n').length, 1);
+    },
+  );
+}
+
 test('Ctrl + C during the build cleans up', { timeout: 60_000 }, async t => {
   const it = pigeon(t);
   const digest = /digest: (\w+)/.exec(it.preview().said)[1];
-  it.flag('slow');
+  it.flag('slow', '30');
   const running = it.start('prepare', TAG, '.git/notes.md', digest);
-  while (!existsSync(join(it.fake, 'building')))
-    await new Promise(done => setTimeout(done, 50));
+  await until(running, join(it.fake, 'building'));
   process.kill(-running.pid, 'SIGINT');
   const [code] = await once(running, 'exit');
   assert.equal(code, 1);
