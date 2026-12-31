@@ -1,7 +1,7 @@
 import preview from '../../.storybook/preview';
 import { KeyedButton } from '../../src/components/KeyedButton';
 import { NoteSign } from '../../src/components/Noted';
-import { NoteField } from '../../src/components/NoteField';
+import { InlineNoteField } from '../../src/components/NoteField';
 import { Alone, useThread } from '../Playground';
 
 const meta = preview.meta({
@@ -14,7 +14,7 @@ function Play({ narrow }: { narrow?: boolean }) {
   if (!thread) return 'Sent.';
   return (
     <div className="p-8">
-      <NoteField thread={thread} hints={false} />
+      <InlineNoteField thread={thread} hints={false} />
       <div
         data-answers
         className={`mt-4 flex flex-wrap gap-2 ${narrow ? 'w-[18.5rem]' : ''}`}

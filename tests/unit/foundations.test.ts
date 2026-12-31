@@ -127,7 +127,8 @@ test('the weights are the ones the app uses', () => {
         ) ?? [],
     ),
   );
-  expect([...used, 'font-normal'].sort()).toEqual(Object.keys(WEIGHTS).sort());
+  used.add('font-normal'); // what everything is without one of them
+  expect([...used].sort()).toEqual(Object.keys(WEIGHTS).sort());
 });
 
 /** What stands between quotes. A template is cut at the quotes in it, its branches are never on together. */

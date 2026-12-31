@@ -1,6 +1,6 @@
 import { useRef, type FocusEvent } from 'react';
 
-import { usePigeon } from '../context';
+import { useClock, usePigeon } from '../context';
 import { CONTEXT, optionAt } from '../focus';
 import { useFocused } from '../key-room';
 import { ariaKeys, caps, whereOf } from '../keys';
@@ -16,13 +16,13 @@ import { Edge } from './Edge';
 import { Details, Draft, Facts } from './Extras';
 import { FieldHints, Hints } from './Hints';
 import { KeyedButton } from './KeyedButton';
-import { NoteField } from './NoteField';
+import { InlineNoteField, StandaloneAnswerField } from './NoteField';
 import { OneText } from './OneText';
 import { Opener } from './Opener';
 import { Parts } from './Parts';
 import { Pictures } from './Pictures';
 import { QuestionUpdate } from './QuestionUpdate';
-import { Rows } from './Rows';
+import { ChecklistRows, ChoiceRows } from './Rows';
 import { Texts } from './Texts';
 import { Title } from './Title';
 
@@ -30,7 +30,8 @@ import { Title } from './Title';
 const JUST_NOW_MS = 5 * 60_000;
 
 export function QuestionView({ thread }: { thread: Thread }) {
-  const { pigeon, state, now } = usePigeon();
+  const { pigeon, state } = usePigeon();
+  const now = useClock();
   const { settings } = state;
   const { question } = thread;
   const pictures = shots(question);
@@ -117,17 +118,23 @@ export function QuestionView({ thread }: { thread: Thread }) {
         )}
         <div ref={below} className="flow-root">
           {question.text && <Draft text={question.text} />}
-          {asRows && (
-            <Rows
-              label="Answers"
-              options={withoutPicture}
-              recommended={recommended}
-              meant={meant}
-              ticked={question.several ? ticked : undefined}
-            />
-          )}
+          {asRows &&
+            (question.several ? (
+              <ChecklistRows
+                label="Answers"
+                options={withoutPicture}
+                ticked={ticked}
+              />
+            ) : (
+              <ChoiceRows
+                label="Answers"
+                options={withoutPicture}
+                recommended={recommended}
+                meant={meant}
+              />
+            ))}
           {hasParts && <Parts thread={thread} meant={meant} />}
-          {ownWords && <NoteField thread={thread} hints={false} big />}
+          {ownWords && <StandaloneAnswerField thread={thread} />}
           {question.facts.length > 0 && <Facts facts={question.facts} />}
           {question.recommend && (
             <p className="max-w-[76ch]">
@@ -146,7 +153,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
         className={`@container shrink-0 px-10 pb-4 small:px-5 ${ownWords ? 'pt-3' : 'pt-1.5'}`}
         {...following}
       >
-        {!ownWords && <NoteField thread={thread} hints={buttons} />}
+        {!ownWords && <InlineNoteField thread={thread} hints={buttons} />}
         {/* Always there and always as high. The toast may lie on top of its right end. */}
         <div
           className={`flex min-h-14 items-center ${ownWords ? 'mt-4' : 'mt-2'}`}

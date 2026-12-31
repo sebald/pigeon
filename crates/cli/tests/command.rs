@@ -5,7 +5,7 @@ mod common;
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -496,6 +496,78 @@ fn codex_start_requires_the_switch_and_skips_unattended_runs() {
     let context = json["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
     assert!(context.contains("$pigeon off"));
     assert!(context.contains("keep the turn open"), "{context}");
+}
+
+/// What a Codex chat reads when it starts or comes back. Without `CODEX_THREAD_ID`: a hook doesn't get it.
+fn codex_hears(world: &World, start: &Value) -> String {
+    let mut child = world.pigeon(&["codex-start"])
+        .env_remove("CI").env_remove("CODEX_CI").env_remove("CODEX_THREAD_ID").env_remove("CLAUDE_CODE_SESSION_ID")
+        .env("PIGEON_UNATTENDED", "0")
+        .stdin(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(start.to_string().as_bytes()).unwrap();
+    let json: Value = serde_json::from_str(&out(&child.wait_with_output().unwrap())).unwrap();
+    json["hookSpecificOutput"]["additionalContext"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_codex_chat_that_comes_back_hears_of_its_open_questions() {
+    let world = World::new();
+    fs::write(world.temp.path().join("home/codex-hook.json"), "{}").unwrap();
+    let start = |chat: &str, cwd: &Path| json!({"hook_event_name": "SessionStart", "source": "resume", "session_id": chat, "cwd": cwd, "transcript_path": null});
+    let desk = world.desk();
+    let here = desk.as_path();
+    let nothing_open = codex_hears(&world, &start("pip", here));
+    assert!(nothing_open.ends_with("Keep tool approvals in Codex."), "{nothing_open}");
+
+    world.write("question.json", &question());
+    let codex = |args: &[&str]| {
+        let mut command = world.pigeon(args);
+        command.env_remove("CLAUDE_CODE_SESSION_ID").env("CODEX_THREAD_ID", "pip");
+        command
+    };
+    let p = out(&codex(&["ask", "question.json"]).output().unwrap()).trim().to_string();
+
+    let own = codex_hears(&world, &start("pip", here));
+    assert!(own.starts_with(&nothing_open), "{own}");
+    assert!(own.contains("Open questions of this chat"), "{own}");
+    assert!(own.contains(&format!("~/.local/bin/pigeon wait {p}")), "{own}");
+    assert!(!own.contains("other sessions"), "{own}");
+
+    // Another chat in the same folder may take it over, one somewhere else hears nothing.
+    let other = codex_hears(&world, &start("fox", here));
+    assert!(other.contains("from other sessions in this folder") && other.contains("not answered yet"), "{other}");
+    assert!(!other.contains("pigeon wait"), "{other}");
+    let elsewhere = tempfile::tempdir().unwrap();
+    assert_eq!(codex_hears(&world, &start("fox", elsewhere.path())), nothing_open);
+
+    // While something waits, there is no second `wait` to start.
+    let mut waiting = codex(&["wait", &p]).stdout(Stdio::piped()).spawn().unwrap();
+    until(|| world.thread(&p).listening);
+    let waited_for = codex_hears(&world, &start("pip", here));
+    assert!(waited_for.contains("a `pigeon wait` runs for it") && !waited_for.contains("pigeon wait P"), "{waited_for}");
+    assert_eq!(codex_hears(&world, &start("fox", here)), nothing_open);
+    waiting.kill().unwrap();
+    waiting.wait().unwrap();
+
+    // An answer that came in the meantime is still to be collected.
+    world.answer(&p, "The yellow one", 0);
+    assert!(codex_hears(&world, &start("pip", here)).contains(&format!("~/.local/bin/pigeon wait {p}")));
+    out(&codex(&["wait", &p]).output().unwrap());
+    assert_eq!(codex_hears(&world, &start("pip", here)), nothing_open);
+}
+
+#[test]
+fn a_codex_chat_hears_how_to_ask_also_if_its_questions_cant_be_read() {
+    let world = World::new();
+    fs::write(world.temp.path().join("home/codex-hook.json"), "{}").unwrap();
+    let without_an_id = codex_hears(&world, &json!({"hook_event_name": "SessionStart"}));
+    assert!(without_an_id.contains("$pigeon off"), "{without_an_id}");
+
+    let questions = world.temp.path().join("home/questions");
+    fs::remove_dir_all(&questions).unwrap();
+    fs::write(&questions, "").unwrap();
+    let start = json!({"hook_event_name": "SessionStart", "source": "startup", "session_id": "pip", "cwd": world.desk(), "transcript_path": null});
+    assert_eq!(codex_hears(&world, &start), without_an_id);
 }
 
 #[test]

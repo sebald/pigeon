@@ -1,12 +1,12 @@
 import preview from '../../.storybook/preview';
-import { Rows } from '../../src/components/Rows';
+import { ChecklistRows, ChoiceRows } from '../../src/components/Rows';
 import { PigeonContext } from '../../src/context';
 import { draftOf } from '../../src/state';
 import { Alone, usePigeon, useThread } from '../Playground';
 
 const meta = preview.meta({
   title: 'Patterns/Answering/Rows',
-  component: Rows,
+  component: ChoiceRows,
 });
 
 function Play({ of }: { of: number }) {
@@ -17,13 +17,20 @@ function Play({ of }: { of: number }) {
   const best = recommend?.option ?? null;
   return (
     <div className="p-8">
-      <Rows
-        label={title}
-        options={options}
-        recommended={best}
-        meant={best}
-        ticked={several ? draftOf(state, thread).ticked : undefined}
-      />
+      {several ? (
+        <ChecklistRows
+          label={title}
+          options={options}
+          ticked={draftOf(state, thread).ticked}
+        />
+      ) : (
+        <ChoiceRows
+          label={title}
+          options={options}
+          recommended={best}
+          meant={best}
+        />
+      )}
     </div>
   );
 }

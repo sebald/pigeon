@@ -16,7 +16,7 @@ import { AnswerButton } from './AnswerButton';
 import { Edge } from './Edge';
 import { MoreIcon } from './Icons';
 import { KeyedButton } from './KeyedButton';
-import { Rows } from './Rows';
+import { ChecklistRows, ChoiceRows } from './Rows';
 
 const LIST = 'full-size-answers';
 
@@ -41,6 +41,12 @@ export function FullSizeAnswers({ thread, view }: Props) {
         ),
       ]
     : [];
+
+  // Under the pictures the captions say what an answer is, in the list they do as well.
+  const described = options.map(option => ({
+    ...option,
+    explanation: option.explanation ?? option.caption,
+  }));
 
   // The one with the focus is the one meant, as in the question. use-keys.ts does the same.
   const [focused, setFocused] = useFocused();
@@ -208,18 +214,22 @@ export function FullSizeAnswers({ thread, view }: Props) {
                 {recommend.reason}
               </p>
             )}
-            <Rows
-              label="All answers"
-              // Under the pictures the captions say what an answer is, here they do as well.
-              options={options.map(option => ({
-                ...option,
-                explanation: option.explanation ?? option.caption,
-              }))}
-              recommended={recommended}
-              meant={now}
-              ticked={several ? ticked : undefined}
-              onCard
-            />
+            {several ? (
+              <ChecklistRows
+                label="All answers"
+                options={described}
+                ticked={ticked}
+                surface="card"
+              />
+            ) : (
+              <ChoiceRows
+                label="All answers"
+                options={described}
+                recommended={recommended}
+                meant={now}
+                surface="card"
+              />
+            )}
             {several && (
               <KeyedButton
                 data-send

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 
-import { usePigeon } from '../context';
+import { useClock, usePigeon } from '../context';
 import { EARLIER, TITLE } from '../focus';
 import { ariaKeys, caps } from '../keys';
 import { isPixelArt, shots, type Shot } from '../pictures';
@@ -117,7 +117,7 @@ export function EarlierPage({
   thread: Thread;
   waiting: boolean;
 }) {
-  const { now } = usePigeon();
+  const now = useClock();
   const back = useBack();
   const { rounds } = thread;
   // By revision. Opening one closes no other: what was clicked would jump away from the pointer.

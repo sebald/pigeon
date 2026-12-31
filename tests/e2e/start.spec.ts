@@ -49,6 +49,16 @@ test('a new user can select Claude and connect from the keyboard', async ({
   expect(await asks(page)).toBe(true);
 });
 
+test('Return ticks an assistant, and takes the tick back', async ({ page }) => {
+  await open(page, 'empty', '&claude');
+  const claude = main(page).getByRole('checkbox', { name: 'Claude' });
+  await claude.focus();
+  await page.keyboard.press('Enter');
+  await expect(claude).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(claude).not.toBeChecked();
+});
+
 test('whoever has one of the two gets only the other', async ({ page }) => {
   await open(page, 'empty', '&claude');
   await changeMac(page, { command: 'linked' });
@@ -227,6 +237,9 @@ test('one conflict leaves the other assistant connected and offers a retry', asy
     await main(page).getByRole('checkbox', { name }).check();
   await main(page).getByRole('button', { name: 'Connect both' }).click();
   await expect(main(page)).toContainText('Claude is connected.');
+  const claude = main(page).getByRole('checkbox', { name: 'Claude' });
+  await expect(claude).toBeChecked();
+  await expect(claude).toBeDisabled();
   await expect(
     main(page).getByRole('button', { name: 'Finish later' }),
   ).toBeVisible();

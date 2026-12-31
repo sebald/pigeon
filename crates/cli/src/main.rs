@@ -93,7 +93,7 @@ enum Command {
     /// For the hook of the plugin: what a session has to know when it starts
     #[command(hide = true)]
     SessionStart,
-    /// Codex SessionStart. Does not read questions or write Claude's environment.
+    /// For Codex's SessionStart hook: how to ask, and which questions are open. Leaves Claude's environment alone
     #[command(hide = true)]
     CodexStart,
     /// For the hook of the plugin: whether a session may load the skill without asking the user
@@ -124,7 +124,7 @@ fn run(command: Command) -> Result<(), Error> {
         if home.join("codex-hook.json").is_file() && start::codex_attended() {
             let input: serde_json::Value = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
             if input["hook_event_name"] == "SessionStart" {
-                print(&start::codex_context())?;
+                print(&start::codex_context(home, input, Timestamp::now()))?;
             }
         }
         return Ok(());
@@ -467,8 +467,13 @@ fn session_id() -> Option<String> {
             std::env::var("CODEX_THREAD_ID")
                 .ok()
                 .filter(|id| !id.is_empty())
-                .map(|id| format!("codex:{id}"))
+                .map(|id| codex_id(&id))
         })
+}
+
+/// So that it can't be taken for a session of Claude.
+fn codex_id(id: &str) -> String {
+    format!("codex:{id}")
 }
 
 fn which(text: &str) -> Result<Which, String> {
