@@ -53,6 +53,14 @@ impl World {
         installed
     }
 
+    /// A copy of these tests that plays an assistant with that name. Run once already too.
+    fn assistant(&self, name: &str) -> PathBuf {
+        let copy = self.path(name);
+        fs::copy(std::env::current_exe().unwrap(), &copy).unwrap();
+        out(&self.command(&copy, "one").arg("--list").output().unwrap());
+        copy
+    }
+
     fn run(&self, session: &str, args: &[&str]) -> Output {
         self.command(PIGEON, session).args(args).output().unwrap()
     }
@@ -180,8 +188,7 @@ fn wait_ends_with_its_session_and_leaves_the_answer() {
 fn wait_ends_with_codex_too() {
     let world = World::new();
     let p = world.ask("one", json!({}));
-    let codex = world.path("codex");
-    fs::copy(std::env::current_exe().unwrap(), &codex).unwrap();
+    let codex = world.assistant("codex");
     let session = common::command(&codex, &world.path("home"))
         .args(["--ignored", "--exact", "plays_codex"])
         .env("LINE", format!("'{PIGEON}' wait {p} > '{}'; true", world.path("printed").display()))
@@ -200,8 +207,7 @@ fn wait_ends_with_codex_too() {
 fn wait_ends_with_antigravity_too() {
     let world = World::new();
     let p = world.ask("one", json!({}));
-    let agy = world.path("agy");
-    fs::copy(std::env::current_exe().unwrap(), &agy).unwrap();
+    let agy = world.assistant("agy");
     let session = common::command(&agy, &world.path("home"))
         .args(["--ignored", "--exact", "plays_codex"])
         .env("LINE", format!("'{PIGEON}' wait {p} > '{}'; true", world.path("printed").display()))
@@ -221,8 +227,7 @@ fn wait_ends_with_antigravity_too() {
 fn a_script_with_antigravity_is_not_told_to_ask() {
     let world = World::new();
     world.store.change_settings(|settings| settings.antigravity_ask = true).unwrap();
-    let agy = world.path("agy");
-    fs::copy(std::env::current_exe().unwrap(), &agy).unwrap();
+    let agy = world.assistant("agy");
     let start = json!({ "hookEventName": "SessionStart", "conversationId": "pip", "cwd": world.temp.path() });
     fs::write(world.path("start.json"), start.to_string()).unwrap();
     let hears = |argument: &str| {
@@ -546,8 +551,7 @@ fn a_running_wait_goes_on_as_the_new_version() {
     assert_eq!(out(&waiting.wait_with_output().unwrap()), "the new version got: wait P1\n");
 }
 
-#[test]
-fn an_update_while_a_wait_is_still_starting_is_noticed_too() {
+fn updated_while_it_starts(already_new: bool) {
     let world = World::new();
     let p = world.ask("one", json!({}));
     let installed = world.install();
@@ -560,9 +564,20 @@ fn an_update_while_a_wait_is_still_starting_is_noticed_too() {
     fs::write(&file, &before).unwrap();
     fs::rename(file, world.path(LOG)).unwrap();
     update(&world, &installed, "#!/bin/sh\necho \"the new version got: $*\"\n");
-    pipe.write_all(&before).unwrap();
+    // It reads what was there before the update, or already what the new version wrote.
+    pipe.write_all(&if already_new { fs::read(world.path(LOG)).unwrap() } else { before }).unwrap();
     drop(pipe);
     assert_eq!(out(&waiting.wait_with_output().unwrap()), "the new version got: wait P1\n");
+}
+
+#[test]
+fn an_update_while_a_wait_is_still_starting_is_noticed_too() {
+    updated_while_it_starts(false);
+}
+
+#[test]
+fn an_update_before_a_wait_reads_anything_is_noticed_too() {
+    updated_while_it_starts(true);
 }
 
 #[test]
