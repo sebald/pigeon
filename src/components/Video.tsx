@@ -16,6 +16,7 @@ import { ariaKeys, caps } from '../keys';
 import { lessMotion } from '../motion';
 import { PlayIcon, SoundIcon } from './Icons';
 import { Button } from './ui/button';
+import { Toggle } from './ui/toggle';
 
 const asleep = () => document.visibilityState === 'hidden';
 
@@ -354,15 +355,15 @@ export function Player({
               />
             )}
             {hasSound && (
-              <Button
+              <Toggle
                 variant="ghost"
                 size="bar"
                 before={<SoundIcon />}
-                aria-pressed={sound}
-                onClick={() => setSound(!sound)}
+                pressed={sound}
+                onPressedChange={setSound}
               >
                 Sound
-              </Button>
+              </Toggle>
             )}
           </>,
           controls,

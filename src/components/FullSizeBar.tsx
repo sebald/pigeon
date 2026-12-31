@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { CloseButton, DialogTitle } from '@/components/ui/dialog';
+import { Toggle } from '@/components/ui/toggle';
 
 import { usePigeon } from '../context';
 import { ariaKeys, caps } from '../keys';
@@ -67,19 +68,19 @@ export function Picker({ label, thread, view }: Props & { label: string }) {
         const recommended =
           option !== null && option.id === thread.question.recommend?.option;
         return (
-          <Button
+          <Toggle
             key={i}
             variant={recommended ? 'ghost-recommend' : 'ghost'}
             size="bar"
-            aria-pressed={i === view.shot}
+            pressed={i === view.shot}
             title={recommended ? 'Recommended' : undefined}
-            onClick={() =>
+            onPressedChange={() =>
               pigeon.dispatch({ type: 'show', view: { ...view, shot: i } })
             }
           >
             {label}
             {recommended && <span className="sr-only">Recommended</span>}
-          </Button>
+          </Toggle>
         );
       })}
       <Key caps={caps('right', settings)} className="mx-1.5" />
@@ -109,13 +110,8 @@ export function Group({
   ref?: Ref<HTMLDivElement>;
 }) {
   return (
-    <div
-      ref={ref}
-      role="group"
-      aria-label={label}
-      className="fades flex max-w-full shrink-0 flex-wrap items-center rounded-button bg-secondary p-[3px] empty:hidden"
-    >
+    <ButtonGroup ref={ref} aria-label={label} className="fades">
       {children}
-    </div>
+    </ButtonGroup>
   );
 }
