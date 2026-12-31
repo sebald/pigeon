@@ -649,6 +649,15 @@ export function sheet(settings: KeySettings): SheetPart[] {
       if (row) row.keys.push(caps);
       else rows.push({ keys: [caps], does });
     }
+    // Keys of the Mac's menu "View", see src-tauri/src/zoom.rs.
+    if (places === PLACES)
+      rows.push({
+        keys: [
+          ['⌘', '+'],
+          ['⌘', '−'],
+        ],
+        does: 'Larger, smaller',
+      });
     if (places === PLACES)
       rows.push({
         keys: [['⌘']],

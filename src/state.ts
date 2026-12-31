@@ -234,6 +234,7 @@ export const SETTINGS: Settings = {
   automaticUpdates: true,
   allSessionsAsk: false,
   antigravityAsk: false,
+  zoom: 100,
 };
 export const QUESTION: View = { kind: 'question' };
 /** This option needs a note that says what. */

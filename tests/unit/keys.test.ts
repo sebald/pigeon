@@ -349,6 +349,8 @@ describe('what is printed', () => {
     );
     expect(rows(NO_LETTERS).flatMap(row => row.keys)).not.toContainEqual(['?']);
     expect(rows(NO_LETTERS).flatMap(row => row.keys)).toContainEqual(['⌘']);
+    // The Mac's menu has these, the page doesn't listen for them.
+    expect(printed).toEqual(expect.arrayContaining(['⌘ +', '⌘ −']));
   });
 });
 

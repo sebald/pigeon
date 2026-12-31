@@ -12,7 +12,9 @@ const bridge = await connect();
 const pigeon = await openPigeon(bridge, createStage());
 
 function applyTheme() {
-  const { theme } = pigeon.get().settings;
+  const { theme, zoom } = pigeon.get().settings;
+  // CSS can't find out how far the app has zoomed, and the window's buttons don't go along, see app.css.
+  document.documentElement.style.setProperty('--zoom', String(zoom / 100));
   document.documentElement.classList.toggle(
     'dark',
     theme === 'system' ? dark.matches : theme === 'dark',

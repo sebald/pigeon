@@ -241,10 +241,16 @@ fn settings_have_defaults_and_keep_what_the_user_wrote() {
     assert_eq!(settings.inbox_order, InboxOrder::BlockedFirst, "this one too");
     assert_eq!(settings.texts_to_choose, TextsToChoose::SideBySide, "and this one");
     assert!(settings.notifications && settings.automatic_updates);
+    assert_eq!(settings.zoom, 100, "nor this one");
     assert_eq!(world.store.settings().unwrap(), settings);
 
     fs::write(&file, r#"{ "inboxOrder": "oldestFirst" }"#).unwrap();
     assert_eq!(world.store.settings().unwrap().inbox_order, InboxOrder::OldestFirst);
+
+    for (written, size) in [(150, 150), (1, 80), (1000, 200)] {
+        fs::write(&file, format!(r#"{{ "zoom": {written} }}"#)).unwrap();
+        assert_eq!(world.store.settings().unwrap().zoom, size);
+    }
 
     fs::write(&file, "{ oops").unwrap();
     assert!(world.store.settings().is_err());

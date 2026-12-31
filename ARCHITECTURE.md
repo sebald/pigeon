@@ -9,7 +9,7 @@
   counter            last number given out
   lock               held while anything is written, never while waiting for somebody
   last-cleanup       when finished questions were last looked through
-  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "listPictures": true, "inboxOrder": "blockedFirst", "pigeonPopsUp": true, "recommendedStandsOut": false, "textsToChoose": "sideBySide", "notifications": true, "automaticUpdates": true, "allSessionsAsk": false, "antigravityAsk": false }
+  settings.json      { "theme": "system", "acceptWith": "commandReturn", "letterKeys": true, "undoSeconds": 10, "deleteAfterDays": 14, "sidebarOpen": true, "listPictures": true, "inboxOrder": "blockedFirst", "pigeonPopsUp": true, "recommendedStandsOut": false, "textsToChoose": "sideBySide", "notifications": true, "automaticUpdates": true, "allSessionsAsk": false, "antigravityAsk": false, "zoom": 100 }
   questions/42/
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
@@ -205,6 +205,15 @@ Tauri's updater plugin, only used from Rust (`src-tauri/src/update.rs`). It look
 
 - The page asks for a look each time the settings open (`look_for_update`), unless automatic updates are off.
 - The setting counts at once: `save_settings` wakes the thread that looks (`update::wake`).
+
+## Larger and smaller
+
+The menu "View" zooms the page as a browser does (`src-tauri/src/zoom.rs`, `WKWebView.pageZoom`). The window and its three buttons stay. Tried on 2026-12-31 with a `WKWebView`: `innerWidth`, `dvh` and media queries follow, so the layouts for small windows apply by themselves.
+
+- **The size is `zoom` in `settings.json`,** percent, and only the menu writes it. The page saves all settings from its own copy, so `save_settings` keeps the stored size. A Pigeon that doesn't know it leaves it out when it saves, then it is 100 again.
+- **The page has to know it** for the room beside the window's buttons. CSS can't find it out, so `main.tsx` puts `settings.zoom` into `--zoom`.
+- **What macOS counts in its own points is converted:** the swipe (`use-swipe.ts`). `movementX` isn't used: it comes from the Mac's own event, so it needn't be converted.
+- **The key "+"** can't be named in Tauri, it drops such a shortcut without a word. So `zoom.rs` sets it on the menu item itself, and a second, hidden item has ⌘ =.
 
 ## What only the Mac knows
 

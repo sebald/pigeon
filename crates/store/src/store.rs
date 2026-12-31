@@ -448,11 +448,17 @@ impl Store {
 
     pub fn settings(&self) -> Result<Settings, Error> {
         match fs::read(self.home.join("settings.json")) {
-            Ok(content) => serde_json::from_slice(&content).map_err(|error| {
-                Error::Broken(format!(
-                    "settings.json can't be understood: {error}. Fix or delete it."
-                ))
-            }),
+            Ok(content) => serde_json::from_slice(&content)
+                .map(|mut settings: Settings| {
+                    // Written by hand it could be a size that nobody can get back from.
+                    settings.zoom = settings.zoom.clamp(80, 200);
+                    settings
+                })
+                .map_err(|error| {
+                    Error::Broken(format!(
+                        "settings.json can't be understood: {error}. Fix or delete it."
+                    ))
+                }),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Settings::default()),
             Err(error) => Err(error.into()),
         }

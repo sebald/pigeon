@@ -1193,6 +1193,8 @@ export function demo(query: URLSearchParams): Bridge {
     automaticUpdates: true,
     allSessionsAsk: query.has('all'),
     antigravityAsk: false,
+    // As the menu "View" would have left it. A browser zooms by itself, see tests/e2e/zoom.spec.ts.
+    zoom: Number(query.get('zoom') ?? 100),
     sidebarOpen: localStorage.getItem('sidebar') !== 'closed',
   };
   const answered = new Map<number, Thread>();
