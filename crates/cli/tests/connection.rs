@@ -10,7 +10,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use common::{number, out, problems, until};
+use common::{INTO_A_PIPE, number, out, problems, stop_reading, until};
 use pigeon_store::*;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -243,8 +243,14 @@ fn plays_codex() {
 fn wait_ends_once_nobody_reads_what_it_prints() {
     let world = World::new();
     let p = world.ask("one", json!({}));
-    let mut wait = world.wait("one", &p);
-    drop(wait.stdout.take());
+    let mut wait = world
+        .command("/bin/zsh", "one")
+        .args(["-c", INTO_A_PIPE, "zsh", PIGEON, "wait", &p])
+        .env("PIPE", world.temp.path())
+        .spawn()
+        .unwrap();
+    until(|| world.thread(&p).listening);
+    stop_reading(world.temp.path());
     until(|| !world.thread(&p).listening);
     assert_eq!(wait.wait().unwrap().code(), Some(1));
 
