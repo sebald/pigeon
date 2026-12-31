@@ -358,7 +358,7 @@ Built with the help of [transitions.dev](https://transitions.dev/skill.html), [j
 - Click targets are at least 24 by 24 px, our buttons 32 px high (2.5.8).
 - Text 4.5 to 1, large text, icons, rings and focus 3 to 1 (1.4.3, 1.4.11). Colour never stands alone (1.4.1).
 - Text can grow to 200 % and the window can be narrow without losing anything (1.4.4, 1.4.10).
-- In the app it grows with ⌘ + (the menu "View"): the whole page, from 80 to 200 %, in the steps of a browser, and Pigeon remembers it (the user, 2026-12-31). The window's three buttons keep their size and place. The button for the list and, without the list, the sender stay beside them at every size. The smallest window (480 by 480) from 175 % on is the limit: a picture in full size is only a strip there, the toast shortens its words, and "Change it" at an enlarged video is out of reach, its key works.
+- In the app it grows with ⌘ + (the menu "View"): the whole page, from 80 to 200 %, in the steps of a browser, and Pigeon remembers it (the user, 2026-12-31). The window's three buttons keep their size and place. The button for the list and, without the list, the sender stay beside them at every size. The smallest window (480 by 480) from 175 % on is the limit: a picture in full size is only a strip there, the toast shortens its words, and at 200 % "Change it" at an enlarged video is cut off at the bottom.
 - Pictures have a description, written by the session. A question with a picture but no description is sent back (1.1.1).
 - Videos only play in full size and can be paused there (2.2.2). With "Reduce motion" on, they don't start by themselves and nothing slides.
 - "Undo" goes away after about 10 seconds, but the answer can later be changed from "Answered" (2.2.1).
