@@ -191,7 +191,7 @@ Tauri's updater plugin, only used from Rust (`src-tauri/src/update.rs`). It look
 - **No key, no updates:** as long as `pubkey` in `tauri.conf.json` starts with `PLACEHOLDER`, and in `tauri dev`, nothing is looked for.
 - `requireSignedVersion`: the signature also names the version, so nobody can offer an old one as new.
 - `createUpdaterArtifacts` is only set in `.github/release.sh`. Otherwise every local build would need the private key.
-- `.github/release.mjs` stops a release if the versions differ, or if the key isn't the one that installed Pigeons know.
+- For [local releases](.github/RELEASING.md), `.github/ship.mjs` ties the approved preview to a commit and the tested draft to its asset hashes. `.github/prepare.mjs` works in a disposable clone. `.github/verify.mjs` checks both app bundles and calls the Rust example `verify-update` to verify the archive and signed version with the previous release’s public key. `.github/release.mjs` writes the updater feed, and stops a release if the versions differ, or if the key isn't the one that installed Pigeons know.
 
 - The page asks for a look each time the settings open (`look_for_update`), unless automatic updates are off.
 - The setting counts at once: `save_settings` wakes the thread that looks (`update::wake`).
