@@ -223,6 +223,7 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - "Order of the inbox" stands right below it, because both are about the list. "Blocked first" is the default, "Oldest first" is for whoever reads the inbox strictly by time (the user, 2026-12-28). Choosing sorts the list at once and leaves the open question open.
 - "Highlight the recommendation" tints the whole recommended row and fills its pill. Off by default: a row with a ring looked as if it had the focus, and a tinted one looks a bit as if it were chosen already (the user, 2026-12-27).
 - "Texts to choose from" is "Side by side" by default, like pictures, or "One at a time" (the user, 2026-12-28: both, and a setting to switch). It stands last in Look.
+- **What one clicks stays where it is** (the user, 2026-12-31). Words that change in a row take more lines, and the button or switch beside them stays level with the first two. Two buttons stand below the words, beside them there is too little room.
 - A new setting needs a real reason. Most wishes are better solved by a good default.
 
 ## When something arrives

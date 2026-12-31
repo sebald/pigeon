@@ -10,7 +10,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use common::{number, out, problems, until};
+use common::{INTO_A_PIPE, number, out, problems, stop_reading, until};
 use pigeon_store::*;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -235,8 +235,14 @@ fn a_killed_wait_leaves_the_answer_for_the_next_session() {
 fn an_answer_nobody_could_read_is_not_picked_up() {
     let world = World::new();
     let p = world.ask();
-    let mut waiting = world.wait(&p);
-    drop(waiting.stdout.take());
+    let mut waiting = common::command("/bin/zsh", &world.temp.path().join("home"))
+        .args(["-c", INTO_A_PIPE, "zsh", env!("CARGO_BIN_EXE_pigeon"), "wait", &p])
+        .env("CLAUDE_CODE_SESSION_ID", "session-1")
+        .env("PIPE", world.temp.path())
+        .spawn()
+        .unwrap();
+    until(|| world.thread(&p).listening);
+    stop_reading(world.temp.path());
     world.answer(&p, "hello?", 0);
     assert!(!waiting.wait().unwrap().success());
     assert_eq!(world.thread(&p).state, State::Delivered);

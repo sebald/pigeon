@@ -132,6 +132,8 @@ fn run(command: Command) -> Result<(), Error> {
         }
         return Ok(());
     }
+    // As early as possible, see `or_as_the_new_version`.
+    let program = Program::current();
     let store = Store::open(home)?;
     match command {
         Command::Ask { question, reply_to } => {
@@ -145,13 +147,15 @@ fn run(command: Command) -> Result<(), Error> {
         Command::Wait { which: Which::Number(number) } => {
             // Only once, and before it listens: looked for later, a session that was just killed isn't found.
             let session = Session::current();
-            let listening = store.listen(number, &named(session), Timestamp::now())?;
-            wait(&store, number, session, listening)?;
+            store
+                .listen(number, &named(session), Timestamp::now())
+                .and_then(|listening| wait(&store, number, session, listening))
+                .map_err(|error| or_as_the_new_version(error, program, session, number))?;
         }
         Command::Wait { which: Which::New } => {
             let session = Session::current();
             let (number, listening) = listen_to_new(&store, session)?;
-            wait(&store, number, session, listening)?;
+            wait(&store, number, session, listening).map_err(|error| or_as_the_new_version(error, program, session, number))?;
         }
         Command::Update {
             number,
@@ -242,7 +246,6 @@ fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listenin
 }
 
 fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listening) -> Result<(), Error> {
-    let program = Program::current();
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
@@ -260,11 +263,7 @@ fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listen
                 "Nobody is reading the answer to P{number} any more. The answer is kept."
             )));
         }
-        let mut thread = match read {
-            // Perhaps an update of Pigeon wrote something that only the new command knows.
-            Err(Error::Broken(problem)) => return Err(restart_if_updated(program, session, number).unwrap_or(Error::Broken(problem))),
-            thread => thread?,
-        };
+        let mut thread = read?;
         if let (State::Answered, Some(answer)) = (thread.state, &thread.answer) {
             let first = seen.filter(|(at, _)| *at == answer.at).map_or_else(Instant::now, |(_, first)| first);
             seen = Some((answer.at, first));
@@ -405,6 +404,17 @@ impl Program {
     fn current() -> Option<Program> {
         let file = std::env::current_exe().ok()?.metadata().ok()?;
         Some(Program { file: (file.dev(), file.ino()), changed: (file.mtime(), file.mtime_nsec()) })
+    }
+}
+
+/// Perhaps an update of Pigeon wrote something that only the new command knows. Then this doesn't return.
+fn or_as_the_new_version(error: Error, started_as: Option<Program>, session: Option<Session>, number: u32) -> Error {
+    match error {
+        // Of a session that is gone, the new one couldn't tell any more.
+        Error::Broken(_) if !session.is_some_and(|session| session.is_over()) => {
+            restart_if_updated(started_as, session, number).unwrap_or(error)
+        }
+        error => error,
     }
 }
 
