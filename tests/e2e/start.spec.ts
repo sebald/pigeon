@@ -17,6 +17,9 @@ test('a new user can select Claude and connect from the keyboard', async ({
 }) => {
   await open(page, 'empty', '&claude');
   await expect(title(page)).toHaveText('Connect your assistants');
+  // What happens comes first, which files that needs is folded away.
+  await expect(main(page)).toContainText('their questions land here');
+  await expect(main(page)).not.toContainText('~/');
   await expect(list(page)).toContainText('No assistant connected yet.');
   await expect(main(page).getByRole('checkbox', { checked: true })).toHaveCount(
     0,
@@ -32,7 +35,7 @@ test('a new user can select Claude and connect from the keyboard', async ({
     '~/.local/bin',
     '~/.claude/skills',
     'turns on “Send questions to Pigeon automatically”',
-    'takes it all back',
+    '“Disconnect” in Settings takes them back',
     'without asking you',
     'except in auto mode',
   ])
@@ -63,9 +66,6 @@ test('whoever has one of the two gets only the other', async ({ page }) => {
   await open(page, 'empty', '&claude');
   await changeMac(page, { command: 'linked' });
   await main(page).getByRole('checkbox', { name: 'Claude' }).check();
-  await expect(
-    main(page).getByText(/command is already in ~\/.local\/bin/),
-  ).toBeVisible();
   await main(page).getByRole('button', { name: 'Connect Claude' }).click();
   await expect(title(page)).toHaveText('Claude is connected');
 });
@@ -80,9 +80,6 @@ test('what is in the way is left alone, and nothing is turned on', async ({
     main(page).getByRole('button', { name: 'Show in Finder' }),
   ).toBeVisible();
   await main(page).getByRole('button', { name: 'Connect Claude' }).click();
-  await expect(
-    main(page).getByText(/command is already in ~\/.local\/bin/),
-  ).toBeVisible();
   await expect(
     main(page).getByRole('button', { name: 'Try again' }),
   ).toBeFocused();
@@ -185,7 +182,6 @@ test('Codex and Claude share the command and disconnect independently', async ({
 }) => {
   await open(page, 'empty', '&claude');
   await main(page).getByRole('checkbox', { name: 'Codex' }).click();
-  await expect(main(page)).toContainText('~/.agents/skills');
   await main(page).getByRole('button', { name: 'Connect Codex' }).click();
   await expect(title(page)).toHaveText('Codex is connected');
   await expect(main(page)).toContainText('$pigeon');
