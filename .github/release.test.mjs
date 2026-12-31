@@ -42,20 +42,22 @@ function mac(t) {
     'aarch64-apple-darwin\nx86_64-apple-darwin\n',
   );
   writeFileSync(join(root, 'key'), '');
+  const runWith = (key, ...args) =>
+    spawnSync(script, args, {
+      cwd: root,
+      encoding: 'utf8',
+      input: 'secret\n',
+      env: {
+        HOME: root,
+        PATH: '/usr/bin:/bin',
+        PIGEON_KEY: key,
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'left over',
+      },
+    });
   return {
     root,
-    run: (...args) =>
-      spawnSync(script, args, {
-        cwd: root,
-        encoding: 'utf8',
-        input: 'secret\n',
-        env: {
-          HOME: root,
-          PATH: '/usr/bin:/bin',
-          PIGEON_KEY: join(root, 'key'),
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'left over',
-        },
-      }),
+    runWith,
+    run: (...args) => runWith(join(root, 'key'), ...args),
     steps: () =>
       existsSync(join(root, 'steps'))
         ? readFileSync(join(root, 'steps'), 'utf8').trim().split('\n')
@@ -75,6 +77,13 @@ test('checks first, builds, checks the result, and only the build knows the pass
     'node .github/verify.mjs v0.10.0 key= password=',
     'node .github/release.mjs latest key= password=',
   ]);
+});
+
+test('not ready with a relative path to the key, the build runs in another folder', t => {
+  const { runWith } = mac(t);
+  const { status, stderr } = runWith('key', 'ready');
+  assert.notEqual(status, 0);
+  assert.match(stderr, /absolute path/);
 });
 
 test('not ready without the key, a tool or one of the two Macs', t => {

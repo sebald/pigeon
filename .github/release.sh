@@ -52,6 +52,8 @@ draft() {
 ready() {
   export PATH="$HOME/.cargo/bin:$PATH"
   export TAURI_SIGNING_PRIVATE_KEY=${PIGEON_KEY:-$HOME/.tauri/pigeon.key}
+  # The build runs in another folder, where a relative path leads nowhere.
+  [[ $TAURI_SIGNING_PRIVATE_KEY = /* ]] || { echo "PIGEON_KEY has to be an absolute path." >&2; exit 1; }
   [ -f "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "No key at $TAURI_SIGNING_PRIVATE_KEY." >&2; exit 1; }
   local tool target targets
   for tool in pnpm npx cargo rustup lipo codesign plutil hdiutil; do

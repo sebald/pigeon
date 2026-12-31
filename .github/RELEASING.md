@@ -29,7 +29,7 @@ Use a disposable Mac account or VM. Launch the downloaded app, check the bundled
 .github/release.sh check v0.7.0
 ```
 
-This rechecks local hashes, the GitHub draft, tag, notes, delivery target and CI. Wait for green Linux Test on the exact commit. The hosted Mac run is a second check. Investigate any failures and respect all required checks.
+This rechecks local hashes, the GitHub draft, tag, notes, delivery target and CI. Wait for green Linux Test on the exact commit. The hosted Mac run is a second check. GitHub cancels a waiting run when main moves on, so start a cancelled one again. Investigate any failures and respect all required checks.
 
 **Decision two.** Show the results, tag, draft ID, hashes and notes. With explicit approval for that tested draft, recheck immediately and publish it manually as Latest in GitHub. Keep other writers idle. Stop on any change. Publication remains manual through the first live trial.
 

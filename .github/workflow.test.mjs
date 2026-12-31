@@ -90,6 +90,9 @@ test('block absent or red Linux checks and failed Mac runs', () => {
   ])
     assert.throws(() => checkCI(linux, []));
   assert.throws(() => checkCI([pass], [{ ...pass, conclusion: 'failure' }]));
+  const cancelled = { ...pass, conclusion: 'cancelled' };
+  assert.throws(() => checkCI([cancelled], []), /Re-run/);
+  assert.throws(() => checkCI([pass], [cancelled]), /Re-run/);
 });
 test('draft identity, notes and uploaded bytes must still match', () => {
   const saved = {

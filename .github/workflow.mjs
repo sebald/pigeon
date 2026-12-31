@@ -62,6 +62,11 @@ export function inventory({ releases, tags, retired, runs }) {
 }
 
 export function checkCI(linux, mac) {
+  // GitHub drops a waiting run when main moves on. Waiting doesn't bring it back.
+  assert(
+    ![...linux, ...mac].some(run => run.conclusion === 'cancelled'),
+    'A run on this commit was cancelled. Start it again on GitHub: Re-run all jobs',
+  );
   assert(
     linux.length &&
       linux.every(
