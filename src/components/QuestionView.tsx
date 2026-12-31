@@ -17,13 +17,11 @@ import { Details, Draft, Facts } from './Extras';
 import { FieldHints, Hints } from './Hints';
 import { KeyedButton } from './KeyedButton';
 import { InlineNoteField, StandaloneAnswerField } from './NoteField';
-import { OneText } from './OneText';
 import { Opener } from './Opener';
 import { Parts } from './Parts';
-import { Pictures } from './Pictures';
+import { QuestionMediaBody } from './QuestionMediaBody';
 import { QuestionUpdate } from './QuestionUpdate';
 import { ChecklistRows, ChoiceRows } from './Rows';
-import { Texts } from './Texts';
 import { Title } from './Title';
 
 /** After this long an update isn't "just now" any more. */
@@ -90,32 +88,17 @@ export function QuestionView({ thread }: { thread: Thread }) {
           />
           <Opener question={question} />
         </div>
-        {pictures.length > 0 && (
-          <Pictures
-            ref={list}
-            question={question}
-            shots={pictures}
-            plan={plan}
-            meant={meant}
-          />
-        )}
-        {shown && (
-          <OneText
-            ref={tiles}
-            thread={thread}
-            shown={shown}
-            height={textPlan?.height}
-            meant={meant}
-          />
-        )}
-        {texts.length > 0 && !shown && (
-          <Texts
-            ref={tiles}
-            question={question}
-            plan={textPlan}
-            meant={meant}
-          />
-        )}
+        <QuestionMediaBody
+          thread={thread}
+          pictures={pictures}
+          texts={texts}
+          shown={shown}
+          plan={plan}
+          textPlan={textPlan}
+          meant={meant}
+          listRef={list}
+          tilesRef={tiles}
+        />
         <div ref={below} className="flow-root">
           {question.text && <Draft text={question.text} />}
           {asRows &&

@@ -90,3 +90,20 @@ test('each answer is one stop for the arrow keys, also with a video', async ({
     .evaluateAll(all => all.map(element => element.getAttribute('data-stop')));
   expect(stops).toEqual(['today', 'A', 'B']);
 });
+
+test('the recommended picture says so below it, only that one', async ({
+  page,
+}) => {
+  await open(page, 'wide');
+  const says = page.locator('main').getByText('Recommended', { exact: true });
+  await expect(says).toHaveCount(1);
+  const recommended = page.locator('main li[data-option=A]');
+  await expect(recommended.locator('figcaption p').first()).toHaveText(
+    'ARecommended',
+  );
+  const picture = (await recommended.locator('img').first().boundingBox())!;
+  const word = (await recommended
+    .getByText('Recommended', { exact: true })
+    .boundingBox())!;
+  expect(word.y).toBeGreaterThanOrEqual(picture.y + picture.height);
+});

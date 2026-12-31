@@ -5,6 +5,7 @@ import { textsOf } from '../texts';
 import type { Thread } from '../types.gen';
 import { AnswerButton } from './AnswerButton';
 import { Edge } from './Edge';
+import { OptionStatusHeading } from './OptionStatusHeading';
 
 type Props = {
   thread: Thread;
@@ -63,19 +64,12 @@ export function OneText({ thread, shown, height, meant, taken, ref }: Props) {
                   });
                 }}
               >
-                <span className="flex flex-wrap gap-x-[9px]">
-                  <b className="font-bold">{id === 'today' ? 'Today' : id}</b>
-                  {id === best && (
-                    <span className="font-bold text-recommend">
-                      Recommended
-                    </span>
-                  )}
-                  {id === taken && (
-                    <span className="font-bold text-answered">
-                      You chose this
-                    </span>
-                  )}
-                </span>
+                <OptionStatusHeading
+                  as="span"
+                  label={id === 'today' ? 'Today' : id}
+                  recommended={id === best}
+                  chosen={id === taken}
+                />
                 {explanation && (
                   <span className="block text-pretty text-muted-foreground">
                     {explanation}

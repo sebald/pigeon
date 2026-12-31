@@ -9,18 +9,13 @@ import { isPixelArt, shots, type Shot } from '../pictures';
 import { looksBack, TOO_SOON_MS } from '../state';
 import { chosenWords, clock, day, partWords, said } from '../text';
 import { textsOf, type TextOption } from '../texts';
-import type {
-  Answer,
-  Media,
-  Option,
-  Question,
-  Round,
-  Thread,
-} from '../types.gen';
+import type { Answer, Media, Question, Round, Thread } from '../types.gen';
+import { AnsweredOptionList } from './AnsweredOptionList';
 import { Edge } from './Edge';
 import { Details, Draft, Facts } from './Extras';
 import { Folded } from './Folded';
-import { CheckIcon, CloseIcon, HistoryIcon, MoreIcon } from './Icons';
+import { CloseIcon, HistoryIcon, MoreIcon } from './Icons';
+import { OptionStatusHeading } from './OptionStatusHeading';
 import { EarlierVideo } from './Video';
 
 /** px. As far apart two clicks may be and still be one double click. */
@@ -347,15 +342,7 @@ function Whole({ round: { question, answer } }: { round: Round }) {
       {texts.length > 0 && <Texts texts={texts} taken={answer.option} />}
       {question.text && <Draft text={question.text} />}
       {inWords.length > 0 && (
-        <ul aria-label="Answers" className="mt-2 max-w-[47.5rem]">
-          {inWords.map(option => (
-            <Choice
-              key={option.id}
-              option={option}
-              yours={taken.includes(option.id)}
-            />
-          ))}
-        </ul>
+        <AnsweredOptionList options={inWords} taken={taken} density="compact" />
       )}
       {question.parts.length > 0 && (
         <dl className="mt-2 max-w-[47.5rem]">
@@ -374,31 +361,6 @@ function Whole({ round: { question, answer } }: { round: Round }) {
     </div>
   );
 }
-
-const Choice = ({
-  option: { button, explanation },
-  yours,
-}: {
-  option: Option;
-  yours: boolean;
-}) => (
-  <li className="flex gap-2.5 py-1.5">
-    <span className="mt-0.5 w-4.5 shrink-0">
-      {yours && <CheckIcon className="size-4.5 text-answered" />}
-    </span>
-    <span className="min-w-0 wrap-break-word">
-      <span className={yours ? 'font-semibold' : 'text-muted-foreground'}>
-        {button}
-      </span>
-      {yours && <span className="sr-only">, your answer</span>}
-      {explanation && (
-        <span className="block text-small text-muted-foreground">
-          {explanation}
-        </span>
-      )}
-    </span>
-  </li>
-);
 
 /** The chosen one can be read right away, the others unfold. */
 function Texts({
@@ -419,10 +381,12 @@ function Texts({
               <p className={READING}>{text}</p>
             </div>
             <figcaption className="pt-3.5">
-              <b className="font-semibold">{name(id)}</b>
-              <span className="ml-2 font-semibold text-answered">
-                You chose this
-              </span>
+              <OptionStatusHeading
+                as="span"
+                weight="semibold"
+                label={name(id)}
+                chosen
+              />
             </figcaption>
           </figure>
         ))}
@@ -498,14 +462,12 @@ function Then({
           className={`pt-2.5 wrap-break-word ${yours ? 'pt-3.5' : ''}`}
           style={{ maxWidth: Math.max(160, widthOf(media, HIGH[size])) }}
         >
-          <b className="font-semibold">
-            {option.id === 'today' ? 'As it was' : label}
-          </b>
-          {yours && (
-            <span className="ml-2 font-semibold text-answered">
-              You chose this
-            </span>
-          )}
+          <OptionStatusHeading
+            as="span"
+            weight="semibold"
+            label={option.id === 'today' ? 'As it was' : label}
+            chosen={yours}
+          />
           {caption && (
             <span className="block text-muted-foreground">{caption}</span>
           )}

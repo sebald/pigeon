@@ -2,6 +2,7 @@ import { usePigeon } from '../context';
 import { isPixelArt, type Layout, type Shot } from '../pictures';
 import type { Question } from '../types.gen';
 import { AnswerButton } from './AnswerButton';
+import { OptionStatusHeading } from './OptionStatusHeading';
 import { Video } from './Video';
 
 type Props = {
@@ -99,19 +100,11 @@ export function Pictures({ question, shots, plan, meant, taken, ref }: Props) {
                   <div
                     className={`min-w-0 wrap-break-word ${plan?.beside ? 'pt-[0.46875rem]' : ''}`}
                   >
-                    <p className="flex flex-wrap gap-x-[9px]">
-                      <b className="font-bold">{label}</b>
-                      {recommended && (
-                        <span className="font-bold text-recommend">
-                          Recommended
-                        </span>
-                      )}
-                      {yours && (
-                        <span className="font-bold text-answered">
-                          You chose this
-                        </span>
-                      )}
-                    </p>
+                    <OptionStatusHeading
+                      label={label}
+                      recommended={recommended}
+                      chosen={yours}
+                    />
                     {option.caption && (
                       <p className="text-pretty text-muted-foreground">
                         {option.caption}

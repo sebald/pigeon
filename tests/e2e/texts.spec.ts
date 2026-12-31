@@ -83,6 +83,26 @@ test('a text is never read as HTML, and one from right to left starts at the rig
   expect(sides.right).toBeLessThan(sides.left);
 });
 
+test('the recommended one says so: beside the others, one at a time and large', async ({
+  page,
+}) => {
+  await open(page, 'texts');
+  const says = page.locator('main').getByText('Recommended', { exact: true });
+  // The name and the word together. In full size a button in the bar says it as well, for screen readers.
+  const heading = page
+    .locator('p, span')
+    .filter({ has: page.locator('b') })
+    .filter({ hasText: /^ARecommended$/ });
+  await expect(says).toHaveCount(1);
+  await expect(tile(page, 'A').locator(heading)).toBeVisible();
+  await more(page, 'A').click();
+  await expect(page.getByRole('dialog').locator(heading)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await oneAtATime(page);
+  await expect(says).toHaveCount(1);
+  await expect(page.locator('main').locator(heading)).toBeVisible();
+});
+
 test('an answered one shows all texts and marks the chosen one', async ({
   page,
 }) => {

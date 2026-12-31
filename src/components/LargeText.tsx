@@ -13,6 +13,7 @@ import type { Thread } from '../types.gen';
 import { Edge } from './Edge';
 import type { FullSizeHandle } from './FullSize';
 import { CloseFullSize, FullSizeBar, Picker } from './FullSizeBar';
+import { OptionStatusHeading } from './OptionStatusHeading';
 
 type Props = {
   ref: Ref<FullSizeHandle>;
@@ -69,15 +70,11 @@ export function LargeText({ ref, thread, view }: Props) {
       >
         <Edge side="top" />
         <div className="mx-auto max-w-[36rem]">
-          <p className="flex flex-wrap gap-x-[9px]">
-            <b className="font-bold">{name}</b>
-            {recommended && (
-              <span className="font-bold text-recommend">Recommended</span>
-            )}
-            {yours && (
-              <span className="font-bold text-answered">You chose this</span>
-            )}
-          </p>
+          <OptionStatusHeading
+            label={name}
+            recommended={recommended}
+            chosen={yours}
+          />
           {option.explanation && (
             <p className="text-pretty wrap-break-word text-muted-foreground">
               {option.explanation}
