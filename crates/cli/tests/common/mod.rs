@@ -41,3 +41,15 @@ pub fn until(mut done: impl FnMut() -> bool) {
         sleep(Duration::from_millis(20));
     }
 }
+
+/// For `/bin/zsh -c`, then "zsh" and a command: runs it into a pipe that is read until
+/// [`stop_reading`], and exits like it. A shell makes the pipe: a command that another test
+/// starts at the same moment can keep the reading end of a `Stdio::piped`, because Rust makes
+/// the pipe first and private only in a second step.
+pub const INTO_A_PIPE: &str = r#"zmodload zsh/zselect; "$@" | { while [ -d "$PIPE" ] && [ ! -e "$PIPE/leave" ]; do zselect -t 2; done; exec <&-; : > "$PIPE/gone"; }; exit $pipestatus[1]"#;
+
+/// Returns once nobody reads any more. `folder` is what `$PIPE` names.
+pub fn stop_reading(folder: &Path) {
+    std::fs::write(folder.join("leave"), "").unwrap();
+    until(|| folder.join("gone").exists());
+}
