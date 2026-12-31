@@ -33,5 +33,5 @@ Pigeon follows [Semantic Versioning](https://semver.org). What others rely on, s
 - 1.0.0 is the user's decision, never a side effect.
 - A published version is never changed or built again. A mistake in it gets a new number.
 - Something breaking is named first in the release notes, with what to do about it.
-- The app and the command always have the same number. The plugin has its own (`plugin/.claude-plugin/plugin.json`), by the same rules: it goes up with every change to the skill.
+- The app and the command always have the same number. The two plugins each have their own, by the same rules: `plugin/.claude-plugin/plugin.json` for Claude and `antigravity/plugin.json` for Antigravity. It goes up with every change to that plugin's skill or hooks.
 - Raising the version and pushing a tag need the user's okay. Follow `.github/RELEASING.md`. Show the preview before preparation. Publishing the tested draft needs a separate yes.
