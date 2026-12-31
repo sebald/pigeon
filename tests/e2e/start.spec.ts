@@ -359,7 +359,7 @@ test('Codex automatic questions are opt-in, independent and removed on disconnec
   expect(await asks(page)).toBe(false);
 });
 
-test('connect all three assistants, toggle Antigravity auto-ask, and copy sandbox rules', async ({
+test('connect all three assistants, toggle Antigravity auto-ask, and copy the rule for its sandbox', async ({
   page,
 }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -380,14 +380,12 @@ test('connect all three assistants, toggle Antigravity auto-ask, and copy sandbo
     name: 'Send questions to Pigeon automatically',
   });
   await expect(toggle).toBeChecked();
-  const copyButton = region.getByRole('button', { name: 'Copy allow rules' });
+  const copyButton = region.getByRole('button', { name: 'Copy rule' });
   await expect(copyButton).toBeVisible();
   await copyButton.click();
-  await expect(region).toContainText('Copied. Add to permissions.allow');
+  await expect(region).toContainText('add it to permissions.allow');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe(
-    '"read_file(/Users/pip/.pigeon)", "write_file(/Users/pip/.pigeon)"',
-  );
+  expect(copied).toBe('"write_file(/Users/pip/.pigeon)"');
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await region.getByRole('button', { name: 'Disconnect Antigravity' }).click();

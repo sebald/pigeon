@@ -6,7 +6,7 @@ Everything here was agreed with the user, except what is marked **[proposed]**.
 
 ## What it is
 
-An inbox on the Mac for questions from Claude sessions. Sessions send questions, mostly about things one can see. The user opens Pigeon when they have a moment, goes through several in one go, and the answers get back to the sessions without pasting.
+An inbox on the Mac for questions from Claude, Codex and Antigravity sessions. Sessions send questions, mostly about things one can see. The user opens Pigeon when they have a moment, goes through several in one go, and the answers get back to the sessions without pasting.
 
 It has to stay small. Plannotator was tried and removed because it did far more than wanted.
 
@@ -106,6 +106,8 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 
 `/crew`, the way the user works with several sessions, was part of it for a day and is now a skill of the user's own (2026-12-27): it uses Pigeon, but Pigeon doesn't need it.
 
+**Codex and Antigravity can ask here too.** Each has its own version of the skill (`codex/`, `antigravity/`), its own connection and its own switch "Send questions to Pigeon automatically". All three share the command and the inbox. With Antigravity the reminder comes only when a chat starts, not again after a long chat was shortened (the user, 2026-12-31).
+
 **No MCP server for now.** Its tools would take up room in every session, and it can't wake a sleeping session. A small command (`pigeon ask`, `pigeon wait`) does both jobs. Comes in only if an app without a terminal should send questions.
 
 ## How it runs
@@ -116,9 +118,9 @@ Pigeon is a Claude Code plugin too, in `plugin/`. It brings:
 - Built with Tauri: a web page inside a small Mac app. Rust is installed.
 - The look: `DESIGN.md`. Modern, soft, flat, mostly black, white and grey. The pigeon's colours each have one meaning. Follows the Mac's light or dark setting.
 - shadcn/ui on top of Base UI. React, Tailwind 4 and Vite.
-- The icon: an odd pigeon with a long neck on pale violet (`brand/icon.png`). The same bird leans into the empty inbox. Before Claude is connected, the empty inbox says what is needed and connects it with one press (the user, 2026-12-28). Rules in `DESIGN.md`.
+- The icon: an odd pigeon with a long neck on pale violet (`brand/icon.png`). The same bird leans into the empty inbox. Before an assistant is connected, the empty inbox says what is needed and connects it with one press (the user, 2026-12-28). Rules in `DESIGN.md`.
 - Nothing is reachable from outside this Mac.
-- **Settings (⌘ ,)** in a dialog in the main window, also in the Mac menu. Only these: appearance (**system**, light, dark), pictures and icons in the list (**on**, off; the user, 2026-12-28), order of the inbox (**blocked first**, oldest first; the user, 2026-12-28), texts to choose from (**side by side**, one at a time; the user, 2026-12-28), take the recommendation with (**⌘ Return**, Return), answer with single letters (**on**, off), time to undo (5, **10**, 20, 30 seconds), delete finished questions after (7, **14**, 30 days, never). Then open at login (off), a notification for the first question (**on**), automatic updates (**on**), and the version with "Look for updates". Then what Claude sessions need: the connection with "Disconnect", "Send questions to Pigeon automatically" (off until Claude is connected with one press), and, if Claude Code has installed the plugin itself, whether it is up to date (the user, 2026-12-27 and 28). Last, in a group of its own, feedback: a bug or an idea, as an issue on GitHub (the user, 2026-12-27 and 28). Bold is the default. Merging, publishing, deleting and spending always need ⌘ ⇧ Return.
+- **Settings (⌘ ,)** in a dialog in the main window, also in the Mac menu. Only these: appearance (**system**, light, dark), pictures and icons in the list (**on**, off; the user, 2026-12-28), order of the inbox (**blocked first**, oldest first; the user, 2026-12-28), texts to choose from (**side by side**, one at a time; the user, 2026-12-28), take the recommendation with (**⌘ Return**, Return), answer with single letters (**on**, off), time to undo (5, **10**, 20, 30 seconds), delete finished questions after (7, **14**, 30 days, never). Then open at login (off), a notification for the first question (**on**), automatic updates (**on**), and the version with "Look for updates". Then what Claude sessions need: the connection with "Disconnect", "Send questions to Pigeon automatically" (off until Claude is connected with one press), and, if Claude Code has installed the plugin itself, whether it is up to date (the user, 2026-12-27 and 28). Codex and Antigravity have a group each, with their connection and their own switch. Last, in a group of its own, feedback: a bug or an idea, as an issue on GitHub (the user, 2026-12-27 and 28). Bold is the default. Merging, publishing, deleting and spending always need ⌘ ⇧ Return.
 - Questions, media and settings are plain files in one place: `~/.pigeon`.
 
 ## Before the first release

@@ -95,12 +95,11 @@ fn antigravity_shared_skill_references_match_claude_and_bundle_conf_has_no_dupli
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let plugin: Value = serde_json::from_str(&std::fs::read_to_string(root.join("antigravity/plugin.json")).unwrap()).unwrap();
     assert_eq!(plugin["name"].as_str(), Some("pigeon"));
-    assert!(plugin["version"].as_str().is_some_and(|v| !v.is_empty()));
+    // Its own number, `agy plugin validate --strict` wants one.
+    assert!(plugin["version"].as_str().is_some_and(|version| !version.is_empty()));
     let hooks: Value = serde_json::from_str(&std::fs::read_to_string(root.join("antigravity/hooks.json")).unwrap()).unwrap();
     let start_cmd = hooks["pigeon"]["SessionStart"][0]["command"].as_str().unwrap();
-    let pre_cmd = hooks["pigeon"]["PreInvocation"][0]["command"].as_str().unwrap();
     assert!(start_cmd.contains("antigravity-start") && start_cmd.contains("printf '{}'"), "{start_cmd}");
-    assert!(pre_cmd.contains("antigravity-pre-invocation") && pre_cmd.contains("printf '{}'"), "{pre_cmd}");
     for file in ["text.md", "parts.md", "final.md"] {
         let claude = std::fs::read(root.join("plugin/skills/pigeon").join(file)).unwrap();
         let agy = std::fs::read(root.join("antigravity/skills/pigeon").join(file)).unwrap();

@@ -191,7 +191,7 @@ export function Empty() {
           ready.length
             ? `${joinNames(ready)} ${ready.length === 1 ? 'is' : 'are'} connected. You can finish the rest later in Settings.`
             : available.length > 1
-              ? 'Choose the assistants that should send questions to this inbox.'
+              ? 'When they need you, their questions land here instead of in the chat.'
               : 'Choose the assistant that should send questions here.'
         }
         long
@@ -224,19 +224,12 @@ export function Empty() {
             const done = ready.includes(agent);
             const checked = selected.includes(agent);
             const ticked = checked || done;
-            const where =
-              agent === 'Codex'
-                ? '~/.agents/skills'
-                : agent === 'Antigravity'
-                  ? '~/.gemini/config/plugins'
-                  : '~/.claude/skills';
-            const kind = agent === 'Antigravity' ? 'plugin' : 'skill';
             const intro =
               agent === 'Codex'
-                ? 'Type $pigeon in a new local chat.'
+                ? 'New chats ask you here once you type $pigeon.'
                 : agent === 'Antigravity'
-                  ? 'Antigravity sends questions to Pigeon in new chats.'
-                  : 'Claude sends questions to Pigeon in new chats. In an open chat, type /pigeon.';
+                  ? 'New chats ask you here.'
+                  : 'New chats ask you here. In an open chat, type /pigeon.';
             return (
               <li key={agent}>
                 <CheckboxCard
@@ -265,20 +258,7 @@ export function Empty() {
                       </QuestionnaireChoiceLabel>
                     </span>
                     <QuestionnaireChoiceDescription id={agent + '-about'}>
-                      {done ? (
-                        'Connected'
-                      ) : (
-                        <>
-                          {intro}
-                          <span className="mt-1 block text-small wrap-anywhere">
-                            {link === 'installed'
-                              ? 'Uses the plugin in Claude Code.'
-                              : (link === 'linked'
-                                  ? 'Already linked in '
-                                  : `Links the ${kind} in `) + where}
-                          </span>
-                        </>
-                      )}
+                      {done ? 'Connected' : intro}
                     </QuestionnaireChoiceDescription>
                   </span>
                 </CheckboxCard>
@@ -428,15 +408,17 @@ function SharedCommand({ mac }: { mac: Mac }) {
   return (
     <div className="mx-auto mt-3 max-w-[28rem] text-small text-balance text-muted-foreground">
       <p role="status">
-        {problem
-          ? "Didn't work: " + problem
-          : mac.command === 'linked'
-            ? 'The shared command is already in ~/.local/bin.'
-            : 'Pigeon links one shared command in ~/.local/bin.'}
+        {problem && "Didn't work: " + problem}
         {mac.command === 'other' &&
           ' Your own one of that name is kept as pigeon-before, and “Disconnect” brings it back.'}
       </p>
       <Folded title="What changes on my Mac?">
+        <p className="mt-1">
+          Pigeon adds one command, ~/.local/bin/pigeon, and one link for each
+          assistant you connect: ~/.claude/skills/pigeon,
+          ~/.agents/skills/pigeon for Codex or ~/.gemini/config/plugins/pigeon
+          for Antigravity. “Disconnect” in Settings takes them back.
+        </p>
         <p className="mt-1">
           Connecting Claude turns on “Send questions to Pigeon automatically”.
           Sessions load the skill without asking you first. Claude Code may ask
@@ -448,11 +430,9 @@ function SharedCommand({ mac }: { mac: Mac }) {
           sessions and review the hook in Codex.
         </p>
         <p className="mt-1">
-          Connecting Antigravity links the plugin in ~/.gemini/config/plugins
-          and turns on “Send questions to Pigeon automatically”. Disconnecting
-          takes it all back. Pigeon never edits Antigravity&apos;s settings; in
-          Settings you can copy optional folder access rules for its terminal
-          sandbox.
+          Connecting Antigravity turns on “Send questions to Pigeon
+          automatically”. If Antigravity asks for permission each time, you can
+          copy a rule for that in Settings.
         </p>
       </Folded>
     </div>

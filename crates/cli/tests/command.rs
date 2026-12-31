@@ -736,7 +736,6 @@ fn antigravity_start_respects_setting_subagents_unattended_and_reports_open_ques
         "cwd": world.desk(),
         "workspacePaths": [world.desk()],
         "transcriptPath": transcript,
-        "artifactDirectoryPath": artifact_dir,
     });
 
     // Setting is off by default and no questions exist.
@@ -788,6 +787,25 @@ fn antigravity_start_respects_setting_subagents_unattended_and_reports_open_ques
     assert!(msg.contains(&own_unread) && msg.contains("never reached you"), "{msg}");
     assert!(msg.contains(&other_open) && msg.contains("pip-boots") && msg.contains("--session-id 'agy:conv-1' answers --work <work>"), "{msg}");
 
+    // Another folder doesn't hear of it.
+    let elsewhere = world.temp.path().join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    let mut away = base.clone();
+    away["cwd"] = json!(elsewhere);
+    away["workspacePaths"] = json!([elsewhere]);
+    assert!(!run(away, false).to_string().contains("pip-boots"));
+
+    // Nobody sits in front of a build.
+    let mut build = world
+        .pigeon(&["antigravity-start"])
+        .env("CI", "true")
+        .env_remove("PIGEON_UNATTENDED")
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    build.stdin.take().unwrap().write_all(base.to_string().as_bytes()).unwrap();
+    assert_eq!(out(&build.wait_with_output().unwrap()), "{}");
+
     // Multi-root workspacePaths matches questions from another workspace folder even when cwd differs.
     let other_cwd = world.temp.path().join("other-root");
     fs::create_dir_all(&other_cwd).unwrap();
@@ -798,17 +816,12 @@ fn antigravity_start_respects_setting_subagents_unattended_and_reports_open_ques
     let multi_msg = multi_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
     assert!(multi_msg.contains(&other_open) && multi_msg.contains("pip-boots"), "{multi_msg}");
 
-    // With antigravity_ask turned off, open questions are still reported without ASK_ANTIGRAVITY and without writing state.
-    let off_artifact_dir = world.temp.path().join("brain/conv-off");
-    fs::create_dir_all(&off_artifact_dir).unwrap();
+    // With antigravity_ask turned off, open questions are still reported, without telling to ask here.
     world.store.change_settings(|s| s.antigravity_ask = false).unwrap();
-    let mut off_payload = base.clone();
-    off_payload["artifactDirectoryPath"] = json!(off_artifact_dir);
-    let off_res = run(off_payload, false);
+    let off_res = run(base.clone(), false);
     let off_msg = off_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
     assert!(!off_msg.contains("read the `pigeon` skill"), "{off_msg}");
     assert!(off_msg.contains(&own_open) && off_msg.contains(&other_open), "{off_msg}");
-    assert!(!off_artifact_dir.join("scratch").exists(), "should not write PreInvocation state when antigravity_ask is off");
     world.store.change_settings(|s| s.antigravity_ask = true).unwrap();
 
     // Unattended run returns {} even when open questions exist in the workspace.
@@ -835,124 +848,16 @@ fn antigravity_start_respects_setting_subagents_unattended_and_reports_open_ques
 }
 
 #[test]
-fn antigravity_pre_invocation_reinjects_once_after_compaction() {
-    let world = World::new();
-    world.store.change_settings(|s| s.antigravity_ask = true).unwrap();
-    let artifact_dir = world.temp.path().join("brain/conv-compact");
-    let transcript = artifact_dir.join("transcript_full.jsonl");
-    fs::create_dir_all(&artifact_dir).unwrap();
-    fs::write(&transcript, "{\"type\":\"USER_INPUT\",\"content\":\"hi\"}\n").unwrap();
-
-    let run_hook = |cmd: &str, payload: Value| -> Value {
-        let mut child = world
-            .pigeon(&[cmd])
-            .env_remove("CI")
-            .env("PIGEON_UNATTENDED", "0")
-            .stdin(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let _ = child.stdin.take().unwrap().write_all(payload.to_string().as_bytes());
-        serde_json::from_str(&out(&child.wait_with_output().unwrap())).unwrap()
-    };
-
-    let pre = |invocation_num: u64| {
-        json!({
-            "hookEventName": "PreInvocation",
-            "invocationNum": invocation_num,
-            "conversationId": "conv-compact",
-            "rootConversationId": "conv-compact",
-            "transcriptPath": transcript,
-            "artifactDirectoryPath": artifact_dir,
-        })
-    };
-
-    // Before SessionStart recorded state, PreInvocation does not hijack the session.
-    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
-
-    // Run SessionStart to seed state.
-    let start_res = run_hook(
-        "antigravity-start",
-        json!({
-            "hookEventName": "SessionStart",
-            "conversationId": "conv-compact",
-            "rootConversationId": "conv-compact",
-            "cwd": world.desk(),
-            "transcriptPath": transcript,
-            "artifactDirectoryPath": artifact_dir,
-        }),
-    );
-    assert!(start_res["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().is_some());
-
-    // Normal turns without compaction produce no re-injection.
-    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
-        .write_all(b"{\"type\":\"PLANNER_RESPONSE\",\"content\":\"ok\"}\n").unwrap();
-    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
-
-    // Append a compaction checkpoint entry.
-    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
-        .write_all(b"{\"type\":\"CHECKPOINT\",\"content\":\"compacted\"}\n").unwrap();
-
-    // Non-zero invocationNum is always skipped.
-    assert_eq!(run_hook("antigravity-pre-invocation", pre(1)), json!({}));
-
-    // Next user turn (invocationNum == 0) re-injects once.
-    let reinjected = run_hook("antigravity-pre-invocation", pre(0));
-    let msg = reinjected["injectSteps"][0]["systemMessage"]["systemMessage"].as_str().unwrap();
-    assert!(msg.contains("pigeon off"), "{msg}");
-
-    // Subsequent turn does not re-inject again.
-    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
-
-    // A partial (non-newline-terminated) compaction line is not skipped; once completed, it triggers once.
-    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
-        .write_all(b"{\"type\":\"COMPACTION\",\"content\":\"half").unwrap();
-    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
-    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
-        .write_all(b"\"}\n").unwrap();
-    assert!(
-        run_hook("antigravity-pre-invocation", pre(0))["injectSteps"][0]["systemMessage"]["systemMessage"]
-            .as_str()
-            .is_some()
-    );
-    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
-
-    // Truncating the transcript to 0 bytes resets the persisted offset so later compaction is detected.
-    fs::write(&transcript, "").unwrap();
-    assert_eq!(run_hook("antigravity-pre-invocation", pre(0)), json!({}));
-    fs::write(&transcript, "{\"type\":\"CHECKPOINT\",\"content\":\"after-truncate\"}\n").unwrap();
-    assert!(
-        run_hook("antigravity-pre-invocation", pre(0))["injectSteps"][0]["systemMessage"]["systemMessage"]
-            .as_str()
-            .is_some()
-    );
-
-    // Another conversation sharing the same artifactDirectoryPath keeps independent state.
-    let transcript_b = artifact_dir.join("transcript_b.jsonl");
-    fs::write(&transcript_b, "{\"type\":\"USER_INPUT\"}\n").unwrap();
-    let _ = run_hook(
-        "antigravity-start",
-        json!({
-            "hookEventName": "SessionStart",
-            "conversationId": "conv-other",
-            "rootConversationId": "conv-other",
-            "cwd": world.desk(),
-            "transcriptPath": transcript_b,
-            "artifactDirectoryPath": artifact_dir,
-        }),
-    );
-    fs::OpenOptions::new().append(true).open(&transcript).unwrap()
-        .write_all(b"{\"type\":\"CHECKPOINT\",\"content\":\"still-tracked\"}\n").unwrap();
-    assert!(
-        run_hook("antigravity-pre-invocation", pre(0))["injectSteps"][0]["systemMessage"]["systemMessage"]
-            .as_str()
-            .is_some()
-    );
-}
-
-#[test]
 fn antigravity_skill_uses_reactive_background_wait_and_forbids_ask_question() {
     let skill = include_str!("../../../antigravity/skills/pigeon/SKILL.md");
-    for instruction in ["ask_question", "WaitMsBeforeAsync: 500", "Do not poll", "--session-id", "BypassSandbox"] {
+    for instruction in [
+        "ask_question",
+        "WaitMsBeforeAsync: 500",
+        "Do not poll",
+        "--session-id \"agy:<conversation-id>\" ask -",
+        "\n~/.local/bin/pigeon --session-id \"agy:<conversation-id>\" wait P42\n",
+        "BypassSandbox",
+    ] {
         assert!(skill.contains(instruction), "Missing Antigravity guidance: {instruction}");
     }
     assert!(!skill.contains("write_stdin"));

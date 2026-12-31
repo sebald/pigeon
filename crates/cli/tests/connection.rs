@@ -207,8 +207,33 @@ fn wait_ends_with_antigravity_too() {
     assert_eq!(fs::read_to_string(world.path("printed")).unwrap(), "");
 }
 
+/// A copy of these tests plays `agy`, and `--skip` lets it have an argument that means nothing to them.
 #[test]
-#[ignore = "only wait_ends_with_codex_too runs it"]
+fn a_script_with_antigravity_is_not_told_to_ask() {
+    let world = World::new();
+    world.store.change_settings(|settings| settings.antigravity_ask = true).unwrap();
+    let agy = world.path("agy");
+    fs::copy(std::env::current_exe().unwrap(), &agy).unwrap();
+    let start = json!({ "hookEventName": "SessionStart", "conversationId": "pip", "cwd": world.temp.path() });
+    fs::write(world.path("start.json"), start.to_string()).unwrap();
+    let hears = |argument: &str| {
+        let line = format!("'{PIGEON}' antigravity-start < '{}' > '{}'; true", world.path("start.json").display(), world.path("heard").display());
+        let session = common::command(&agy, &world.path("home"))
+            .args(["--ignored", "--exact", "plays_codex", "--skip", argument])
+            .env_remove("CI")
+            .env_remove("PIGEON_UNATTENDED")
+            .env("LINE", line)
+            .output()
+            .unwrap();
+        assert!(session.status.success(), "{session:?}");
+        fs::read_to_string(world.path("heard")).unwrap()
+    };
+    assert!(hears("a chat").contains("read the `pigeon` skill"));
+    assert_eq!(hears("-p"), "{}");
+}
+
+#[test]
+#[ignore = "only the tests above run it"]
 fn plays_codex() {
     let Ok(line) = std::env::var("LINE") else { return };
     Command::new("/bin/zsh").args(["-c", &line]).status().unwrap();
@@ -500,6 +525,20 @@ fn a_running_wait_goes_on_as_the_new_version() {
 
     update(&world, &installed, "#!/bin/sh\necho \"the new version got: $*\"\n");
     assert_eq!(out(&waiting.wait_with_output().unwrap()), "the new version got: wait P1\n");
+}
+
+/// Antigravity tells its id only once, as an option.
+#[test]
+fn the_new_version_still_knows_which_session_waits() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let installed = world.path("pigeon");
+    fs::copy(PIGEON, &installed).unwrap();
+    let waiting = world.command(&installed, "one").args(["--session-id", "agy:pip", "wait", &p]).spawn().unwrap();
+    until(|| world.thread(&p).listening);
+
+    update(&world, &installed, "#!/bin/sh\necho \"$PIGEON_SESSION_ID\"\n");
+    assert_eq!(out(&waiting.wait_with_output().unwrap()), "agy:pip\n");
 }
 
 #[test]

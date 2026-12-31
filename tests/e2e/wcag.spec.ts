@@ -235,7 +235,7 @@ const looks: {
       await page.keyboard.press('Meta+,');
       const region = page.getByRole('region', { name: 'Antigravity sessions' });
       await region.getByRole('button', { name: 'Connect Antigravity' }).click();
-      await region.getByRole('button', { name: 'Copy allow rules' }).waitFor();
+      await region.getByRole('button', { name: 'Copy rule' }).waitFor();
     },
   },
   {

@@ -185,84 +185,26 @@ fn parse_procargs2(buf: &[u8]) -> Option<Vec<String>> {
     Some(args)
 }
 
-/// Detect non-interactive `agy -p` / `--print` / `--prompt` / `acp` runs even through a shell.
-pub fn antigravity_non_interactive() -> bool {
+/// Whether `agy` runs a single prompt for a script. `agy acp` is an editor with somebody in front of it.
+pub fn antigravity_print() -> bool {
     let mut id = std::os::unix::process::parent_id();
     for _ in 0..32 {
         let Some(process) = look_up(id).filter(|_| id > 1) else { break };
         if process.name == "agy" {
-            let Some(args) = process_args(id) else { return true };
-            return is_antigravity_non_interactive_args(args.iter().map(String::as_str));
+            return process_args(id).is_none_or(|args| asks_to_print(&args));
         }
         id = process.parent;
     }
     false
 }
 
-fn is_antigravity_non_interactive_args<'a>(args: impl IntoIterator<Item = &'a str>) -> bool {
-    let mut tokens = args.into_iter().skip(1);
-    let mut expect_value = false;
-    while let Some(word) = tokens.next() {
-        if expect_value {
-            expect_value = false;
-            continue;
-        }
-        if word == "--" {
-            break;
-        }
-        if matches!(word, "-p" | "--print" | "-print" | "--prompt" | "-prompt" | "acp")
-            || word.starts_with("-p=")
-            || word.starts_with("--print=")
-            || word.starts_with("-print=")
-            || word.starts_with("--prompt=")
-            || word.starts_with("-prompt=")
-        {
-            return true;
-        }
-        if matches!(
-            word,
-            "-i" | "--prompt-interactive"
-                | "-prompt-interactive"
-                | "--settings"
-                | "-settings"
-                | "--model"
-                | "-model"
-                | "--effort"
-                | "-effort"
-                | "--mode"
-                | "-mode"
-                | "--agent"
-                | "-agent"
-                | "--project"
-                | "-project"
-                | "--add-dir"
-                | "-add-dir"
-                | "--log-file"
-                | "-log-file"
-                | "--print-timeout"
-                | "-print-timeout"
-                | "--output-format"
-                | "-output-format"
-                | "--input-format"
-                | "-input-format"
-                | "--json-schema"
-                | "-json-schema"
-                | "-r"
-                | "--conversation"
-                | "-conversation"
-                | "--resume"
-                | "-resume"
-                | "--hub-port"
-                | "-hub-port"
-        ) {
-            expect_value = true;
-            continue;
-        }
-        if !word.starts_with('-') {
-            break;
-        }
-    }
-    false
+/// Looks at every word, because nobody knows which options of a later `agy` take a value. In doubt it
+/// is a script: a chat that isn't told to ask here asks in the chat, a script would wait for hours.
+fn asks_to_print(args: &[String]) -> bool {
+    args.iter().skip(1).take_while(|word| *word != "--").any(|word| {
+        let option = word.split('=').next().unwrap_or(word);
+        matches!(option, "-p" | "--p" | "-print" | "--print" | "-prompt" | "--prompt")
+    })
 }
 
 #[cfg(test)]
@@ -270,33 +212,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn detects_antigravity_non_interactive_flags() {
-        assert!(is_antigravity_non_interactive_args(["agy", "-p", "check"]));
-        assert!(is_antigravity_non_interactive_args([
-            "/Applications/Google Antigravity.app/Contents/MacOS/agy",
-            "--project",
-            "/Users/Pip Doe/My App",
-            "-p",
-            "check",
-        ]));
-        assert!(is_antigravity_non_interactive_args(["agy", "--no-server", "--print", "check"]));
-        assert!(is_antigravity_non_interactive_args(["agy", "-print", "check"]));
-        assert!(is_antigravity_non_interactive_args(["agy", "--prompt=hello"]));
-        assert!(is_antigravity_non_interactive_args(["agy", "-prompt=hello"]));
-        assert!(is_antigravity_non_interactive_args(["agy", "-p=hello"]));
-        assert!(is_antigravity_non_interactive_args(["agy", "acp"]));
-        assert!(!is_antigravity_non_interactive_args(["agy"]));
-        assert!(!is_antigravity_non_interactive_args([
-            "/Applications/Google Antigravity.app/Contents/MacOS/agy",
-            "--project",
-            "/Users/Pip Doe/My App",
-            "--sandbox",
-        ]));
-        assert!(!is_antigravity_non_interactive_args(["agy", "--prompt-interactive", "start"]));
-        assert!(!is_antigravity_non_interactive_args(["agy", "-i", "-p"]));
-        assert!(!is_antigravity_non_interactive_args(["agy", "--", "-p"]));
-        assert!(!is_antigravity_non_interactive_args(["agy", "please fix -p"]));
-        assert!(!is_antigravity_non_interactive_args(["agy", "server", "run"]));
+    fn only_a_single_prompt_for_a_script_counts_as_print() {
+        let print = |args: &[&str]| asks_to_print(&args.iter().map(ToString::to_string).collect::<Vec<_>>());
+        for script in [
+            &["agy", "-p", "check"][..],
+            &["agy", "--print", "check"],
+            &["agy", "-print", "check"],
+            &["agy", "--prompt=check"],
+            &["agy", "--project", "My App", "-p", "check"],
+            &["agy", "--an-option-of-tomorrow", "value", "-p", "check"],
+        ] {
+            assert!(print(script), "{script:?}");
+        }
+        for chat in [
+            &["agy"][..],
+            &["agy", "acp"],
+            &["agy", "server", "run"],
+            &["agy", "--prompt-interactive", "start"],
+            &["agy", "-i", "please fix -p"],
+            &["agy", "--print-timeout", "5s"],
+            &["agy", "--", "-p"],
+        ] {
+            assert!(!print(chat), "{chat:?}");
+        }
     }
 
     #[test]

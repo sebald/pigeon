@@ -21,7 +21,6 @@ import Cleanup from '@hugeicons/core-free-icons/Delete02Icon';
 import Exclamation from '@hugeicons/core-free-icons/ExclamationMarkIcon';
 import Page from '@hugeicons/core-free-icons/File02Icon';
 import PullRequest from '@hugeicons/core-free-icons/GitPullRequestIcon';
-import GoogleGemini from '@hugeicons/core-free-icons/GoogleGeminiIcon';
 import Hand from '@hugeicons/core-free-icons/HandIcon';
 import History from '@hugeicons/core-free-icons/HistoryIcon';
 import Information from '@hugeicons/core-free-icons/InformationCircleIcon';
@@ -71,7 +70,19 @@ export const PreferencesIcon = make(Preferences, 2);
 export const FeedbackIcon = make(Feedback, 2);
 export const ClaudeIcon = make(Claude, 2.25);
 export const CodexIcon = make(ChatGpt, 1.85);
-export const AntigravityIcon = make(GoogleGemini, 2);
+/** Google's own, from https://antigravity.google/press. The margin makes it as wide as the other two. */
+export const AntigravityIcon = ({
+  className = 'size-4',
+}: {
+  className?: string;
+}) => (
+  <svg viewBox="-3 -3 213 213" aria-hidden className={`shrink-0 ${className}`}>
+    <path
+      fill="currentColor"
+      d="M175.277 181.636C185.19 189.071 200.06 184.115 186.429 170.484C145.536 130.83 154.211 21.7824 103.404 21.7824C52.598 21.7824 61.2722 130.83 20.3793 170.484C5.50921 185.354 21.6185 189.071 31.532 181.636C69.9465 155.614 67.4681 109.764 103.404 109.764C139.34 109.764 136.862 155.614 175.277 181.636Z"
+    />
+  </svg>
+);
 export const CheckCheckIcon = make(CheckCheck, 2.5);
 export const CheckIcon = make(Tick, 2.75);
 export const CloseIcon = make(Cancel, 2.25);

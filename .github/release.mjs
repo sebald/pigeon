@@ -31,8 +31,6 @@ if (step === 'check') {
     'Cargo.lock': /name = "pigeon-app"\nversion = "(.+)"/.exec(
       read('Cargo.lock'),
     )?.[1],
-    'antigravity/plugin.json': JSON.parse(read('antigravity/plugin.json'))
-      .version,
   };
   if (new Set(Object.values(versions)).size > 1)
     stop(`The versions differ: ${JSON.stringify(versions, null, 2)}`);

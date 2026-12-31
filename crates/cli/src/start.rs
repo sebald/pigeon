@@ -3,14 +3,13 @@
 //! are its own. Nothing at all if there is neither, because every session pays for what is
 //! printed here.
 
-use std::borrow::Cow;
 use std::fmt::Write;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use pigeon_store::{ANSWERED, Error, State, Store, Thread, Timestamp, answer_title};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::session::Session;
 
@@ -24,7 +23,7 @@ const LONGEST_WORK: usize = 60;
 const ASK_HERE: &str = "The user wants every session to ask them in the app Pigeon: before your first question, load the skill `pigeon:pigeon` and ask there instead of in the chat. Not if in this session they typed `/pigeon off` or wanted to be asked in the chat, also before compacting, or if the skill or the command `pigeon` is missing.
 ";
 
-const ASK_ANTIGRAVITY: &str = "The user wants interactive Antigravity sessions to ask them in the app Pigeon: before your first question, read the `pigeon` skill and ask there instead of in chat or `ask_question`. Respect `pigeon off` or a request for chat, including before compaction. Skip unattended jobs, scripts, subagents, and swarm workers. If the skill or `~/.local/bin/pigeon` is unavailable or sandbox access is declined, use chat. Keep Antigravity tool and sandbox approvals in Antigravity.
+const ASK_ANTIGRAVITY: &str = "The user wants interactive Antigravity sessions to ask them in the app Pigeon: before your first question, read the `pigeon` skill and ask there instead of in chat or `ask_question`. Respect `pigeon off` or a request for chat. Skip unattended jobs, scripts, subagents, and swarm workers. If the skill or `~/.local/bin/pigeon` is unavailable or sandbox access is declined, use chat. Keep Antigravity tool and sandbox approvals in Antigravity.
 ";
 
 /// `claude -p` in a script would wait for an answer for hours. An older Claude Code doesn't say
@@ -277,38 +276,14 @@ pub struct AntigravityStart {
     #[serde(default)]
     pub workspace_paths: Vec<PathBuf>,
     pub transcript_path: Option<PathBuf>,
-    pub artifact_directory_path: Option<PathBuf>,
     #[serde(default)]
     pub hook_event_name: String,
-}
-
-/// What Antigravity writes to `PreInvocation` hooks (camelCase protojson).
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AntigravityPreInvocation {
-    #[serde(default)]
-    pub invocation_num: u64,
-    #[serde(default)]
-    pub conversation_id: String,
-    #[serde(default)]
-    pub root_conversation_id: String,
-    pub transcript_path: Option<PathBuf>,
-    pub artifact_directory_path: Option<PathBuf>,
-    #[serde(default)]
-    pub hook_event_name: String,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct AntigravityState {
-    conversation_id: String,
-    transcript_offset: u64,
 }
 
 pub fn antigravity_attended() -> bool {
     !["CI", "PIGEON_UNATTENDED"].iter().any(|key| {
         std::env::var(key).is_ok_and(|value| !matches!(value.as_str(), "" | "0" | "false"))
-    }) && !crate::session::antigravity_non_interactive()
+    }) && !crate::session::antigravity_print()
 }
 
 fn is_subagent(conversation_id: &str, root_conversation_id: &str) -> bool {
@@ -384,91 +359,6 @@ fn antigravity_never_read(
     missing.into_iter().map(|(number, _)| number).collect()
 }
 
-fn fnv1a64(input: &str) -> u64 {
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for byte in input.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
-}
-
-fn antigravity_state_path(artifact_dir: Option<&Path>, conversation_id: &str) -> Option<PathBuf> {
-    if conversation_id.is_empty() {
-        return None;
-    }
-    let dir = artifact_dir.filter(|p| !p.as_os_str().is_empty() && p.is_absolute())?;
-    let name = format!(".pigeon-antigravity-state-{:016x}.json", fnv1a64(conversation_id));
-    Some(dir.join("scratch").join(name))
-}
-
-fn save_antigravity_state(artifact_dir: Option<&Path>, state: &AntigravityState) {
-    let Some(path) = antigravity_state_path(artifact_dir, &state.conversation_id) else {
-        return;
-    };
-    let Some(parent) = path.parent() else {
-        return;
-    };
-    if std::fs::create_dir_all(parent).is_err() {
-        return;
-    }
-    let Ok(bytes) = serde_json::to_vec(state) else {
-        return;
-    };
-    let pid = std::process::id();
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    for attempt in 0..8u32 {
-        let tmp = parent.join(format!(".pigeon-antigravity-{pid}-{nanos}-{attempt}.tmp"));
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
-            Ok(mut file) => {
-                if io::Write::write_all(&mut file, &bytes).is_err()
-                    || std::fs::rename(&tmp, &path).is_err()
-                {
-                    let _ = std::fs::remove_file(&tmp);
-                }
-                return;
-            }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(_) => return,
-        }
-    }
-}
-
-fn load_antigravity_state(artifact_dir: Option<&Path>, conversation_id: &str) -> Option<AntigravityState> {
-    let path = antigravity_state_path(artifact_dir, conversation_id)?;
-    let bytes = std::fs::read(path).ok()?;
-    serde_json::from_slice(&bytes).ok()
-}
-
-/// Byte offset of the end of the last complete `\n`-terminated line (scanning backwards from EOF).
-fn complete_line_len(path: Option<&Path>) -> u64 {
-    let Some(mut file) = path.and_then(|p| File::open(p).ok()) else {
-        return 0;
-    };
-    let Ok(len) = file.metadata().map(|m| m.len()) else {
-        return 0;
-    };
-    if len == 0 {
-        return 0;
-    }
-    let mut pos = len;
-    let mut buf = [0u8; 4096];
-    while pos > 0 {
-        let start = pos.saturating_sub(buf.len() as u64);
-        let chunk = (pos - start) as usize;
-        if file.seek(SeekFrom::Start(start)).is_err() || file.read_exact(&mut buf[..chunk]).is_err() {
-            return 0;
-        }
-        if let Some(idx) = buf[..chunk].iter().rposition(|&byte| byte == b'\n') {
-            return start + idx as u64 + 1;
-        }
-        pos = start;
-    }
-    0
-}
-
 fn shell_single_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
@@ -491,17 +381,6 @@ fn inject_system_message(text: &str) -> String {
 pub fn antigravity_start_should_run(start: &AntigravityStart) -> bool {
     start.hook_event_name == "SessionStart"
         && !is_subagent(&start.conversation_id, &start.root_conversation_id)
-        && antigravity_attended()
-}
-
-/// Cheap pre-store gate for `PreInvocation` so tool-call rounds and untracked sessions never touch `~/.pigeon`.
-pub fn antigravity_pre_invocation_should_run(input: &AntigravityPreInvocation) -> bool {
-    input.hook_event_name == "PreInvocation"
-        && input.invocation_num == 0
-        && !input.conversation_id.is_empty()
-        && !is_subagent(&input.conversation_id, &input.root_conversation_id)
-        && antigravity_state_path(input.artifact_directory_path.as_deref(), &input.conversation_id)
-            .is_some_and(|path| path.is_file())
         && antigravity_attended()
 }
 
@@ -550,15 +429,6 @@ pub fn antigravity_start(store: &Store, start: &AntigravityStart, now: Timestamp
             others.push(from_others(thread));
         }
     }
-    if ask {
-        save_antigravity_state(
-            start.artifact_directory_path.as_deref(),
-            &AntigravityState {
-                conversation_id: start.conversation_id.clone(),
-                transcript_offset: complete_line_len(start.transcript_path.as_deref()),
-            },
-        );
-    }
     let mut out = if ask { ASK_ANTIGRAVITY.to_string() } else { String::new() };
     list(&mut out, "Open questions of this conversation in Pigeon:", &own);
     let takeover = format!(
@@ -566,122 +436,4 @@ pub fn antigravity_start(store: &Store, start: &AntigravityStart, now: Timestamp
     );
     list(&mut out, &takeover, &others);
     Ok(inject_system_message(&out))
-}
-
-/// Re-injects the Pigeon instruction once after compaction on the next user turn (`invocationNum == 0`).
-pub fn antigravity_pre_invocation(store: &Store, input: &AntigravityPreInvocation) -> Result<String, Error> {
-    if !antigravity_pre_invocation_should_run(input) {
-        return Ok("{}".to_string());
-    }
-    if !store.settings().is_ok_and(|settings| settings.antigravity_ask) {
-        return Ok("{}".to_string());
-    }
-    let Some(mut state) = load_antigravity_state(input.artifact_directory_path.as_deref(), &input.conversation_id) else {
-        return Ok("{}".to_string());
-    };
-    if state.conversation_id != input.conversation_id {
-        return Ok("{}".to_string());
-    }
-    let Some(path) = input.transcript_path.as_deref() else {
-        return Ok("{}".to_string());
-    };
-    let Ok(mut file) = File::open(path) else {
-        return Ok("{}".to_string());
-    };
-    let len = file.metadata().map_or(0, |m| m.len());
-    let mut dirty = false;
-    if len < state.transcript_offset {
-        state.transcript_offset = 0;
-        dirty = true;
-    }
-    if len == state.transcript_offset {
-        if dirty {
-            save_antigravity_state(input.artifact_directory_path.as_deref(), &state);
-        }
-        return Ok("{}".to_string());
-    }
-    if file.seek(SeekFrom::Start(state.transcript_offset)).is_err() {
-        return Ok("{}".to_string());
-    }
-    let mut reader = BufReader::new(file);
-    let mut offset = state.transcript_offset;
-    let mut compacted = false;
-    let mut buf = Vec::new();
-    loop {
-        buf.clear();
-        match reader.read_until(b'\n', &mut buf) {
-            Ok(0) | Err(_) => break,
-            Ok(_) if !buf.ends_with(b"\n") => {
-                // Incomplete line mid-write: leave offset before it so the next turn re-reads it whole.
-                break;
-            }
-            Ok(n) => {
-                offset += n as u64;
-                if !compacted && let Ok(line) = std::str::from_utf8(&buf) && is_compaction_line(line) {
-                    compacted = true;
-                }
-            }
-        }
-    }
-    if offset != state.transcript_offset || dirty {
-        state.transcript_offset = offset;
-        save_antigravity_state(input.artifact_directory_path.as_deref(), &state);
-    }
-    if compacted {
-        Ok(inject_system_message(ASK_ANTIGRAVITY))
-    } else {
-        Ok("{}".to_string())
-    }
-}
-
-#[derive(Deserialize)]
-struct TranscriptKind<'a> {
-    #[serde(default, rename = "type", borrow)]
-    kind: Option<Cow<'a, str>>,
-}
-
-fn is_compaction_line(line: &str) -> bool {
-    let Ok(entry) = serde_json::from_str::<TranscriptKind<'_>>(line) else {
-        return false;
-    };
-    entry.kind.as_deref().is_some_and(|kind| {
-        let upper = kind.to_ascii_uppercase();
-        upper.contains("COMPACT") || upper.contains("CHECKPOINT") || upper.contains("CONVERSATION_SUMMARY")
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write;
-
-    #[test]
-    fn complete_line_len_scans_backwards_across_chunks() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("transcript.jsonl");
-
-        std::fs::write(&file, "").unwrap();
-        assert_eq!(complete_line_len(Some(&file)), 0);
-
-        std::fs::write(&file, "no newline yet").unwrap();
-        assert_eq!(complete_line_len(Some(&file)), 0);
-
-        std::fs::write(&file, "line1\nline2\n").unwrap();
-        assert_eq!(complete_line_len(Some(&file)), 12);
-
-        std::fs::write(&file, "line1\npartial").unwrap();
-        assert_eq!(complete_line_len(Some(&file)), 6);
-
-        // Partial tail longer than one 4096-byte chunk.
-        let mut handle = File::create(&file).unwrap();
-        handle.write_all(b"first\n").unwrap();
-        handle.write_all(&vec![b'x'; 5000]).unwrap();
-        assert_eq!(complete_line_len(Some(&file)), 6);
-    }
-
-    #[test]
-    fn antigravity_state_path_requires_absolute_artifact_dir() {
-        assert!(antigravity_state_path(Some(Path::new("relative/dir")), "conv-1").is_none());
-        assert!(antigravity_state_path(Some(Path::new("/tmp/brain/conv-1")), "conv-1").is_some());
-    }
 }

@@ -387,7 +387,7 @@ export function SettingsDialog() {
                     about={
                       settings.antigravityAsk
                         ? 'In new chats, Antigravity asks you in Pigeon instead of in chat'
-                        : 'Antigravity asks in chat unless you ask it to use Pigeon. Turn on for new chats'
+                        : 'Antigravity asks in chat unless you say “use Pigeon”. Turn on for new chats'
                     }
                   />
                   <SettingsSwitch
@@ -550,32 +550,30 @@ function AntigravityRow({ mac }: { mac: Mac }) {
   );
 }
 
-/** Antigravity's terminal sandbox blocks ~/.pigeon by default; absolute paths are required. */
+/** Antigravity's sandbox keeps commands out of ~/.pigeon. Its rules need the whole path. */
 function AntigravitySandboxRow({ pigeonHome }: { pigeonHome: string }) {
   const { pigeon } = usePigeon();
-  const rules = [
-    JSON.stringify(`read_file(${pigeonHome})`),
-    JSON.stringify(`write_file(${pigeonHome})`),
-  ].join(', ');
+  // Whoever may write there may read there too.
+  const rule = JSON.stringify(`write_file(${pigeonHome})`);
   const [copied, setCopied] = useState<{
-    rules: string;
+    rule: string;
     worked: boolean;
   } | null>(null);
-  const told = copied !== null && copied.rules === rules;
+  const told = copied !== null && copied.rule === rule;
   const about = !told
-    ? `Allow ${pigeonHome} so sandboxed sessions don't prompt`
+    ? 'If Antigravity asks for permission each time it uses Pigeon, give it this rule once'
     : copied.worked
-      ? 'Copied. Add to permissions.allow in Antigravity settings, or approve once when prompted'
-      : `Couldn't copy them. Add: ${rules}`;
+      ? 'Copied. For agy, add it to permissions.allow in ~/.gemini/antigravity-cli/settings.json. In the app, allow the folder under Settings, Permissions'
+      : `Couldn't copy it. The rule is ${rule}`;
   return (
     <SettingsRow onlyControl={told && !copied.worked}>
-      <SettingsWords name="Terminal sandbox access" about={about} live />
+      <SettingsWords name="Fewer permission prompts" about={about} live />
       <SettingsButton
         onClick={async () =>
-          setCopied({ rules, worked: await pigeon.copyLine(rules) })
+          setCopied({ rule, worked: await pigeon.copyLine(rule) })
         }
       >
-        Copy allow rules
+        Copy rule
       </SettingsButton>
     </SettingsRow>
   );

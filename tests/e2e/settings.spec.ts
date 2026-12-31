@@ -854,7 +854,7 @@ test.describe('Claude sessions', () => {
     ).toHaveCount(0);
   });
 
-  test('Antigravity sandbox rules stay on one line and show fallback text if clipboard copy fails', async ({
+  test('the rule for Antigravity stands beside its words, and there is fallback text if clipboard copy fails', async ({
     page,
   }) => {
     await open(page, 'inbox', '&claude');
@@ -863,10 +863,10 @@ test.describe('Claude sessions', () => {
       name: 'Antigravity sessions',
     });
     await agy.getByRole('button', { name: 'Connect Antigravity' }).click();
-    const copy = agy.getByRole('button', { name: 'Copy allow rules' });
+    const copy = agy.getByRole('button', { name: 'Copy rule' });
     await expect(copy).toBeVisible();
     const [labelBox, buttonBox] = await Promise.all([
-      agy.getByText('Terminal sandbox access').boundingBox(),
+      agy.getByText('Fewer permission prompts').boundingBox(),
       copy.boundingBox(),
     ]);
     expect(buttonBox!.x).toBeGreaterThan(labelBox!.x + labelBox!.width);
@@ -879,7 +879,7 @@ test.describe('Claude sessions', () => {
     });
     await copy.click();
     await expect(agy).toContainText(
-      'Couldn\'t copy them. Add: "read_file(/Users/pip/.pigeon)", "write_file(/Users/pip/.pigeon)"',
+      'Couldn\'t copy it. The rule is "write_file(/Users/pip/.pigeon)"',
     );
   });
 });

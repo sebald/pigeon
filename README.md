@@ -35,14 +35,15 @@ npx @tauri-apps/cli@2 build --debug --bundles app --config src-tauri/bundle.conf
 
 ## For your Antigravity sessions
 
-Check **Antigravity** in the empty inbox and press **Connect Antigravity** (or open Settings with ⌘ , under **Antigravity sessions**). From then on every new interactive Antigravity session (CLI, App, or IDE) asks you in Pigeon instead of in chat or `ask_question`, and wakes up automatically when you answer.
+Check **Antigravity** in the empty inbox and press **Connect Antigravity** (or open Settings with ⌘ , under **Antigravity sessions**). From then on every new Antigravity chat asks you in Pigeon instead of in chat or `ask_question`, and wakes up automatically when you answer.
 
 Pigeon links its plugin at `~/.gemini/config/plugins/pigeon` and shares `~/.local/bin/pigeon` with Claude and Codex. Your Antigravity settings and `AGENTS.md` / `GEMINI.md` files stay untouched.
 
-- **Terminal sandbox access:** Antigravity's default terminal sandbox blocks `~/.pigeon`. In Settings under **Antigravity sessions**, press **Copy allow rules** to copy the exact `read_file` and `write_file` rules for your `~/.pigeon` folder into Antigravity's file access rules (`permissions.allow` in `~/.gemini/antigravity-cli/settings.json` or Antigravity App **Settings → Permissions → File access rules**). Without those rules, Antigravity prompts once to bypass the sandbox when sending a question.
+- **Fewer permission prompts:** the sandbox for commands keeps Antigravity out of `~/.pigeon`. It is on by default in the app, in `agy` only with `--sandbox` or its setting. Then Antigravity asks you at least twice per question, for sending it and for waiting. **Copy rule** in the settings under **Antigravity sessions** gives you what allows the folder: for `agy` it goes into `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`, in the app you allow the folder under **Settings → Permissions → File access rules**.
 - **Not in this one session:** say `pigeon off` or ask to be asked in chat.
 - **Only when you ask for it:** turn off **Send questions to Pigeon automatically** under **Antigravity sessions**.
-- **Unattended runs and subagents:** `agy -p` / `--print` / `--prompt`, `agy acp`, subagents (`conversationId != rootConversationId`), `CI`, and `PIGEON_UNATTENDED=1` are skipped automatically. When scripting `agy -p` against a shared `agy server`, set `PIGEON_UNATTENDED=1` so the server's hook knows no human is attending.
+- **Unattended runs and subagents:** `agy -p` (`--print`, `--prompt`), subagents, `CI` and `PIGEON_UNATTENDED=1` are never told to ask, nobody could answer there. An editor that runs `agy acp` counts as a chat. When scripting `agy -p` against a shared `agy server`, set `PIGEON_UNATTENDED=1` so the server's hook knows no human is attending.
+- **Tried with** `agy` in the terminal. The app and the IDE read the same plugin folder, but nobody has tried them with Pigeon yet.
 - **Disconnect Antigravity** turns off automatic questions, removes Pigeon's plugin link, and keeps `~/.local/bin/pigeon` if Claude or Codex still uses it.
 
 ## For your Codex sessions
@@ -105,7 +106,7 @@ Until the public key is there, Pigeon works as usual but doesn't look for update
 
 **Every time:**
 
-1. Choose the number by [Semantic Versioning](https://semver.org) (the rules for Pigeon are in `CLAUDE.md`, "Versions"). Raise the version in `package.json`, `Cargo.toml`, and `antigravity/plugin.json`, and run `cargo check`, so that `Cargo.lock` follows.
+1. Choose the number by [Semantic Versioning](https://semver.org) (the rules for Pigeon are in `CLAUDE.md`, "Versions"). Raise the version in `package.json` and `Cargo.toml`, and run `cargo check`, so that `Cargo.lock` follows.
 2. Commit, then `git tag v0.4.0` and `git push origin main v0.4.0`.
 3. `.github/release.sh v0.4.0` in a terminal of its own. It asks for the password of the key, builds the app from a fresh copy of the tag for Apple silicon and Intel, checks it and uploads a draft. The first time, Intel needs `rustup target add x86_64-apple-darwin`. Download the `.dmg` from the draft and try it.
    Without a Mac of your own: `gh workflow run release.yml --ref v0.4.0` does the same on GitHub, but Macs are often short there.

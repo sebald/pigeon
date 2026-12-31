@@ -6,13 +6,6 @@
         "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon antigravity-start || printf '{}'; } 2>/dev/null",
         "timeout": 5
       }
-    ],
-    "PreInvocation": [
-      {
-        "type": "command",
-        "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon antigravity-pre-invocation || printf '{}'; } 2>/dev/null",
-        "timeout": 3
-      }
     ]
   }
 }

@@ -102,9 +102,6 @@ enum Command {
     /// Antigravity SessionStart hook (camelCase protojson).
     #[command(hide = true)]
     AntigravityStart,
-    /// Antigravity PreInvocation hook for compaction resilience (camelCase protojson).
-    #[command(hide = true)]
-    AntigravityPreInvocation,
     /// For the hook of the plugin: whether a session may load the skill without asking the user
     #[command(hide = true)]
     MayLoad,
@@ -155,22 +152,6 @@ fn run(command: Command, explicit_session: Option<&str>) -> Result<(), Error> {
         print(&start::antigravity_start(&store, &input, Timestamp::now())?)?;
         return Ok(());
     }
-    if matches!(command, Command::AntigravityPreInvocation) {
-        let Ok(input) = serde_json::from_reader::<_, start::AntigravityPreInvocation>(io::stdin().lock()) else {
-            print("{}")?;
-            return Ok(());
-        };
-        if !start::antigravity_pre_invocation_should_run(&input) {
-            print("{}")?;
-            return Ok(());
-        }
-        let Ok(store) = Store::open(home) else {
-            print("{}")?;
-            return Ok(());
-        };
-        print(&start::antigravity_pre_invocation(&store, &input)?)?;
-        return Ok(());
-    }
     let session_id = session_id(explicit_session);
     let store = Store::open(home)?;
     match command {
@@ -213,7 +194,7 @@ fn run(command: Command, explicit_session: Option<&str>) -> Result<(), Error> {
             print(&thread_text(&store.thread(number, Timestamp::now())?))?;
         }
         Command::Answers { work, project } => answers(&store, &work, project.as_deref(), session_id.as_deref())?,
-        Command::CodexStart | Command::AntigravityStart | Command::AntigravityPreInvocation => unreachable!(),
+        Command::CodexStart | Command::AntigravityStart => unreachable!(),
         Command::SessionStart => {
             // Without it the session still hears about its questions.
             let _ = start::find_the_command();

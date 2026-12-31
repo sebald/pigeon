@@ -1341,4 +1341,52 @@ describe('connecting Claude', () => {
     expect(pigeon.get().mac?.command).toBe('linked');
     expect(pigeon.get().antigravityProblem).toBeNull();
   });
+
+  test.each(['setCodex', 'setAntigravity'] as const)(
+    '%s(false) keeps the command if another assistant uses it, or if its own link could not be removed',
+    async turnOff => {
+      const did: string[] = [];
+      const ours = {
+        command: true,
+        skill: false,
+        codex: true,
+        antigravity: true,
+      };
+      const pigeonWith = async (
+        change: Partial<Mac>,
+        unlink: () => Promise<void>,
+      ) => {
+        const pigeon = createPigeon(
+          store([], {
+            mac: async () => needs({ command: 'linked', ours, ...change }),
+            setCodexAsk: async () => {},
+            unlinkSkill: unlink,
+            unlinkCommand: async () => void did.push('command'),
+          }).bridge,
+          SETTINGS,
+          stage,
+        );
+        await vi.waitFor(() => expect(pigeon.get().mac).not.toBeNull());
+        return pigeon;
+      };
+      const both = await pigeonWith(
+        { codexLink: 'linked', antigravityLink: 'linked' },
+        async () => {},
+      );
+      await both[turnOff](false);
+      expect(did).toEqual([]);
+
+      const own =
+        turnOff === 'setCodex'
+          ? ({ codexLink: 'linked' } as const)
+          : ({ antigravityLink: 'linked' } as const);
+      const stuck = await pigeonWith(own, () => Promise.reject('it is locked'));
+      await stuck[turnOff](false);
+      expect(did).toEqual([]);
+
+      const alone = await pigeonWith(own, async () => {});
+      await alone[turnOff](false);
+      expect(did).toEqual(['command']);
+    },
+  );
 });
