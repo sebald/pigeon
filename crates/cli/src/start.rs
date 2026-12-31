@@ -81,7 +81,7 @@ pub fn may_load(store: &Store, tool: &Tool) -> &'static str {
     }
 }
 
-/// What Claude Code writes to the hook, as far as it matters here.
+/// What Claude Code and Codex write to their hook, as far as it matters here.
 #[derive(Deserialize)]
 pub struct Start {
     session_id: String,
@@ -97,7 +97,7 @@ pub fn text(store: &Store, start: &Start, now: Timestamp) -> Result<String, Erro
     let never_read = never_read(&threads, start);
     for thread in threads.iter().rev() {
         let p = format!("P{}", thread.number);
-        let about = format!("{p} {:?} (work {:?})", thread.question.title, shortened(&thread.question.work));
+        let about = about(thread);
         if !thread.state.is_open() {
             if never_read.contains(&thread.number) {
                 own.push(format!("{about}: answered, but the answer never reached you: pigeon show {p}"));
@@ -121,8 +121,7 @@ pub fn text(store: &Store, start: &Start, now: Timestamp) -> Result<String, Erro
         } else if !listening && asked_it {
             own.push(format!("{about}: nothing waits for the answer any more. Run in the background: pigeon wait {p}"));
         } else if !listening && is_here(thread, start) {
-            let answered = if thread.state == State::Waiting { "not answered yet" } else { "answered" };
-            others.push(format!("{about}, {answered}"));
+            others.push(from_others(thread));
         }
     }
     let mut out = if all_ask(store) { ASK_HERE.to_string() } else { String::new() };
@@ -133,6 +132,15 @@ pub fn text(store: &Store, start: &Start, now: Timestamp) -> Result<String, Erro
         &others,
     );
     Ok(out)
+}
+
+fn about(thread: &Thread) -> String {
+    format!("P{} {:?} (work {:?})", thread.number, thread.question.title, shortened(&thread.question.work))
+}
+
+fn from_others(thread: &Thread) -> String {
+    let answered = if thread.state == State::Waiting { "not answered yet" } else { "answered" };
+    format!("{}, {answered}", about(thread))
 }
 
 /// Ends with "…" if something is missing, `pigeon show` has all of it.
@@ -207,11 +215,47 @@ pub fn codex_attended() -> bool {
     }) && !crate::session::codex_exec()
 }
 
-pub fn codex_context() -> String {
+const CODEX_ASK_HERE: &str = "The user chose Pigeon for questions in interactive Codex chats. Before your first question, load the pigeon skill ($pigeon) and ask there instead of in chat. For each Pigeon question, keep the turn open and collect the numbered wait result before your final response. A background command cannot restart a finished turn. Respect $pigeon off or a request for chat, including before compaction. Skip unattended jobs, scripts, automations and subagents. If the skill or command is unavailable, use chat. Keep tool approvals in Codex.";
+
+/// Also if the questions can't be read: how to ask matters more than what is open.
+pub fn codex_context(home: PathBuf, input: serde_json::Value, now: Timestamp) -> String {
+    let open = serde_json::from_value(input)
+        .ok()
+        .and_then(|start| codex_questions(&Store::open(home).ok()?, &start, now).ok())
+        .unwrap_or_default();
+    let context = if open.is_empty() { CODEX_ASK_HERE.to_string() } else { format!("{CODEX_ASK_HERE}\n\n{open}") };
     serde_json::json!({
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
-            "additionalContext": "The user chose Pigeon for questions in interactive Codex chats. Before your first question, load the pigeon skill ($pigeon) and ask there instead of in chat. For each Pigeon question, keep the turn open and collect the numbered wait result before your final response. A background command cannot restart a finished turn. Respect $pigeon off or a request for chat, including before compaction. Skip unattended jobs, scripts, automations and subagents. If the skill or command is unavailable, use chat. Keep tool approvals in Codex."
+            "additionalContext": context
         }
     }).to_string()
+}
+
+/// Like `text`, but nothing can wake a Codex chat, and all chats of the app share one process.
+/// So only the id says which questions are its own. The hook has it in what it is given,
+/// `CODEX_THREAD_ID` is only there for the commands of a chat.
+fn codex_questions(store: &Store, start: &Start, now: Timestamp) -> Result<String, Error> {
+    let this_chat = crate::codex_id(&start.session_id);
+    let (mut own, mut others) = (Vec::new(), Vec::new());
+    for thread in store.threads(now)?.iter().rev().filter(|thread| thread.state.is_open()) {
+        let (p, about) = (format!("P{}", thread.number), about(thread));
+        if thread.question.session_id.as_deref() == Some(&this_chat) {
+            own.push(if thread.listening {
+                format!("{about}: a `pigeon wait` runs for it. Collect its result before your final response. If it isn't yours, it may take the answer, then look with: ~/.local/bin/pigeon show {p}")
+            } else {
+                format!("{about}: nothing waits for the answer any more. Run and keep the turn open: ~/.local/bin/pigeon wait {p}")
+            });
+        } else if !thread.listening && is_here(thread, start) {
+            others.push(from_others(thread));
+        }
+    }
+    let mut out = String::new();
+    list(&mut out, "Open questions of this chat in Pigeon:", &own);
+    list(
+        &mut out,
+        "Questions in Pigeon from other sessions in this folder. Ignore them, unless you take over that work. Then: ~/.local/bin/pigeon answers --work <work>",
+        &others,
+    );
+    Ok(out)
 }
