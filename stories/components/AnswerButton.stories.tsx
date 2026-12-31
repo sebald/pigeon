@@ -1,6 +1,6 @@
 import preview from '../../.storybook/preview';
 import { AnswerButton } from '../../src/components/AnswerButton';
-import { NoteField } from '../../src/components/NoteField';
+import { InlineNoteField } from '../../src/components/NoteField';
 import { Alone, useThread } from '../Playground';
 
 const meta = preview.meta({
@@ -40,7 +40,7 @@ function PlayTyping() {
   if (!thread) return 'Sent.';
   return (
     <div className="p-8">
-      <NoteField thread={thread} hints={false} />
+      <InlineNoteField thread={thread} hints={false} />
       <div data-answers className="mt-4 flex flex-wrap gap-2">
         {thread.question.options.map((option, i) => (
           <AnswerButton

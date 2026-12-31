@@ -2,9 +2,10 @@ import { useState, type ReactNode } from 'react';
 
 import preview from '../../.storybook/preview';
 import { CloseIcon, ExpandIcon, MoreIcon } from '../../src/components/Icons';
-import { Rows } from '../../src/components/Rows';
-import { Button } from '../../src/components/ui/button';
+import { ChoiceRows } from '../../src/components/Rows';
+import { Button, buttonVariants } from '../../src/components/ui/button';
 import { PigeonContext } from '../../src/context';
+import { getSchema } from '../../src/lib/utils';
 import { Actions, Alone, Do, usePigeon, useThread } from '../Playground';
 
 const meta = preview.meta({
@@ -14,7 +15,7 @@ const meta = preview.meta({
   argTypes: {
     variant: {
       control: 'inline-radio',
-      options: ['default', 'secondary', 'ghost'],
+      options: [...getSchema(buttonVariants).variant.values],
     },
   },
   decorators: [
@@ -71,7 +72,8 @@ export const Sizes = meta.story({
       <Button variant="default" keys={['⌘', '↵']}>
         {LONG}
       </Button>
-      <Button size="compact">Restart to update</Button>
+      <Button size="compact">Open in full size</Button>
+      <Button size="xs">Show in Answered</Button>
       <Button size="compact" before={<ExpandIcon />} keys={['Space']}>
         Open picture
       </Button>
@@ -140,7 +142,7 @@ function Options() {
   const thread = useThread(71);
   return (
     thread && (
-      <Rows
+      <ChoiceRows
         label={thread.question.title}
         options={thread.question.options}
         recommended="A"
