@@ -488,7 +488,9 @@ fn a_session_that_sends_again_after_it_was_killed_never_asks_twice() {
     let world = World::new();
     world.ask("one", json!({ "title": "Something else?" }));
     let mut sent_before = 0;
-    for i in 0..40 {
+    let asked = |title: &str| world.store.threads(Timestamp::now()).unwrap().iter().any(|thread| thread.question.title == title);
+    // Killed ever later, and the last one only once its question is there, however slow the computer is.
+    for i in 0..=40 {
         let title = format!("Try {i}?");
         fs::remove_file(world.path("question.json")).unwrap();
         let first = {
@@ -498,18 +500,21 @@ fn a_session_that_sends_again_after_it_was_killed_never_asks_twice() {
             });
             fs::write(world.path("question.json"), question.to_string()).unwrap();
             let mut ask = world.command(PIGEON, "one").args(["ask", "question.json"]).spawn().unwrap();
-            sleep(Duration::from_micros(i * 700));
+            if i < 40 {
+                sleep(Duration::from_micros(i * 700));
+            } else {
+                until(|| asked(&title));
+            }
             let _ = ask.kill();
             ask.wait().unwrap();
-            let threads = world.store.threads(Timestamp::now()).unwrap();
-            threads.iter().any(|thread| thread.question.title == title)
+            asked(&title)
         };
         sent_before += u32::from(first);
         out(&world.run("one", &["ask", "question.json"]));
         let threads = world.store.threads(Timestamp::now()).unwrap();
         assert_eq!(threads.iter().filter(|thread| thread.question.title == title).count(), 1, "{title}");
     }
-    assert!((1..40).contains(&sent_before), "the test has to hit both sides, not {sent_before} of 40");
+    assert!((1..41).contains(&sent_before), "the test has to hit both sides, not {sent_before} of 41");
 }
 
 // 6. Pigeon was updated while a session waits.
