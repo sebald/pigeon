@@ -1,7 +1,7 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import type { ComponentProps, Ref } from 'react';
 
-import { cn } from '@/lib/utils';
+import { cn, cva, type VariantProps } from '@/lib/utils';
 
 import { Edge } from '../Edge';
 import { CloseIcon } from '../Icons';
@@ -9,7 +9,22 @@ import { Button } from './button';
 
 // From shadcn/ui (base-nova). How they open and close: .full and .dialog in app.css.
 const Dialog = DialogPrimitive.Root;
+const DialogClose = DialogPrimitive.Close;
 const DialogTitle = DialogPrimitive.Title;
+
+const dialogSheetVariants = cva({
+  base: 'dialog scrolls max-h-full w-full overflow-y-auto rounded-dialog bg-popover px-(--side) py-[22px] text-popover-foreground outline-none [--edge:var(--popover)] has-data-[slot=dialog-header]:pt-0',
+  variants: {
+    size: {
+      sm: 'max-w-[25rem] [--side:22px]',
+      md: 'max-w-[37.5rem] [--side:26px]',
+      lg: 'max-w-[56rem] [--side:22px]',
+    },
+  },
+  defaultVariants: {
+    size: 'lg',
+  },
+});
 
 /** Fills the window. */
 function DialogContent({ className, ...props }: DialogPrimitive.Popup.Props) {
@@ -27,22 +42,23 @@ function DialogContent({ className, ...props }: DialogPrimitive.Popup.Props) {
   );
 }
 
+type DialogSheetProps = DialogPrimitive.Popup.Props &
+  VariantProps<typeof dialogSheetVariants>;
+
 /** In the middle, on the dimmed window. */
 function DialogSheet({
   className,
+  size,
   children,
   ...props
-}: DialogPrimitive.Popup.Props) {
+}: DialogSheetProps) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop className="dim fixed inset-0 z-50 bg-overlay" />
       <DialogPrimitive.Viewport className="fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)] place-items-center p-4">
         <DialogPrimitive.Popup
           data-slot="dialog-sheet"
-          className={cn(
-            'dialog scrolls max-h-full w-full max-w-[56rem] rounded-dialog overflow-y-auto bg-popover px-(--side) py-[22px] has-data-[slot=dialog-header]:pt-0 text-popover-foreground outline-none [--edge:var(--popover)] [--side:22px]',
-            className,
-          )}
+          className={dialogSheetVariants({ size, className })}
           {...props}
         >
           <Edge side="top" />
@@ -97,8 +113,10 @@ function DialogHeader({
 export {
   CloseButton,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogSheet,
+  dialogSheetVariants,
   DialogTitle,
 };

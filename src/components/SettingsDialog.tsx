@@ -101,7 +101,7 @@ export function SettingsDialog() {
     // onOpenChange is only for a click beside it. Esc is in the key table.
     <Dialog open={open} onOpenChange={next => !next && back()}>
       <DialogSheet
-        className="max-w-[37.5rem] [--side:26px]"
+        size="md"
         initialFocus={() =>
           groups.current?.querySelector<HTMLElement>(
             '[role=radio][aria-checked=true]',
