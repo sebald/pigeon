@@ -10,6 +10,7 @@ import {
   type Looking,
 } from './looked';
 import { inOrder } from './order';
+import { MERGE_NOTE, offersMerge } from './pull-request';
 import { partWords, sender } from './text';
 import type {
   AnswerError,
@@ -43,6 +44,7 @@ export type View =
   | {
       kind: 'confirm';
       option: string;
+      mergeIfGreen?: boolean;
       refused?: { missing: string[]; count: number };
     }
   /** All keys on one sheet. */
@@ -440,6 +442,12 @@ export function answerInput(
   if (option === null && question.options.some(o => o.id === CHANGE))
     input.option = CHANGE;
   if (note === null && (option === null || option === CHANGE)) return null;
+  const { view } = state;
+  if (view.kind === 'confirm' && view.mergeIfGreen && view.option === option) {
+    const choice = question.options.find(o => o.id === option);
+    if (choice && offersMerge(question, choice))
+      input.note = note ? note + '\n' + MERGE_NOTE : MERGE_NOTE;
+  }
   return input;
 }
 
@@ -1109,7 +1117,8 @@ function change(state: State, action: Action): State {
         id: said.said.count,
         kind: 'sent',
         thread,
-        note: input.note ?? '',
+        // Undo and failed saves restore only the typed draft, never merge consent.
+        note: state.notes[thread.number]?.trim() ?? '',
         draft: draftOf(state, thread),
         picture: media?.kind === 'image' ? media : null,
         text,

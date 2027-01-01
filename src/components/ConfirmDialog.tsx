@@ -8,11 +8,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { CheckboxBox, CheckboxCard } from '@/components/ui/checkbox';
 
 import { usePigeon } from '../context';
 import { useFocusBack } from '../focus';
 import { ariaKeys, caps } from '../keys';
 import { lessMotion } from '../motion';
+import { confirmation, offersMerge } from '../pull-request';
 import { clock } from '../spring';
 import { QUESTION, openThread, written } from '../state';
 import { useLast } from '../use-last';
@@ -51,7 +53,8 @@ export function ConfirmDialog() {
     return () => shake?.cancel();
   }, [count]);
   const thread = useLast(view && openThread(state));
-  const id = useLast(view)?.option;
+  const last = useLast(view);
+  const id = last?.option;
   useFocusBack(view !== null, opener =>
     state.selected === thread?.number ? opener : null,
   );
@@ -59,7 +62,10 @@ export function ConfirmDialog() {
     useLast(view && thread && (written(state, thread) ? 'noted' : 'plain')) ===
     'noted';
   const option = thread?.question.options.find(o => o.id === id);
-  if (!thread || !option?.confirm) return null;
+  if (!thread || !option) return null;
+  const confirm = confirmation(thread.question, option);
+  if (!confirm) return null;
+  const checked = last?.mergeIfGreen ?? false;
   const recommended = option.id === thread.question.recommend?.option;
   const missing = refused?.missing ?? [];
 
@@ -67,8 +73,24 @@ export function ConfirmDialog() {
     // Without onOpenChange: Esc is in the key table, and nothing else closes it.
     <AlertDialog open={view !== null}>
       <AlertDialogContent ref={popup} initialFocus={cancel} finalFocus={false}>
-        <AlertDialogTitle>{option.confirm.title}</AlertDialogTitle>
-        <AlertDialogDescription>{option.confirm.text}</AlertDialogDescription>
+        <AlertDialogTitle>{confirm.title}</AlertDialogTitle>
+        <AlertDialogDescription>{confirm.text}</AlertDialogDescription>
+        {offersMerge(thread.question, option) && (
+          <CheckboxCard
+            checked={checked}
+            className="pressable mt-3 flex min-h-8 w-full items-center gap-2 rounded-lg text-left"
+            onChange={mergeIfGreen => {
+              if (view)
+                pigeon.dispatch({
+                  type: 'show',
+                  view: { ...view, mergeIfGreen },
+                });
+            }}
+          >
+            <CheckboxBox checked={checked} />
+            <span>Merge only if CI passes, without asking again</span>
+          </CheckboxCard>
+        )}
         <AlertDialogFooter>
           <Button
             ref={cancel}

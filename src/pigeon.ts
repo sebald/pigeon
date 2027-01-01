@@ -2,6 +2,7 @@ import type { Assistant, Bridge, Feedback, MacSettingsPage } from './bridge';
 import { anyReady, connectionOf, isReady, usesCommand } from './connection';
 import type { Stage } from './departure';
 import type { Looked } from './looked';
+import { confirmation } from './pull-request';
 import {
   answerable,
   answerInput,
@@ -338,7 +339,7 @@ export function createPigeon(
       if (!option) return;
       if (id === CHANGE && !state.notes[thread.number]?.trim())
         dispatch({ type: 'focus', place: 'note' });
-      else if (option.confirm)
+      else if (confirmation(thread.question, option))
         dispatch({ type: 'show', view: { kind: 'confirm', option: id } });
       else send(id);
     },
