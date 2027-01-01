@@ -16,6 +16,20 @@ import {
   update,
 } from './helpers';
 
+test('the sender identifies the asking agent when switching questions', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  const icon = page.locator('.sender').getByRole('img');
+  await expect(icon).toHaveAccessibleName('Claude');
+  await row(page, 'Merge the date picker fix?').click();
+  await expect(icon).toHaveAccessibleName('Codex');
+  await row(page, 'Which title screen?').click();
+  await expect(icon).toHaveAccessibleName('Antigravity');
+  await row(page, 'Is the new menu clear on a phone?').click();
+  await expect(icon).toHaveCount(0);
+});
+
 test('Cmd + Return takes the recommendation, the next question is there, Cmd + Z brings it back', async ({
   page,
 }) => {

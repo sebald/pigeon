@@ -5,6 +5,25 @@ import { draftOf, FILTER_NAMES, FILTERS, looksBack } from '../state';
 import { answeredAgo, sender } from '../text';
 import type { Thread } from '../types.gen';
 import { EarlierButton } from './Earlier';
+import { agentIcons } from './Icons';
+
+function SenderIcon({ sessionId }: { sessionId: string | null }) {
+  if (!sessionId) return null;
+  const agent = sessionId.startsWith('codex:')
+    ? 'Codex'
+    : sessionId.startsWith('agy:')
+      ? 'Antigravity'
+      : sessionId.includes(':')
+        ? null
+        : 'Claude';
+  if (!agent) return null;
+  const Icon = agentIcons[agent];
+  return (
+    <div data-tauri-drag-region role="img" aria-label={agent} title={agent}>
+      <Icon className="pointer-events-none size-[18px]" />
+    </div>
+  );
+}
 
 /** Who is asking. Stays at the top while the question scrolls. In one column only over the earlier answers, because the way back stands in it. */
 export function StatusLine({
@@ -42,7 +61,13 @@ export function StatusLine({
             data-tauri-drag-region
             className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5"
           >
-            <span data-tauri-drag-region>{sender(thread.question)}</span>
+            <div
+              data-tauri-drag-region
+              className="flex min-w-0 items-center gap-1.5"
+            >
+              <SenderIcon sessionId={thread.question.sessionId} />
+              <span data-tauri-drag-region>{sender(thread.question)}</span>
+            </div>
             <span data-tauri-drag-region className="text-small">
               P{thread.number}
             </span>

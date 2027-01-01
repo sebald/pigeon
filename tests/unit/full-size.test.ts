@@ -20,6 +20,7 @@ const option = (id: string, picture = false): Option => ({
   confirm: null,
 });
 const question = (more: Partial<Question>): Question => ({
+  sessionId: null,
   session: 's',
   project: 'p',
   work: 'w',

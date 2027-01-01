@@ -99,8 +99,7 @@ pub struct Question {
     pub facts: Vec<(String, String)>,
     pub pull_request: Option<String>,
     pub details: Option<String>,
-    /// Added by the command, needed to reopen the session. The page has no use for it.
-    #[cfg_attr(test, ts(skip))]
+    // The command prefixes Codex IDs with `codex:` and Antigravity IDs with `agy:`. Claude IDs have no prefix.
     pub session_id: Option<String>,
     /// The folder the session runs in.
     #[cfg_attr(test, ts(skip))]

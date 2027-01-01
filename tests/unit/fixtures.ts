@@ -42,6 +42,7 @@ export function thread(
     listening: true,
     reachedAsker: false,
     question: {
+      sessionId: null,
       session: `Session ${number}`,
       project: 'Test',
       work: 'test',

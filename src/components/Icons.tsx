@@ -83,6 +83,12 @@ export const AntigravityIcon = ({
     />
   </svg>
 );
+export const agentIcons = {
+  Claude: ClaudeIcon,
+  Codex: CodexIcon,
+  Antigravity: AntigravityIcon,
+};
+
 export const CheckCheckIcon = make(CheckCheck, 2.5);
 export const CheckIcon = make(Tick, 2.75);
 export const CloseIcon = make(Cancel, 2.25);
