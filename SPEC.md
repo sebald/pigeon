@@ -79,6 +79,7 @@ The app sends a question back to the session if a required part is missing or to
 ## Pull requests
 
 - Questions about a GitHub pull request get "Open in Codiff". Codiff is for looking, Pigeon is for deciding.
+- In a PR confirmation, the user can tick “Merge only if CI passes, without asking again”. Pigeon appends that instruction to this answer’s note. Only the session watches CI and merges. The box starts unchecked every time, including after undo.
 - Extra quick answer: "See my comments". The session reads the comments on GitHub.
 - Codiff's own inbox stays unused.
 

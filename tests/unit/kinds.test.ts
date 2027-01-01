@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { kindOf } from '../../src/kinds';
+import { offersMerge } from '../../src/pull-request';
 import type { Question } from '../../src/types.gen';
 import { option, thread } from './fixtures';
 
@@ -55,4 +56,18 @@ test('what needs the most care wins', () => {
       pullRequest: 'https://github.com/a/b/pull/1',
     }),
   ).toBe('pullRequest');
+});
+
+test('merge consent belongs only to a PR action', () => {
+  const question = thread(1, {}, { title: 'Should I do a PR?' }).question;
+  expect(offersMerge(question, option('yes'))).toBe(true);
+  for (const id of ['no', 'comments', 'show', 'change', 'done', 'A'])
+    expect(offersMerge(question, option(id))).toBe(false);
+  expect(offersMerge(question, option('A', { button: 'Open PR' }))).toBe(true);
+  expect(
+    offersMerge({ ...question, title: 'Open a draft PR?' }, option('yes')),
+  ).toBe(false);
+  expect(offersMerge({ ...question, title: 'Merge the layers?' }, final)).toBe(
+    false,
+  );
 });
