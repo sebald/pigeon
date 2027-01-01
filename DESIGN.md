@@ -165,6 +165,8 @@ Every key on the screen is a `<kbd>` that looks like a key: almost square, 5 px 
 
 [Hugeicons](https://hugeicons.com), the free set, stroke rounded (the user, 2026-12-27). All of them are in `src/components/Icons.tsx`, nothing is drawn by hand.
 
+The open question shows an 18 px icon before the session name, using the same symbol as the connection screen. Hovering over it or using a screen reader gives the agent’s name. Without a known source, the sender stands alone.
+
 A question without a picture has an icon in the list instead, so it says before it is opened whether it needs one key or a minute of reading. Pigeon reads the kind from the question itself (`src/kinds.ts`), sessions don't send it. The first that fits counts:
 
 | Icon | Question |
