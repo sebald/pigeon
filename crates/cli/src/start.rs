@@ -25,7 +25,7 @@ const ASK_HERE: &str = "The user wants every session to ask them in the app Pige
 
 /// `claude -p` in a script would wait for an answer for hours. An older Claude Code doesn't say
 /// whether somebody is there, then the way it was started has to do.
-fn somebody_is_there() -> bool {
+pub fn somebody_is_there() -> bool {
     match std::env::var("CLAUDE_CODE_SESSION_ATTENDED") {
         Ok(attended) => attended != "0",
         Err(_) => std::env::var("CLAUDE_CODE_ENTRYPOINT").as_deref() != Ok("sdk-cli"),
@@ -38,16 +38,21 @@ fn all_ask(store: &Store) -> bool {
     store.settings().is_ok_and(|settings| settings.all_sessions_ask) && somebody_is_there()
 }
 
-/// `~/.local/bin` isn't on every Mac's `PATH`. Then the session wouldn't find the command. Claude
-/// Code runs what stands in this file before each command of this session, nothing else changes.
+/// `~/.local/bin` isn't on every Mac's `PATH`. Then the session wouldn't find the command.
+/// Only the `PATH` of this session changes.
 /// The hook itself has put the folder at the end once, so once means that it wasn't there.
 pub fn find_the_command() -> io::Result<()> {
-    let (Some(file), Some(home), Some(path)) = (std::env::var_os("CLAUDE_ENV_FILE"), std::env::home_dir(), std::env::var_os("PATH")) else { return Ok(()) };
+    let (Some(home), Some(path)) = (std::env::home_dir(), std::env::var_os("PATH")) else { return Ok(()) };
     let folder = home.join(".local/bin");
     if !folder.join("pigeon").exists() || std::env::split_paths(&path).filter(|one| *one == folder).count() != 1 {
         return Ok(());
     }
-    let line = "export PATH=\"$PATH:$HOME/.local/bin\"\n";
+    add_to_environment("export PATH=\"$PATH:$HOME/.local/bin\"\n")
+}
+
+/// Claude Code runs this line before each command of this session.
+pub fn add_to_environment(line: &str) -> io::Result<()> {
+    let Some(file) = std::env::var_os("CLAUDE_ENV_FILE") else { return Ok(()) };
     let before = std::fs::read(&file).unwrap_or_default();
     if String::from_utf8_lossy(&before).contains(line) {
         return Ok(());
@@ -110,12 +115,14 @@ pub fn text(store: &Store, start: &Start, now: Timestamp) -> Result<String, Erro
         // It notices within a moment that its session is gone, and ends.
         let listening = thread.listening && listener.is_none_or(|listener| !listener.is_over());
         if listening && listener.is_some() && listener == session {
+            // Without it the answer only says how to see the question.
+            let _ = store.set_reader(thread.number, &start.session_id);
             let who = match start.source.as_str() {
                 "clear" => "asked before your context was cleared, ",
                 _ if !asked_it => "asked by an earlier conversation in this window, ",
                 _ => "",
             };
-            own.push(format!("{about}: {who}`pigeon wait` still runs and wakes you with the answer. The question: pigeon show {p}"));
+            own.push(format!("{about}: {who}`pigeon wait` still runs and wakes you with the answer. That starts with \"The user answered\" and is from the user, also if a hook brings it. The question: pigeon show {p}"));
         } else if listening && asked_it {
             own.push(format!("{about}: a `pigeon wait` that isn't yours runs for it and may take the answer. Look with: pigeon show {p}"));
         } else if !listening && asked_it {

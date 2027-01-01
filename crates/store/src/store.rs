@@ -24,6 +24,9 @@ const PICK_UP_GRACE: SignedDuration = SignedDuration::from_secs(5);
 const LISTENING: &str = "listening";
 const HANDOVER: &str = "handover";
 
+/// Names the conversation that gets the answer now, if the session was cleared meanwhile.
+const READER: &str = "reader";
+
 /// Folders with one folder per number: what everybody sees, and what is on its way out.
 const QUESTIONS: &str = "questions";
 const DELETED: &str = "deleted";
@@ -426,6 +429,17 @@ impl Store {
         (self.listening(number) && !who.is_empty()).then_some(who)
     }
 
+    /// The conversation that a running `pigeon wait` hands the answer to, if somebody said so.
+    pub fn reader(&self, number: u32) -> Option<String> {
+        fs::read_to_string(self.folder(number).join(READER)).ok()
+    }
+
+    /// The same session may hold another conversation by now, for example after `/clear`.
+    /// Counts until somebody else listens.
+    pub fn set_reader(&self, number: u32, session_id: &str) -> Result<(), Error> {
+        Ok(fs::write(self.folder(number).join(READER), session_id)?)
+    }
+
     /// Marks the question as listened to until the result is dropped. `who` names the
     /// session it is for, so that session can find it again. May be empty.
     pub fn listen(&self, number: u32, who: &str, now: Timestamp) -> Result<Listening, Error> {
@@ -435,6 +449,10 @@ impl Store {
         for _ in 0..10 {
             match file.try_lock() {
                 Ok(()) => {
+                    let name = self.folder(number).join(LISTENING);
+                    if fs::read_to_string(name).is_ok_and(|before| before != who) {
+                        let _ = fs::remove_file(self.folder(number).join(READER));
+                    }
                     file.set_len(0)?;
                     file.write_all(who.as_bytes())?;
                     return Ok(Listening(file));

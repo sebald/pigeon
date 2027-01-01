@@ -21,7 +21,7 @@ pub fn answer_title(thread: &Thread) -> String {
 pub fn short_answer_text(thread: &Thread) -> String {
     let mut out = given(thread);
     if !out.is_empty() {
-        let _ = writeln!(out, "The whole question, if you no longer know it: pigeon show P{}", thread.number);
+        let _ = writeln!(out, "The question: pigeon show P{}", thread.number);
     }
     out
 }

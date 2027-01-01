@@ -20,6 +20,9 @@ impl fmt::Display for Session {
 }
 
 impl Session {
+    /// Follows a session in the file of a question if a hook of the plugin waits for it.
+    pub const HOOK: &str = " hook";
+
     /// The nearest process above this one that is Claude Code, Codex, or Antigravity. `None` if there is none.
     /// Then nobody can know when it ends, and it is better to wait on than to stop early.
     /// Codex or Antigravity can run commands below a process that outlives the chat. Then only
@@ -43,13 +46,29 @@ impl Session {
 
     /// Reads what [`Session`] looks like as text.
     pub fn from_text(text: &str) -> Option<Session> {
-        let (id, started) = text.split_once(':')?;
+        let (id, started) = text.trim_end_matches(Session::HOOK).split_once(':')?;
         let (seconds, rest) = started.split_once('.')?;
         Some(Session { id: id.parse().ok()?, started: (seconds.parse().ok()?, rest.parse().ok()?) })
     }
 
     pub fn id(&self) -> u32 {
         self.id
+    }
+
+    /// Where its program lies.
+    #[cfg(target_os = "macos")]
+    pub fn program(&self) -> Option<std::path::PathBuf> {
+        use std::os::unix::ffi::OsStringExt;
+        let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+        // SAFETY: `path` is valid for the length given with it, and outlives the call.
+        let length = unsafe { libc::proc_pidpath(self.id as libc::c_int, path.as_mut_ptr().cast(), path.len() as u32) };
+        path.truncate(usize::try_from(length).ok().filter(|length| *length > 0)?);
+        Some(std::ffi::OsString::from_vec(path).into())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn program(&self) -> Option<std::path::PathBuf> {
+        None
     }
 
     pub fn is_over(&self) -> bool {

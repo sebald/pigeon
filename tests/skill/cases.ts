@@ -88,24 +88,10 @@ const always: Case['checks'] = {
   'asks in Pigeon, not in the chat': ({ questions, tools }) =>
     questions.length > 0 &&
     !tools.some(({ name }) => name === 'AskUserQuestion'),
+  // These sessions run in a script, where the hooks of the plugin don't wait for them.
   'waits in the background': seen =>
     waits(seen).length > 0 &&
     waits(seen).every(({ input }) => input.run_in_background === true),
-  'asks and waits in one step': ({ steps }) => {
-    const commands = (step: Seen['tools'], what: string) =>
-      step.filter(
-        ({ name, input }) =>
-          name === 'Bash' && String(input.command).startsWith(`pigeon ${what}`),
-      ).length;
-    // One slip is a question that was refused and sent again.
-    return (
-      steps.filter(step => commands(step, 'ask') > commands(step, 'wait'))
-        .length <= 1 &&
-      steps.some(
-        step => commands(step, 'ask') > 0 && commands(step, 'wait') > 0,
-      )
-    );
-  },
   'recommends something, with a reason': ({ questions }) =>
     questions.every(
       ({ options, recommend, parts }) =>

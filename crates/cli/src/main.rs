@@ -1,6 +1,7 @@
 //! The command sessions use to talk to the user. Results go to stdout, problems
 //! to stderr.
 
+mod hooks;
 mod session;
 mod start;
 
@@ -102,6 +103,66 @@ enum Command {
     /// For the hook of the plugin: whether a session may load the skill without asking the user
     #[command(hide = true)]
     MayLoad,
+    /// For the hook of the plugin: refuses a question that would lose an apostrophe in the shell
+    #[command(hide = true)]
+    HookCheck,
+    /// For the hook of the plugin: waits for the answer to what was just asked. Exits with 10 if it
+    /// printed something the session has to read, else with 0
+    #[command(hide = true)]
+    HookWait {
+        /// Only after an update of Pigeon, when the old version goes on as the new one
+        #[arg(value_parser = number)]
+        number: Option<u32>,
+        /// Print the whole question with the answer
+        #[arg(long)]
+        whole: bool,
+    },
+    /// For the hook of the plugin: ends the turn after a step that only asked
+    #[command(hide = true)]
+    HookStep,
+}
+
+/// What `hook-wait` exits with if the session has to read what it printed. Not 2, which is what an
+/// older command that doesn't know `hook-wait` exits with. The plugin turns it into 2 for Claude Code.
+const WAKE: u8 = 10;
+
+/// Claude Code ends the hook after 7 days (`timeout` in `hooks.json`). Before that, the session has to
+/// take over, or nobody would wait any more.
+const LONGEST_HOOK: Duration = Duration::from_secs(6 * 24 * 60 * 60 + 12 * 60 * 60);
+
+/// Since when a hook waits, in seconds, for the version that goes on after an update.
+const WAITS_SINCE: &str = "PIGEON_WAITS_SINCE";
+
+/// Who waits for an answer.
+struct Waiter {
+    session: Option<Session>,
+    /// The conversation that asked, as far as this command knows.
+    session_id: Option<String>,
+    /// Print the whole question too, whoever reads it.
+    whole: bool,
+    /// Set for a hook: when it started. By the clock, because Claude Code's own time may go on
+    /// while the Mac sleeps.
+    hook_since: Option<Timestamp>,
+}
+
+impl Waiter {
+    /// As early as possible: looked for later, a session that was just killed isn't found.
+    fn command() -> Waiter {
+        Waiter { session: Session::current(), session_id: session_id(), whole: false, hook_since: None }
+    }
+
+    /// For the file of the question. A hook says so, for `wait new`.
+    fn named(&self) -> String {
+        let hook = if self.hook_since.is_some() { Session::HOOK } else { "" };
+        self.session.map(|session| format!("{session}{hook}")).unwrap_or_default()
+    }
+
+    /// The conversation that asked knows its question.
+    fn text(&self, store: &Store, thread: &Thread) -> String {
+        let reader = store.reader(thread.number).or_else(|| self.session_id.clone());
+        let knows_it = !self.whole && reader.is_some() && thread.question.session_id == reader;
+        if knows_it { short_answer_text(thread) } else { answer_text(thread) }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -112,7 +173,7 @@ enum Which {
 
 fn main() -> ExitCode {
     match run(Cli::parse().command) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("{error}");
             ExitCode::FAILURE
@@ -120,7 +181,12 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(command: Command) -> Result<(), Error> {
+fn run(command: Command) -> Result<ExitCode, Error> {
+    // After nearly every step there is nothing to do, so not even the folder is opened.
+    let step = if matches!(command, Command::HookStep) { hooks::read_step(io::stdin().lock())? } else { None };
+    if matches!(command, Command::HookStep) && step.is_none() {
+        return Ok(ExitCode::SUCCESS);
+    }
     let home =
         default_home().ok_or_else(|| io::Error::other("no home folder found. Set PIGEON_HOME"))?;
     if matches!(command, Command::CodexStart) {
@@ -130,7 +196,7 @@ fn run(command: Command) -> Result<(), Error> {
                 print(&start::codex_context(home, input, Timestamp::now()))?;
             }
         }
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     // As early as possible, see `or_as_the_new_version`.
     let program = Program::current();
@@ -138,24 +204,27 @@ fn run(command: Command) -> Result<(), Error> {
     match command {
         Command::Ask { question, reply_to } => {
             let question = read_question(&question)?;
-            let texts = texts_to_compare(&question);
+            let mut more = texts_to_compare(&question);
             let number = store.ask(question, reply_to, Timestamp::now())?;
             print(&format!("P{number}\n"))?;
+            if claude_session_id().is_some() && !hooks::are_there() {
+                more += &hooks::wait_yourself(number);
+            }
             // The question is sent either way.
-            let _ = io::stderr().write_all(texts.as_bytes());
+            let _ = io::stderr().write_all(more.as_bytes());
         }
         Command::Wait { which: Which::Number(number) } => {
-            // Only once, and before it listens: looked for later, a session that was just killed isn't found.
-            let session = Session::current();
-            store
-                .listen(number, &named(session), Timestamp::now())
-                .and_then(|listening| wait(&store, number, session, listening))
-                .map_err(|error| or_as_the_new_version(error, program, session, number))?;
+            let waiter = Waiter::command();
+            wait_for(&store, number, &waiter, program)?;
         }
         Command::Wait { which: Which::New } => {
-            let session = Session::current();
-            let (number, listening) = listen_to_new(&store, session)?;
-            wait(&store, number, session, listening).map_err(|error| or_as_the_new_version(error, program, session, number))?;
+            let waiter = Waiter::command();
+            match listen_to_new(&store, &waiter)? {
+                New::Mine(number, listening) => {
+                    wait(&store, number, &waiter, listening).map_err(|error| or_as_the_new_version(error, program, &waiter, number))?;
+                }
+                New::OfAHook(number) => print(&format!("Nothing to wait for here: the answer to P{number} comes by itself.\n"))?,
+            }
         }
         Command::Update {
             number,
@@ -185,6 +254,8 @@ fn run(command: Command) -> Result<(), Error> {
         Command::SessionStart => {
             // Without it the session still hears about its questions.
             let _ = start::find_the_command();
+            // Without it `ask` tells the session to wait, as before there were hooks.
+            let _ = hooks::announce();
             let start = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
             print(&start::text(&store, &start, Timestamp::now())?)?;
         }
@@ -192,26 +263,85 @@ fn run(command: Command) -> Result<(), Error> {
             let tool = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
             print(start::may_load(&store, &tool))?;
         }
+        Command::HookCheck => {
+            let planned = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
+            print(&hooks::check(&planned))?;
+        }
+        Command::HookWait { number, whole } => return hook_wait(&store, number, whole, program),
+        Command::HookStep => print(&hooks::after_step(&store, &step.unwrap_or_default())?)?,
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Waits like `pigeon wait`, for a session that does nothing for it. Whatever goes wrong must not
+/// wake it for nothing, and must not leave it without an answer either.
+fn hook_wait(store: &Store, number: Option<u32>, whole: bool, program: Option<Program>) -> Result<ExitCode, Error> {
+    // An older one may not know that this runs in the background, and would stand still.
+    if !hooks::can_wake() {
+        return Ok(ExitCode::SUCCESS);
+    }
+    let since = std::env::var(WAITS_SINCE).ok().and_then(|since| Timestamp::from_second(since.parse().ok()?).ok());
+    let mut waiter = Waiter { whole, hook_since: Some(since.unwrap_or_else(Timestamp::now)), ..Waiter::command() };
+    let result = match number {
+        Some(number) => wait_for(store, number, &waiter, program),
+        None => {
+            let used: hooks::Used = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
+            waiter.whole = used.is_subagent();
+            let asked = used.asked(store);
+            waiter.session_id = Some(used.session_id);
+            match asked {
+                hooks::Asked::Nothing => return Ok(ExitCode::SUCCESS),
+                hooks::Asked::Question(number) => wait_for(store, number, &waiter, program),
+                hooks::Asked::Unknown => match listen_to_new(store, &waiter) {
+                    Ok(New::Mine(number, listening)) => {
+                        wait(store, number, &waiter, listening).map_err(|error| or_as_the_new_version(error, program, &waiter, number))
+                    }
+                    Ok(New::OfAHook(_)) => return Ok(ExitCode::SUCCESS),
+                    Err(error) => Err(error),
+                },
+            }
+        }
+    };
+    match result {
+        Ok(()) => {}
+        // Withdrawn, the session is gone, or somebody else waits or has it already.
+        Err(Error::NotNow(_) | Error::AlreadyListening(_) | Error::NoSuchQuestion(_)) => return Ok(ExitCode::SUCCESS),
+        Err(error) => print(&format!("Pigeon can't wait for the answer to a question any more, so look yourself. {error}\n"))?,
+    }
+    Ok(ExitCode::from(WAKE))
+}
+
+fn wait_for(store: &Store, number: u32, waiter: &Waiter, program: Option<Program>) -> Result<(), Error> {
+    store
+        .listen(number, &waiter.named(), Timestamp::now())
+        .and_then(|listening| wait(store, number, waiter, listening))
+        .map_err(|error| or_as_the_new_version(error, program, waiter, number))
 }
 
 /// The shell drops a forgotten apostrophe without an error. So whoever sent a text sees at
 /// once what the user will read, without a `pigeon show`. Not on stdout: there is only the number.
+/// Not if a hook has looked at the command already, see [`hooks::check`].
 fn texts_to_compare(question: &Question) -> String {
+    let has_text = question.text.is_some() || question.options.iter().any(|option| option.text.is_some());
+    if has_text && hooks::are_there() {
+        return "No apostrophe was lost, so there is nothing to compare.\n".to_string();
+    }
     let one = question.text.iter().map(|text| ("The text".to_string(), text));
     let several = question.options.iter().filter_map(|option| Some((format!("Text {}", option.id), option.text.as_ref()?)));
     one.chain(several).map(|(name, text)| format!("\n{name}, as the user reads it:\n{text}\n")).collect()
 }
 
-fn named(session: Option<Session>) -> String {
-    session.map(|session| session.to_string()).unwrap_or_default()
+/// What `wait new` found.
+enum New {
+    Mine(u32, Listening),
+    /// A hook of the plugin waits for it already.
+    OfAHook(u32),
 }
 
 /// The question this session has just asked, so that it can ask and wait in one step, before it
 /// knows the number. If several were asked at once, each `wait new` takes another one.
-fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listening), Error> {
-    let Some(session) = session_id() else {
+fn listen_to_new(store: &Store, waiter: &Waiter) -> Result<New, Error> {
+    let Some(session) = waiter.session_id.as_deref() else {
         return Err(Error::NotNow("Nobody knows which session this is. Wait with the number: pigeon wait P42".to_string()));
     };
     let start = Instant::now();
@@ -219,19 +349,23 @@ fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listenin
         let too_late = start.elapsed() >= LONGEST_UNTIL_ASKED;
         let now = Timestamp::now();
         let mut own = store.threads(now)?;
-        own.retain(|thread| thread.state.is_open() && thread.question.session_id.as_deref() == Some(&session));
+        own.retain(|thread| thread.state.is_open() && thread.question.session_id.as_deref() == Some(session));
         own.sort_by_key(|thread| std::cmp::Reverse(thread.asked_at));
         for thread in own.iter().filter(|thread| !thread.listening) {
             // An older one whose `wait` was stopped must not take the place of the new one.
-            let just_now = now.duration_since(thread.asked_at).unsigned_abs() < JUST_NOW;
+            let just_now = is_from_just_now(thread, now);
             if !just_now && !too_late {
                 continue;
             }
-            match store.listen(thread.number, &named(waits), now) {
+            match store.listen(thread.number, &waiter.named(), now) {
                 // Another `wait new` was faster, that one has it.
                 Err(Error::AlreadyListening(_)) => {}
-                listening => return Ok((thread.number, listening?)),
+                listening => return Ok(New::Mine(thread.number, listening?)),
             }
+        }
+        let by_a_hook = |thread: &&Thread| store.listener(thread.number).is_some_and(|who| who.ends_with(Session::HOOK));
+        if let Some(thread) = own.iter().filter(|thread| thread.listening && is_from_just_now(thread, now)).find(by_a_hook) {
+            return Ok(New::OfAHook(thread.number));
         }
         if too_late {
             let waited_for: Vec<_> = own.iter().map(|thread| format!("P{}", thread.number)).collect();
@@ -245,7 +379,11 @@ fn listen_to_new(store: &Store, waits: Option<Session>) -> Result<(u32, Listenin
     }
 }
 
-fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listening) -> Result<(), Error> {
+fn is_from_just_now(thread: &Thread, now: Timestamp) -> bool {
+    now.duration_since(thread.asked_at).unsigned_abs() < JUST_NOW
+}
+
+fn wait(store: &Store, number: u32, waiter: &Waiter, _listening: Listening) -> Result<(), Error> {
     // The answer that can still be undone, and when it was first seen here.
     let mut seen: Option<(Timestamp, Instant)> = None;
     loop {
@@ -253,7 +391,7 @@ fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listen
         // Read first, then look who is still there. The other way round it would take an answer
         // that came after the session was killed.
         let read = store.thread(number, now);
-        if session.is_some_and(|session| session.is_over()) {
+        if waiter.session.is_some_and(|session| session.is_over()) {
             return Err(Error::NotNow(format!(
                 "The session that waited for P{number} is gone. The answer is kept."
             )));
@@ -274,13 +412,16 @@ fn wait(store: &Store, number: u32, session: Option<Session>, _listening: Listen
             }
         }
         match thread.state {
+            State::Waiting if waiter.hook_since.is_some_and(|since| now.duration_since(since).unsigned_abs() >= LONGEST_HOOK) => {
+                return Ok(print(&hooks::wait_yourself(number))?);
+            }
             State::Waiting => std::thread::sleep(POLL),
             // Not longer than it can still be undone, so the session gets it right after.
             State::Answered => {
                 let left = thread.answer.as_ref().map_or(POLL, |answer| answer.deliver_at.duration_since(now).unsigned_abs());
                 std::thread::sleep(left.min(POLL));
             }
-            State::Delivered => match pick_up(store, number, now, text_for_this_session) {
+            State::Delivered => match pick_up(store, number, waiter.session_id.clone(), now, |thread| waiter.text(store, thread)) {
                 // Another session was faster. A later round says so.
                 Err(Error::NotNow(_)) => std::thread::sleep(POLL),
                 result => return result,
@@ -313,7 +454,7 @@ fn answers(store: &Store, work: &str, project: Option<&str>) -> Result<(), Error
             continue;
         }
         let before = if found { "\n==========\n\n" } else { "" };
-        match pick_up(store, thread.number, Timestamp::now(), |thread| format!("{before}{}", answer_text(thread))) {
+        match pick_up(store, thread.number, session_id(), Timestamp::now(), |thread| format!("{before}{}", answer_text(thread))) {
             Ok(()) => found = true,
             Err(Error::NotNow(_)) => {}
             // The others still go out.
@@ -382,14 +523,8 @@ fn earlier(threads: &[Thread]) -> String {
     out + "All of it: pigeon show <number>\n"
 }
 
-/// The session that asked knows its question.
-fn text_for_this_session(thread: &Thread) -> String {
-    let asked_it = thread.question.session_id.is_some() && thread.question.session_id == session_id();
-    if asked_it { short_answer_text(thread) } else { answer_text(thread) }
-}
-
-fn pick_up(store: &Store, number: u32, now: Timestamp, text: impl FnOnce(&Thread) -> String) -> Result<(), Error> {
-    store.mark_picked_up(number, session_id(), now, |thread| print(&text(thread)))?;
+fn pick_up(store: &Store, number: u32, session_id: Option<String>, now: Timestamp, text: impl FnOnce(&Thread) -> String) -> Result<(), Error> {
+    store.mark_picked_up(number, session_id, now, |thread| print(&text(thread)))?;
     Ok(())
 }
 
@@ -408,11 +543,11 @@ impl Program {
 }
 
 /// Perhaps an update of Pigeon wrote something that only the new command knows. Then this doesn't return.
-fn or_as_the_new_version(error: Error, started_as: Option<Program>, session: Option<Session>, number: u32) -> Error {
+fn or_as_the_new_version(error: Error, started_as: Option<Program>, waiter: &Waiter, number: u32) -> Error {
     match error {
         // Of a session that is gone, the new one couldn't tell any more.
-        Error::Broken(_) if !session.is_some_and(|session| session.is_over()) => {
-            restart_if_updated(started_as, session, number).unwrap_or(error)
+        Error::Broken(_) if !waiter.session.is_some_and(|session| session.is_over()) => {
+            restart_if_updated(started_as, waiter, number).unwrap_or(error)
         }
         error => error,
     }
@@ -420,7 +555,7 @@ fn or_as_the_new_version(error: Error, started_as: Option<Program>, session: Opt
 
 /// Goes on as the new version, in the same process, so the session notices nothing.
 /// Only returns if there is no new version or it can't be started.
-fn restart_if_updated(started_as: Option<Program>, session: Option<Session>, number: u32) -> Option<Error> {
+fn restart_if_updated(started_as: Option<Program>, waiter: &Waiter, number: u32) -> Option<Error> {
     let now = Program::current()?;
     if started_as? == now {
         return None;
@@ -428,8 +563,15 @@ fn restart_if_updated(started_as: Option<Program>, session: Option<Session>, num
     let program = std::env::current_exe().ok()?;
     let mut new = std::process::Command::new(program);
     // With its number: by now `new` could be another question.
-    new.args(["wait", &format!("P{number}")]);
-    if let Some(session) = session {
+    new.args([if waiter.hook_since.is_some() { "hook-wait" } else { "wait" }, &format!("P{number}")]);
+    if waiter.whole {
+        new.arg("--whole");
+    }
+    if let Some(since) = waiter.hook_since {
+        new.env(WAITS_SINCE, since.as_second().to_string());
+        new.envs(waiter.session_id.iter().map(|id| ("CLAUDE_CODE_SESSION_ID", id)));
+    }
+    if let Some(session) = waiter.session {
         new.env(CLAUDE_PID, session.id().to_string());
     }
     Some(new.exec().into())
@@ -476,10 +618,12 @@ fn unreadable(error: io::Error) -> String {
     format!("can't be read ({error}). Check the path")
 }
 
+fn claude_session_id() -> Option<String> {
+    std::env::var("CLAUDE_CODE_SESSION_ID").ok().filter(|id| !id.is_empty())
+}
+
 fn session_id() -> Option<String> {
-    std::env::var("CLAUDE_CODE_SESSION_ID")
-        .ok()
-        .filter(|id| !id.is_empty())
+    claude_session_id()
         .or_else(|| {
             std::env::var("CODEX_THREAD_ID")
                 .ok()

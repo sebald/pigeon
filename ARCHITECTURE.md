@@ -14,6 +14,7 @@
     log.jsonl        one event per line, only ever appended
     media/r1-A.png   an APFS clone, made when the question is sent, r1 = revision
     listening        locked (flock) by a running `pigeon wait 42`, names the process of its session
+    reader           the conversation that gets the answer now, if the session was cleared while it waits
     handover         locked while its answer is printed, so nobody can undo it or get it twice
   deleted/42/        on its way out. The highest one stays as an empty folder, so its number stays used
 ```
@@ -34,7 +35,7 @@ Media is cloned, not copied: `fs::copy` uses APFS clones on macOS. Measured on 2
 | `crates/cli` | The command `pigeon` for sessions | store |
 | `src-tauri` | The Mac app: window, Dock number, jump, menu | store |
 | `src` | The page: React, Base UI, Tailwind | `src/bridge.ts` only |
-| `plugin` | The skill and the hook for Claude Code | the command |
+| `plugin` | The skill and the hooks for Claude Code | the command |
 | `codex` | The skill for Codex | the command |
 | `antigravity` | The plugin (skill and hooks) for Antigravity | the command |
 
@@ -114,14 +115,15 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 
 | Command | Does |
 |---|---|
-| `pigeon ask question.json` | Checks it, prints `P42`. Everything that is wrong at once, each with what to do. Texts come back on stderr as they arrived, so that a lost apostrophe is seen without `show`. `-` reads it from stdin. `--reply-to P42` puts it into an existing thread |
+| `pigeon ask question.json` | Checks it, prints `P42`. Everything that is wrong at once, each with what to do. Texts come back on stderr as they arrived, so that a lost apostrophe is seen without `show`, except where a hook has looked for one already. In Claude Code without the hooks it also says to run `pigeon wait P42`. `-` reads it from stdin. `--reply-to P42` puts it into an existing thread |
 | `pigeon wait P42` | Blocks until the answer is there, prints it, exits 0. A session runs it in the background |
-| `pigeon wait new` | The same for the question this session has just asked and nothing waits for. Sent in the same step as `ask` |
+| `pigeon wait new` | The same for the question this session has just asked and nothing waits for. Only sessions with an older skill send it, in the same step as `ask` |
 | `pigeon update P42 question.json --change "..."` | New revision |
 | `pigeon withdraw P42 --reason "..."` | |
 | `pigeon show P42` | The thread as text |
 | `pigeon answers --work pip-hat` | Answers nobody has picked up, with the whole question. Then, one line each, the last 5 that were |
 | `pigeon session-start` | Only for the hook of the Claude plugin, see below |
+| `pigeon hook-check`, `hook-wait`, `hook-step` | Only for the hooks of the Claude plugin, see "Asking in one step" |
 | `pigeon codex-start` | Only for the Codex `SessionStart` hook |
 | `pigeon antigravity-start` | Only for the hook of the Antigravity plugin, see below |
 
@@ -138,11 +140,29 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 5. **`ask` was cut off, and the session sends it again.** The same words and pictures from the same session (`sessionId`) get the number they already have, until that answer is picked up.
 6. **An update of Pigeon while a session waits.** If a running `wait` can't understand the log and its own file was replaced, it goes on as the new version, in the same process.
 7. **The tab was closed, or the Mac restarted.** Nobody can be woken then. The hook tells the session when it comes back. A new session in the same folder or repository hears of it too, to take over if it wants.
-8. **`/clear`.** The session has a new id and forgot the question, but `wait` runs on. The hook finds it through the process named in `listening`.
+8. **`/clear`.** The session has a new id and forgot the question, but `wait` runs on. The hook finds it through the process named in `listening`, and writes the new id into `reader`. So the whole question comes with the answer.
 
-9. **`wait new` starts before its question is there, or finds another one.** It looks for 10 seconds, only at questions of its own session from the last 10 seconds. After that also at an older one that lost its `wait`, else it says that nothing was asked. Several at once each take another question. After an update of Pigeon it goes on with the number.
+9. **`wait new` starts before its question is there, or finds another one.** It looks for 10 seconds, only at questions of its own session from the last 10 seconds. After that also at an older one that lost its `wait`, else it says that nothing was asked. Several at once each take another question. After an update of Pigeon it goes on with the number. If a hook waits already (`listening` ends with "hook"), it ends and says so.
 
-**The hook** (`plugin/hooks/hooks.json`) runs `pigeon session-start` whenever a session starts, comes back, was cleared or compacted. It prints nothing if nothing is open, because every session pays for each word. An older command doesn't know it and stays silent too.
+### Asking in one step
+
+In Claude Code a question costs one step, and the answer is in the message that wakes the session. Three hooks around `pigeon ask` do that (`plugin/hooks/hooks.json`, `crates/cli/src/hooks.rs`), tried with Claude Code 2.1.358 on 2027-01-01:
+
+- **`hook-check`, before the command** (`PreToolUse`): refuses a question in which the shell would drop an apostrophe, so nothing wrong is sent and no text has to be printed back. Only the command still shows it, `ask` can't know.
+- **`hook-wait`, after it** (`PostToolUse`, `asyncRewake`): is `pigeon wait` with the number that `ask` printed. All of the list above holds for it too. What it prints wakes the session, as "Stop hook feedback". If the question was withdrawn, the session is gone or something else waits, it ends and wakes nobody. A subagent's answer brings the whole question, because the main conversation may get it.
+  - It exits with 10 to wake, and the line in `hooks.json` makes 2 of it, which is what Claude Code wants. An older `pigeon` that doesn't know the command exits with 2 by itself: then the session is told to wait with the number.
+  - Claude Code ends it after 7 days (`timeout`). Half a day before, it wakes the session to run `pigeon wait`. After an update the new version goes on with the same start (`PIGEON_WAITS_SINCE`). **So `hook-wait P42` has to stay in later versions.**
+- **`hook-step`, after every step of every session** (`PostToolBatch`): ends the turn (`continue: false`) and shows "P42 is waiting in Pigeon: <title>". Only if the step had nothing but `pigeon ask`, all of them were sent and all are `blocked`. With anything else in the step the session goes on: nobody has read yet what came out of it, and Claude Code doesn't say there whether it failed. Never in a subagent. It takes about 10 ms, 12 with 200 KB of results, 6 of them for the shell (2027-01-01).
+
+**Who waits is decided by `ask` alone.** Either it prints only the number, then the hook waits, or also "Nothing waits for the answer yet … pigeon wait P42", then the session does, and the hook reads that and ends. It knows by `PIGEON_HOOKS`, which `session-start` sets for the commands of the session through `CLAUDE_ENV_FILE`:
+
+- only if the plugin has the hooks (`PIGEON_PLUGIN_WAKES` in `hooks.json`; an older plugin may run a newer command), in a terminal, with somebody there, and from Claude Code 2.1.358 on. An older one may not know `asyncRewake` and would stand still until the answer comes, so `hook-wait` looks at the same things itself.
+- It names the process of the session. A session that another one starts inherits the variable, but is another process. After a resume the hook runs again.
+- **If the hook doesn't start although it should**, `hook-step` notices: nothing holds `listening` a second after the question was sent. Then it tells the session to wait. Not noticed is a `pigeon ask` inside a script, whose command doesn't say so.
+
+Claude Code may stop waking a session if a hook "keeps exiting quickly", 8 times in a row (its changelog, 2.1.333). 11 answers in a row, each about 4 s after its question, all arrived.
+
+**The hook at the start** (`SessionStart`) runs `pigeon session-start` whenever a session starts, comes back, was cleared or compacted. It prints nothing if nothing is open, because every session pays for each word. An older command doesn't know it and stays silent too.
 
 **Codex has its own**, `pigeon codex-start`, only with its switch on. It always says how to ask, and after that which questions are open: the chat's own, with the command to wait again, and those of other sessions in the same folder or repository that nothing waits for. Which chat it is stands only in what the hook is given (`session_id`), `CODEX_THREAD_ID` is there just for the commands of a chat. The process says nothing either, all chats of the app share one. If the questions can't be read, how to ask is still said.
 
@@ -157,7 +177,7 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 - **Not in a script.** `claude -p` in auto mode asked, and then waited for the answer without end. So nothing is said if Claude Code says that nobody is there (`CLAUDE_CODE_SESSION_ATTENDED=0`), or, if it says nothing about that, if it was started as `sdk-cli`. Neither was found in its docs.
 - Outside auto mode Claude Code asks the user before a session loads the skill.
 
-**What it costs:** each step of a session reads its whole conversation again, often 100,000 tokens, so steps count more than words (measured on 2026-12-29). That is why `ask` and `wait new` go out in one step, and `ask` stays in the foreground: its number and its mistakes are there at once. An app up to 0.4.0 doesn't know `new` and asks for the number, the skill says what to do then. `wait` gives the session that asked only the answer, and says how to see the question again. Any other session gets the whole question with it. The skill has the common kinds in one line each. What can't be taken back, texts and `parts` are files of their own, read only when needed.
+**What it costs:** each step of a session reads its whole conversation again, often 100,000 tokens, so steps count more than words (measured on 2026-12-29). That is why the hooks above do the waiting, and `ask` stays in the foreground: its number and its mistakes are there at once. Without the hooks it takes two more steps: `pigeon wait P42`, and reading what it printed. `wait` gives the session that asked only the answer, and says how to see the question again. Any other session gets the whole question with it. The skill has the common kinds in one line each. What can't be taken back, texts and `parts` are files of their own, read only when needed.
 
 ## The page and the app
 

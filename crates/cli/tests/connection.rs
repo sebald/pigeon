@@ -730,7 +730,7 @@ fn a_cleared_session_hears_what_it_still_waits_for() {
     assert!(text.contains("P1 \"Which colour?\"") && text.contains("before your context was cleared, `pigeon wait` still runs") && text.contains("pigeon show P1"), "{text}");
     world.answer(&p, "for the cleared one");
     let text = out(&waiting.wait_with_output().unwrap());
-    assert!(text.contains("for the cleared one") && text.contains("pigeon show P1"), "{text}");
+    assert!(text.contains("for the cleared one") && text.contains("Context: For the button."), "{text}");
 }
 
 /// What a session is told at its start if the user wants to be asked here by all of them.
@@ -983,13 +983,433 @@ fn asking_prints_the_texts_back_but_only_the_number_to_stdout() {
     ] }));
     let same = world.run("one", &["ask", "question.json"]);
     assert_eq!(out(&same), "P1\n");
+    let wait = "Nothing waits for the answer yet. Run in the background, unless you sent `pigeon wait new` with it: pigeon wait P1\n";
+    assert!(problems(&same).ends_with(wait), "{}", problems(&same));
     assert!(problems(&same).contains("Text A, as the user reads it:\nIt's rock'n'roll."), "{}", problems(&same));
     assert!(problems(&same).contains("Second draft."));
     let updated = world.run("one", &["update", "P1", "question.json", "--change", "Same."]);
     assert_eq!(out(&updated), "P1 is updated.\n");
-    assert_eq!(problems(&updated), problems(&same));
+    assert_eq!(problems(&updated) + wait, problems(&same));
 
     let plain = world.ask("one", json!({}));
     let again = world.run("one", &["update", &plain, "question.json", "--change", "Same."]);
     assert_eq!(problems(&again), "");
+}
+
+// 10. The hooks of the plugin: nobody has to wait, and a step that only asked ends the turn.
+
+/// The command of a hook, as it stands in the plugin.
+fn hook(event: &str, which: usize) -> String {
+    let hooks: Value = serde_json::from_str(include_str!("../../../plugin/hooks/hooks.json")).unwrap();
+    hooks["hooks"][event][which]["hooks"][0]["command"].as_str().unwrap().to_string()
+}
+
+/// A session whose Claude Code runs the hooks of the plugin. This test is its process.
+struct Hooked<'a> {
+    world: &'a World,
+    /// What `session-start` told Claude Code to set for the commands.
+    marker: Option<String>,
+}
+
+impl<'a> Hooked<'a> {
+    fn new(world: &'a World) -> Hooked<'a> {
+        Hooked::with(world, "claude-code_2-1-358_agent")
+    }
+
+    /// Starts like every session, and reads what its commands get in their environment.
+    fn with(world: &'a World, claude: &str) -> Hooked<'a> {
+        fs::create_dir(world.path("bin")).unwrap();
+        fs::copy(PIGEON, world.path("bin/pigeon")).unwrap();
+        let file = world.path("environment");
+        let mut session = Hooked { world, marker: None };
+        let mut command = session.shell(&hook("SessionStart", 0));
+        command.env("CLAUDE_ENV_FILE", &file).env("AI_AGENT", claude);
+        out(&feed(command, &json!({ "session_id": "one", "cwd": world.here(), "source": "startup" })).wait_with_output().unwrap());
+        let text = fs::read_to_string(&file).unwrap_or_default();
+        session.marker = text.lines().find_map(|line| line.strip_prefix("export PIGEON_HOOKS=")).map(String::from);
+        session
+    }
+
+    fn shell(&self, line: &str) -> Command {
+        let mut command = self.world.command("/bin/sh", "one");
+        command
+            .args(["-c", line])
+            .env("PATH", format!("{}:/usr/bin:/bin", self.world.path("bin").display()))
+            // Not the user's own folder, there may be a command in it.
+            .env("HOME", self.world.temp.path())
+            .env("AI_AGENT", "claude-code_2-1-358_agent")
+            .env("CLAUDE_CODE_ENTRYPOINT", "cli")
+            .env("CLAUDE_CODE_SESSION_ATTENDED", "1")
+            .envs(self.marker.iter().map(|marker| ("PIGEON_HOOKS", marker)));
+        command
+    }
+
+    /// Asks with a command like those in the skill, and hands back the call and the hook that waits.
+    fn ask(&self, change: Value) -> (Value, Option<Child>) {
+        let mut question = json!({
+            "session": "Forms", "project": "Tulip", "work": "login", "title": "Which colour?", "context": "For the button.",
+            "options": [{ "id": "A", "button": "Red" }, { "id": "B", "button": "Blue" }],
+            "recommend": { "option": "A", "short": "I would take red.", "reason": "It stands out." },
+            "blocked": true, "visual": false
+        });
+        for (name, value) in change.as_object().unwrap() {
+            question[name] = value.clone();
+        }
+        self.run(&format!("pigeon ask - <<< '{question}'"), None)
+    }
+
+    /// Runs a command like the Bash tool. Claude Code starts the hook only after one that worked.
+    fn run(&self, line: &str, agent: Option<&str>) -> (Value, Option<Child>) {
+        let output = self.shell(line).output().unwrap();
+        let printed = format!("{}{}", String::from_utf8_lossy(&output.stdout), problems(&output)).trim().to_string();
+        let worked = output.status.success();
+        let waits = worked.then(|| self.after(line, &printed, agent));
+        let response = if worked { printed } else { format!("Exit code 1\n{printed}") };
+        (json!({ "tool_name": "Bash", "tool_input": { "command": line }, "tool_response": response }), waits)
+    }
+
+    /// The hook that waits, after this command printed this.
+    fn after(&self, line: &str, printed: &str, agent: Option<&str>) -> Child {
+        feed(self.shell(&hook("PostToolUse", 0)), &used(line, printed, agent))
+    }
+
+    /// What the hook says after a step with these calls.
+    fn step(&self, calls: &[&Value], agent: Option<&str>) -> Value {
+        let mut step = json!({ "session_id": "one", "hook_event_name": "PostToolBatch", "tool_calls": calls });
+        if let Some(agent) = agent {
+            step["agent_id"] = json!(agent);
+        }
+        let said = out(&feed(self.shell(&hook("PostToolBatch", 0)), &step).wait_with_output().unwrap());
+        if said.is_empty() { Value::Null } else { serde_json::from_str(&said).unwrap() }
+    }
+}
+
+fn used(line: &str, printed: &str, agent: Option<&str>) -> Value {
+    let mut used = json!({
+        "session_id": "one", "hook_event_name": "PostToolUse", "tool_name": "Bash",
+        "tool_input": { "command": line }, "tool_response": { "stdout": printed, "stderr": "" }
+    });
+    if let Some(agent) = agent {
+        used["agent_id"] = json!(agent);
+    }
+    used
+}
+
+fn feed(mut command: Command, input: &Value) -> Child {
+    let mut child = command.stdin(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+    child
+}
+
+/// The text a hook wakes the session with.
+fn woken(hook: Child) -> String {
+    let output = hook.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(2), "{}", problems(&output));
+    problems(&output)
+}
+
+fn ends_silently(hook: Child) {
+    let output = hook.wait_with_output().unwrap();
+    assert_eq!((output.status.code(), problems(&output).as_str()), (Some(0), ""));
+}
+
+/// Takes back what is still open, so that no hook outlives its test.
+fn clean_up(world: &World, hooks: impl IntoIterator<Item = Child>) {
+    for thread in world.store.threads(Timestamp::now()).unwrap().iter().filter(|thread| thread.state == State::Waiting) {
+        world.store.withdraw(thread.number, "Test.", Timestamp::now()).unwrap();
+    }
+    hooks.into_iter().for_each(ends_silently);
+}
+
+fn times_picked_up(world: &World, p: &str) -> usize {
+    fs::read_to_string(world.path(&format!("home/questions/{}/log.jsonl", number(p)))).unwrap().matches("pickedUp").count()
+}
+
+#[test]
+fn a_hook_ends_the_turn_and_wakes_the_session_with_the_answer() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (call, waits) = session.ask(json!({}));
+    assert_eq!(call["tool_response"], "P1", "every word more costs each session");
+    assert_eq!(session.step(&[&call], None), json!({ "continue": false, "stopReason": "P1 is waiting in Pigeon: Which colour?" }));
+
+    world.answer("P1", "but darker");
+    let text = woken(waits.unwrap());
+    assert_eq!(text, "The user answered P1: Which colour?\n\nChosen: Blue (option B)\nNote from the user: but darker\nThe question: pigeon show P1\n");
+    assert_eq!((world.thread("P1").state, times_picked_up(&world, "P1")), (State::Done, 1));
+}
+
+#[test]
+fn two_at_once_each_bring_their_own_answer() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (first, first_waits) = session.ask(json!({ "title": "First?" }));
+    let (second, second_waits) = session.ask(json!({ "title": "Second?" }));
+    assert_eq!(session.step(&[&first, &second], None)["stopReason"], "P1 is waiting in Pigeon: First?\nP2 is waiting in Pigeon: Second?");
+    world.answer("P2", "for the second");
+    assert!(woken(second_waits.unwrap()).contains("for the second"));
+    world.answer("P1", "for the first");
+    let text = woken(first_waits.unwrap());
+    assert!(text.contains("for the first") && !text.contains("for the second"), "{text}");
+}
+
+#[test]
+fn a_step_goes_on_if_one_of_its_questions_was_refused() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (good, waits) = session.ask(json!({}));
+    let (bad, none) = session.ask(json!({ "title": "" }));
+    assert!(none.is_none() && bad["tool_response"].as_str().unwrap().contains("not sent"), "{bad}");
+    assert_eq!(session.step(&[&good, &bad], None), Value::Null);
+    assert_eq!(session.step(&[&bad], None), Value::Null);
+    clean_up(&world, waits);
+}
+
+#[test]
+fn a_step_goes_on_if_there_is_work_left_or_something_else_ran() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (blocked, one) = session.ask(json!({}));
+    let (free, two) = session.ask(json!({ "title": "And the link?", "blocked": false }));
+    assert_eq!(session.step(&[&free], None), Value::Null);
+    assert_eq!(session.step(&[&blocked, &free], None), Value::Null);
+    let other = json!({ "tool_name": "Read", "tool_input": { "file_path": "/a" }, "tool_response": "1\tpigeon ask \n" });
+    assert_eq!(session.step(&[&blocked, &other], None), Value::Null, "nobody has read it yet");
+    let push = json!({ "tool_name": "Bash", "tool_input": { "command": "git push" }, "tool_response": "Exit code 1\nrejected" });
+    assert_eq!(session.step(&[&push, &blocked], None), Value::Null);
+    assert_eq!(session.step(&[&push], None), Value::Null);
+    // The answer comes all the same.
+    world.answer("P2", "while it works");
+    assert!(woken(two.unwrap()).contains("while it works"));
+    clean_up(&world, one);
+}
+
+#[test]
+fn a_withdrawn_question_wakes_nobody_and_an_updated_one_brings_the_newest_answer() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (_, withdrawn) = session.ask(json!({}));
+    let (call, updated) = session.ask(json!({ "title": "Which link?" }));
+    until(|| world.thread("P1").listening && world.thread("P2").listening);
+    out(&world.run("one", &["withdraw", "P1", "--reason", "Solved."]));
+    ends_silently(withdrawn.unwrap());
+
+    let line = call["tool_input"]["command"].as_str().unwrap().replace("pigeon ask -", "pigeon update P2 - --change \"Shorter.\"").replace("Blue", "Green");
+    let (printed, again) = session.run(&line, None);
+    assert_eq!(printed["tool_response"], "P2 is updated.");
+    ends_silently(again.unwrap());
+    world.answer("P2", "the new one");
+    let text = woken(updated.unwrap());
+    assert!(text.starts_with("The user answered P2, version 2: ") && text.contains("Green"), "{text}");
+}
+
+#[test]
+fn a_hook_ends_with_its_session_and_leaves_the_answer() {
+    let world = World::new();
+    let hooked = Hooked::new(&world);
+    let p = world.ask("one", json!({}));
+    let (input, script, printed) = (world.path("used.json"), world.path("hook.sh"), world.path("printed"));
+    fs::write(&input, used("pigeon ask q.json", &p, None).to_string()).unwrap();
+    fs::write(&script, hook("PostToolUse", 0)).unwrap();
+    let line = format!("/bin/sh '{}' < '{}' 2> '{}'; true", script.display(), input.display(), printed.display());
+    let mut perl = world.command("/usr/bin/perl", "one");
+    perl.args(["-e", "$ENV{CLAUDE_PID} = $$; system('/bin/sh', '-c', $ARGV[0]); sleep 60", &line]);
+    for (name, value) in hooked.shell("").get_envs().filter(|(name, _)| *name != "CLAUDE_PID") {
+        value.map(|value| perl.env(name, value));
+    }
+    let session = perl.spawn().unwrap();
+    until(|| world.thread(&p).listening);
+    end(session);
+    until(|| !world.thread(&p).listening);
+    world.answer(&p, "for whoever comes next");
+    sleep(Duration::from_millis(700));
+    assert_eq!(world.thread(&p).state, State::Delivered);
+    assert_eq!(fs::read_to_string(printed).unwrap(), "");
+}
+
+#[test]
+fn after_clear_a_hook_brings_the_whole_question() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (_, waits) = session.ask(json!({}));
+    until(|| world.thread("P1").listening);
+    let told = world.starts("after", "clear", &world.here(), "");
+    assert!(told.contains("is from the user") && told.contains("still runs"), "{told}");
+    assert!(!told.contains("The user answered P"), "it would look as if the answer was read");
+    world.answer("P1", "but darker");
+    let text = woken(waits.unwrap());
+    assert!(text.contains("but darker") && text.contains("Context: For the button."), "{text}");
+}
+
+#[test]
+fn a_hook_goes_on_as_the_new_version() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (_, waits) = session.ask(json!({}));
+    until(|| world.thread("P1").listening);
+    update(&world, &world.path("bin/pigeon"), "#!/bin/sh\necho \"the new version got: $* as $CLAUDE_CODE_SESSION_ID\"\nexit 10\n");
+    assert_eq!(woken(waits.unwrap()), "the new version got: hook-wait P1 as one\n");
+}
+
+#[test]
+fn a_session_with_the_old_skill_gets_each_answer_once() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    // The hook is faster.
+    let (call, waits) = session.ask(json!({}));
+    until(|| world.thread("P1").listening);
+    assert!(out(&session.shell("pigeon wait new").output().unwrap()).contains("comes by itself"));
+    let background = json!({ "tool_name": "Bash", "tool_input": { "command": "pigeon wait new", "run_in_background": true }, "tool_response": "Command running in background with ID: b1" });
+    assert_eq!(session.step(&[&call, &background], None)["continue"], false);
+    world.answer("P1", "once");
+    assert!(woken(waits.unwrap()).contains("once"));
+
+    // `wait new` is faster.
+    let waiting = session.shell("pigeon wait new").spawn().unwrap();
+    let p = world.ask("one", json!({ "title": "Another?" }));
+    until(|| world.thread(&p).listening);
+    ends_silently(session.after("pigeon ask q.json", &p, None));
+    world.answer(&p, "twice?");
+    assert!(out(&waiting.wait_with_output().unwrap()).contains("twice?"));
+    assert_eq!(times_picked_up(&world, &p), 1);
+}
+
+#[test]
+fn without_the_hooks_the_session_is_told_to_wait_and_no_hook_does() {
+    for claude in ["claude-code_2-1-357_agent", "something else"] {
+        let world = World::new();
+        let session = Hooked::with(&world, claude);
+        assert_eq!(session.marker, None, "{claude}");
+        let (call, waits) = session.ask(json!({}));
+        assert!(call["tool_response"].as_str().unwrap().contains("with it: pigeon wait P1"), "{call}");
+        ends_silently(waits.unwrap());
+        assert_eq!(session.step(&[&call], None), Value::Null);
+        assert!(!world.thread("P1").listening);
+    }
+}
+
+#[test]
+fn an_older_claude_code_never_stands_still_for_the_hook() {
+    let world = World::new();
+    let p = world.ask("one", json!({}));
+    let session = Hooked::new(&world);
+    for (name, value) in [("AI_AGENT", "claude-code_2-1-200_agent"), ("CLAUDE_CODE_ENTRYPOINT", "sdk-cli"), ("CLAUDE_CODE_SESSION_ATTENDED", "0")] {
+        let mut command = session.shell(&hook("PostToolUse", 0));
+        command.env(name, value);
+        ends_silently(feed(command, &used("pigeon ask q.json", &p, None)));
+    }
+}
+
+#[test]
+fn what_a_session_starts_does_not_count_on_its_hooks() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    world.ask("two", json!({}));
+    // Another process with the same environment.
+    let script = "$ENV{CLAUDE_PID} = $$; exit(system(@ARGV) >> 8)";
+    let mut other = world.command("/usr/bin/perl", "two");
+    other.env("PIGEON_HOOKS", session.marker.unwrap()).args(["-e", script, PIGEON, "ask", "question.json"]);
+    assert!(problems(&other.output().unwrap()).contains("pigeon wait P1"));
+}
+
+#[test]
+fn a_resumed_session_has_its_hooks_again_and_says_so_once() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let file = world.path("environment");
+    fs::write(&file, "export PIGEON_HOOKS=1:2.3\n").unwrap();
+    for _ in 0..2 {
+        let mut command = session.shell(&hook("SessionStart", 0));
+        command.env("CLAUDE_ENV_FILE", &file);
+        out(&feed(command, &json!({ "session_id": "one", "cwd": "/", "source": "resume" })).wait_with_output().unwrap());
+    }
+    let marker = session.marker.unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), format!("export PIGEON_HOOKS=1:2.3\nexport PIGEON_HOOKS={marker}\n"));
+}
+
+#[test]
+fn a_subagent_never_ends_the_turn_and_its_answer_brings_the_question() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let p = world.ask("one", json!({ "blocked": true }));
+    let waits = session.after("pigeon ask q.json", &p, Some("helper"));
+    let call = json!({ "tool_name": "Bash", "tool_input": { "command": "pigeon ask q.json" }, "tool_response": p });
+    assert_eq!(session.step(&[&call], Some("helper")), Value::Null);
+    world.answer(&p, "for the helper");
+    let text = woken(waits);
+    assert!(text.contains("for the helper") && text.contains("Context: For the button."), "{text}");
+}
+
+#[test]
+fn a_question_nothing_waits_for_is_named_right_away() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    // As if Claude Code hadn't started the hook.
+    let p = world.ask("one", json!({ "blocked": true }));
+    let call = json!({ "tool_name": "Bash", "tool_input": { "command": "pigeon ask q.json" }, "tool_response": p });
+    let said = session.step(&[&call], None);
+    assert!(said["hookSpecificOutput"]["additionalContext"].as_str().unwrap().contains("pigeon wait P1"), "{said}");
+    assert!(said.get("continue").is_none());
+
+    // Two in one command: the hook can only wake once.
+    let q = world.ask("one", json!({ "title": "Two?" }));
+    let (call, waits) = session.run(&format!("echo {p}; echo {q} # pigeon ask "), None);
+    let said = session.step(&[&call], None).to_string();
+    assert!(said.contains("pigeon wait P2") && !said.contains("pigeon wait P1"), "{said}");
+    clean_up(&world, waits);
+}
+
+#[test]
+fn a_hook_finds_the_question_also_if_its_number_was_not_printed() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let waits = session.after("pigeon ask q.json", "", None);
+    let p = world.ask("one", json!({}));
+    world.answer(&p, "found");
+    assert!(woken(waits).contains("found"));
+}
+
+#[test]
+fn a_hook_hands_over_before_claude_code_ends_it() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let p = world.ask("one", json!({}));
+    let mut command = session.shell(&hook("PostToolUse", 0));
+    let week = Timestamp::now() - Duration::from_secs(6 * 24 * 60 * 60 + 13 * 60 * 60);
+    command.env("PIGEON_WAITS_SINCE", week.as_second().to_string());
+    assert!(woken(feed(command, &used("pigeon ask q.json", &p, None))).contains("pigeon wait P1"));
+    assert_eq!(world.thread("P1").state, State::Waiting);
+}
+
+#[test]
+fn an_older_pigeon_below_a_newer_plugin_tells_the_session_to_wait() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    fs::write(world.path("bin/pigeon"), "#!/bin/sh\ncat > /dev/null\necho \"error: unrecognized subcommand\" >&2\nexit 2\n").unwrap();
+    let text = woken(session.after("pigeon ask q.json", "P1", None));
+    assert!(text.contains("pigeon wait P42") && !text.contains("unrecognized"), "{text}");
+    ends_silently(session.after("pigeon wait P1", "", None));
+    assert_eq!(session.step(&[&json!({ "tool_name": "Bash", "tool_input": { "command": "ls" } })], None), Value::Null);
+}
+
+#[test]
+fn a_lost_apostrophe_is_refused_before_anything_is_sent() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let check = |command: &str| {
+        let planned = json!({ "tool_name": "Bash", "tool_input": { "command": command } });
+        out(&feed(session.shell(&hook("PreToolUse", 1)), &planned).wait_with_output().unwrap())
+    };
+    let said: Value = serde_json::from_str(&check(r#"pigeon ask - <<< '{"text":"It is rock'n'roll."}'"#)).unwrap();
+    assert_eq!(said["hookSpecificOutput"]["permissionDecision"], "deny");
+    assert!(said["hookSpecificOutput"]["permissionDecisionReason"].as_str().unwrap().contains("rock'n'roll"), "{said}");
+    assert_eq!(check(r#"pigeon ask - <<< '{"text":"It is rock\u0027n\u0027roll."}'"#), "");
+    assert_eq!(check("git commit -m 'it'll {work}'"), "");
+
+    // So the text doesn't have to be printed back.
+    let (call, waits) = session.ask(json!({ "text": "A long draft.", "options": [{ "id": "yes", "button": "Send it" }, { "id": "no", "button": "No" }],
+        "recommend": { "option": "yes", "short": "Send it.", "reason": "It is short." } }));
+    assert_eq!(call["tool_response"], "P1\nNo apostrophe was lost, so there is nothing to compare.");
+    assert_eq!(session.step(&[&call], None)["continue"], false);
+    clean_up(&world, waits);
 }

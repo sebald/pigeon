@@ -15,6 +15,7 @@ pub fn command(program: impl AsRef<Path>, home: &Path) -> Command {
         .env_remove("CLAUDE_CODE_SESSION_ID")
         .env_remove("CODEX_THREAD_ID")
         .env_remove("CLAUDE_PID")
+        .env_remove("PIGEON_HOOKS")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
