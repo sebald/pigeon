@@ -1,6 +1,6 @@
 /** What the CSS doesn't say. A comment in the CSS comes first. tests/unit/foundations.test.ts fails when something is missing here, or is no longer needed. */
 export const PURPOSE: Record<string, string> = {
-  'on-recommend': 'Words and signs on the recommendation',
+  'on-recommend': 'Words and signs on violet',
   'on-recommend-shown':
     'Full size: the letter of the recommended picture while it is shown',
   note: 'A neutral note',
@@ -212,7 +212,7 @@ export const TEXT: { title: string; pairs: Pair[] }[] = [
       {
         front: 'surface',
         back: 'ink',
-        where: 'The button that connects Claude',
+        where: 'The sign of a note',
       },
     ],
   },
@@ -271,7 +271,7 @@ export const TEXT: { title: string; pairs: Pair[] }[] = [
       {
         front: 'on-recommend',
         back: 'recommend',
-        where: 'The violet button, what is chosen in the settings',
+        where: 'The violet button, a tick, what is chosen in the settings',
       },
       {
         front: 'on-recommend',
@@ -358,6 +358,11 @@ export const SIGNS: Pair[] = [
     front: 'recommend',
     back: 'surface',
     where: 'The ring around the recommended picture',
+  },
+  {
+    front: 'recommend',
+    back: 'surface-side',
+    where: 'A ticked box',
   },
   {
     front: 'answered',

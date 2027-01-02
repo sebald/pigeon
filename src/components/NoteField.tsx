@@ -164,6 +164,7 @@ export function StandaloneAnswerField({ thread }: { thread: Thread }) {
         </span>
         <InputGroupAddon align="block-end">
           <Button
+            variant="default"
             keys={caps('write', settings)}
             where={['note']}
             disabled={!sendable}

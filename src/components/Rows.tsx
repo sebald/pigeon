@@ -122,6 +122,8 @@ type ChecklistRowsProps = {
   options: RowOption[];
   /** Currently ticked option IDs. */
   ticked: string[];
+  /** Stays on its rows, whatever is ticked. */
+  recommended: string[];
   label: string;
   className?: string;
   surface?: 'muted' | 'card';
@@ -131,6 +133,7 @@ type ChecklistRowsProps = {
 export function ChecklistRows({
   options,
   ticked,
+  recommended,
   label,
   className,
   surface = 'muted',
@@ -154,11 +157,25 @@ export function ChecklistRows({
               className={questionnaireChoiceVariants({ surface })}
             >
               <CheckboxBox checked={checked} />
-              <span className="min-w-0 flex-1">
+              <span className="@container min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-3">
-                  <QuestionnaireChoiceLabel data-words>
+                  {/* Only as wide as its words, so the label comes right after them. */}
+                  <QuestionnaireChoiceLabel
+                    data-words
+                    className="flex-initial @max-[8rem]:basis-full"
+                  >
                     {button}
                   </QuestionnaireChoiceLabel>
+                  {recommended.includes(id) && (
+                    // Its one word needs 7.3rem. Where the name has less room, it goes on below the letter, and then below the box too.
+                    <Badge
+                      variant="recommend"
+                      size="md"
+                      className="@max-[8rem]:-mr-8 @max-[5.5rem]:-ml-[1.9375rem]"
+                    >
+                      Recommended
+                    </Badge>
+                  )}
                 </span>
                 {explanation && (
                   <QuestionnaireChoiceDescription>

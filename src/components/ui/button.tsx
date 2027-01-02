@@ -12,13 +12,11 @@ const buttonVariants = cva({
   base: 'pressable inline-block max-w-full shrink-0 rounded-button text-center text-balance font-semibold select-none [&>svg]:-mt-[0.0875rem] [&>svg]:mb-[0.0875rem] [&>svg]:align-middle [&>.key-room>kbd]:-mt-[0.0875rem] [&>.key-room>kbd]:mb-[0.0875rem] [&>.key-room>kbd]:align-middle [--gap:0.375rem] [&>.key-room>kbd]:ml-(--gap) [&>svg]:inline-block',
   variants: {
     variant: {
+      /** What is recommended, or the one that goes ahead. At most one per question, dialog or page. */
       default:
         'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-press data-down:bg-primary-press',
       secondary:
         'bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-press data-down:bg-secondary-press',
-      /** The main one where nothing is recommended. Violet would say so. */
-      strong:
-        'bg-foreground text-background hover:bg-foreground/85 active:bg-foreground/75 data-down:bg-foreground/75',
       /** Quiet pill for inline status actions like history or filter jumps. */
       muted:
         'bg-muted font-medium text-muted-foreground hover:bg-secondary hover:text-foreground data-on:bg-secondary data-on:text-foreground',

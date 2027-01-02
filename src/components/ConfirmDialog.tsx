@@ -66,7 +66,6 @@ export function ConfirmDialog() {
   const confirm = confirmation(thread.question, option);
   if (!confirm) return null;
   const checked = last?.mergeIfGreen ?? false;
-  const recommended = option.id === thread.question.recommend?.option;
   const missing = refused?.missing ?? [];
 
   return (
@@ -102,7 +101,7 @@ export function ConfirmDialog() {
           </Button>
           <Button
             data-confirm
-            variant={recommended ? 'default' : 'secondary'}
+            variant="default"
             keys={caps('confirm', settings)}
             aria-keyshortcuts={ariaKeys('confirm', settings)}
             aria-label={spoken(option.button, noted)}

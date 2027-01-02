@@ -219,6 +219,7 @@ export function FullSizeAnswers({ thread, view }: Props) {
                 label="All answers"
                 options={described}
                 ticked={ticked}
+                recommended={recommend?.options ?? []}
                 surface="card"
               />
             ) : (

@@ -56,7 +56,6 @@ test('cva merges through Pigeon twMerge and supports composes and getSchema', ()
   expect(schema.variant.values).toEqual([
     'default',
     'secondary',
-    'strong',
     'muted',
     'toast',
     'ghost',

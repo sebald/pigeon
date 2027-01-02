@@ -6,11 +6,13 @@ import { cn, cva, type VariantProps } from '@/lib/utils';
 import { CheckIcon } from '../Icons';
 
 const checkboxBoxVariants = cva({
-  base: 'tick-box mt-px grid size-[1.1875rem] shrink-0 place-items-center rounded-[7px] border-[1.5px] text-background',
+  base: 'tick-box mt-px grid size-[1.1875rem] shrink-0 place-items-center rounded-[7px] border-[1.5px] text-primary-foreground',
   variants: {
     checked: {
-      true: 'border-answered bg-answered',
+      true: 'border-primary bg-primary',
       false: 'border-muted-foreground',
+      /** Not a choice any more: it is connected. */
+      done: 'border-answered bg-answered text-background',
     },
   },
   defaultVariants: {
@@ -48,7 +50,7 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
       className={cn(
         checkboxBoxVariants(),
         // What can be clicked is bigger than what one sees, as in shadcn.
-        'peer pressable relative after:absolute after:-inset-x-3 after:-inset-y-2 data-checked:border-answered data-checked:bg-answered data-disabled:cursor-not-allowed data-disabled:opacity-50',
+        'peer pressable relative after:absolute after:-inset-x-3 after:-inset-y-2 data-checked:border-primary data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50',
         className,
       )}
       {...props}
