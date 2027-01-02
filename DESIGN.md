@@ -157,7 +157,7 @@ There are two places: the **list** and the **question**. One of them has the foc
 - Merging, publishing, deleting and spending money: ⌘ Return opens the confirmation. That one needs **⌘ ⇧ Return**, so pressing the same keys twice never merges anything. If one tries, the dialog shakes and a sentence below the button says what to hold. That is enough: the keys on the button never light up or move (the user, 2026-12-27).
 - **Full size never answers what one can't see there.** Its button and ⌘ Return take the answer of the picture one sees, or the recommended one if it belongs to none. The letter of another answer, and ⌘ Return with several answers, open the list of all answers first. The next press counts. Parts and own words are answered in the question, so there the keys only go back to it. "Change it" goes to the note field.
 - Ctrl works wherever ⌘ does.
-- Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return.
+- Letters do nothing while the note field is active. They can be turned off in the settings. Everything with a letter also works without it: by Tab and Return. **Rows keep their letter then**, because the texts speak of "A and B": at the same place, as a plain grey letter in `--ink-soft`, without the look of a key. With letter keys or without, screen readers hear it once, before the words of the row (the user, 2027-01-02).
 - All keys of the page live in one table (`src/keys.ts`). What the keys do, what is printed and what screen readers are told come from there. Those of the menu "View" are in `src-tauri/src/zoom.rs`, the sheet only names them.
 
 ### The note says where it goes
