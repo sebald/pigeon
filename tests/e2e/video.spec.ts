@@ -216,14 +216,22 @@ test('Sound turns the sound on and off again', async ({ page }) => {
   await opener(page).click();
   const sound = full(page).getByRole('button', { name: 'Sound' });
   const muted = () => player(page).evaluate((v: HTMLVideoElement) => v.muted);
+  // Off, the loudspeaker is crossed out, and the button stays as wide as it is.
+  const sign = () => sound.locator('svg').innerHTML();
+  const width = async () => (await sound.boundingBox())!.width;
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
   expect(await muted()).toBe(true);
+  const [off, wide] = [await sign(), await width()];
   await sound.click();
   await expect(sound).toHaveAttribute('aria-pressed', 'true');
   expect(await muted()).toBe(false);
+  expect(await sign()).not.toBe(off);
+  await still(page);
+  expect(await width()).toBe(wide);
   await sound.click();
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
   expect(await muted()).toBe(true);
+  expect(await sign()).toBe(off);
 });
 
 for (const key of ['Space', 'Enter']) {

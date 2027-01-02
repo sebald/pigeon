@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import preview from '../../.storybook/preview';
-import { SoundIcon } from '../../src/components/Icons';
+import { SoundIcon, SoundOffIcon } from '../../src/components/Icons';
 import { ButtonGroup } from '../../src/components/ui/button-group';
 import { Toggle } from '../../src/components/ui/toggle';
 
@@ -29,7 +29,7 @@ function Play() {
       </ButtonGroup>
       <ButtonGroup aria-label="Video">
         <Toggle
-          before={<SoundIcon />}
+          before={sound ? <SoundIcon /> : <SoundOffIcon />}
           pressed={sound}
           onPressedChange={setSound}
         >

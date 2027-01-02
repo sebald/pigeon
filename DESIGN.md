@@ -299,7 +299,7 @@ It appears in the list. With the list closed, the button for it carries the same
 It opens, closes, zooms and moves like a picture, and ← → go through pictures and videos together, in their order in the question.
 
 - **It plays by itself, in a loop and without sound.** It stops when one goes on or closes. The one in the question then shows the same moment, and it goes on from there the next time.
-- Below it: Pause or Play (P), a timeline, and "Sound" if it has any. A click on the video pauses and plays it too. While it is paused, the play sign is on it.
+- Below it: Pause or Play (P), a timeline, and "Sound" if it has any, with a crossed-out loudspeaker while it is off (the user, 2027-01-02). A click on the video pauses and plays it too. While it is paused, the play sign is on it.
 - ← → never seek, also not with the focus on the timeline: they always go to the next one. There ↑ ↓, Home and End go through the video.
 - Space closes, like for a picture. On a focused button it presses that.
 - With "Reduce motion", or if the Mac doesn't let it play, it waits with the play sign.
