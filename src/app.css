@@ -1077,6 +1077,10 @@ html {
   .collapsible-trigger svg {
     transition: none !important;
   }
+  /* Its place changes at once, only its colour fades. */
+  .part-title {
+    transition: color var(--time-glide) var(--ease);
+  }
   .collapsible {
     transition: opacity var(--time-fade) var(--ease);
   }
