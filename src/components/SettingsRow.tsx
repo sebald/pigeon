@@ -139,7 +139,8 @@ export function SettingsWords({
       className={
         live
           ? 'min-w-0 flex-1 basis-32 [&:has(+*_button+button)]:basis-full'
-          : 'min-w-0'
+          : // Beside a switch they wrap. Several choices need more room, they go below.
+            'min-w-0 [&:has(+[role=switch])]:flex-1 [&:has(+[role=switch])]:basis-32'
       }
     >
       <span id={names['aria-labelledby']} className="block font-semibold">
@@ -164,7 +165,9 @@ export function SettingsWords({
 
 /** For a control beside words that change: it stays level with the first two lines, instead of in the middle of all. */
 export const StaysPut = ({ children }: { children: ReactNode }) => (
-  <span className="flex min-h-10 items-center self-start">{children}</span>
+  <span className="flex min-h-10 items-center self-start has-[[role=switch]]:ml-auto">
+    {children}
+  </span>
 );
 
 /** Both come from the row. */
@@ -173,7 +176,8 @@ type FromRow = keyof Named | 'aria-describedby';
 export function SettingsSwitch(
   props: Omit<ComponentProps<typeof Switch>, FromRow>,
 ) {
-  return <Switch {...props} {...useRowNames()} />;
+  // At the right edge also where the words are too narrow for it to stand beside them.
+  return <Switch {...props} {...useRowNames()} className="ml-auto" />;
 }
 
 export function SettingsSegmented<Value>(

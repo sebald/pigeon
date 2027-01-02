@@ -989,6 +989,46 @@ for (const width of [480, 900]) {
   });
 }
 
+for (const [width, text] of [
+  [480, 1],
+  [600, 1],
+  [640, 1],
+  [1440, 1],
+  [480, 2],
+  [600, 2],
+]) {
+  test(`every switch stands at the right edge of its row, ${width} px, text ${text! * 100} %`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: width!, height: 900 });
+    await open(page, 'inbox');
+    await page.addStyleTag({
+      content: `html { font-size: ${text! * 100}% }`,
+    });
+    await page.keyboard.press('Meta+,');
+    await still(page);
+    const rows = await dialog(page)
+      .getByRole('switch')
+      .evaluateAll(all =>
+        all.map(one => {
+          const row = one.closest<HTMLElement>('.does')!;
+          const [box, around, words] = [one, row, row.firstElementChild!].map(
+            each => each.getBoundingClientRect(),
+          );
+          const padding = parseFloat(getComputedStyle(row).paddingRight);
+          return {
+            toTheEdge: Math.round(around!.right - padding - box!.right),
+            beside: box!.top < words!.bottom,
+          };
+        }),
+      );
+    expect(rows.length).toBeGreaterThan(5);
+    // Only the largest text in the smallest window leaves too little room beside it.
+    const beside = !(width === 480 && text === 2);
+    expect(rows).toEqual(rows.map(() => ({ toTheEdge: 0, beside })));
+  });
+}
+
 test('two buttons stand below the words, so that these keep the whole width', async ({
   page,
 }) => {
