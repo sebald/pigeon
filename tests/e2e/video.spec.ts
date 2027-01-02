@@ -404,6 +404,29 @@ test("a video that can't be played in full size says so, can be tried again, and
   await expect(full(page).getByRole('button', { name: 'Pause' })).toBeFocused();
 });
 
+test('a video that can not be played has no buttons that move it, they would lie on "Try again"', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 480 });
+  await open(page, 'video');
+  await ready(page);
+  let broken = true;
+  await page.route(FILE, route =>
+    broken && route.request().resourceType() === 'media'
+      ? route.abort()
+      : route.continue(),
+  );
+  await page.keyboard.press('Space');
+  await expect(full(page).getByRole('alert')).toBeVisible();
+  const zoom = full(page).getByRole('button', { name: 'Zoom in' });
+  for (let i = 0; i < 4; i++) await zoom.click();
+  const up = full(page).getByRole('button', { name: 'Move up' });
+  await expect(up).toBeHidden();
+  broken = false;
+  await full(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(up).toBeVisible();
+});
+
 test('a video in full size that failed while the page slept loads again and plays', async ({
   page,
 }) => {

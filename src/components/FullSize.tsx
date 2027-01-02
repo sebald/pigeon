@@ -263,10 +263,10 @@ function Stage({
             className="@container pointer-events-none absolute inset-x-4 grid content-end justify-items-start pb-2"
             style={{ top: -stage.height, minHeight: stage.height }}
           >
-            {/* 40 rem: the list and these side by side. 15 rem: these and the x. Asked of the box, because @media doesn't know how large the text is. */}
+            {/* 40 rem: the list and these side by side. 15 rem: these and the x. Asked of the box, because @media doesn't know how large the text is. A video that can't be played has "Try again" there. */}
             <Group
               label={film ? 'Move the video' : 'Move the picture'}
-              className="pointer-events-auto @max-[40rem]:in-has-[[data-all-answers][data-open]]:invisible @max-[15rem]:*:px-1.5!"
+              className="pointer-events-auto in-has-data-broken:invisible @max-[40rem]:in-has-[[data-all-answers][data-open]]:invisible @max-[15rem]:*:px-1.5!"
             >
               <Mover
                 label="left"

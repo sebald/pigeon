@@ -355,7 +355,7 @@ export function Player({
 
   if (broken) {
     return (
-      <div className="fades absolute inset-0 grid">
+      <div data-broken className="fades absolute inset-0 grid">
         <Broken size="tight" ref={again} alt={alt} onAgain={load} />
       </div>
     );
