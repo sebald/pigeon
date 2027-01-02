@@ -54,6 +54,21 @@ test("a key right after an update doesn't answer a part", async ({ page }) => {
   await expect(page.getByText('0 of 3 answered')).toBeVisible();
 });
 
+test('what changed is as wide as the facts below it, also in a wide window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, 'pull-request');
+  await update(page, 41, 'The checks ran again. '.repeat(12));
+  const [callout, facts] = await Promise.all(
+    [
+      page.getByLabel('Question updated'),
+      page.locator('main [data-page] dl').first(),
+    ].map(async one => (await one.boundingBox())!),
+  );
+  expect([callout!.x, callout!.width]).toEqual([facts!.x, facts!.width]);
+});
+
 test("a question that lands in the empty inbox gets the focus, but doesn't take it from a dialog", async ({
   page,
 }) => {

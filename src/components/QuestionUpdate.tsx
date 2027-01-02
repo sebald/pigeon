@@ -25,7 +25,7 @@ export function QuestionUpdate({ change, recent, notes }: Props) {
             ? 'Earlier note'
             : 'Earlier notes'
       }
-      className="mt-3"
+      className="mt-3 max-w-[47.5rem]"
     >
       {change && (
         <p>
