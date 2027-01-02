@@ -38,6 +38,7 @@ import Split from '@hugeicons/core-free-icons/SplitIcon';
 import Thumbs from '@hugeicons/core-free-icons/ThumbsUpDownIcon';
 import Tick from '@hugeicons/core-free-icons/Tick02Icon';
 import Volume from '@hugeicons/core-free-icons/VolumeHighIcon';
+import VolumeOff from '@hugeicons/core-free-icons/VolumeOffIcon';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import type { ReactElement } from 'react';
 
@@ -105,6 +106,7 @@ export const ExpandIcon = make(Expand, 2);
 export const NoteIcon = make(Note, 2.25);
 export const PlayIcon = make(Play, 2);
 export const SoundIcon = make(Volume, 2);
+export const SoundOffIcon = make(VolumeOff, 2);
 
 /** What a question without a picture asks for, in the list. */
 export const KINDS: Record<Kind, ReturnType<typeof make>> = {

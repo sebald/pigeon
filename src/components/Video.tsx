@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 import { usePigeon } from '../context';
 import { ariaKeys, caps } from '../keys';
 import { lessMotion } from '../motion';
-import { PlayIcon, SoundIcon } from './Icons';
+import { PlayIcon, SoundIcon, SoundOffIcon } from './Icons';
 import { Button } from './ui/button';
 import { Slider } from './ui/slider';
 import { Toggle } from './ui/toggle';
@@ -414,7 +414,7 @@ export function Player({
               <Toggle
                 variant="ghost"
                 size="bar"
-                before={<SoundIcon />}
+                before={sound ? <SoundIcon /> : <SoundOffIcon />}
                 pressed={sound}
                 onPressedChange={setSound}
               >
