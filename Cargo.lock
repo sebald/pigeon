@@ -2430,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "pigeon-app"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "block2",
  "objc2",
@@ -2450,7 +2450,7 @@ dependencies = [
 
 [[package]]
 name = "pigeon-cli"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "clap",
  "libc",
@@ -2462,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "pigeon-store"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "imagesize",
