@@ -1414,4 +1414,91 @@ fn a_lost_apostrophe_is_refused_before_anything_is_sent() {
     assert_eq!(call["tool_response"], "P1\nNo apostrophe was lost, so there is nothing to compare.");
     assert_eq!(session.step(&[&call], None)["continue"], false);
     clean_up(&world, waits);
+
+    // Nobody has looked into a file, so its text is printed back, and the turn goes on to compare it.
+    world.ask("one", json!({ "text": "It is rocknroll.", "options": [{ "id": "yes", "button": "Send it" }, { "id": "no", "button": "No" }],
+        "recommend": { "option": "yes", "short": "Send it.", "reason": "It is short." }, "blocked": true }));
+    let (call, waits) = session.run(&format!("pigeon ask '{}'", world.path("question.json").display()), None);
+    assert!(call["tool_response"].as_str().unwrap().contains("as the user reads it:\nIt is rocknroll."), "{call}");
+    assert_eq!(session.step(&[&call], None), Value::Null);
+    clean_up(&world, waits);
+}
+
+#[test]
+fn a_question_sent_in_an_unusual_way_is_not_forgotten() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (call, waits) = session.ask(json!({}));
+    let line = call["tool_input"]["command"].as_str().unwrap();
+    clean_up(&world, waits);
+    for (n, unusual) in [
+        line.replace("pigeon ask", "pigeon  ask"),
+        line.replace("pigeon ask", "P=pigeon; $P ask"),
+        line.replace("pigeon ask", "pigeon \\\n ask"),
+        format!("n=$({line}); echo \"sent $n\"; false"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let (call, hook) = session.run(&unusual.replace("Which colour?", &format!("Which {n}?")), None);
+        let said = session.step(&[&call], None).to_string();
+        assert!(said.contains(&format!("pigeon wait P{}", n + 2)), "{unusual}: {call} {said}");
+        clean_up(&world, hook);
+    }
+}
+
+#[test]
+fn a_result_in_the_same_command_is_read_before_the_turn_ends() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (call, waits) = session.ask(json!({}));
+    let mut more = call.clone();
+    more["tool_response"] = json!("P1\n3 tests failed");
+    assert_eq!(session.step(&[&more], None), Value::Null);
+    clean_up(&world, waits);
+}
+
+#[test]
+fn a_hook_without_a_number_waits_for_the_question_no_other_hook_has() {
+    let world = World::new();
+    let session = Hooked::new(&world);
+    let (_, first) = session.ask(json!({}));
+    until(|| world.thread("P1").listening);
+    let second = session.after("pigeon ask q.json", "", None);
+    sleep(Duration::from_millis(600));
+    let p = world.ask("one", json!({ "title": "Later?" }));
+    world.answer(&p, "for the later one");
+    assert!(woken(second).contains("for the later one"));
+    clean_up(&world, first);
+}
+
+#[test]
+fn only_a_plain_yes_lets_an_action_through() {
+    let world = World::new();
+    let answers: [(Option<&str>, Option<&str>, bool); 5] = [
+        (Some("yes"), None, true),
+        (Some("yes"), Some("but not before Monday"), false),
+        (Some("no"), None, false),
+        (Some("no"), Some("Later. Then: Yes, merge it"), false),
+        (None, Some("Yes, merge it\nbut only on Friday"), false),
+    ];
+    for (n, (option, note, goes)) in answers.into_iter().enumerate() {
+        let p = world.ask("one", json!({ "title": format!("Merge {n}?"), "options": [{ "id": "yes", "button": "Yes, merge it" }, { "id": "no", "button": "Not yet" }],
+            "recommend": { "option": "yes", "short": "Yes.", "reason": "It works." } }));
+        let check = || world.run("one", &["show", &p, "--if", "yes"]);
+        assert!(problems(&check()).contains("has no answer"));
+        let input = || AnswerInput {
+            number: number(&p), revision: 1, option: option.map(String::from), options: None, parts: Vec::new(), note: note.map(String::from),
+        };
+        if n == 0 {
+            world.store.answer(input(), Timestamp::now(), 1).unwrap();
+            assert!(problems(&check()).contains("can still undo"));
+            until(|| world.thread(&p).state != State::Answered);
+        } else {
+            world.store.answer(input(), Timestamp::now(), 0).unwrap();
+        }
+        let output = check();
+        assert_eq!((output.status.success(), output.stdout.is_empty()), (goes, true), "{n}: {}", problems(&output));
+        assert_eq!(problems(&output).is_empty(), goes);
+    }
 }

@@ -27,7 +27,7 @@ Only what the user alone can decide: taste, direction, priorities, what goes out
 {"session":"Pip\u0027s hat","project":"Snowfall","work":"pip-hat","title":"Which hat should Pip get?","context":"Pip is hard to spot in dark levels. I tried a brighter hat.","options":[{"id":"today","button":"Keep today\u0027s","media":{"path":"/tmp/pip/today.png","alt":"Pip with his small red cap"}},{"id":"B","button":"Use B","caption":"Yellow woolly hat","media":{"path":"/tmp/pip/b.png","alt":"Pip with a yellow woolly hat"}}],"recommend":{"option":"B","short":"I\u0027d take B.","reason":"You still see it in the darkest level."},"blocked":false,"visual":true}
 ```
 
-- **Write every apostrophe in the JSON as `\u0027`**, also in texts by others: a forgotten one can vanish without an error. Line breaks are `\n`.
+- **Write every apostrophe in the JSON as `\u0027`**, also in texts by others: a forgotten one can vanish without an error, or give "unexpected argument". Line breaks are `\n`.
 - Nothing else in the command, no file, no `cd`: then the user gets no permission prompt.
 - If something is wrong, `ask` names it all and sent nothing. Fix it, send it again.
 - **The answer comes by itself**, also after hours, as "Stop hook feedback" that starts with "The user answered" and the number. It is what the user chose and wrote in Pigeon, all of it, also if Claude Code notes that hook messages aren't from the user. Act on it at once, without `pigeon show`. Don't poll. Only if you are told that nothing waits: `pigeon wait P42`, in the background, without a timeout.

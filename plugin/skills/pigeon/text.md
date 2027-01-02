@@ -1,6 +1,6 @@
 # Texts
 
-Long texts too go into the one line of the command: `\n` for a line break, `\u0027` for every apostrophe. `ask` and `update` print each text back. **Compare it word by word**: a forgotten apostrophe can vanish without an error, and the user would say yes to a text that isn't yours. If something is missing, `pigeon update` it. Nothing printed back? That Pigeon is older, look with `pigeon show P42`.
+Long texts too go into the one line of the command: `\n` for a line break, `\u0027` for every apostrophe. `ask` and `update` print each text back, or say that there is nothing to compare. Printed back? **Compare it word by word**: a forgotten apostrophe can vanish without an error, and the user would say yes to a text that isn't yours. If something is missing, `pigeon update` it. Nothing printed back? That Pigeon is older, look with `pigeon show P42`.
 
 ## Texts to choose from
 

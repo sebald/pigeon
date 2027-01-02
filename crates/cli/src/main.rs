@@ -81,6 +81,9 @@ enum Command {
     Show {
         #[arg(value_name = "P42", value_parser = number)]
         number: u32,
+        /// Print nothing, and succeed only if the user chose exactly this and wrote no note: pigeon show P42 --if yes && …
+        #[arg(long = "if", value_name = "yes")]
+        chosen: Option<String>,
     },
     /// Print the answers for a piece of work that no session has picked up, and pick them up
     Answers {
@@ -203,8 +206,9 @@ fn run(command: Command) -> Result<ExitCode, Error> {
     let store = Store::open(home)?;
     match command {
         Command::Ask { question, reply_to } => {
-            let question = read_question(&question)?;
-            let mut more = texts_to_compare(&question);
+            let path = question;
+            let question = read_question(&path)?;
+            let mut more = texts_to_compare(&question, &path);
             let number = store.ask(question, reply_to, Timestamp::now())?;
             print(&format!("P{number}\n"))?;
             if claude_session_id().is_some() && !hooks::are_there() {
@@ -231,8 +235,9 @@ fn run(command: Command) -> Result<ExitCode, Error> {
             question,
             change,
         } => {
-            let question = read_question(&question)?;
-            let texts = texts_to_compare(&question);
+            let path = question;
+            let question = read_question(&path)?;
+            let texts = texts_to_compare(&question, &path);
             store.update(number, question, &change, Timestamp::now())?;
             print(&format!("P{number} is updated.\n"))?;
             // The question is sent either way.
@@ -242,7 +247,12 @@ fn run(command: Command) -> Result<ExitCode, Error> {
             store.withdraw(number, &reason, Timestamp::now())?;
             print(&format!("P{number} is withdrawn.\n"))?;
         }
-        Command::Show { number } => {
+        Command::Show { number, chosen: Some(option) } => {
+            if let Some(why_not) = why_not(&store.thread(number, Timestamp::now())?, &option) {
+                return Err(Error::NotNow(why_not));
+            }
+        }
+        Command::Show { number, chosen: None } => {
             print(&thread_text(&store.thread(number, Timestamp::now())?))?;
         }
         Command::Answers { work, project } => answers(&store, &work, project.as_deref())?,
@@ -320,15 +330,28 @@ fn wait_for(store: &Store, number: u32, waiter: &Waiter, program: Option<Program
 
 /// The shell drops a forgotten apostrophe without an error. So whoever sent a text sees at
 /// once what the user will read, without a `pigeon show`. Not on stdout: there is only the number.
-/// Not if a hook has looked at the command already, see [`hooks::check`].
-fn texts_to_compare(question: &Question) -> String {
+/// Not if a hook has looked at the command already, see [`hooks::check`]. It doesn't see what is in a file.
+fn texts_to_compare(question: &Question, path: &Path) -> String {
     let has_text = question.text.is_some() || question.options.iter().any(|option| option.text.is_some());
-    if has_text && hooks::are_there() {
-        return "No apostrophe was lost, so there is nothing to compare.\n".to_string();
+    if has_text && path == Path::new("-") && hooks::are_there() {
+        return format!("{}\n", hooks::NOTHING_LOST);
     }
     let one = question.text.iter().map(|text| ("The text".to_string(), text));
     let several = question.options.iter().filter_map(|option| Some((format!("Text {}", option.id), option.text.as_ref()?)));
     one.chain(several).map(|(name, text)| format!("\n{name}, as the user reads it:\n{text}\n")).collect()
+}
+
+/// Why an action has to wait that needs exactly this answer. A note may hold a condition.
+fn why_not(thread: &Thread, option: &str) -> Option<String> {
+    let p = format!("P{}", thread.number);
+    let Some(answer) = &thread.answer else {
+        return Some(format!("Stopped: {p} has no answer."));
+    };
+    if thread.state == State::Answered {
+        return Some(format!("Stopped: the user can still undo the answer to {p}."));
+    }
+    let plain = answer.option.as_deref() == Some(option) && answer.note.is_none();
+    (!plain).then(|| format!("Stopped: {p} isn't a plain \"{option}\". The user answered: {}", answer_in_words(&thread.question, answer)))
 }
 
 /// What `wait new` found.
@@ -364,7 +387,9 @@ fn listen_to_new(store: &Store, waiter: &Waiter) -> Result<New, Error> {
             }
         }
         let by_a_hook = |thread: &&Thread| store.listener(thread.number).is_some_and(|who| who.ends_with(Session::HOOK));
-        if let Some(thread) = own.iter().filter(|thread| thread.listening && is_from_just_now(thread, now)).find(by_a_hook) {
+        // A hook that doesn't know its number goes on looking: another one may wait for another question.
+        let give_up = waiter.hook_since.is_none() || too_late;
+        if let Some(thread) = own.iter().filter(|thread| give_up && thread.listening && is_from_just_now(thread, now)).find(by_a_hook) {
             return Ok(New::OfAHook(thread.number));
         }
         if too_late {

@@ -62,6 +62,9 @@ pub fn wait_yourself(number: u32) -> String {
     format!("Nothing waits for the answer yet. Run in the background, unless you sent `pigeon wait new` with it: pigeon wait P{number}\n")
 }
 
+/// Instead of the texts, if [`check`] has seen them in the command.
+pub const NOTHING_LOST: &str = "No apostrophe was lost, so there is nothing to compare.";
+
 fn has_to_wait_itself(printed: &str) -> bool {
     printed.contains("Nothing waits for the answer yet.")
 }
@@ -79,8 +82,17 @@ impl Ran<'_> {
 
     /// `ask` prints the number on a line of its own.
     fn numbers(&self) -> Vec<u32> {
-        self.printed.lines().filter_map(|line| line.trim_end().strip_prefix('P')?.parse().ok()).collect()
+        self.printed.lines().filter_map(number_in).collect()
     }
+
+    /// Anything else has to be read before the turn ends, like a text to compare.
+    fn printed_nothing_else(&self) -> bool {
+        self.printed.lines().all(|line| number_in(line).is_some() || line.trim_end() == NOTHING_LOST)
+    }
+}
+
+fn number_in(line: &str) -> Option<u32> {
+    line.trim_end().strip_prefix('P')?.parse().ok()
 }
 
 /// What Claude Code writes to the hook after a command.
@@ -166,8 +178,8 @@ impl Call {
 pub fn read_step(mut from: impl Read) -> io::Result<Option<Vec<u8>>> {
     let mut json = Vec::new();
     from.read_to_end(&mut json)?;
-    let asks = b"pigeon ask ";
-    Ok(json.windows(asks.len()).any(|part| part == asks).then_some(json))
+    let has = |word: &[u8]| json.windows(word.len()).any(|part| part == word);
+    Ok((has(b"pigeon") && has(b"ask")).then_some(json))
 }
 
 /// Ends the turn if the session only asked and can't go on without the answers. Says so if nothing
@@ -182,14 +194,18 @@ pub fn after_step(store: &Store, json: &[u8]) -> Result<String, Error> {
     // One is enough: it says that nothing useful is left once everything was asked.
     let mut blocked = false;
     let start = Instant::now();
+    let mut may_have_asked = false;
+    let mut told = Vec::new();
     for call in &step.tool_calls {
+        // Also `P=pigeon; $P ask` and the like, which the other hook doesn't see.
+        may_have_asked |= call.ran().is_some_and(|ran| ran.command.contains("pigeon") && ran.command.contains("ask"));
         let Some(ran) = call.ran().filter(Ran::asks) else {
             only_asked &= call.waits_in_the_background();
             continue;
         };
         let numbers = ran.numbers();
         let itself = has_to_wait_itself(&ran.printed);
-        only_asked &= numbers.len() == 1 && !itself && ran.command.trim_start().starts_with("pigeon ask ") && ran.printed.starts_with('P');
+        only_asked &= numbers.len() == 1 && !itself && ran.command.trim_start().starts_with("pigeon ask ") && ran.printed_nothing_else();
         for number in numbers {
             let Ok(thread) = store.thread(number, Timestamp::now()) else {
                 only_asked = false;
@@ -201,8 +217,20 @@ pub fn after_step(store: &Store, json: &[u8]) -> Result<String, Error> {
             }
             blocked |= thread.question.blocked;
             lines.push(format!("P{number} is waiting in Pigeon: {}", thread.question.title));
-            if !itself && !is_taken_care_of(store, number, start) {
-                forgotten.push(wait_yourself(number));
+            if itself {
+                told.push(number);
+            }
+        }
+    }
+    // Not only those whose number was printed. A subagent knows only its own.
+    let own = |thread: &pigeon_store::Thread| {
+        thread.state.is_open() && !thread.listening && thread.question.session_id.as_deref() == Some(&step.session_id)
+    };
+    if may_have_asked {
+        for thread in store.threads(Timestamp::now())?.iter().filter(|thread| own(thread) && !told.contains(&thread.number)) {
+            let printed = || step.tool_calls.iter().filter_map(Call::ran).any(|ran| ran.numbers().contains(&thread.number));
+            if (step.agent_id.is_none() || printed()) && !is_taken_care_of(store, thread.number, start) {
+                forgotten.push(wait_yourself(thread.number));
             }
         }
     }
@@ -242,27 +270,46 @@ pub fn check(planned: &Planned) -> String {
     if !["pigeon ask ", "pigeon update "].iter().any(|ours| command.contains(ours)) {
         return String::new();
     }
-    let Some(near) = lost_apostrophe(command) else { return String::new() };
-    let reason = format!("Nothing was sent. The shell would drop an apostrophe near \"{near}\". Write every one in the JSON as \\u0027 and send it again.");
+    let Some(near) = changed_by_the_shell(command) else { return String::new() };
+    let reason = format!("Nothing was sent. The shell would drop an apostrophe or change the text near \"{near}\". Put the JSON in single quotes, write every apostrophe in it as \\u0027 and send it again.");
     json!({ "hookSpecificOutput": { "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason } }).to_string()
 }
 
-/// The words around the first apostrophe that ends the JSON in the middle of a word.
-fn lost_apostrophe(command: &str) -> Option<String> {
-    // In a here document the shell leaves them alone.
-    if command.replace("<<<", "").contains("<<") {
-        return None;
-    }
+/// The words around the first place where the shell would change the JSON: an apostrophe that ends
+/// it in the middle, or `$5` in double quotes.
+fn changed_by_the_shell(command: &str) -> Option<String> {
     let chars: Vec<char> = command.chars().collect();
     let at = |i: usize| chars.get(i).copied();
+    let near = |i: usize| Some(chars[i.saturating_sub(12)..(i + 13).min(chars.len())].iter().collect());
     let mut i = 0;
+    let mut in_double = false;
+    // The word so far holds JSON, also if it is put together from several quoted pieces.
+    let mut json = false;
+    let mut here_documents = Vec::new();
     while let Some(char) = at(i) {
         match char {
             '\\' => i += 1,
-            '"' => {
-                i += 1;
-                while at(i).is_some_and(|char| char != '"') {
-                    i += if at(i) == Some('\\') { 2 } else { 1 };
+            '<' if at(i + 1) == Some('<') && at(i + 2) == Some('<') => i += 2,
+            '<' if at(i + 1) == Some('<') => {
+                let (end, after) = here_document(&chars, i + 2);
+                here_documents.push(end);
+                // In double quotes it may be only text, then the closing one still counts.
+                i = if in_double { i + 1 } else { after - 1 };
+            }
+            // In a here document the shell leaves apostrophes alone.
+            '\n' => {
+                json &= in_double;
+                for end in here_documents.drain(..) {
+                    i = after_here_document(&chars, i, &end).unwrap_or(i);
+                }
+            }
+            '"' => in_double = !in_double,
+            '{' if in_double => json = true,
+            '$' if in_double && json && at(i + 1).is_some_and(|next| next.is_ascii_digit()) => return near(i),
+            _ if in_double => {}
+            '#' if i == 0 || at(i - 1).is_some_and(|before| before.is_whitespace() || ";&|(".contains(before)) => {
+                while at(i + 1).is_some_and(|next| next != '\n') {
+                    i += 1;
                 }
             }
             '\'' => {
@@ -271,15 +318,48 @@ fn lost_apostrophe(command: &str) -> Option<String> {
                 while at(i).is_some_and(|char| char != '\'') {
                     i += 1;
                 }
-                let is_json = chars[start..i.min(chars.len())].contains(&'{');
-                // `'\''` and `'"'"'` are how a shell writes one.
-                if is_json && at(i + 1).is_some_and(|next| !next.is_whitespace() && !r#"\";|&)<>"#.contains(next)) {
-                    return Some(chars[i.saturating_sub(12)..(i + 13).min(chars.len())].iter().collect());
+                json |= chars[start..i.min(chars.len())].contains(&'{');
+                let goes_on = match at(i + 1) {
+                    None => false,
+                    // `'\''` and `'"'"'` are how a shell writes one, `'"$NAME"'` puts something in.
+                    Some('\\') => json && at(i + 2) != Some('\''),
+                    Some('"') => json && at(i + 2) != Some('$') && !(at(i + 2) == Some('\'') && at(i + 3) == Some('"')),
+                    Some(next) if json => !next.is_whitespace() && !";|&)<>".contains(next),
+                    Some(next) => next.is_alphanumeric(),
+                };
+                if goes_on {
+                    return near(i);
                 }
             }
+            _ if char.is_whitespace() => json = false,
             _ => {}
         }
         i += 1;
+    }
+    None
+}
+
+/// The word that ends a here document, and where the command goes on.
+fn here_document(chars: &[char], mut i: usize) -> (String, usize) {
+    while chars.get(i).is_some_and(|char| "- \t".contains(*char)) {
+        i += 1;
+    }
+    let start = i;
+    while chars.get(i).is_some_and(|char| !char.is_whitespace() && !";|&)<>".contains(*char)) {
+        i += 1;
+    }
+    (chars[start..i].iter().filter(|char| !r#"'"\"#.contains(**char)).collect(), i)
+}
+
+/// The end of its last line, or nothing if it has none: then it wasn't one.
+fn after_here_document(chars: &[char], newline: usize, end: &str) -> Option<usize> {
+    let mut start = newline + 1;
+    while start < chars.len() {
+        let length = chars[start..].iter().position(|char| *char == '\n').unwrap_or(chars.len() - start);
+        if chars[start..start + length].iter().collect::<String>().trim_start_matches('\t') == end {
+            return Some(start + length - 1);
+        }
+        start += length + 1;
     }
     None
 }
@@ -290,9 +370,25 @@ mod tests {
 
     #[test]
     fn finds_an_apostrophe_the_shell_would_drop() {
-        let near = lost_apostrophe(r#"pigeon ask - <<< '{"text":"It is rock'n'roll."}'"#).unwrap();
+        let near = changed_by_the_shell(r#"pigeon ask - <<< '{"text":"It is rock'n'roll."}'"#).unwrap();
         assert!(near.contains("rock'n'roll"), "{near}");
-        assert!(lost_apostrophe(r#"pigeon ask - <<< '{"title":"Don't say it's fine"}'"#).is_some());
+        assert!(changed_by_the_shell(r#"pigeon ask - <<< '{"title":"Don't say it's fine"}'"#).is_some());
+    }
+
+    #[test]
+    fn finds_it_also_where_it_hides() {
+        for lost in [
+            r#"pigeon ask - <<< '{"facts":[["Who","Hans'"],["Also","Lars'"]]}'"#,
+            r#"pigeon ask - <<< '{"options":[{"button":"Players'"},{"button":"Dogs'"}]}'"#,
+            r#"pigeon ask - <<< '{"title":"today'\''s","facts":[["Who","Hans'"],["Also","Lars'"]]}'"#,
+            r#"pigeon ask - <<< '{"text":"a << b, rock'n'roll"}'"#,
+            "cat <<'EOF' > a\nit's\nEOF\npigeon ask - <<< '{\"text\":\"rock'n'roll\"}'",
+            "# it's here\npigeon ask - <<< '{\"text\":\"rock'n'roll\"}'",
+            r#"jq -n --arg t 'rock'n'roll' '{title:$t}' | pigeon ask -"#,
+            r#"pigeon ask - <<< "{\"title\":\"It costs $5\"}""#,
+        ] {
+            assert!(changed_by_the_shell(lost).is_some(), "{lost}");
+        }
     }
 
     #[test]
@@ -306,8 +402,12 @@ mod tests {
             r#"printf '%s' '{"title":"Hm?"}' | pigeon ask -"#,
             "pigeon ask - <<'EOF'\n{\"title\":\"Don't or won't?\"}\nEOF",
             "pigeon ask question.json",
+            "pigeon ask - <<< \"$(cat <<'EOF'\n{\"title\":\"Don't or won't?\"}\nEOF\n)\"",
+            "# it's here\npigeon ask - <<< '{\"title\":\"a << b\"}'",
+            r#"pigeon ask - <<< '{"title":"'"$NAME"'"}'"#,
+            r#"pigeon ask - <<< "{\"title\":\"It costs \$5\"}""#,
         ] {
-            assert_eq!(lost_apostrophe(fine), None, "{fine}");
+            assert_eq!(changed_by_the_shell(fine), None, "{fine}");
         }
     }
 
