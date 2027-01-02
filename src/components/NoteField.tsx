@@ -79,11 +79,18 @@ export function InlineNoteField({
       >
         {line}
       </p>
-      <div data-note className="group flex items-end">
+      {/* In the smallest window with large text the button goes below the field, or there would be no room left to write in. */}
+      <div
+        data-note
+        className="group flex items-end @max-[17.5rem]:flex-wrap @max-[17.5rem]:justify-end"
+      >
         <Grow
           data-field
           inner={inputGroupInnerVariants({ layout: 'inline' })}
-          className={inputGroupVariants({ layout: 'inline' })}
+          className={inputGroupVariants({
+            layout: 'inline',
+            className: '@max-[17.5rem]:basis-full',
+          })}
         >
           <InputGroupTextarea
             id={NOTE}
@@ -185,7 +192,7 @@ function SendBeside({ children }: { children: string }) {
   const keys = caps('write', state.settings);
   const place = useKeyRoom(keys);
   return (
-    <div className="glides my-1 ml-2">
+    <div className="glides my-1 ml-2 @max-[17.5rem]:mt-2.5">
       <div ref={place} className="keyed keyed-in-field keyed-right">
         <Button
           keys={keys}
