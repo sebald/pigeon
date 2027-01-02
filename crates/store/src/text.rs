@@ -17,11 +17,12 @@ pub fn answer_title(thread: &Thread) -> String {
     }
 }
 
-/// For the session that asked: it knows the question. Empty if there is no answer.
+/// For the session that asked: it knows the question. Empty if there is no answer. Without the
+/// last line sessions looked the answer up again to be sure, and that is a step (2027-01-02).
 pub fn short_answer_text(thread: &Thread) -> String {
     let mut out = given(thread);
     if !out.is_empty() {
-        let _ = writeln!(out, "The whole question, if you no longer know it: pigeon show P{}", thread.number);
+        let _ = writeln!(out, "This is the whole answer. Only if you forgot the question: pigeon show P{}", thread.number);
     }
     out
 }
@@ -36,7 +37,7 @@ pub fn answer_text(thread: &Thread) -> String {
     let question = &thread.question;
     let mut out = given(thread);
     line(&mut out, "Answered at", &answer.at.to_string());
-    out.push_str("\nThis answer covers exactly this question and nothing else.\n");
+    out.push_str("\nThis answer covers exactly this question and nothing else. This is all of it, no need to look it up.\n");
     let _ = writeln!(
         out,
         "Go on with the piece of work \"{}\". If you need the user again, use the same thread: pigeon ask question.json --reply-to {p}",

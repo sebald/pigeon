@@ -164,7 +164,7 @@ fn wait_gives_the_session_that_asked_only_the_answer() {
     world.answer(&p, "but a bit darker", 0);
     let text = out(&waiting.wait_with_output().unwrap());
     let expected = "The user answered P1: Which hat should Pip get?\n\nChosen: Use A (option A)\n\
-        Note from the user: but a bit darker\nThe whole question, if you no longer know it: pigeon show P1\n";
+        Note from the user: but a bit darker\nThis is the whole answer. Only if you forgot the question: pigeon show P1\n";
     assert_eq!(text, expected);
     assert_eq!(world.thread(&p).state, State::Done);
 

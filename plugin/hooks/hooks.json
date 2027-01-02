@@ -1,11 +1,18 @@
 {
-  "description": "Tells a session that starts, comes back or was cleared which of its questions in Pigeon are still open. Only if the user has turned on \"Send questions to Pigeon automatically\" in Pigeon, it also tells it to ask there, and lets it load the skill pigeon:pigeon without a prompt. Otherwise it prints nothing. A session that can't find the command in ~/.local/bin gets that folder at the end of its own PATH.",
+  "description": "Tells a session that starts, comes back or was cleared which of its questions in Pigeon are still open. Only if the user has turned on \"Send questions to Pigeon automatically\" in Pigeon, it also tells it to ask there, and lets it load the skill pigeon:pigeon without a prompt. Otherwise it prints nothing. A session that can't find the command in ~/.local/bin gets that folder at the end of its own PATH. After `pigeon ask` it waits for the answer and wakes the session with it, and ends the turn if the session can't go on without. It refuses a question that would lose an apostrophe in the shell.",
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon session-start || true; } 2>/dev/null", "timeout": 5 }] }
+      { "hooks": [{ "type": "command", "command": "{ PIGEON_PLUGIN_WAKES=1 PATH=\"$PATH:$HOME/.local/bin\" pigeon session-start || true; } 2>/dev/null", "timeout": 5 }] }
     ],
     "PreToolUse": [
-      { "matcher": "Skill", "hooks": [{ "type": "command", "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon may-load || true; } 2>/dev/null", "timeout": 5 }] }
+      { "matcher": "Skill", "hooks": [{ "type": "command", "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon may-load || true; } 2>/dev/null", "timeout": 5 }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "if": "Bash(pigeon *)", "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon hook-check || true; } 2>/dev/null", "timeout": 5 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "if": "Bash(pigeon *)", "asyncRewake": true, "timeout": 604800, "command": "i=$(cat); case $i in *'pigeon ask '*) ;; *) exit 0 ;; esac; printf %s \"$i\" | PATH=\"$PATH:$HOME/.local/bin\" pigeon hook-wait >&2 2>/dev/null; case $? in 10) exit 2 ;; 2) echo 'This Pigeon is older than its plugin. Nothing waits for the answer yet. Run in the background, with the number that was printed: pigeon wait P42' >&2; exit 2 ;; esac; exit 0" }] }
+    ],
+    "PostToolBatch": [
+      { "hooks": [{ "type": "command", "command": "{ PATH=\"$PATH:$HOME/.local/bin\" pigeon hook-step || true; } 2>/dev/null", "timeout": 5 }] }
     ]
   }
 }
