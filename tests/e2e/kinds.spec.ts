@@ -191,6 +191,30 @@ test('an update keeps the old words available without attaching them to new part
   expect(await sent(page)).toEqual([]);
 });
 
+test('a text to check that is written from right to left starts at the right', async ({
+  page,
+}) => {
+  await goTo(page, 'kinds', 2);
+  const sides = await page
+    .getByRole('region', { name: 'Text to check' })
+    .evaluate(box => {
+      box.textContent = 'בדיקה קצרה.';
+      // What WebKit does in the earlier answers, which are list items.
+      box.parentElement!.style.textAlign = 'left';
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      const [around, words] = [
+        box.getBoundingClientRect(),
+        range.getBoundingClientRect(),
+      ];
+      return {
+        left: words.left - around.left,
+        right: around.right - words.right,
+      };
+    });
+  expect(sides.right).toBeLessThan(sides.left);
+});
+
 test('parts: one after the other, back and forth, own words too, and nothing is sent before the end', async ({
   page,
 }) => {

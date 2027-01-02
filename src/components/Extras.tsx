@@ -3,10 +3,11 @@ import { Folded } from './Folded';
 
 /** What a question can bring along, the same while it waits and after it was answered. */
 
+/** `text-start`, because in a list item WebKit passes on `left`. */
 export const Draft = ({ text }: { text: string }) => (
   <section
     aria-label="Text to check"
-    className="my-4 max-w-[47.5rem] rounded-field bg-muted px-4 py-3.5 whitespace-pre-line"
+    className="my-4 max-w-[47.5rem] rounded-field bg-muted px-4 py-3.5 text-start whitespace-pre-line [unicode-bidi:plaintext]"
   >
     {text}
   </section>
