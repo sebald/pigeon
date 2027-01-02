@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { CloseButton, DialogTitle } from '@/components/ui/dialog';
 import { Toggle } from '@/components/ui/toggle';
+import { cn } from '@/lib/utils';
 
 import { usePigeon } from '../context';
 import { ariaKeys, caps } from '../keys';
@@ -106,15 +107,21 @@ export function CloseFullSize() {
 
 export function Group({
   label,
+  className,
   children,
   ref,
 }: {
   label: string;
+  className?: string;
   children?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }) {
   return (
-    <ButtonGroup ref={ref} aria-label={label} className="fades">
+    <ButtonGroup
+      ref={ref}
+      aria-label={label}
+      className={cn('fades', className)}
+    >
       {children}
     </ButtonGroup>
   );

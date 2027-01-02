@@ -408,6 +408,86 @@ for (const [scene, pictures] of [
   });
 }
 
+test('zooming in moves no button of the bar and takes no room from the picture', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 620 });
+  await look(page, 'wide');
+  await still(page);
+  const places = async () => ({
+    in: await button(page, 'Zoom in').boundingBox(),
+    out: await button(page, 'Zoom out').boundingBox(),
+    bar: await full(page).locator('[data-full-bar]').boundingBox(),
+  });
+  const before = await places();
+  for (let i = 0; i < 3; i++) {
+    await button(page, 'Zoom in').click();
+    expect(await places()).toEqual(before);
+  }
+  const moves = (await full(page)
+    .getByRole('group', { name: 'Move the picture' })
+    .boundingBox())!;
+  expect(moves.x).toBe(16);
+  expect(moves.y + moves.height).toBe(before.bar!.y - 8);
+});
+
+const MOVES = ['Move left', 'Move up', 'Move down', 'Move right'];
+
+test('the open list hides the buttons that move the picture where it would cover them, and gives the focus back', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 620 });
+  await look(page, 'wide');
+  for (let i = 0; i < 3; i++) await button(page, 'Zoom in').click();
+  await button(page, 'Move up').focus();
+  // The letter of another answer opens the list.
+  await page.keyboard.press('b');
+  await expect(answers(page)).toBeFocused();
+  for (const name of MOVES) await expect(button(page, name)).toBeHidden();
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    const on = await page.evaluate(() =>
+      document.activeElement!.getAttribute('aria-label'),
+    );
+    expect(MOVES).not.toContain(on);
+  }
+  await answers(page).focus();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Move up')).toBeFocused();
+
+  // Beside it there is room.
+  await page.setViewportSize({ width: 900, height: 620 });
+  await all(page).click();
+  await still(page);
+  for (const name of MOVES)
+    await button(page, name).click({ trial: true, timeout: 1000 });
+});
+
+for (const scene of ['wide', 'many', 'video'] as const) {
+  test(`${scene}: the buttons that move the picture can be clicked in the smallest windows`, async ({
+    page,
+  }) => {
+    await look(page, scene);
+    for (const [width, height] of [
+      [240, 240],
+      [274, 274],
+      [320, 320],
+      [480, 480],
+      [480, 240],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await button(page, 'Fit').click();
+      for (let i = 0; i < 3; i++) await button(page, 'Zoom in').click();
+      await still(page);
+      for (const name of MOVES) {
+        await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+        // Not under the x or anything else.
+        await button(page, name).click({ trial: true, timeout: 1000 });
+      }
+    }
+  });
+}
+
 test('it has its name for screen readers also where the title has no room', async ({
   page,
 }) => {

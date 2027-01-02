@@ -256,29 +256,40 @@ function Stage({
             Fit
           </Button>
         </Group>
-        {at.movable && (
-          <Group label={film ? 'Move the video' : 'Move the picture'}>
-            <Mover
-              label="left"
-              of="moveLeft"
-              onClick={() => push(stage.width / 4, 0)}
-            />
-            <Mover
-              label="up"
-              of="moveUp"
-              onClick={() => push(0, stage.height / 4)}
-            />
-            <Mover
-              label="down"
-              of="moveDown"
-              onClick={() => push(0, -stage.height / 4)}
-            />
-            <Mover
-              label="right"
-              of="moveRight"
-              onClick={() => push(-stage.width / 4, 0)}
-            />
-          </Group>
+        {/* On the picture, so zooming never changes the bar. Its box is as high as the picture, and begins at the top of the window
+            even if they need more: then they reach a little into the bar. Is less of the picture left than a finger is wide, there is nothing to move. */}
+        {at.movable && stage.height >= 24 && (
+          <div
+            className="@container pointer-events-none absolute inset-x-4 grid content-end justify-items-start pb-2"
+            style={{ top: -stage.height, minHeight: stage.height }}
+          >
+            {/* 40 rem: the list and these side by side. 15 rem: these and the x. Asked of the box, because @media doesn't know how large the text is. */}
+            <Group
+              label={film ? 'Move the video' : 'Move the picture'}
+              className="pointer-events-auto @max-[40rem]:in-has-[[data-all-answers][data-open]]:invisible @max-[15rem]:*:px-1.5!"
+            >
+              <Mover
+                label="left"
+                of="moveLeft"
+                onClick={() => push(stage.width / 4, 0)}
+              />
+              <Mover
+                label="up"
+                of="moveUp"
+                onClick={() => push(0, stage.height / 4)}
+              />
+              <Mover
+                label="down"
+                of="moveDown"
+                onClick={() => push(0, -stage.height / 4)}
+              />
+              <Mover
+                label="right"
+                of="moveRight"
+                onClick={() => push(-stage.width / 4, 0)}
+              />
+            </Group>
+          </div>
         )}
       </FullSizeBar>
       <p aria-live="polite" className="sr-only">
