@@ -30,7 +30,7 @@ export function QuestionUpdate({ change, recent, notes }: Props) {
       {change && (
         <p>
           {change}
-          {!notes && ' Your click counts for this version.'}
+          {!notes && ' Your answer counts for this version.'}
         </p>
       )}
       {notes && (

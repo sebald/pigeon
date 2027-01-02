@@ -995,3 +995,13 @@ test('without the list, who is asking stands beside its button and the number on
     expect(sender.x - (count.x + count.width)).toBeGreaterThan(4);
   }
 });
+
+test('a changed question speaks of the answer, however it is given', async ({
+  page,
+}) => {
+  await open(page, 'inbox');
+  await update(page, 42, 'B is a bit shorter.');
+  await expect(page.getByLabel('Question updated')).toContainText(
+    'B is a bit shorter. Your answer counts for this version.',
+  );
+});
