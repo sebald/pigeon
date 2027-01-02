@@ -94,7 +94,7 @@ export function SettingsDialog() {
   const before = open ? view.back : undefined;
   // CSS can't: the settings leave the page while the keys are there, and how far they were scrolled goes with them.
   useLayoutEffect(() => {
-    if (sheet && before !== undefined) sheet.scrollTop = before;
+    if (before !== undefined) sheet?.scrollTo({ top: before });
   }, [sheet, before]);
   const groups = useRef<HTMLDivElement>(null);
   const back = () => pigeon.dispatch({ type: 'show', view: QUESTION });
