@@ -906,3 +906,31 @@ test('conditional merge goes only with the confirmed answer', async ({
   await page.keyboard.press('Meta+Enter');
   await expect(box).not.toBeChecked();
 });
+
+// 480 px at 200 % leaves 240 px. From 320 px on there is room beside the button.
+for (const [width, below] of [
+  [240, true],
+  [300, true],
+  [320, false],
+  [480, false],
+] as const) {
+  test(`there is room to read what one writes, ${width} px: the button is ${below ? 'below' : 'beside'} the field`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 480 });
+    await open(page, 'pull-request');
+    const field = page.locator('[data-note] [data-field]');
+    const empty = (await field.boundingBox())!;
+    await write(page, 'The brown one, but a bit smaller');
+    const now = (await field.boundingBox())!;
+    const send = (await answer(page, 'Send as my own answer').boundingBox())!;
+    expect(send.y >= now.y + now.height).toBe(below);
+    expect(now.width === empty.width).toBe(below);
+    expect(Math.round(send.x + send.width)).toBe(
+      Math.round(empty.x + empty.width),
+    );
+    expect((await page.locator('#note').boundingBox())!.width).toBeGreaterThan(
+      70,
+    );
+  });
+}
