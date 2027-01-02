@@ -685,6 +685,34 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+for (const size of [100, 200])
+  test(`the line stays inside the focus ring and in the middle of its icon, ${size} % text`, async ({
+    page,
+  }) => {
+    await open(page, 'inbox');
+    await page.addStyleTag({ content: `html { font-size: ${size}% }` });
+    for (const name of ['Inbox', 'Answered', 'Unclaimed']) {
+      await tab(page, name).click();
+      await still(page);
+      const [line, button] = await Promise.all(
+        [page.locator('.filter-here'), tab(page, name)].map(
+          async part => (await part.boundingBox())!,
+        ),
+      );
+      expect(
+        Math.abs(line!.x + line!.width / 2 - button!.x - button!.width / 2),
+      ).toBeLessThan(0.5);
+      // The ring begins where the button ends, and its ends are half circles. So are those of the line.
+      const round = button!.height / 2;
+      const end = line!.height / 2;
+      const way = Math.hypot(
+        button!.x + round - (line!.x + end),
+        line!.y + end - (button!.y + round),
+      );
+      expect(round - way - end).toBeGreaterThanOrEqual(1);
+    }
+  });
+
 for (const colorScheme of ['light', 'dark'] as const)
   test(`the line below the icon has at least 3 to 1, ${colorScheme}`, async ({
     page,
