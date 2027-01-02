@@ -12,15 +12,44 @@ import {
 
 import { usePigeon } from '../context';
 import { useRowRoom } from '../key-room';
-import { optionAriaKeys, optionCaps, optionLetter, optionWhere } from '../keys';
+import {
+  optionAriaKeys,
+  optionCaps,
+  optionLetter,
+  optionWhere,
+  saysLetter,
+} from '../keys';
 import { Key } from './Key';
 import { NoteSign, PlusNote, useNoted } from './Noted';
 
 type RowOption = {
   id: string;
-  button: ReactNode;
+  button: string;
   explanation?: ReactNode;
 };
+
+/** The letter of a row: a key, or only the letter where keys with letters are off. Both are as wide. Screen readers hear it first, see SpokenLetter. */
+function Letter({ id }: { id: string }) {
+  const { settings } = usePigeon().state;
+  if (settings.letterKeys)
+    return <Key caps={[optionLetter(id)]} className="mt-px" />;
+  // Pressed, the row is too dark for grey words.
+  return (
+    <span
+      aria-hidden
+      data-letter
+      className="w-[1.171875rem] shrink-0 text-center font-semibold text-muted-foreground group-active/option:text-foreground group-data-down/option:text-foreground"
+    >
+      {optionLetter(id)}
+    </span>
+  );
+}
+
+/** Not where the words say it themselves: "Use A". */
+function SpokenLetter({ id, words }: { id: string; words: string }) {
+  if (saysLetter(id, words)) return null;
+  return <span className="sr-only">{optionLetter(id)}: </span>;
+}
 
 type ChoiceRowsProps = {
   options: RowOption[];
@@ -78,9 +107,8 @@ export function ChoiceRows({
               )}
               onClick={() => pigeon.choose(id)}
             >
-              {settings.letterKeys && (
-                <Key caps={[optionLetter(id)]} className="mt-px" />
-              )}
+              <SpokenLetter id={id} words={button} />
+              <Letter id={id} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-3">
                   <QuestionnaireChoiceLabel data-words>
@@ -156,6 +184,7 @@ export function ChecklistRows({
               aria-keyshortcuts={optionAriaKeys(id, false, settings, false)}
               className={questionnaireChoiceVariants({ surface })}
             >
+              <SpokenLetter id={id} words={button} />
               <CheckboxBox checked={checked} />
               <span className="@container min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-3">
@@ -183,9 +212,7 @@ export function ChecklistRows({
                   </QuestionnaireChoiceDescription>
                 )}
               </span>
-              {settings.letterKeys && (
-                <Key caps={[optionLetter(id)]} className="mt-px" />
-              )}
+              <Letter id={id} />
             </CheckboxCard>
           </li>
         );

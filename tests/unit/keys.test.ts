@@ -7,6 +7,7 @@ import {
   optionAriaKeys,
   optionCaps,
   optionWhere,
+  saysLetter,
   sheet,
   whereOf,
   type Context,
@@ -417,4 +418,36 @@ test('the settings open with Cmd + comma, also while typing, and close with Esc'
   expect(
     commandFor(press('ArrowRight'), context({ where: 'settings' })),
   ).toBeNull();
+});
+
+test('the words of an answer name its letter only where they mean it', () => {
+  for (const [id, words] of [
+    ['A', 'Use A'],
+    ['A', 'A'],
+    ['B', 'B: below the field'],
+    ['A', 'Take A, but smaller'],
+    ['A', 'Use A instead'],
+    ['A', 'Use A (recommended)'],
+    ['A', 'Use “A”'],
+    ['A', 'Use A?'],
+    ['A', 'A – above the field'],
+  ] as const)
+    expect(saysLetter(id, words), words).toBe(true);
+  for (const [id, words] of [
+    ['A', 'A line above the field'],
+    ['C', 'Vitamin C as a hint'],
+    ['A', 'Use B'],
+    ['B', 'USB'],
+    ['B', 'Plan B'],
+    ['B', 'B-side'],
+    ['A', 'A-frame layout'],
+    ['A', 'A/B test first'],
+    ['A', 'A (small) line'],
+    ['C', 'C++ version'],
+    ['C', 'Use C++'],
+    ['C', 'With vitamin C'],
+    ['A', 'Use All'],
+    ['today', "Keep today's"],
+  ] as const)
+    expect(saysLetter(id, words), words).toBe(false);
 });

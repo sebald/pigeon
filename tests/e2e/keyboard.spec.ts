@@ -355,6 +355,55 @@ test('without letter keys the letters and their hints are gone', async ({
   ).toHaveText('Use B');
 });
 
+for (const [kind, name, first] of [
+  ['one answer', 'Where should', /^A: Above the field /],
+  ['several answers', 'Which of these should', /^A: Contrast of the hints /],
+  ['parts', 'Three things about', /^A: (?!.*A: )/],
+] as const)
+  test(`rows keep their letter without letter keys, at the same place and not as a key: ${kind}`, async ({
+    page,
+  }) => {
+    const places: number[] = [];
+    for (const more of ['', '&letters=off']) {
+      await open(page, 'kinds', more);
+      await row(page, name).first().click();
+      const answer = page
+        .locator('main [data-option="A"]')
+        .first()
+        .locator('button');
+      await expect(answer).toBeVisible();
+      await still(page);
+      // Once, before its words, whether or not it is a key.
+      await expect(answer).toHaveAccessibleName(first);
+      const letter = answer.locator(more ? '[data-letter]' : 'kbd').first();
+      await expect(letter).toHaveText('A');
+      const box = (await letter.boundingBox())!;
+      const words = (await answer.locator('[data-words]').boundingBox())!;
+      places.push(box.x + box.width / 2, words.x);
+      if (!more) continue;
+      await expect(answer.locator('[data-cap="A"]')).toHaveCount(0);
+      await expect(letter).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await page.keyboard.press('a');
+      expect(await sent(page)).toEqual([]);
+    }
+    const [key, beside, plain, now] = places;
+    expect(plain).toBeCloseTo(key!, 0);
+    expect(now).toBeCloseTo(beside!, 0);
+  });
+
+for (const more of ['', '&letters=off'])
+  test(`a row whose words have its letter says it once, ${more ? 'without' : 'with'} letter keys`, async ({
+    page,
+  }) => {
+    await open(page, 'wide', more);
+    await page.keyboard.press('Space');
+    await page.getByRole('button', { name: 'All answers' }).click();
+    const answer = (id: string) =>
+      page.locator(`[data-all-answers] [data-option="${id}"] button`);
+    await expect(answer('A')).toHaveAccessibleName(/^Use A(?!.*A: )/);
+    await expect(answer('B')).toHaveAccessibleName(/^Use B(?!.*B: )/);
+  });
+
 test('an answer nobody picked up can be copied with its question', async ({
   page,
   context,
