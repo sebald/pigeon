@@ -81,8 +81,8 @@ enum Command {
     Show {
         #[arg(value_name = "P42", value_parser = number)]
         number: u32,
-        /// Print nothing, and succeed only if the user chose exactly this and wrote no note: pigeon show P42 --if yes && …
-        #[arg(long = "if", value_name = "yes")]
+        /// Print nothing, and succeed only if the user chose the button with these words and wrote no note: pigeon show P42 --if "Yes, merge it" && …
+        #[arg(long = "if", value_name = "button")]
         chosen: Option<String>,
     },
     /// Print the answers for a piece of work that no session has picked up, and pick them up
@@ -206,9 +206,9 @@ fn run(command: Command) -> Result<ExitCode, Error> {
     let store = Store::open(home)?;
     match command {
         Command::Ask { question, reply_to } => {
-            let path = question;
-            let question = read_question(&path)?;
-            let mut more = texts_to_compare(&question, &path);
+            let question = read_question(&question)?;
+            // With the hooks [`hooks::after_step`] shows them, and only if nobody has seen the words.
+            let mut more = if hooks::are_there() { String::new() } else { texts_to_compare(&question) };
             let number = store.ask(question, reply_to, Timestamp::now())?;
             print(&format!("P{number}\n"))?;
             if claude_session_id().is_some() && !hooks::are_there() {
@@ -235,9 +235,8 @@ fn run(command: Command) -> Result<ExitCode, Error> {
             question,
             change,
         } => {
-            let path = question;
-            let question = read_question(&path)?;
-            let texts = texts_to_compare(&question, &path);
+            let question = read_question(&question)?;
+            let texts = texts_to_compare(&question);
             store.update(number, question, &change, Timestamp::now())?;
             print(&format!("P{number} is updated.\n"))?;
             // The question is sent either way.
@@ -298,6 +297,8 @@ fn hook_wait(store: &Store, number: Option<u32>, whole: bool, program: Option<Pr
             let used: hooks::Used = serde_json::from_reader(io::stdin().lock()).map_err(io::Error::from)?;
             waiter.whole = used.is_subagent();
             let asked = used.asked(store);
+            // It may find the question of a subagent.
+            waiter.whole |= matches!(asked, hooks::Asked::Unknown);
             waiter.session_id = Some(used.session_id);
             match asked {
                 hooks::Asked::Nothing => return Ok(ExitCode::SUCCESS),
@@ -330,19 +331,15 @@ fn wait_for(store: &Store, number: u32, waiter: &Waiter, program: Option<Program
 
 /// The shell drops a forgotten apostrophe without an error. So whoever sent a text sees at
 /// once what the user will read, without a `pigeon show`. Not on stdout: there is only the number.
-/// Not if a hook has looked at the command already, see [`hooks::check`]. It doesn't see what is in a file.
-fn texts_to_compare(question: &Question, path: &Path) -> String {
-    let has_text = question.text.is_some() || question.options.iter().any(|option| option.text.is_some());
-    if has_text && path == Path::new("-") && hooks::are_there() {
-        return format!("{}\n", hooks::NOTHING_LOST);
-    }
+fn texts_to_compare(question: &Question) -> String {
     let one = question.text.iter().map(|text| ("The text".to_string(), text));
     let several = question.options.iter().filter_map(|option| Some((format!("Text {}", option.id), option.text.as_ref()?)));
     one.chain(several).map(|(name, text)| format!("\n{name}, as the user reads it:\n{text}\n")).collect()
 }
 
-/// Why an action has to wait that needs exactly this answer. A note may hold a condition.
-fn why_not(thread: &Thread, option: &str) -> Option<String> {
+/// Why an action has to wait that needs exactly this answer. A note may hold a condition. The words
+/// of the button and not its id: a yes later in the same thread may be for something else.
+fn why_not(thread: &Thread, button: &str) -> Option<String> {
     let p = format!("P{}", thread.number);
     let Some(answer) = &thread.answer else {
         return Some(format!("Stopped: {p} has no answer."));
@@ -350,8 +347,9 @@ fn why_not(thread: &Thread, option: &str) -> Option<String> {
     if thread.state == State::Answered {
         return Some(format!("Stopped: the user can still undo the answer to {p}."));
     }
-    let plain = answer.option.as_deref() == Some(option) && answer.note.is_none();
-    (!plain).then(|| format!("Stopped: {p} isn't a plain \"{option}\". The user answered: {}", answer_in_words(&thread.question, answer)))
+    let chosen = thread.question.options.iter().find(|option| answer.option.as_ref() == Some(&option.id));
+    let plain = chosen.is_some_and(|option| option.button == button) && answer.note.is_none();
+    (!plain).then(|| format!("Stopped: {p} isn't a plain \"{button}\". The user answered: {}", answer_in_words(&thread.question, answer)))
 }
 
 /// What `wait new` found.

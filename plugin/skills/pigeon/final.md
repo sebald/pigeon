@@ -29,5 +29,5 @@ The user can't read every change, so give them the evidence: before and after, w
 - `session`, `project`, `work`, `blocked` and `visual` are needed too.
 - `pullRequest`: its address, whenever there is one. The user opens it from there. You only know its number? The repository's address is in the README or in `git remote -v`.
 - `comments`: the user has written comments on GitHub. Read them there, work on them, then ask again in the same thread.
-- Check the yes in the same command as the action, not in a step of its own: `pigeon show P42 --if yes && …`. It stops at anything but a plain yes. Did the user write a note, like "Wait for CI"? Do what it says, and act only once its condition is met, then without `--if`. An older Pigeon doesn't know `--if`: read `pigeon show P42` first.
+- Check the yes in the same command as the action, not in a step of its own: `pigeon show P42 --if "Yes, merge it" && …`, with the words of your button. It stops at anything but a plain yes. A yes with a note, like "Wait for CI"? Do what it says, and act only once its condition is met, then without `--if`. An older Pigeon doesn't know `--if`: read `pigeon show P42` first.
 - The yes counts for exactly what was there when you asked. After new commits, update the question or ask again.

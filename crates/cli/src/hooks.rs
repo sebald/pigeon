@@ -62,9 +62,6 @@ pub fn wait_yourself(number: u32) -> String {
     format!("Nothing waits for the answer yet. Run in the background, unless you sent `pigeon wait new` with it: pigeon wait P{number}\n")
 }
 
-/// Instead of the texts, if [`check`] has seen them in the command.
-pub const NOTHING_LOST: &str = "No apostrophe was lost, so there is nothing to compare.";
-
 fn has_to_wait_itself(printed: &str) -> bool {
     printed.contains("Nothing waits for the answer yet.")
 }
@@ -80,6 +77,22 @@ impl Ran<'_> {
         self.command.contains("pigeon ask ")
     }
 
+    /// Also `P=pigeon; $P ask` and the like, which the other hook doesn't see.
+    fn may_ask(&self) -> bool {
+        self.command.contains("pigeon") && self.command.split(|char: char| !char.is_alphanumeric()).any(|word| word == "ask")
+    }
+
+    /// Like in the skill: the question stands in the command, in single quotes, so [`check`] has seen
+    /// every word of it. Not one from a file or a variable.
+    fn shows_the_question(&self) -> bool {
+        let Some(rest) = self.command.trim_start().strip_prefix("pigeon ask - ") else { return false };
+        let rest = match rest.trim_start().strip_prefix("--reply-to ") {
+            Some(rest) => rest.trim_start().split_once(' ').map_or("", |(_, rest)| rest),
+            None => rest,
+        };
+        ["<<< '", "<<<'", "<<'", "<< '"].iter().any(|start| rest.trim_start().starts_with(start)) && !rest.contains(r#"'"$"#)
+    }
+
     /// `ask` prints the number on a line of its own.
     fn numbers(&self) -> Vec<u32> {
         self.printed.lines().filter_map(number_in).collect()
@@ -87,7 +100,7 @@ impl Ran<'_> {
 
     /// Anything else has to be read before the turn ends, like a text to compare.
     fn printed_nothing_else(&self) -> bool {
-        self.printed.lines().all(|line| number_in(line).is_some() || line.trim_end() == NOTHING_LOST)
+        self.printed.lines().all(|line| number_in(line).is_some())
     }
 }
 
@@ -187,7 +200,8 @@ pub fn read_step(mut from: impl Read) -> io::Result<Option<Vec<u8>>> {
 pub fn after_step(store: &Store, json: &[u8]) -> Result<String, Error> {
     let step: Step = serde_json::from_slice(json).map_err(io::Error::from)?;
     let mut lines = Vec::new();
-    let mut forgotten = Vec::new();
+    // What the session has to know before it goes on.
+    let mut to_read = Vec::new();
     // Something else in the same step: nobody has read yet what came out of it, and Claude Code
     // doesn't say here whether it failed.
     let mut only_asked = step.agent_id.is_none();
@@ -197,8 +211,14 @@ pub fn after_step(store: &Store, json: &[u8]) -> Result<String, Error> {
     let mut may_have_asked = false;
     let mut told = Vec::new();
     for call in &step.tool_calls {
-        // Also `P=pigeon; $P ask` and the like, which the other hook doesn't see.
-        may_have_asked |= call.ran().is_some_and(|ran| ran.command.contains("pigeon") && ran.command.contains("ask"));
+        if let Some(ran) = call.ran().filter(Ran::may_ask) {
+            may_have_asked = true;
+            if !ran.shows_the_question() && !has_to_wait_itself(&ran.printed) {
+                let threads = ran.numbers().into_iter().filter_map(|number| store.thread(number, Timestamp::now()).ok());
+                let own = threads.filter(|thread| thread.question.session_id.as_deref() == Some(&step.session_id));
+                to_read.extend(own.map(|thread| crate::texts_to_compare(&thread.question)).filter(|texts| !texts.is_empty()));
+            }
+        }
         let Some(ran) = call.ran().filter(Ran::asks) else {
             only_asked &= call.waits_in_the_background();
             continue;
@@ -230,12 +250,12 @@ pub fn after_step(store: &Store, json: &[u8]) -> Result<String, Error> {
         for thread in store.threads(Timestamp::now())?.iter().filter(|thread| own(thread) && !told.contains(&thread.number)) {
             let printed = || step.tool_calls.iter().filter_map(Call::ran).any(|ran| ran.numbers().contains(&thread.number));
             if (step.agent_id.is_none() || printed()) && !is_taken_care_of(store, thread.number, start) {
-                forgotten.push(wait_yourself(thread.number));
+                to_read.push(wait_yourself(thread.number));
             }
         }
     }
-    Ok(if !forgotten.is_empty() {
-        json!({ "hookSpecificOutput": { "hookEventName": "PostToolBatch", "additionalContext": forgotten.concat() } }).to_string()
+    Ok(if !to_read.is_empty() {
+        json!({ "hookSpecificOutput": { "hookEventName": "PostToolBatch", "additionalContext": to_read.concat() } }).to_string()
     } else if only_asked && blocked {
         json!({ "continue": false, "stopReason": lines.join("\n") }).to_string()
     } else {
@@ -276,7 +296,7 @@ pub fn check(planned: &Planned) -> String {
 }
 
 /// The words around the first place where the shell would change the JSON: an apostrophe that ends
-/// it in the middle, or `$5` in double quotes.
+/// it in the middle, or `$5` where the shell puts something in.
 fn changed_by_the_shell(command: &str) -> Option<String> {
     let chars: Vec<char> = command.chars().collect();
     let at = |i: usize| chars.get(i).copied();
@@ -285,6 +305,8 @@ fn changed_by_the_shell(command: &str) -> Option<String> {
     let mut in_double = false;
     // The word so far holds JSON, also if it is put together from several quoted pieces.
     let mut json = false;
+    // All of it in double quotes. In `'…"'"$NAME"'"…'` the variable is meant.
+    let mut json_in_double = false;
     let mut here_documents = Vec::new();
     while let Some(char) = at(i) {
         match char {
@@ -292,20 +314,30 @@ fn changed_by_the_shell(command: &str) -> Option<String> {
             '<' if at(i + 1) == Some('<') && at(i + 2) == Some('<') => i += 2,
             '<' if at(i + 1) == Some('<') => {
                 let (end, after) = here_document(&chars, i + 2);
-                here_documents.push(end);
+                here_documents.push((end, chars[i + 2..after].iter().any(|char| r#"'"\"#.contains(*char))));
                 // In double quotes it may be only text, then the closing one still counts.
                 i = if in_double { i + 1 } else { after - 1 };
             }
             // In a here document the shell leaves apostrophes alone.
             '\n' => {
                 json &= in_double;
-                for end in here_documents.drain(..) {
-                    i = after_here_document(&chars, i, &end).unwrap_or(i);
+                for (end, quoted) in here_documents.drain(..) {
+                    let Some(after) = after_here_document(&chars, i, &end) else { continue };
+                    // Without quotes around its name the shell still puts things in.
+                    let changed = |at: &usize| chars[*at - 1] != '\\' && (chars[*at] == '`' || "$\\".contains(chars[*at]) && (chars[*at + 1] == '\\' || chars[*at] == '$' && puts_in(chars[*at + 1])));
+                    if let Some(changed) = (i + 1..after).find(|at| !quoted && changed(at)) {
+                        return near(changed);
+                    }
+                    i = after;
                 }
             }
-            '"' => in_double = !in_double,
-            '{' if in_double => json = true,
-            '$' if in_double && json && at(i + 1).is_some_and(|next| next.is_ascii_digit()) => return near(i),
+            '"' => {
+                in_double = !in_double;
+                json_in_double = false;
+            }
+            '{' if in_double => json_in_double = true,
+            '`' if in_double => return near(i),
+            '$' if in_double && at(i + 1).is_some_and(|next| next.is_ascii_digit() || json_in_double && puts_in(next)) => return near(i),
             _ if in_double => {}
             '#' if i == 0 || at(i - 1).is_some_and(|before| before.is_whitespace() || ";&|(".contains(before)) => {
                 while at(i + 1).is_some_and(|next| next != '\n') {
@@ -337,6 +369,11 @@ fn changed_by_the_shell(command: &str) -> Option<String> {
         i += 1;
     }
     None
+}
+
+/// Whether the shell replaces a `$` before this.
+fn puts_in(next: char) -> bool {
+    next.is_alphanumeric() || "_({".contains(next)
 }
 
 /// The word that ends a here document, and where the command goes on.
@@ -386,6 +423,11 @@ mod tests {
             "# it's here\npigeon ask - <<< '{\"text\":\"rock'n'roll\"}'",
             r#"jq -n --arg t 'rock'n'roll' '{title:$t}' | pigeon ask -"#,
             r#"pigeon ask - <<< "{\"title\":\"It costs $5\"}""#,
+            r#"pigeon ask - <<< "{\"title\":\"In $HOME?\"}""#,
+            r#"pigeon update P4 - --change "It costs $5" <<< '{"title":"Hm?"}'"#,
+            r#"pigeon update P4 - --change "Use `a`" <<< '{"title":"Hm?"}'"#,
+            "pigeon ask - <<EOF\n{\"title\":\"It costs $5\"}\nEOF",
+            "pigeon ask - <<EOF\n{\"title\":\"In C:\\\\\\\\tmp\"}\nEOF",
         ] {
             assert!(changed_by_the_shell(lost).is_some(), "{lost}");
         }
@@ -402,12 +444,24 @@ mod tests {
             r#"printf '%s' '{"title":"Hm?"}' | pigeon ask -"#,
             "pigeon ask - <<'EOF'\n{\"title\":\"Don't or won't?\"}\nEOF",
             "pigeon ask question.json",
+            "pigeon ask - <<'EOF'\n{\"title\":\"It costs $5, `so`\"}\nEOF",
+            "pigeon ask - <<EOF\n{\"title\":\"It costs \\$5, or 5 $\"}\nEOF",
             "pigeon ask - <<< \"$(cat <<'EOF'\n{\"title\":\"Don't or won't?\"}\nEOF\n)\"",
             "# it's here\npigeon ask - <<< '{\"title\":\"a << b\"}'",
             r#"pigeon ask - <<< '{"title":"'"$NAME"'"}'"#,
             r#"pigeon ask - <<< "{\"title\":\"It costs \$5\"}""#,
         ] {
             assert_eq!(changed_by_the_shell(fine), None, "{fine}");
+        }
+    }
+
+    #[test]
+    fn knows_when_nobody_has_seen_the_words() {
+        let shows = |command: &str| Ran { command, printed: String::new() }.shows_the_question();
+        assert!(shows("pigeon ask - <<< '{}'") && shows("pigeon ask - --reply-to P4 <<< '{}'") && shows("pigeon ask - <<'EOF'\n{}\nEOF"));
+        for hidden in ["pigeon ask q.json", "pigeon ask - < q.json", "cat q.json | pigeon ask -", r#"pigeon ask - <<< "$(cat q.json)""#,
+            r#"pigeon ask - <<< '{"text":"'"$T"'"}'"#, "pigeon  ask - <<< '{}'"] {
+            assert!(!shows(hidden), "{hidden}");
         }
     }
 

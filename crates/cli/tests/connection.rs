@@ -1411,16 +1411,17 @@ fn a_lost_apostrophe_is_refused_before_anything_is_sent() {
     // So the text doesn't have to be printed back.
     let (call, waits) = session.ask(json!({ "text": "A long draft.", "options": [{ "id": "yes", "button": "Send it" }, { "id": "no", "button": "No" }],
         "recommend": { "option": "yes", "short": "Send it.", "reason": "It is short." } }));
-    assert_eq!(call["tool_response"], "P1\nNo apostrophe was lost, so there is nothing to compare.");
+    assert_eq!(call["tool_response"], "P1");
     assert_eq!(session.step(&[&call], None)["continue"], false);
     clean_up(&world, waits);
 
-    // Nobody has looked into a file, so its text is printed back, and the turn goes on to compare it.
+    // Nobody has looked into a file, so the session gets its text to compare.
     world.ask("one", json!({ "text": "It is rocknroll.", "options": [{ "id": "yes", "button": "Send it" }, { "id": "no", "button": "No" }],
         "recommend": { "option": "yes", "short": "Send it.", "reason": "It is short." }, "blocked": true }));
     let (call, waits) = session.run(&format!("pigeon ask '{}'", world.path("question.json").display()), None);
-    assert!(call["tool_response"].as_str().unwrap().contains("as the user reads it:\nIt is rocknroll."), "{call}");
-    assert_eq!(session.step(&[&call], None), Value::Null);
+    let said = session.step(&[&call], None);
+    assert!(said["hookSpecificOutput"]["additionalContext"].as_str().unwrap().contains("as the user reads it:\nIt is rocknroll."), "{said}");
+    assert!(said.get("continue").is_none());
     clean_up(&world, waits);
 }
 
@@ -1485,7 +1486,7 @@ fn only_a_plain_yes_lets_an_action_through() {
     for (n, (option, note, goes)) in answers.into_iter().enumerate() {
         let p = world.ask("one", json!({ "title": format!("Merge {n}?"), "options": [{ "id": "yes", "button": "Yes, merge it" }, { "id": "no", "button": "Not yet" }],
             "recommend": { "option": "yes", "short": "Yes.", "reason": "It works." } }));
-        let check = || world.run("one", &["show", &p, "--if", "yes"]);
+        let check = || world.run("one", &["show", &p, "--if", "Yes, merge it"]);
         assert!(problems(&check()).contains("has no answer"));
         let input = || AnswerInput {
             number: number(&p), revision: 1, option: option.map(String::from), options: None, parts: Vec::new(), note: note.map(String::from),

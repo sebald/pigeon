@@ -120,7 +120,7 @@ Every text is plain text. Nothing from a question is ever put into the page as H
 | `pigeon wait new` | The same for the question this session has just asked and nothing waits for. Only sessions with an older skill send it, in the same step as `ask` |
 | `pigeon update P42 question.json --change "..."` | New revision |
 | `pigeon withdraw P42 --reason "..."` | |
-| `pigeon show P42` | The thread as text. With `--if yes` nothing: it succeeds only if the user chose exactly `yes`, wrote no note and can't undo it any more. For `pigeon show P42 --if yes && …` before something that can't be taken back |
+| `pigeon show P42` | The thread as text. With `--if "Yes, merge it"` nothing: it succeeds only if the user chose the button with these words, wrote no note and can't undo it any more. For `… && gh pr merge` and the like, before something that can't be taken back |
 | `pigeon answers --work pip-hat` | Answers nobody has picked up, with the whole question. Then, one line each, the last 5 that were |
 | `pigeon session-start` | Only for the hook of the Claude plugin, see below |
 | `pigeon hook-check`, `hook-wait`, `hook-step` | Only for the hooks of the Claude plugin, see "Asking in one step" |
@@ -148,7 +148,7 @@ What could go wrong, and what is done about it. Each has a test in `crates/cli/t
 
 In Claude Code a question costs one step, and the answer is in the message that wakes the session. Three hooks around `pigeon ask` do that (`plugin/hooks/hooks.json`, `crates/cli/src/hooks.rs`), tried with Claude Code 2.1.358 on 2027-01-01:
 
-- **`hook-check`, before the command** (`PreToolUse`): refuses a question in which the shell would drop an apostrophe, so nothing wrong is sent and no text has to be printed back. Only the command still shows it, `ask` can't know. A question from a file it can't see, so there `ask` prints the texts back.
+- **`hook-check`, before the command** (`PreToolUse`): refuses a question in which the shell would drop an apostrophe, so nothing wrong is sent and no text has to be printed back. Only the command still shows it, `ask` can't know. A question from a file or a variable it can't see: then `hook-step` shows the session the texts that arrived.
 - **`hook-wait`, after it** (`PostToolUse`, `asyncRewake`): is `pigeon wait` with the number that `ask` printed. All of the list above holds for it too. What it prints wakes the session, as "Stop hook feedback". If the question was withdrawn, the session is gone or something else waits, it ends and wakes nobody. A subagent's answer brings the whole question, because the main conversation may get it.
   - It exits with 10 to wake, and the line in `hooks.json` makes 2 of it, which is what Claude Code wants. An older `pigeon` that doesn't know the command exits with 2 by itself: then the session is told to wait with the number.
   - Claude Code ends it after 7 days (`timeout`). Half a day before, it wakes the session to run `pigeon wait`. After an update the new version goes on with the same start (`PIGEON_WAITS_SINCE`). **So `hook-wait P42` has to stay in later versions.**
