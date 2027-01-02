@@ -222,7 +222,7 @@ The three lists have icons too: tray (inbox), check in a circle (answered), hour
 - **They never move.** An icon that grows pushes the next one away from where the pointer is going, the known weak spot of the Mac's Dock (McGuffin and Balakrishnan, "Fitts' law and expanding targets"). Opening names were tried and removed (the user, 2026-12-27).
 - **The name only on hover or with the focus** (the user, 2026-12-27), left of the icons and always at the same place.
 - **Numbers on the corner of the icon**, with a 2 px gap around them, like badges on the Mac. The same colours on the inbox and on the hourglass, those of the main window: white with dark digits, in dark mode the other way round (the user, 2026-12-28). That something is unclaimed shows in the hourglass itself, its sand and its turning. None on "answered".
-- Each button is 40 by 36 px, but the whole corner can be pressed, down to the edge of the window. The grey behind the shown one glides to the next.
+- Each button is 40 by 36 px, but the whole corner can be pressed, down to the edge of the window. A short line in `--ink-soft` below the icon says which one is shown, without a shape behind it, and glides to the next (the user, 2027-01-02). It stays clear of the focus ring.
 - **An empty list** shows its own icon, 32 px and grey, in the middle, with a bold line and a small one: "No open questions", "Nothing answered yet", "All picked up". No pigeon there: these lists are often empty beside an open question, and the joke would wear off (the user, 2026-12-27). The inbox has it too, in other words than the main window: blank it looked broken (the user, 2026-12-27).
 
 ## Where one can scroll

@@ -554,7 +554,7 @@ button:not([data-noted][data-short]) > .note-sign {
   right: -0.75rem;
 }
 .filter-here {
-  translate: calc(var(--at) * (2.5rem + 2px)) 0;
+  translate: calc(var(--at) * 2.625rem) 0;
   transition: translate var(--time-list) var(--ease-settle);
 }
 /* The icon ends 2 px before its number, so that needs no line around it. */

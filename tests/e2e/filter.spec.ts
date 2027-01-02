@@ -653,3 +653,85 @@ test('Home and End on a filter go to the first and last question, the list stays
     await expect(tab(page, 'Inbox')).toHaveAttribute('aria-selected', 'true');
   }
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`a line below the icon says which list is shown, and ${reducedMotion === 'reduce' ? 'is there at once' : 'glides to the next'}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await open(page, 'inbox');
+    const line = page.locator('.filter-here');
+    for (const name of ['Inbox', 'Answered', 'Unclaimed']) {
+      await tab(page, name).click();
+      const moving = await line.evaluate(el => el.getAnimations().length);
+      if (name !== 'Inbox')
+        expect(moving).toBe(reducedMotion === 'reduce' ? 0 : 1);
+      await still(page);
+      const [mark, button, icon] = await Promise.all(
+        [line, tab(page, name), tab(page, name).locator('svg').first()].map(
+          async part => (await part.boundingBox())!,
+        ),
+      );
+      expect(mark!.height).toBeLessThan(4);
+      expect(mark!.y).toBeGreaterThan(icon!.y + icon!.height);
+      expect(mark!.y + mark!.height).toBeLessThanOrEqual(
+        button!.y + button!.height,
+      );
+      expect(mark!.x + mark!.width / 2).toBeCloseTo(
+        button!.x + button!.width / 2,
+        0,
+      );
+    }
+  });
+}
+
+for (const size of [100, 200])
+  test(`the line stays inside the focus ring and in the middle of its icon, ${size} % text`, async ({
+    page,
+  }) => {
+    await open(page, 'inbox');
+    await page.addStyleTag({ content: `html { font-size: ${size}% }` });
+    for (const name of ['Inbox', 'Answered', 'Unclaimed']) {
+      await tab(page, name).click();
+      await still(page);
+      const [line, button] = await Promise.all(
+        [page.locator('.filter-here'), tab(page, name)].map(
+          async part => (await part.boundingBox())!,
+        ),
+      );
+      expect(
+        Math.abs(line!.x + line!.width / 2 - button!.x - button!.width / 2),
+      ).toBeLessThan(0.5);
+      // The ring begins where the button ends, and its ends are half circles. So are those of the line.
+      const round = button!.height / 2;
+      const end = line!.height / 2;
+      const way = Math.hypot(
+        button!.x + round - (line!.x + end),
+        line!.y + end - (button!.y + round),
+      );
+      expect(round - way - end).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+for (const colorScheme of ['light', 'dark'] as const)
+  test(`the line below the icon has at least 3 to 1, ${colorScheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await open(page, 'inbox');
+    const ratio = await page.locator('.filter-here').evaluate(line => {
+      const light = (color: string) => {
+        const [r, g, b] = color
+          .match(/[\d.]+/g)!
+          .map(Number)
+          .map(c => c / 255)
+          .map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+      };
+      const [a, b] = [line, document.body].map(el =>
+        light(getComputedStyle(el).backgroundColor),
+      );
+      return Math.max(a! / b!, b! / a!);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(3);
+  });
