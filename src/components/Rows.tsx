@@ -12,7 +12,13 @@ import {
 
 import { usePigeon } from '../context';
 import { useRowRoom } from '../key-room';
-import { optionAriaKeys, optionCaps, optionLetter, optionWhere } from '../keys';
+import {
+  optionAriaKeys,
+  optionCaps,
+  optionLetter,
+  optionWhere,
+  saysLetter,
+} from '../keys';
 import { Key } from './Key';
 import { NoteSign, PlusNote, useNoted } from './Noted';
 
@@ -41,9 +47,8 @@ function Letter({ id }: { id: string }) {
 
 /** Not where the words say it themselves: "Use A". */
 function SpokenLetter({ id, words }: { id: string; words: string }) {
-  const letter = optionLetter(id);
-  if (words.split(/[^\p{L}\p{N}]+/u).includes(letter)) return null;
-  return <span className="sr-only">{letter}: </span>;
+  if (saysLetter(id, words)) return null;
+  return <span className="sr-only">{optionLetter(id)}: </span>;
 }
 
 type ChoiceRowsProps = {

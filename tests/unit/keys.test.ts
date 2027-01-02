@@ -7,6 +7,7 @@ import {
   optionAriaKeys,
   optionCaps,
   optionWhere,
+  saysLetter,
   sheet,
   whereOf,
   type Context,
@@ -417,4 +418,23 @@ test('the settings open with Cmd + comma, also while typing, and close with Esc'
   expect(
     commandFor(press('ArrowRight'), context({ where: 'settings' })),
   ).toBeNull();
+});
+
+test('the words of an answer name its letter only where they mean it', () => {
+  for (const [id, words] of [
+    ['A', 'Use A'],
+    ['A', 'A'],
+    ['B', 'B: below the field'],
+    ['A', 'Take A, but smaller'],
+    ['C', 'The third (C)'],
+  ] as const)
+    expect(saysLetter(id, words), words).toBe(true);
+  for (const [id, words] of [
+    ['A', 'A line above the field'],
+    ['C', 'Vitamin C as a hint'],
+    ['A', 'Use B'],
+    ['B', 'USB'],
+    ['today', "Keep today's"],
+  ] as const)
+    expect(saysLetter(id, words), words).toBe(false);
 });

@@ -457,6 +457,13 @@ const OPTIONS: Where[] = [...PLACES, 'full'];
 
 export const optionLetter = (id: string) => LETTERS[id] ?? id.toUpperCase();
 
+/** Do the words of an answer name its letter: "Use A", "A: above"? Only at their end or before a mark, or the "A" of "A line above" would count. */
+export const saysLetter = (id: string, words: string) =>
+  new RegExp(
+    `(?:^|[^\\p{L}\\p{N}])${optionLetter(id)}\\s*(?:$|[:,.;)])`,
+    'u',
+  ).test(words);
+
 export type Press = {
   key: string;
   /** Where it is on the keyboard. */
