@@ -280,6 +280,58 @@ test('after an answer out of the list the focus is on the next question', async 
   await expect(title(page)).toBeFocused();
 });
 
+test('after an answer the list and the buttons fade with the rest, and nothing in there answers the next question', async ({
+  page,
+}) => {
+  await look(page, 'wide');
+  await all(page).click();
+  await still(page);
+  // Slow enough to look at it, and to try to answer once more.
+  await page.addStyleTag({
+    content:
+      '.full, .full .fades, .full [data-all-answers] { transition-duration: 20s !important }',
+  });
+  const places = () =>
+    page.evaluate(() =>
+      [
+        '[data-all-answers]',
+        '[data-full-answers]',
+        '[data-full-title] span',
+      ].map(part => {
+        const element = document.querySelector(`.full ${part}`);
+        if (!element) return 'gone';
+        const { left, top, width } = element.getBoundingClientRect();
+        return [left, top, width].map(Math.round).join();
+      }),
+    );
+  const before = await places();
+  expect(before).not.toContain('gone');
+  const first = answers(page).getByRole('button').first();
+  const { x, y, width, height } = (await first.boundingBox())!;
+  const spot = { x: x + width / 2, y: y + height / 2 };
+  await page.mouse.click(spot.x, spot.y);
+  await expect.poll(() => sent(page)).toHaveLength(1);
+  expect(await places()).toEqual(before);
+  await expect(title(page)).toBeFocused();
+
+  // Neither the pointer nor the focus nor a screen reader gets to them.
+  const reached = await page.evaluate(({ x, y }) => {
+    const buttons = [...document.querySelectorAll<HTMLElement>('.full button')];
+    return {
+      shown: buttons.length > 0,
+      pointer: document.elementFromPoint(x, y)?.closest('.full') != null,
+      focus: buttons.some(button => {
+        button.focus();
+        return document.activeElement === button;
+      }),
+    };
+  }, spot);
+  expect(reached).toEqual({ shown: true, pointer: false, focus: false });
+  await expect(page.locator('.full')).toHaveAttribute('inert');
+  expect(await places()).toEqual(before);
+  expect(await sent(page)).toHaveLength(1);
+});
+
 for (const [width, height] of [
   [1440, 900],
   [640, 500],
@@ -384,6 +436,8 @@ for (const [width, height, text] of [
     ) {
       await page.keyboard.press('Meta+Enter');
       await page.waitForTimeout(150);
+      // The list is only still fading.
+      if ((await sent(page)).length > 0) break;
       for (const id of ['A', 'B']) {
         const row = answers(page).locator(`[data-option=${id}]`);
         if ((await row.count()) === 0) continue;

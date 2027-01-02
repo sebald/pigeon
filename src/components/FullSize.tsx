@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 
-import { usePigeon } from '../context';
+import { PigeonContext, usePigeon } from '../context';
 import { rowElement, useFocusBack } from '../focus';
 import { ariaKeys, caps, type Command } from '../keys';
 import { shots as shotsOf, type Size } from '../pictures';
@@ -44,8 +44,11 @@ const CLICK_PX = 4;
 type Full = Extract<View, { kind: 'full' }>;
 
 export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
-  const { state } = usePigeon();
+  const shared = usePigeon();
+  const { state } = shared;
   const open = state.view.kind === 'full' ? state.view : null;
+  // With the answer its question no longer waits. What can be answered stays as it was while it fades.
+  const last = useLast(open && shared);
   const thread = useLast(open && openThread(state));
   const view = useLast<Full>(open);
   const popup = useRef<HTMLDivElement>(null);
@@ -57,7 +60,7 @@ export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
       ? document.querySelector<HTMLElement>(`[data-shot="${view.shot}"]`)
       : null;
   });
-  if (!thread || !view) return null;
+  if (!thread || !view || !last) return null;
 
   return (
     <Dialog open={open !== null}>
@@ -65,13 +68,17 @@ export function FullSize({ ref }: { ref: Ref<FullSizeHandle> }) {
         ref={popup}
         initialFocus={popup}
         finalFocus={false}
+        // What only fades answers nothing any more: a button in it would mean the next question.
+        inert={open === null}
         className="full grid grid-rows-[minmax(0,1fr)_auto]"
       >
-        {textsOf(thread.question).length > 0 ? (
-          <LargeText ref={ref} thread={thread} view={view} />
-        ) : (
-          <Stage ref={ref} thread={thread} view={view} open={open !== null} />
-        )}
+        <PigeonContext value={last}>
+          {textsOf(thread.question).length > 0 ? (
+            <LargeText ref={ref} thread={thread} view={view} />
+          ) : (
+            <Stage ref={ref} thread={thread} view={view} open={open !== null} />
+          )}
+        </PigeonContext>
       </DialogContent>
     </Dialog>
   );
