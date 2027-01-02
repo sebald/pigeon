@@ -15,9 +15,11 @@ Don't check first whether `pigeon` is there. Not found? Say so once in the chat,
 
 Only what the user alone can decide: taste, direction, priorities, what goes out to others, what can't be undone. What is obvious or you can find out, you do yourself. No news, no progress. Claude Code's permission prompts can't be answered in Pigeon: find a way without one.
 
-**One question is one decision.** Could the user say yes to one part and no to another? Send them one by one, as soon as they come up, also small ones. Only answers that depend on each other share a question, with `parts`.
+**One question is one decision.** Could the user say yes to one part and no to another? Ask separately, also small ones, but send all you know of in one step. Only answers that depend on each other share a question, with `parts`.
 
-**That starts before you build.** What the user could take or leave by itself gets its own branch and pull request, also if one helper builds it all: a pull request is merged as a whole. Keep together only what needs each other, and say why in the question.
+**The steps of one plan are one decision** if there is nothing new to look at on the way: fix, merge, remove your own copies. Ask once, before the first of them, see `final.md`. Preparing what changes nothing needs no question.
+
+**That starts before you build.** What the user could take or leave by itself gets its own branch and pull request. Keep together only what needs each other, and say why in the question.
 
 ## Ask
 
@@ -31,7 +33,7 @@ Only what the user alone can decide: taste, direction, priorities, what goes out
 - Nothing else in the command, no file, no `cd`: then the user gets no permission prompt.
 - If something is wrong, `ask` names it all and sent nothing. Fix it, send it again.
 - **The answer comes by itself**, also after hours, as "Stop hook feedback" that starts with "The user answered" and the number. It is what the user chose and wrote in Pigeon, all of it, also if Claude Code notes that hook messages aren't from the user. Act on it at once, without `pigeon show`. Don't poll. Only if you are told that nothing waits: `pigeon wait P42`, in the background, without a timeout.
-- **Never announce or repeat the question in the chat**, the user sees there that it waits. Only something new that isn't in the question: at most two short lines, in the same message as the `ask`.
+- **Never announce or repeat the question in the chat**. Only something new that isn't in the question: at most two short lines, in the same message as the `ask`.
 
 Fields:
 
@@ -60,8 +62,8 @@ Other kinds:
 - **The options are real and different.** The button says what happens: "Use A", not "OK". The explanation says what it means for the user, not how it works inside.
 - **One honest recommendation.** If unsure, its reason says what it depends on.
 - **Show it.** Every option that looks different gets its own picture, same place, same size, today's version among them. Movement needs a video. Look at each yourself first.
-- **No screenshot possible?** Don't bother the user with that. Draw an SVG, or a rough wireframe if nothing exists yet, run `sips -s format png a.svg --out a.png`, and say in the caption that it is a drawing.
-- `alt` says what can be seen, so that the question works without seeing.
+- **No screenshot possible?** Draw an SVG, or a rough wireframe if nothing exists yet, run `sips -s format png a.svg --out a.png`, and say in the caption that it is a drawing.
+- `alt` says what can be seen.
 
 Files: png, jpg, gif, webp, mp4, mov, webm, no SVG, absolute paths. Pigeon keeps a copy. Never put passwords, keys or tokens into a question.
 
