@@ -461,8 +461,9 @@ const TAKE = '(?:[Uu]se|[Tt]ake|[Kk]eep|[Cc]hoose|[Pp]ick|[Gg]o with)';
 /** Do the words of an answer name its letter: "Use A instead", "A: above"? Not the "A" of "A line above" or the "B" of "Plan B". In doubt no: a letter that is heard twice does no harm, one that is missing does. */
 export const saysLetter = (id: string, words: string) => {
   const letter = `["“‘']?${optionLetter(id)}["”’']?`;
+  // "A-frame", "A/B test" and "C++" are words of their own.
   return new RegExp(
-    `^(?:${TAKE} ${letter}(?![\\p{L}\\p{N}])|${letter}\\s*(?:$|[^\\s\\p{L}\\p{N}]))`,
+    `^(?:${TAKE} ${letter}(?![\\p{L}\\p{N}+#/-])|${letter}(?:$|[:.)]|\\s+[–—-]\\s))`,
     'u',
   ).test(words);
 };
