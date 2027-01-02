@@ -27,7 +27,7 @@ const meta = preview.meta({
   ],
 });
 
-/** For what the session recommends, at most one per question. */
+/** What the session recommends, or the button that goes ahead. At most one per question, dialog or page. */
 export const Recommended = meta.story({ args: { variant: 'default' } });
 export const Plain = meta.story({});
 /** Only inside a group, like the zoom in full size. */

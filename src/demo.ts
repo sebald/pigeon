@@ -7,7 +7,7 @@ import hatA from '../design/examples/hat-a.png';
 import hatBefore from '../design/examples/hat-b-before.png';
 import hatB from '../design/examples/hat-b.png';
 import hatPlain from '../design/examples/hat-plain.png';
-/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed, &newer: there is one as soon as it looks. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &link=other: what is in the way of the skill, or another state of its link. &undo=60, &days=21: other times than the settings offer. &looked=42,40: those were looked at before. &remember: a reload is like a restart, what was looked at stays. Not part of the built app. */
+/** Made-up questions for the browser and the tests. ?scene=inbox, see SCENES. &update: a new version is ready, &update=broken: but can't be installed, &newer: there is one as soon as it looks. &blocked: the Mac allows neither notifications nor opening at login. &claude: neither the command nor the skills are there. &link=other: what is in the way of the skill, or another state of its link. &undo=60, &days=21: other times than the settings offer. &looked=42,40: those were looked at before. &remember: a reload is like a restart, what was looked at stays. &undecided: no session recommends anything. Not part of the built app. */
 import hat0 from '../design/examples/hat-today.png';
 import type { Bridge, Mac, Ours, SkillLink, Update } from './bridge';
 import type { Swipe } from './swipe';
@@ -1184,6 +1184,11 @@ export function demo(query: URLSearchParams): Bridge {
   const wanted = query.get('scene') as Scene | null;
   const scene = wanted && SCENES.includes(wanted) ? wanted : 'inbox';
   const { inbox, first } = inboxOf(scene);
+  if (query.has('undecided'))
+    inbox.waiting = inbox.waiting.map(t => ({
+      ...t,
+      question: { ...t.question, recommend: null },
+    }));
   const settings: Settings = {
     theme: 'system',
     acceptWith: query.get('accept') === 'return' ? 'return' : 'commandReturn',

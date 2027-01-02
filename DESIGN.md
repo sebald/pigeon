@@ -28,13 +28,15 @@ Binding for everything in the app. What the app does: `SPEC.md`.
 
 The values are only in `design/colors.css`. Nothing else contains a colour value: no hex codes, no Tailwind colours such as `violet-600`, no shadcn/ui defaults. shadcn/ui's own variables point to these names.
 
-Almost everything is black, white and grey. Outside callouts, the colours are the **two inks of the printed pigeon** and **teal**. Each has **one meaning**, only teal has a second one as a dot:
+Almost everything is black, white and grey. Outside callouts, the colours are the **two inks of the printed pigeon** and **teal**.
+
+**Violet is before, teal is after, black is only for text and icons** (the user, 2027-01-02). Each has **one meaning**, only teal has a second one as a dot:
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
-| Violet, ink 1 | `--recommend` | In questions: "The session recommends this". In the settings: "this is chosen". Once there is a new version: "Restart to update" (the user, 2026-12-29) | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", the button for it, the button that installs a new version | Links, the "Updated" tag, selection, decoration |
+| Violet, ink 1 | `--recommend` | Before: "this is set to go". Recommended, ticked, switched on, and the button that goes ahead (the user, 2027-01-02) | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", ticks, what is chosen in the settings, the main button | What is done, links, other words in a text, the "Updated" tag, the open row in the list, decoration |
 | Orange, ink 2 | `--blocked` | "This needs you" | The "Blocked" tag and the circle of a toast that says what didn't work, light orange with dark orange words and signs on it (`--on-blocked`) | Deleting, warnings, text on white |
-| Teal | `--answered` | "This is what you answered", "it worked". As a dot in the list: "this is new" (the user, 2026-12-28) | The circle of a toast, the ring and "You chose this" in answered questions, the dot | Recommendations, "checks passed" |
+| Teal | `--answered` | After: "this is done". Answered, sent, delivered, connected, it worked (the user, 2027-01-02). As a dot in the list: "this is new" (the user, 2026-12-28) | The circle of a toast, the ring, the check and "You chose this" in answered questions, an answered part, the dot | Anything that isn't done yet, such as a tick or a recommendation, "checks passed" |
 
 **Callouts** (2026-12-30). Use a 20 px rounded field with a 20 px icon next to a bold heading. The message starts below the heading in the usual ink. Only the icon and heading use the matching `--on-*` colour. Each state has its own soft background in light and dark. Keep these colours within callouts.
 
@@ -50,7 +52,7 @@ The orange tag is a light tint of the pigeon's collar, so that its text can be o
 
 | Grey | Used for |
 |---|---|
-| `--ink` | Text, the main button when nothing is recommended ("Reopen session") |
+| `--ink` | Text, icons and signs. Never a button or a state (the user, 2027-01-02). Still black, not decided yet: the timeline of a video, the dots of the earlier answers |
 | `--ink-soft` | Sender, time, hints |
 | `--surface` | The open question |
 | `--surface-side` | The list, behind pictures, the note field, neutral notes |
@@ -59,15 +61,42 @@ The orange tag is a light tint of the pigeon's collar, so that its text can be o
 
 Rules:
 
-- At most one violet button per question. If nothing is recommended, there is none.
+- At most one violet button per question, dialog or page. If a question offers answers to choose from as buttons and none is recommended, all of them are grey.
+- **Violet alone doesn't prove a recommendation** (the user, 2027-01-02). A tick on something nobody recommended is violet too. Only the word "Recommended" or the sentence ("I'd fix A and B.") says what the session recommends, so one of them is always there. None of this was tested with users.
+- **With several answers, the recommended rows say "Recommended"**, in the soft violet pill right after their name, or below it where there is no room. It stays whatever is ticked (the user, 2027-01-02). As in every list, it is gone once the question is finished.
+- **A tick is violet, whoever set it:** it only says "this goes along". In a finished question what was chosen is teal, and on the first page the locked tick of an assistant that is connected.
+- The button that sends several answers or parts is violet whatever is ticked. It never changes its colour (the user, 2027-01-02).
 - If the recommendation is "no" or "keep today's", that button is violet. The colour follows the recommendation, not the "yes".
 - In the full-size view the answer button is violet only while the recommended picture is shown.
+- **Violet words in a text are only the session's own recommendation** (the user, 2027-01-02): the short sentence, "I'd take B.", in bold, once per question or part. Its reason after it is normal text. Besides that only the word "Recommended". Nothing else in a text is violet: no link, no name, no number, nothing that is only important. For that there is bold.
 - A colour never stands alone. There is always a word with it. The one exception: in full size the letter of the recommended picture is only violet, on light violet while it is shown (the user, 2026-12-28). The word is in the list of all answers, and screen readers hear it with the letter.
 - Every text has a contrast of at least 4.5 to 1 (WCAG 2.2), in light and dark. For APCA the target is 75 for main text and 60 for the rest (`tests/e2e/wcag.spec.ts` checks the contrast on every screen). Checked for all pairs on 2026-12-26. Check again after changing a value.
 - A new meaning gets a grey first. A new colour only with the user's okay.
 - Keyboard focus is a glow: a flat band, 4 px thick, violet and see-through (`--focus`), right around the element (in the list just inside of the row), no gradient, no blur. Around the recommended picture it goes outside of the ring. Violet is allowed here because the glow is lighter and thicker than the ring (the user, 2026-12-26). It keeps 3 to 1 against every surface. **Only for the keyboard** (the user, 2026-12-27): it goes as soon as the pointer moves or presses, and is back with the next key, at the same place. Only the note field shows it for the pointer too, so one sees where one writes.
 
 The red number on the Dock icon comes from macOS. It says how many questions wait, like the one on the inbox.
+
+### Which button looks how
+
+One sees which button is the main one (the user, 2027-01-02). The look follows from what a button does, never from how many there are.
+
+| Role | Look | Means | How often |
+|---|---|---|---|
+| Recommendation | Violet, `default` | The session recommends this answer | At most one violet button per place, this one or the main one |
+| Main | Violet, `default` | Goes ahead with what this place is there for: "Send", "Restart", "Connect Claude", "Done", "Reopen session", the confirming button in a dialog | The same |
+| Other | Grey, `secondary`, on a toast `toast` | Everything else: other answers, the way out, help | As many as needed |
+| Quiet | Pale, `muted`, or `ghost` in a bar | Belongs to a line of small text or to a bar in full size | As many as needed |
+
+A place is a question, a dialog, or a page that stands instead of a question. What lies in a dialog doesn't count with what is behind it. "Restart to update" in the list is a place of its own.
+
+- **There is no black button** (the user, 2027-01-02).
+- **Answers to choose from are violet or grey.** Violet is only the recommended one. If nothing is recommended, all are grey: a violet one would look like a recommendation nobody made.
+- **"Send" is violet where one can only write.** Beside answers, "Send as my own answer" is grey.
+- **Help is grey, also alone:** "Try again" at a video and under "Can't read your questions" (the user, 2027-01-02), "Open picture", "Copy answer". It gets one further but finishes nothing. Being alone makes nothing the main one. On the first page "Try again" is the same button as "Connect", so it stays violet.
+- **In the settings every row has its own button, so they are grey,** also "Connect Claude". Only "Restart to update" is violet.
+- **In a dialog that asks, one button is grey and one is violet,** never both grey. The grey one is the way out and stands on the left, the violet one on the right, always, also if the session didn't recommend that answer. The focus starts on the grey one, so Return and Esc both change nothing.
+- **On a page the main one comes first,** the grey one after it.
+- **Dangerous is a dialog, not a colour.** What can't be taken back (merging, publishing, deleting, spending) asks once more, says what happens, and needs ⌘ ⇧ Return. Its button names what it does: "Delete them", not "OK".
 
 ## Keyboard
 
@@ -213,17 +242,17 @@ A dialog in the main window, opened with ⌘ , or from the Mac menu "Pigeon, Set
 - "Feedback" (a bug, an idea) is a group of its own (the user, 2026-12-28). It stands last: everything above it changes or shows how Pigeon works, these two only open a page in the browser.
 - If the Mac itself has turned something off, the row says so and has a button to the right page there.
 - "Claude sessions" says how things are. Its first row sets everything up, or takes it back. "Disconnect" is the one button that only a click on itself presses, not one on its row, and Return twice never connects and disconnects. If a button goes away because it worked, the focus stays on its row.
-- **Before any assistant is connected, the empty inbox is where one starts** (the user, 2026-12-28): what happens then, a card for each assistant and one black button. Violet is for recommendations and choices. The cards say much the same for all three and name no files, those stand under "What changes on my Mac?" and in the settings (the user, 2026-12-31). What opens there is for reading, so it isn't in the middle like the rest: a grey area, everything from the left, short lines in the size of normal text, and per assistant its name, its file on a line of its own and what connecting does (the user, 2026-12-31). A card says "Connected" once it is, or the reason why not, right where it belongs. Whoever is connected never sees it. No tour, no extra window.
+- **Before any assistant is connected, the empty inbox is where one starts** (the user, 2026-12-28): what happens then, a card for each assistant and one violet button (black until 2027-01-02). The cards say much the same for all three and name no files, those stand under "What changes on my Mac?" and in the settings (the user, 2026-12-31). What opens there is for reading, so it isn't in the middle like the rest: a grey area, everything from the left, short lines in the size of normal text, and per assistant its name, its file on a line of its own and what connecting does (the user, 2026-12-31). A card says "Connected" once it is, or the reason why not, right where it belongs. Whoever is connected never sees it. No tour, no extra window.
 - Choose one or more of Claude, Codex and Antigravity with the same tick boxes as a multiple answer. The button grows to name the selection. The three logos are equally wide, Antigravity's is Google's own in one colour. Codex automatic questions are a separate choice. Turning them on adds the startup hook, then Codex asks the user to review it. A changed explanation glides in and the group grows with it.
 - **The title and Close stay while the rest scrolls**, in every dialog (the user, 2026-12-27). What goes on above fades out below them. They stay inside what scrolls, so the arrow keys scroll while Close has the focus. Only in a window lower than 20 rem they scroll along, otherwise little would be left to read. Close is only an ×, without a word or its key, also in the full-size view: everybody knows it (the user, 2026-12-27). Esc closes too, and screen readers hear "Close".
-- What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black, and there is no recommendation in this dialog it could be mistaken for (the user, 2026-12-26).
+- What is chosen or switched on is violet with `--on-recommend` text. It is calmer than black (the user, 2026-12-26), and the same violet as a tick.
 - Each group lies on a quiet grey area with a fine line between its rows, so the eye finds the way from the name to its control. In dark, dialogs are `--surface-side` and the areas `--surface`.
 - It opens with the focus on the first setting.
 - With Return chosen, Return in the list still goes to the question and on other buttons still presses them. The printed key is hidden while it would do something else.
 - Everything applies right away. No "Save" button. Esc closes, the focus goes back to where it was.
 - "Pictures and icons in the list" takes away what stands left of the titles, and the words get the room (the user, 2026-12-28). One switch for both: only one of them gone would leave the titles ragged. The dot for what is new then stands before the sender, as in a small window. On by default.
 - "Order of the inbox" stands right below it, because both are about the list. "Blocked first" is the default, "Oldest first" is for whoever reads the inbox strictly by time (the user, 2026-12-28). Choosing sorts the list at once and leaves the open question open.
-- "Highlight the recommendation" tints the whole recommended row and fills its pill. Off by default: a row with a ring looked as if it had the focus, and a tinted one looks a bit as if it were chosen already (the user, 2026-12-27).
+- "Highlight the recommendation" tints the whole recommended row and fills its pill, where one answer is chosen from a list. With several answers it changes nothing. Off by default: a row with a ring looked as if it had the focus, and a tinted one looks a bit as if it were chosen already (the user, 2026-12-27).
 - "Texts to choose from" is "Side by side" by default, like pictures, or "One at a time" (the user, 2026-12-28: both, and a setting to switch). It stands last in Look.
 - **What one clicks stays where it is** (the user, 2026-12-31). Words that change in a row take more lines, and the button or switch beside them stays level with the first two. Two buttons stand below the words, beside them there is too little room.
 - A new setting needs a real reason. Most wishes are better solved by a good default.

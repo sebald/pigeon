@@ -242,7 +242,7 @@ export function Empty() {
                     )
                   }
                 >
-                  <CheckboxBox checked={ticked} />
+                  <CheckboxBox checked={done ? 'done' : checked} />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-3">
                       <QuestionnaireChoiceLabel data-words>
@@ -277,7 +277,7 @@ export function Empty() {
         <SharedCommand mac={mac} />
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Button
-            variant="strong"
+            variant="default"
             disabled={!pending.length}
             aria-disabled={busy}
             onClick={() => void connect()}
@@ -324,7 +324,7 @@ export function Empty() {
       {success && (
         <Button
           className="mt-4"
-          variant="strong"
+          variant="default"
           onClick={() => {
             setConnected([]);
             document.getElementById(TITLE)?.focus();

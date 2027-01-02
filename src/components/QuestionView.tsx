@@ -107,6 +107,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
                 label="Answers"
                 options={withoutPicture}
                 ticked={ticked}
+                recommended={question.recommend?.options ?? []}
               />
             ) : (
               <ChoiceRows

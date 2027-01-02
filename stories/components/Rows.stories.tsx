@@ -22,6 +22,7 @@ function Play({ of }: { of: number }) {
           label={title}
           options={options}
           ticked={draftOf(state, thread).ticked}
+          recommended={recommend?.options ?? []}
         />
       ) : (
         <ChoiceRows
@@ -68,7 +69,7 @@ export const Highlighted = meta.story({
     </Alone>
   ),
 });
-/** Any number of them, the recommended ones are ticked. */
+/** Any number of them. The recommended ones are ticked at first, and say so whatever is ticked. */
 export const Several = meta.story({
   name: 'Several answers',
   render: () => (

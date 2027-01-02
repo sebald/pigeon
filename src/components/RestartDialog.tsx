@@ -42,7 +42,9 @@ export function RestartDialog() {
           >
             Not now
           </Button>
-          <Button onClick={() => pigeon.restart(true)}>Restart</Button>
+          <Button variant="default" onClick={() => pigeon.restart(true)}>
+            Restart
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
