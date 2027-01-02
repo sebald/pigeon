@@ -5,7 +5,7 @@ import { Dialog, DialogHeader, DialogSheet } from '@/components/ui/dialog';
 import { usePigeon } from '../context';
 import { useFocusBack } from '../focus';
 import { ariaKeys, sheet } from '../keys';
-import { QUESTION } from '../state';
+import { behind } from '../state';
 import { Key } from './Key';
 
 /** What a screen reader says for the signs. */
@@ -29,11 +29,13 @@ const spoken = (keys: string[][]) =>
 
 export function KeySheet() {
   const { pigeon, state } = usePigeon();
-  const open = state.view.kind === 'keys';
-  useFocusBack(open, opener => opener);
+  const { view } = state;
+  const open = view.kind === 'keys';
+  // From the settings it goes back there, and they know where the focus was.
+  useFocusBack(open && view.settings === undefined, opener => opener);
   const close = useRef<HTMLButtonElement>(null);
   const { settings } = state;
-  const back = () => pigeon.dispatch({ type: 'show', view: QUESTION });
+  const back = () => pigeon.dispatch({ type: 'show', view: behind(view) });
 
   return (
     // onOpenChange is only for a click beside it. Esc is in the key table.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogHeader, DialogSheet } from '@/components/ui/dialog';
@@ -83,8 +83,19 @@ export function SettingsDialog() {
   const { pigeon, state } = usePigeon();
   const { settings, mac } = state;
   const silenced = settings.notifications && mac?.notificationsBlocked;
-  const open = state.view.kind === 'settings';
-  useFocusBack(open, opener => opener);
+  const { view } = state;
+  const open = view.kind === 'settings';
+  // The keys opened from here lead back, so what had the focus before gets it only after that.
+  const away = view.kind === 'keys' && view.settings !== undefined;
+  useFocusBack(open || away, opener => opener);
+  // In state: the dialog puts it into the page a moment after it is opened.
+  const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
+  const showKeys = useRef<HTMLButtonElement>(null);
+  const before = open ? view.back : undefined;
+  // CSS can't: the settings leave the page while the keys are there, and how far they were scrolled goes with them.
+  useLayoutEffect(() => {
+    if (before !== undefined) sheet?.scrollTo({ top: before });
+  }, [sheet, before]);
   const groups = useRef<HTMLDivElement>(null);
   const back = () => pigeon.dispatch({ type: 'show', view: QUESTION });
   const change = (next: Partial<Settings>) => pigeon.changeSettings(next);
@@ -95,14 +106,22 @@ export function SettingsDialog() {
   }, [open, pigeon]);
 
   return (
-    // onOpenChange is only for a click beside it. Esc is in the key table.
-    <Dialog open={open} onOpenChange={next => !next && back()}>
+    // onOpenChange is only for a click beside it. Esc is in the key table, and the one that closes the keys would arrive here too.
+    <Dialog
+      open={open}
+      onOpenChange={(next, { reason }) =>
+        !next && reason !== 'escape-key' && back()
+      }
+    >
       <DialogSheet
+        ref={setSheet}
         size="md"
         initialFocus={() =>
+          (before === undefined ? null : showKeys.current) ??
           groups.current?.querySelector<HTMLElement>(
             '[role=radio][aria-checked=true]',
-          ) ?? true
+          ) ??
+          true
         }
         finalFocus={false}
       >
@@ -223,8 +242,12 @@ export function SettingsDialog() {
                 about="What every key does"
               />
               <SettingsButton
+                ref={showKeys}
                 onClick={() =>
-                  pigeon.dispatch({ type: 'show', view: { kind: 'keys' } })
+                  pigeon.dispatch({
+                    type: 'show',
+                    view: { kind: 'keys', settings: sheet?.scrollTop ?? 0 },
+                  })
                 }
               >
                 Show all keys
