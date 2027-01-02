@@ -20,6 +20,7 @@ import {
 import { answersFor, canSee } from './full-size';
 import type { Direction } from './grid';
 import { hold, HOLD_MS, type Hold, type HoldEvent } from './hold';
+import { keepPlace } from './keep-place';
 import { stayWhilePressed } from './key-room';
 import { commandFor, type Command, type Where } from './keys';
 import { firstShot, largeOnes } from './pictures';
@@ -330,7 +331,7 @@ export function useKeys(
           return true;
         }
         case 'sidebar':
-          pigeon.setSidebar(!state.settings.sidebarOpen);
+          keepPlace(() => pigeon.setSidebar(!state.settings.sidebarOpen));
           return true;
         case 'keys':
           pigeon.dispatch({ type: 'show', view: { kind: 'keys' } });

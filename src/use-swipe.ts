@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { flushSync } from 'react-dom';
 
 import type { Bridge } from './bridge';
 import { LIST } from './focus';
+import { keepPlace } from './keep-place';
 import type { Pigeon } from './pigeon';
 import { followed, opens, settleTime } from './swipe';
 
@@ -56,7 +56,7 @@ export function useSwipe(pigeon: Pigeon, onSwipe: Bridge['onSwipe']) {
 
     function release({ parts }: Drag, open: boolean, time: number) {
       // Together, so that it goes on from where the fingers left it.
-      flushSync(() => pigeon.setSidebar(open));
+      keepPlace(() => pigeon.setSidebar(open));
       const lessMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
       for (const part of parts) {
         part.removeAttribute('style');
