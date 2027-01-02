@@ -26,12 +26,12 @@ import { firstShot, largeOnes } from './pictures';
 import type { Pigeon } from './pigeon';
 import {
   answerable,
+  behind,
   choices,
   inPart,
   looksBack,
   nextFilter,
   numbersOf,
-  QUESTION,
   openThread,
   rowsOf,
   shownText,
@@ -351,7 +351,7 @@ export function useKeys(
             });
             return true;
           }
-          pigeon.dispatch({ type: 'show', view: QUESTION });
+          pigeon.dispatch({ type: 'show', view: behind(view) });
           return true;
         case 'confirm':
           if (view.kind === 'confirm') pigeon.send(view.option);

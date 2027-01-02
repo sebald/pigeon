@@ -47,9 +47,10 @@ export type View =
       mergeIfGreen?: boolean;
       refused?: { missing: string[]; count: number };
     }
-  /** All keys on one sheet. */
-  | { kind: 'keys' }
-  | { kind: 'settings' }
+  /** All keys on one sheet. `settings`: opened from there, and how far they were scrolled. */
+  | { kind: 'keys'; settings?: number }
+  /** `back`: from the keys, and how far they were scrolled before. */
+  | { kind: 'settings'; back?: number }
   /** Asks before a restart that would lose something, see lostByRestart. */
   | { kind: 'restart' };
 
@@ -239,6 +240,11 @@ export const SETTINGS: Settings = {
   zoom: 100,
 };
 export const QUESTION: View = { kind: 'question' };
+/** What is there once this one is closed. */
+export const behind = (view: View): View =>
+  view.kind === 'keys' && view.settings !== undefined
+    ? { kind: 'settings', back: view.settings }
+    : QUESTION;
 /** This option needs a note that says what. */
 export const CHANGE = 'change';
 

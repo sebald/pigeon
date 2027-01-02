@@ -1092,6 +1092,42 @@ test('the keys are a setting like the others', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
+for (const how of ['Esc', '?', 'the x', 'a click beside it'] as const) {
+  test(`all keys, opened from the settings and closed with ${how}: back to the same place in there, and then to where one was`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 500 });
+    await open(page, 'inbox');
+    // Not the title: that gets the focus anyway.
+    await page.keyboard.press('Meta+ArrowLeft');
+    const where = page.locator('#list [aria-current]');
+    await expect(where).toBeFocused();
+    await page.keyboard.press('Meta+,');
+    const show = dialog(page).getByRole('button', { name: 'Show all keys' });
+    await show.scrollIntoViewIfNeeded();
+    const scrolled = () => dialog(page).evaluate(sheet => sheet.scrollTop);
+    await dialog(page).evaluate(sheet => sheet.scrollBy(0, 60));
+    const before = await scrolled();
+    expect(before).toBeGreaterThan(100);
+    await show.press('Enter');
+    const keys = page.getByRole('dialog', { name: 'Keys' });
+    await expect(keys).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+
+    if (how === 'the x') await keys.getByRole('button').click();
+    else if (how === 'a click beside it')
+      await page.mouse.click(5, 250, { delay: 200 });
+    else await page.keyboard.press(how === 'Esc' ? 'Escape' : '?');
+    await expect(keys).toHaveCount(0);
+    await expect(show).toBeFocused();
+    expect(await scrolled()).toBe(before);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(where).toBeFocused();
+  });
+}
+
 test('the focus is only shown for the keyboard: it goes with the pointer and is back with the next key', async ({
   page,
 }) => {
