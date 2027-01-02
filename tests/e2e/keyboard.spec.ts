@@ -391,6 +391,19 @@ for (const [kind, name, first] of [
     expect(now).toBeCloseTo(beside!, 0);
   });
 
+for (const more of ['', '&letters=off'])
+  test(`a row whose words have its letter says it once, ${more ? 'without' : 'with'} letter keys`, async ({
+    page,
+  }) => {
+    await open(page, 'wide', more);
+    await page.keyboard.press('Space');
+    await page.getByRole('button', { name: 'All answers' }).click();
+    const answer = (id: string) =>
+      page.locator(`[data-all-answers] [data-option="${id}"] button`);
+    await expect(answer('A')).toHaveAccessibleName(/^Use A(?!.*A: )/);
+    await expect(answer('B')).toHaveAccessibleName(/^Use B(?!.*B: )/);
+  });
+
 test('an answer nobody picked up can be copied with its question', async ({
   page,
   context,
