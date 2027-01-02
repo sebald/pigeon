@@ -9,7 +9,7 @@ import { answersFor } from '../full-size';
 import { useFocused } from '../key-room';
 import { ariaKeys, caps, whereOf } from '../keys';
 import { largeOnes } from '../pictures';
-import { draftOf, type View } from '../state';
+import { draftOf, sendRecommended, type View } from '../state';
 import { sendWords } from '../text';
 import type { Thread } from '../types.gen';
 import { AnswerButton } from './AnswerButton';
@@ -31,7 +31,8 @@ export function FullSizeAnswers({ thread, view }: Props) {
   const { near, list, meant, back } = answersFor(question, view.shot);
   const open = list && view.answers === true;
   const recommended = several ? null : (recommend?.option ?? null);
-  const { ticked } = draftOf(state, thread);
+  const draft = draftOf(state, thread);
+  const { ticked } = draft;
 
   // The button changes with the picture. As wide as the widest of them, so nothing moves while one goes through.
   const all = list
@@ -233,7 +234,9 @@ export function FullSizeAnswers({ thread, view }: Props) {
             {several && (
               <KeyedButton
                 data-send
-                variant="default"
+                variant={
+                  sendRecommended(question, draft) ? 'default' : 'strong'
+                }
                 size="tight"
                 className="mb-4 w-max"
                 words={sendWords(question, ticked.length)}

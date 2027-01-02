@@ -356,6 +356,19 @@ export const together = (state: State, thread: Thread) =>
   thread.question.several ||
   (thread.question.parts.length > 0 && !inPart(state, thread));
 
+/** Whether the button that sends several answers is violet: only while exactly what is recommended would go out. None of them can be recommended too. */
+export const sendRecommended: (question: Question, draft: Draft) => boolean = (
+  { options, recommend, parts },
+  draft,
+) =>
+  parts.length > 0
+    ? parts.every((part, i) => draft.parts[i]?.option === part.recommend.option)
+    : recommend !== null &&
+      options.every(
+        ({ id }) =>
+          draft.ticked.includes(id) === recommend.options.includes(id),
+      );
+
 /** Something is written that would go out, not only spaces. Every answer takes it along: to a part, to the whole question, and through a confirmation. */
 export const written = (state: State, { number }: Thread) =>
   (state.notes[number] ?? '').trim() !== '';

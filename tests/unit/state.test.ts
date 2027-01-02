@@ -13,6 +13,7 @@ import {
   openThread,
   reduce,
   rowsOf,
+  sendRecommended,
   TOO_SOON_MS,
   written,
   type Action,
@@ -728,6 +729,56 @@ describe('more than one choice', () => {
       { type: 'answer', option: null, now: NOW },
     );
     expect(state.toasts).toMatchObject([{ text: 'Sent “None of them”' }]);
+  });
+
+  const violet = (state: State) => {
+    const open = openThread(state)!;
+    return sendRecommended(open.question, draftOf(state, open));
+  };
+  const advising = (options: string[] | null) =>
+    opened(
+      inbox([
+        thread(
+          1,
+          {},
+          {
+            several: true,
+            options: three,
+            recommend: options && {
+              option: null,
+              options,
+              short: '',
+              reason: '',
+            },
+          },
+        ),
+      ]),
+    );
+
+  test('the button that sends several is violet only while the ticks are the recommended ones', () => {
+    const tick: Action = { type: 'toggle', option: 'C' };
+    expect(violet(advising(null))).toBe(false);
+    expect(violet(act(advising(null), tick))).toBe(false);
+    expect(violet(advising(['B', 'A']))).toBe(true);
+    expect(violet(act(advising(['A', 'B']), tick))).toBe(false);
+    expect(violet(act(advising(['A', 'B']), tick, tick))).toBe(true);
+    const less: Action = { type: 'toggle', option: 'A' };
+    expect(violet(act(advising(['A', 'B']), less))).toBe(false);
+    expect(violet(advising([]))).toBe(true);
+    expect(violet(act(advising([]), tick))).toBe(false);
+  });
+
+  test('the button that sends all parts is violet only if each has its recommended answer', () => {
+    const answer = (option: string): Action => ({ type: 'answerPart', option });
+    expect(violet(act(parts(), answer('A'), answer('A')))).toBe(true);
+    expect(violet(act(parts(), answer('A'), answer('B')))).toBe(false);
+    const own = act(
+      parts(),
+      answer('A'),
+      { type: 'write', number: 1, note: 'half' },
+      { type: 'answerPart', option: null },
+    );
+    expect(violet(own)).toBe(false);
   });
 
   test('parts go out only when all have an answer, each with an option or own words', () => {

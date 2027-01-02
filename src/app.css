@@ -195,8 +195,8 @@
   outline: none;
 }
 
-/* On violet a key takes the colour of the words beside it. */
-:is(.bg-primary, [role="radio"][data-checked]) kbd {
+/* On violet and on black a key takes the colour of the words beside it. */
+:is(.bg-primary, .bg-foreground, [role="radio"][data-checked]) kbd {
   color: inherit;
 }
 

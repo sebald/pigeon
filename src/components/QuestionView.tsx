@@ -5,7 +5,7 @@ import { CONTEXT, optionAt } from '../focus';
 import { useFocused } from '../key-room';
 import { ariaKeys, caps, whereOf } from '../keys';
 import { shots } from '../pictures';
-import { choices, draftOf, inPart, shownText } from '../state';
+import { choices, draftOf, inPart, sendRecommended, shownText } from '../state';
 import { sendWords } from '../text';
 import { textsOf } from '../texts';
 import type { Thread } from '../types.gen';
@@ -38,7 +38,8 @@ export function QuestionView({ thread }: { thread: Thread }) {
     option => !option.media && !option.text,
   );
   const { recommended } = choices(state, thread);
-  const { ticked, previous } = draftOf(state, thread);
+  const draft = draftOf(state, thread);
+  const { ticked, previous } = draft;
   const hasParts = question.parts.length > 0;
   const asRows =
     question.several || withoutPicture.some(option => option.explanation);
@@ -145,7 +146,7 @@ export function QuestionView({ thread }: { thread: Thread }) {
             <KeyedButton
               data-part-now={hasParts || undefined}
               data-send
-              variant="default"
+              variant={sendRecommended(question, draft) ? 'default' : 'strong'}
               button={hasParts ? 'glides' : undefined}
               words={sendWords(question, ticked.length)}
               keys={caps('take', settings)}

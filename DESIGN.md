@@ -62,6 +62,7 @@ Rules:
 - At most one violet button per question. If nothing is recommended, there is none.
 - If the recommendation is "no" or "keep today's", that button is violet. The colour follows the recommendation, not the "yes".
 - In the full-size view the answer button is violet only while the recommended picture is shown.
+- The button that sends several answers or parts is violet only while they are exactly the recommended ones, also if that is none of them. Otherwise it is black (the user, 2027-01-02).
 - A colour never stands alone. There is always a word with it. The one exception: in full size the letter of the recommended picture is only violet, on light violet while it is shown (the user, 2026-12-28). The word is in the list of all answers, and screen readers hear it with the letter.
 - Every text has a contrast of at least 4.5 to 1 (WCAG 2.2), in light and dark. For APCA the target is 75 for main text and 60 for the rest (`tests/e2e/wcag.spec.ts` checks the contrast on every screen). Checked for all pairs on 2026-12-26. Check again after changing a value.
 - A new meaning gets a grey first. A new colour only with the user's okay.
