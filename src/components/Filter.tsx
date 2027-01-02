@@ -61,7 +61,7 @@ export function Filter() {
       >
         <span
           aria-hidden
-          className="filter-here absolute h-9 w-10 rounded-button bg-secondary"
+          className="filter-here absolute bottom-px left-2.5 h-[0.15625rem] w-5 rounded-full bg-muted-foreground"
         />
         {FILTERS.map(name => {
           const Icon = FILTER_ICONS[name];
