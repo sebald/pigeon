@@ -360,6 +360,31 @@ test('the open part is one card with its answers right below the question, and t
   expect((await look()).tops).toEqual(start.tops);
 });
 
+test('with less motion the title of a part that is answered changes its place at once', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Narrow enough that the title stands above the room for its answer.
+  await page.setViewportSize({ width: 640, height: 900 });
+  await goTo(page, 'kinds', 4);
+  const places = await page.evaluateHandle(() => {
+    const title = document.querySelector('[data-part="0"] [data-title]')!;
+    const seen = new Set<string>();
+    const look = () => {
+      seen.add(getComputedStyle(title).translate);
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  });
+  await page.keyboard.press('a');
+  await expect(page.getByText('1 of 3 answered')).toBeVisible();
+  await still(page);
+  const seen = await places.evaluate(all => [...all]);
+  expect(seen).toHaveLength(2);
+  expect(seen[1]).toBe('none');
+});
+
 test('the next part has the focus, and its whole card shows it, not only the question', async ({
   page,
 }) => {
