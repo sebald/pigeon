@@ -457,12 +457,15 @@ const OPTIONS: Where[] = [...PLACES, 'full'];
 
 export const optionLetter = (id: string) => LETTERS[id] ?? id.toUpperCase();
 
-/** Do the words of an answer name its letter: "Use A", "A: above"? Only at their end or before a mark, or the "A" of "A line above" would count. */
-export const saysLetter = (id: string, words: string) =>
-  new RegExp(
-    `(?:^|[^\\p{L}\\p{N}])${optionLetter(id)}\\s*(?:$|[:,.;)])`,
+const TAKE = '(?:[Uu]se|[Tt]ake|[Kk]eep|[Cc]hoose|[Pp]ick|[Gg]o with)';
+/** Do the words of an answer name its letter: "Use A instead", "A: above"? Not the "A" of "A line above" or the "B" of "Plan B". In doubt no: a letter that is heard twice does no harm, one that is missing does. */
+export const saysLetter = (id: string, words: string) => {
+  const letter = `["“‘']?${optionLetter(id)}["”’']?`;
+  return new RegExp(
+    `^(?:${TAKE} ${letter}(?![\\p{L}\\p{N}])|${letter}\\s*(?:$|[^\\s\\p{L}\\p{N}]))`,
     'u',
   ).test(words);
+};
 
 export type Press = {
   key: string;
