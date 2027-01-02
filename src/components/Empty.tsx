@@ -23,12 +23,12 @@ import { caps } from '../keys';
 import type { Settings } from '../types.gen';
 import { Folded } from './Folded';
 import { Grow } from './Grow';
-import { AntigravityIcon, CheckIcon, ClaudeIcon, CodexIcon } from './Icons';
+import { agentIcons, CheckIcon } from './Icons';
 import { Key } from './Key';
 import { Neck } from './Neck';
 import { Title } from './Title';
 
-type Agent = 'Claude' | 'Codex' | 'Antigravity';
+type Agent = keyof typeof agentIcons;
 const agents: Agent[] = ['Claude', 'Codex', 'Antigravity'];
 const assistantOf = (agent: Agent): Assistant =>
   agent === 'Codex'
@@ -199,12 +199,7 @@ export function Empty() {
         <QuestionnaireChoices aria-label="Assistants" className={grid}>
           {available.map(agent => {
             const assistant = assistantOf(agent);
-            const Icon =
-              agent === 'Codex'
-                ? CodexIcon
-                : agent === 'Antigravity'
-                  ? AntigravityIcon
-                  : ClaudeIcon;
+            const Icon = agentIcons[agent];
             const link =
               agent === 'Codex'
                 ? mac.codexLink

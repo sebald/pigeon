@@ -872,3 +872,37 @@ for (const [width, scene] of [
     }
   });
 }
+
+test('conditional merge goes only with the confirmed answer', async ({
+  page,
+}) => {
+  await open(page, 'pull-request');
+  await write(page, 'Use squash.');
+  await page.keyboard.press('Meta+Enter');
+  const box = page.getByRole('checkbox', { name: /Merge only if CI passes/ });
+  await expect(box).not.toBeChecked();
+  await page.keyboard.press('Shift+Tab');
+  await expect(box).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(box).toBeChecked();
+  expect(await sent(page)).toEqual([]);
+  await page.keyboard.press('Meta+Shift+Enter');
+  await expect
+    .poll(() => sent(page))
+    .toMatchObject([
+      {
+        option: 'yes',
+        note: expect.stringMatching(
+          /^Use squash\.\nWait for CI\. Merge this PR without asking again only if CI passes/,
+        ),
+      },
+    ]);
+  await page.keyboard.press('Meta+z');
+  await expect(page.locator('#note')).toHaveValue('Use squash.');
+  await page.keyboard.press('Meta+Enter');
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Meta+Enter');
+  await expect(box).not.toBeChecked();
+});

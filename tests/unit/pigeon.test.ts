@@ -1401,3 +1401,38 @@ describe('connecting Claude', () => {
     },
   );
 });
+
+test('opening a PR can include merge consent before there is a URL or a supplied confirmation', async () => {
+  const request = thread(
+    1,
+    {},
+    {
+      title: 'Should I open a pull request?',
+      options: [option('yes'), option('no')],
+    },
+  );
+  const answer = vi.fn<Bridge['answer']>().mockResolvedValue(undefined);
+  const { bridge } = store([1], {
+    inbox: async () => inbox([request]),
+    answer,
+  });
+  const pigeon = createPigeon(bridge, settings, stage);
+  await settle();
+  pigeon.choose('yes');
+  expect(pigeon.get().view).toEqual({ kind: 'confirm', option: 'yes' });
+  expect(answer).not.toHaveBeenCalled();
+  pigeon.dispatch({
+    type: 'show',
+    view: { kind: 'confirm', option: 'yes', mergeIfGreen: true },
+  });
+  pigeon.send('yes');
+  await settle();
+  expect(answer).toHaveBeenCalledWith(
+    expect.objectContaining({
+      option: 'yes',
+      note: expect.stringContaining(
+        'Merge this PR without asking again only if CI passes',
+      ),
+    }),
+  );
+});

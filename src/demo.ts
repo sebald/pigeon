@@ -78,6 +78,7 @@ const question = (
   more: Partial<Question> &
     Pick<Question, 'session' | 'project' | 'title' | 'context'>,
 ): Question => ({
+  sessionId: null,
   work: more.session.toLowerCase().replaceAll(/\W+/g, '-'),
   text: null,
   options: [],
@@ -119,6 +120,7 @@ const hats = {
 };
 const pip = (more: Partial<Question> = {}): Question =>
   question({
+    sessionId: 'snowfall',
     session: "Pip's hat",
     project: 'Snowfall',
     blocked: true,
@@ -154,6 +156,7 @@ const pipHistory: Thread['history'] = [
 ];
 
 const datePicker = question({
+  sessionId: 'codex:calendar',
   session: 'Date picker',
   project: 'Tulip',
   blocked: true,
@@ -186,6 +189,7 @@ const datePicker = question({
 
 const wide = (path: string, alt: string) => picture(path, 1440, 684, alt);
 const titleScreen = question({
+  sessionId: 'agy:harbor',
   session: 'Harbor Art',
   project: 'Harbor',
   visual: true,

@@ -38,7 +38,7 @@ several: boolean, recommend: Recommend | null,
 /**
  * Then the question itself has no options.
  */
-parts: Array<Part>, blocked: boolean, visual: boolean, media: Array<Media>, facts: Array<[string, string]>, pullRequest: string | null, details: string | null, };
+parts: Array<Part>, blocked: boolean, visual: boolean, media: Array<Media>, facts: Array<[string, string]>, pullRequest: string | null, details: string | null, sessionId: string | null, };
 /**
  * The answer to one of the parts: an option, or the user's own words.
  */
