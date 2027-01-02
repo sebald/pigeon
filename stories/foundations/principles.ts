@@ -49,7 +49,7 @@ export const PRINCIPLES = [
     ],
     means: [
       'Almost everything is black, white and grey.',
-      'Violet is before: recommended, ticked, switched on, the button that goes ahead. Teal is after: answered, sent, connected. Orange needs you.',
+      'Violet is before: recommended, ticked, switched on, new, the button that goes ahead. Teal is after: answered, sent, connected. Orange needs you.',
       'At most one violet button per question, dialog or page.',
     ],
   },

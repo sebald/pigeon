@@ -56,7 +56,7 @@ test('the glow of the focus keeps 3 to 1 against every surface, in light and dar
 
 test('the dot of a new question keeps 3 to 1 against its row, selected or not, in light and dark', () => {
   for (const part of [light, dark]) {
-    const [dot, ...rows] = ['answered', 'surface-side', 'surface-press'].map(
+    const [dot, ...rows] = ['recommend', 'surface-side', 'surface-press'].map(
       name => channels(valueOf(name, part)).slice(0, 3),
     );
     for (const row of rows)
