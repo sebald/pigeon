@@ -12,6 +12,7 @@ import {
 import { anyAvailable, anyReady } from '../connection';
 import { useClock, usePigeon } from '../context';
 import { focusQuestion, LIST, tabOf } from '../focus';
+import { keepPlace } from '../keep-place';
 import { ariaKeys, caps, goAriaKeys, goCaps, NUMBERED } from '../keys';
 import { kindOf } from '../kinds';
 import { firstShot, isPixelArt, shots as shotsOf } from '../pictures';
@@ -49,7 +50,7 @@ export function SidebarButton() {
       aria-keyshortcuts={ariaKeys('sidebar', state.settings)}
       title={`${open ? 'Close' : 'Open'} the list (⌘B)`}
       className="absolute top-[calc(var(--level-with-buttons)-14px)] left-(--right-of-buttons) z-20 grid size-7 place-items-center rounded-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
-      onClick={() => pigeon.setSidebar(!open)}
+      onClick={() => keepPlace(() => pigeon.setSidebar(!open))}
     >
       <span className="not-with-cmd">
         <ListIcon className="size-[1.125rem]" />

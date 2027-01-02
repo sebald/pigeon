@@ -265,6 +265,51 @@ test('the list closes with Cmd + B, and the button, and stays closed', async ({
   await expect(list(page)).toBeVisible();
 });
 
+test('in one column the question stays where one reads it when the list closes and opens', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 700 });
+  await open(page, 'many');
+  const at = () =>
+    title(page).evaluate(one => Math.round(one.getBoundingClientRect().top));
+  const scrollTo = (place: number) =>
+    title(page).evaluate(
+      (one, place) =>
+        window.scrollBy(0, one.getBoundingClientRect().top - place),
+      place,
+    );
+  const press = async (way: 'key' | 'button') => {
+    if (way === 'key') await page.keyboard.press('Meta+b');
+    // Not click() of the page: that would scroll up to the button first.
+    else
+      await page
+        .getByRole('button', { name: /^Question list/ })
+        .evaluate((one: HTMLElement) => one.click());
+  };
+  const shown = page.locator('#list');
+  for (const way of ['key', 'button'] as const) {
+    await scrollTo(-100);
+    await press(way);
+    await expect(shown).toBeHidden();
+    expect(await at(), way).toBe(-100);
+    await press(way);
+    await expect(shown).toBeVisible();
+    expect(await at(), way).toBe(-100);
+
+    // Its title was further down than it can be without the list: then it stands at the top.
+    await scrollTo(262);
+    await press(way);
+    await expect(shown).toBeHidden();
+    expect(await page.evaluate(() => scrollY), way).toBe(0);
+    await expect(title(page)).toBeInViewport();
+
+    // At the top of the page nothing scrolls, so one sees the list come.
+    await press(way);
+    await expect(shown).toBeVisible();
+    expect(await page.evaluate(() => scrollY), way).toBe(0);
+  }
+});
+
 test("an answer to an old version isn't sent, the new one is shown", async ({
   page,
 }) => {
