@@ -29,4 +29,5 @@ The user can't read every change, so give them the evidence: before and after, w
 - `session`, `project`, `work`, `blocked` and `visual` are needed too.
 - `pullRequest`: its address, whenever there is one. The user opens it from there. You only know its number? The repository's address is in the README or in `git remote -v`.
 - `comments`: the user has written comments on GitHub. Read them there, work on them, then ask again in the same thread.
+- Check the yes in the same command as the action, not in a step of its own: `pigeon show P42 | grep -q '^The user answered P42.*: Yes, merge it' && …`, with the words of your button.
 - The yes counts for exactly what was there when you asked. After new commits, update the question or ask again.

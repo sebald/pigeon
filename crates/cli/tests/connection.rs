@@ -1135,7 +1135,7 @@ fn a_hook_ends_the_turn_and_wakes_the_session_with_the_answer() {
 
     world.answer("P1", "but darker");
     let text = woken(waits.unwrap());
-    assert_eq!(text, "The user answered P1: Which colour?\n\nChosen: Blue (option B)\nNote from the user: but darker\nThe question: pigeon show P1\n");
+    assert_eq!(text, "The user answered P1: Which colour?\n\nChosen: Blue (option B)\nNote from the user: but darker\nThis is the whole answer. Only if you forgot the question: pigeon show P1\n");
     assert_eq!((world.thread("P1").state, times_picked_up(&world, "P1")), (State::Done, 1));
 }
 
@@ -1172,7 +1172,9 @@ fn a_step_goes_on_if_there_is_work_left_or_something_else_ran() {
     let (blocked, one) = session.ask(json!({}));
     let (free, two) = session.ask(json!({ "title": "And the link?", "blocked": false }));
     assert_eq!(session.step(&[&free], None), Value::Null);
-    assert_eq!(session.step(&[&blocked, &free], None), Value::Null);
+    let both = session.step(&[&blocked, &free], None);
+    assert_eq!(both["continue"], json!(false), "one that blocks says that nothing else is left");
+    assert!(["P1 is", "P2 is"].iter().all(|line| both["stopReason"].as_str().unwrap().contains(line)), "{both}");
     let other = json!({ "tool_name": "Read", "tool_input": { "file_path": "/a" }, "tool_response": "1\tpigeon ask \n" });
     assert_eq!(session.step(&[&blocked, &other], None), Value::Null, "nobody has read it yet");
     let push = json!({ "tool_name": "Bash", "tool_input": { "command": "git push" }, "tool_response": "Exit code 1\nrejected" });

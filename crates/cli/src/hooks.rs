@@ -179,6 +179,8 @@ pub fn after_step(store: &Store, json: &[u8]) -> Result<String, Error> {
     // Something else in the same step: nobody has read yet what came out of it, and Claude Code
     // doesn't say here whether it failed.
     let mut only_asked = step.agent_id.is_none();
+    // One is enough: it says that nothing useful is left once everything was asked.
+    let mut blocked = false;
     let start = Instant::now();
     for call in &step.tool_calls {
         let Some(ran) = call.ran().filter(Ran::asks) else {
@@ -197,7 +199,7 @@ pub fn after_step(store: &Store, json: &[u8]) -> Result<String, Error> {
                 only_asked = false;
                 continue;
             }
-            only_asked &= thread.question.blocked;
+            blocked |= thread.question.blocked;
             lines.push(format!("P{number} is waiting in Pigeon: {}", thread.question.title));
             if !itself && !is_taken_care_of(store, number, start) {
                 forgotten.push(wait_yourself(number));
@@ -206,7 +208,7 @@ pub fn after_step(store: &Store, json: &[u8]) -> Result<String, Error> {
     }
     Ok(if !forgotten.is_empty() {
         json!({ "hookSpecificOutput": { "hookEventName": "PostToolBatch", "additionalContext": forgotten.concat() } }).to_string()
-    } else if only_asked && !lines.is_empty() {
+    } else if only_asked && blocked {
         json!({ "continue": false, "stopReason": lines.join("\n") }).to_string()
     } else {
         String::new()
