@@ -65,8 +65,11 @@ export function Picker({ label, thread, view }: Props & { label: string }) {
     <Group label={label}>
       <Key caps={caps('left', settings)} className="mx-1.5" />
       {all.map(({ label, option }, i) => {
+        // Once it is answered nothing is recommended any more.
         const recommended =
-          option !== null && option.id === thread.question.recommend?.option;
+          !thread.answer &&
+          option !== null &&
+          option.id === thread.question.recommend?.option;
         return (
           <Toggle
             key={i}

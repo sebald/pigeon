@@ -566,4 +566,12 @@ test('large: an answered one can be read, and nothing can be sent', async ({
   await expect(
     full(page).getByRole('button', { name: /^Go on with|All answers/ }),
   ).toHaveCount(0);
+  // What was recommended no longer counts, so its letter looks like the others.
+  const names = full(page).getByRole('group', { name: 'Texts' });
+  await expect(names.getByRole('button')).toHaveText(['A', 'B', 'C']);
+  const colours = await names
+    .getByRole('button', { pressed: false })
+    .evaluateAll(all => all.map(name => getComputedStyle(name).color));
+  expect(colours).toHaveLength(2);
+  expect(colours[0]).toBe(colours[1]);
 });
