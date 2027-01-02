@@ -267,7 +267,7 @@ function Row({
                 <span
                   aria-hidden
                   data-new
-                  className={`absolute -top-[0.1875rem] -left-[0.1875rem] size-3 rounded-full border-2 bg-answered ${open ? 'border-secondary' : 'border-muted'}`}
+                  className={`absolute -top-[0.1875rem] -left-[0.1875rem] size-3 rounded-full border-2 bg-recommend ${open ? 'border-secondary' : 'border-muted'}`}
                 />
               )}
             </span>
@@ -280,7 +280,7 @@ function Row({
                   <span
                     aria-hidden
                     data-new
-                    className={`mt-[0.336rem] mr-1.5 size-2 shrink-0 rounded-full bg-answered ${pictures ? 'hidden small:block' : ''}`}
+                    className={`mt-[0.336rem] mr-1.5 size-2 shrink-0 rounded-full bg-recommend ${pictures ? 'hidden small:block' : ''}`}
                   />
                 )}
                 <span className="min-w-0">{sender(question)}</span>

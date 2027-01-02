@@ -245,3 +245,26 @@ for (const [name, width, text] of [
     }
   });
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the dot of a new question is violet, with a gap in the colour of its row, ${colorScheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await open(page, 'inbox');
+    const dots = page.locator('#list [data-new]').filter({ visible: true });
+    await expect(dots).toHaveCount(5);
+    for (const [i, dot] of (await dots.all()).entries()) {
+      await filled(dot, 'recommend');
+      // The first one is open.
+      await expect(dot).toHaveCSS(
+        'border-color',
+        await colour(page, i === 0 ? 'surface-press' : 'surface-side'),
+      );
+    }
+    // Without room for the pictures it stands before the sender.
+    await page.setViewportSize({ width: 620, height: 800 });
+    await expect(dots).toHaveCount(5);
+    for (const dot of await dots.all()) await filled(dot, 'recommend');
+  });
+}

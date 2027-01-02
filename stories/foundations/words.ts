@@ -362,7 +362,12 @@ export const SIGNS: Pair[] = [
   {
     front: 'recommend',
     back: 'surface-side',
-    where: 'A ticked box',
+    where: 'A ticked box, the dot of a new question',
+  },
+  {
+    front: 'recommend',
+    back: 'surface-press',
+    where: 'The dot of a new question, in the selected row',
   },
   {
     front: 'answered',

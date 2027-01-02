@@ -30,13 +30,13 @@ The values are only in `design/colors.css`. Nothing else contains a colour value
 
 Almost everything is black, white and grey. Outside callouts, the colours are the **two inks of the printed pigeon** and **teal**.
 
-**Violet is before, teal is after, black is only for text and icons** (the user, 2027-01-02). Each has **one meaning**, only teal has a second one as a dot:
+**Violet is before, teal is after, black is only for text and icons** (the user, 2027-01-02). Each has **one meaning**:
 
 | Colour | Name | Means | Used for | Never for |
 |---|---|---|---|---|
-| Violet, ink 1 | `--recommend` | Before: "this is set to go". Recommended, ticked, switched on, and the button that goes ahead (the user, 2027-01-02) | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", ticks, what is chosen in the settings, the main button | What is done, links, other words in a text, the "Updated" tag, the open row in the list, decoration |
+| Violet, ink 1 | `--recommend` | Before: "this is set to go". Recommended, ticked, switched on, new, and the button that goes ahead (the user, 2027-01-02) | The word "Recommended" (in lists in a soft violet pill), the ring around a recommended picture, "I'd take B.", ticks, what is chosen in the settings, the main button, the dot of a new question | What is done, links, other words in a text, the "Updated" tag, the open row in the list, decoration |
 | Orange, ink 2 | `--blocked` | "This needs you" | The "Blocked" tag and the circle of a toast that says what didn't work, light orange with dark orange words and signs on it (`--on-blocked`) | Deleting, warnings, text on white |
-| Teal | `--answered` | After: "this is done". Answered, sent, delivered, connected, it worked (the user, 2027-01-02). As a dot in the list: "this is new" (the user, 2026-12-28) | The circle of a toast, the ring, the check and "You chose this" in answered questions, an answered part, the dot | Anything that isn't done yet, such as a tick or a recommendation, "checks passed" |
+| Teal | `--answered` | After: "this is done". Answered, sent, delivered, connected, it worked (the user, 2027-01-02). | The circle of a toast, the ring, the check and "You chose this" in answered questions, an answered part | Anything that isn't done yet, such as a tick, a recommendation or a new question, "checks passed" |
 
 **Callouts** (2026-12-30). Use a 20 px rounded field with a 20 px icon next to a bold heading. The message starts below the heading in the usual ink. Only the icon and heading use the matching `--on-*` colour. Each state has its own soft background in light and dark. Keep these colours within callouts.
 
@@ -214,7 +214,7 @@ The split is turned to the side, from left to right. Upright it looked too much 
 
 The icons are decoration for screen readers: the title says it in words.
 
-**What is new has a dot** (the user, 2026-12-27), 8 px in teal (the user, 2026-12-28), on the top left corner of its picture or icon, with a 2 px gap around it like the numbers on the three lists. In a small window, where the picture is left out, or with the pictures turned off in the settings, it is the first thing in the line above the title, before the sender (the user, 2026-12-28). It goes without moving. Beside a picture it never changes the height of a row, before the sender only if a long name just about fits. Screen readers hear "New:" before the title. When a question counts as looked at: `SPEC.md`, "The inbox".
+**What is new has a dot** (the user, 2026-12-27), 8 px in violet (the user, 2027-01-02; teal before), on the top left corner of its picture or icon, with a 2 px gap around it like the numbers on the three lists. In a small window, where the picture is left out, or with the pictures turned off in the settings, it is the first thing in the line above the title, before the sender (the user, 2026-12-28). It goes without moving. Beside a picture it never changes the height of a row, before the sender only if a long name just about fits. Screen readers hear "New:" before the title. When a question counts as looked at: `SPEC.md`, "The inbox".
 
 The three lists have icons too: tray (inbox), check in a circle (answered), hourglass (unclaimed: answered, but no session has picked it up).
 - **The tray fills** (the user, 2026-12-27): with a question in it, two sheets of paper stick out, the back one tilted to the left, away from the number. Hugeicons has nothing like it, so the sheets are ours, on its tray. They drop in with the first question and leave after the last one, never in between. The back of the tray only goes down a bit, it never disappears (the user).
